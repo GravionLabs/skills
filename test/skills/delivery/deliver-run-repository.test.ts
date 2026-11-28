@@ -285,7 +285,10 @@ describe('deliver.leafFlow step (#1194)', () => {
       repositories: { 'fake/repo': { issues: [issue(219), issue(220)] } },
     });
     for (const mode of MODES) {
-      const out = await inMode(mode, make(), { env: { DELIVER_TICK_MS: '0.01' } });
+      // The step flow measures its session budget (90 min) on the clock of DELIVER_TICK_MS: a tiny tick makes a
+      // slow session a `session timeout`. It keeps the default tick (5.4 s a session); legacy times out in real time.
+      const env: Record<string, string> = mode === 'legacy' ? { DELIVER_TICK_MS: '0.01' } : {};
+      const out = await inMode(mode, make(), { env });
       expect(out.status).toBe(5);
       // four failed sessions, then nothing more starts (a fifth would succeed)
       expect(out.sessions).toHaveLength(4);
