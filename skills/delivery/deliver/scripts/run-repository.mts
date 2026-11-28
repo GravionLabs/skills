@@ -34,6 +34,7 @@ import { CLOSED, mergeApproved } from './gates/merge-approved.mts';
 import { mergedMeanwhile } from './gates/merged-meanwhile.mts';
 import { verifyVerdict } from './gates/verify-verdict.mts';
 import { type Note, handoverNote, reviewNote } from './handover.mts';
+import { reviewFloor } from './review-floor.mts';
 import { type BlockedReason, type Report, finishReport } from './program-status.mts';
 import { HANDS_OFF, guardCheck, readChangedFiles, riskOf } from './gates/guard.mts';
 import { cargoTomlKeys } from './cargo-toml.mts';
@@ -97,6 +98,8 @@ type Session = {
   role?: 'review';
   model: string;
   tier: Tier;
+  /** A review of a role `risk`: whether its tier came from the risk level or from the floor of the diff. */
+  tierFrom?: Pick['tierFrom'];
 };
 type Retro = { url?: string; failed?: string };
 export type Tone = 'ok' | 'bad' | 'warn' | 'info' | 'dim' | 'bold';
@@ -241,6 +244,7 @@ type Task = {
   model: string;
   /** The tier of the role for this session, also when a flag or setting names the model. */
   tier: Tier;
+  tierFrom?: Pick['tierFrom'];
   effort?: string;
   /** Commands the session may not run (`HarnessInput.deny`). */
   deny?: string[];
@@ -397,7 +401,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   const { source: tokenSource, fixed: FIXED_TOKEN, name: TOKEN_SOURCE } = context.token;
   // what a run starts with: an issue of tier standard; the tier of each issue decides its own sessions
   const STANDARD = { implement: MODELS.implement(''), review: MODELS.review('') };
-  const MODEL_LINE = `implement ${MODEL_FLAG ?? `by the issue's tier (standard ${STANDARD.implement.model})`}, review ${STANDARD.review.model}, retro ${RETRO.enabled ? RETRO.model : 'off'}`;
+  const MODEL_LINE = `implement ${MODEL_FLAG ?? `by the issue's tier (standard ${STANDARD.implement.model})`}, review ${MODELS.reviewLine()}, retro ${RETRO.enabled ? RETRO.model : 'off'}`;
   /** A run that ends before it started: the message goes to stderr. */
   const ended = (exitCode: number, message?: string): RepositoryResult => {
     if (message) console.error(message);
@@ -610,13 +614,16 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
 
   // a note about the model of an issue is logged once per run
   const modelNotes = new Set<string>();
-  function picked(item: Item, { model, tier, note }: Pick): { model: string; tier: Tier } {
+  function picked(
+    item: Item,
+    { model, tier, tierFrom, note }: Pick,
+  ): { model: string; tier: Tier; tierFrom?: Pick['tierFrom'] } {
     const line = note && `#${item.id} ${note}`;
     if (line && !modelNotes.has(line)) {
       modelNotes.add(line);
       log(line, 'warn');
     }
-    return { model, tier };
+    return { model, tier, ...(tierFrom && { tierFrom }) };
   }
 
   /** The implementer session; `reviewFile` is the verdict whose findings it fixes. */
@@ -672,6 +679,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           peakContext: 0,
           model: task.model,
           tier: task.tier,
+          ...(task.tierFrom && { tierFrom: task.tierFrom }),
         };
       // an implementer session; read now, as the base may have moved while it waited for its slot
       if (item && task.output.name === 'DELIVER_RESULT_FILE') prompt += mergedSince(item, cwd);
@@ -726,7 +734,15 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     const env = await sessionEnv();
     // a stop that came in during the mint: no process is started, nothing would end it
     if (signal.stopped)
-      return { exit: null, turns: 0, costUsd: 0, peakContext: 0, model, tier: task.tier };
+      return {
+        exit: null,
+        turns: 0,
+        costUsd: 0,
+        peakContext: 0,
+        model,
+        tier: task.tier,
+        ...(task.tierFrom && { tierFrom: task.tierFrom }),
+      };
     env[task.output.name] = task.output.file;
     // the answer of an earlier session is not the answer of this one
     rmSync(task.output.file, { force: true });
@@ -738,6 +754,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       ...(task.role && { role: task.role }),
       model,
       tier: task.tier,
+      ...(task.tierFrom && { tierFrom: task.tierFrom }),
     };
     const out = createWriteStream(file);
     return new Promise((done) => {
@@ -855,7 +872,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     for (let tries = 1; ; tries++) {
       const file = path.join(runDir, `${item.id}.review-${round}-${tries}.json`);
       try {
-        const { head } = tracker.compareRefs(pull);
+        const { base, head } = tracker.compareRefs(pull);
         // a failed fetch shows in the checkout: the commit is then missing
         attempt('git', ['fetch', '--quiet', 'origin', pull.branch], root);
         drop();
@@ -868,10 +885,27 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           writeFileSync(featureFile, featureText(feature));
           prompt += ` --feature-file ${promptPath(featureFile)}`;
         }
+        const risk = risks.get(item.id);
+        const chosen = MODELS.review(item.body, {
+          risk,
+          floor: () =>
+            reviewFloor({
+              tracker,
+              refs: () => ({ base, head }),
+              protectedPaths: () => PROTECTED,
+            }),
+        });
+        const from =
+          chosen.tierFrom === 'floor'
+            ? `, from the floor: ${chosen.floor}`
+            : chosen.tierFrom
+              ? `, from risk ${risk ?? 'unknown'}`
+              : '';
+        log(`#${item.id} review model ${chosen.model} (tier ${chosen.tier}${from})`, 'dim');
         const ran = await runSession(item, worktree, sessions, {
           prompt,
           harness: REVIEW.harness,
-          ...picked(item, MODELS.review(item.body)),
+          ...picked(item, chosen),
           effort: REVIEW.effort,
           output: { name: 'DELIVER_REVIEW_FILE', file },
           delivered: () => existsSync(file),
@@ -1883,7 +1917,12 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   // its verbs as child processes. Labels, events, gates, limits, hand-over and merge happen in `leafStep`; the loop
   // around the driver keeps the frontier, the stop request, the slots and the output of the run.
   const leafConfig: ProjectConfig = {
-    deliver: { base: BASE, tracker: tracker.name, harness: harnessName },
+    deliver: {
+      base: BASE,
+      tracker: tracker.name,
+      harness: harnessName,
+      review: { harness: REVIEW.harnessName, model: REVIEW.model },
+    },
   };
   const leafTrackers = new Map<string, Promise<Tracker>>();
   /** The tracker of pull requests into `at` (a hotfix goes into another base than the run). */
@@ -2104,9 +2143,11 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         reason,
         pr: pull?.url,
         minutes: Math.round((Date.now() - started) / 60_000),
-        sessions: host.sessions().map(({ role, model, exit }) => ({
+        sessions: host.sessions().map(({ role, model, tier, tierFrom, exit }) => ({
           ...(role === 'reviewer' && { role: 'review' }),
           model,
+          ...(tier && { tier }),
+          ...(tierFrom && { tierFrom }),
           exit,
         })),
       })}\n`,

@@ -23,7 +23,7 @@ export type Result = {
   outcome: string;
   reason?: string;
   risk?: string;
-  sessions?: { role?: string; model: string; tier: string }[];
+  sessions?: { role?: string; model: string; tier: string; tierFrom?: string }[];
 };
 
 export type Scenario = {
@@ -44,6 +44,8 @@ export type Scenario = {
   gates?: unknown[];
   files?: string[];
   filesLater?: string[];
+  /** The diff the review model is picked from (`diffOf`). */
+  diff?: { path: string; previousPath?: string; lines: number }[] | 'throw';
   required?: string[];
   needsDecision?: boolean;
   gateBlockMs?: number;
@@ -51,7 +53,8 @@ export type Scenario = {
   stopInChangedFiles?: boolean;
   exits?: number[];
   noPull?: boolean;
-  risks?: Record<number, string>;
+  /** The risk level by issue; a list: one per implementer session of it. */
+  risks?: Record<number, string | string[]>;
   filesFailures?: number;
   packageJson?: { base?: string; head?: string };
   cargoToml?: { base?: string; head?: string };

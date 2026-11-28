@@ -140,7 +140,13 @@ if (own.hangs ?? scenario.hangs) {
 } else {
   await working();
   // the implementer result of the scenario (risk by issue id), written where the loop says
-  const level = scenario.risks?.[id];
+  // a list: one level per implementer session of the issue, the last one repeats
+  const levels = [scenario.risks?.[id]].flat();
+  const nth = readFileSync(log, 'utf8')
+    .trim()
+    .split('\n')
+    .filter((line) => JSON.parse(line).id === Number(id)).length;
+  const level = levels[Math.min(nth, levels.length) - 1];
   if (level && process.env.DELIVER_RESULT_FILE && !(scenario.riskOnce && index > 0))
     writeFileSync(
       process.env.DELIVER_RESULT_FILE,

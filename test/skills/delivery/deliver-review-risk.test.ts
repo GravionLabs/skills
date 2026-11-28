@@ -1,0 +1,143 @@
+// #1218: the review tier follows the implementer's risk level, with a floor from the diff. The loop in both leaf flows
+// over the fake harness (the same scenarios as deliver-lead in deliver-lead-leaf.test.ts), and the floor itself.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { reviewFloor } from '../../../skills/delivery/deliver/scripts/review-floor.mts';
+import { protectedList } from '../../../skills/delivery/deliver/scripts/protected-paths.mts';
+import type { DiffFile, Tracker } from '../../../skills/delivery/deliver/scripts/tracker.mts';
+import { create } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
+import { createFakeGh } from '../../helpers/fake-gh';
+import { type Scenario, fixture, loop, repo } from './deliver/run-loop';
+
+fixture();
+
+describe.each(['legacy', 'step'])('deliver loop (%s): the review model by risk', (leafFlow) => {
+  async function run(id: number, more: Partial<Scenario>) {
+    const title = `[PBI] feat: risk ${id}`;
+    const config = path.join(repo, '.agents', 'config.json');
+    mkdirSync(path.dirname(config), { recursive: true });
+    writeFileSync(config, JSON.stringify({ deliver: { leafFlow } }));
+    try {
+      const out = await loop(
+        {
+          items: [{ id, title }],
+          repositories: {
+            'fake/repo': { issues: [{ number: id, title, labels: ['pbi'], body: '' }] },
+          },
+          shared: true,
+          ...more,
+        },
+        { args: ['--base', 'release/next'] },
+      );
+      // 3: a high risk is handed over after the review
+      expect([0, 3]).toContain(out.status);
+      return out.results[0]!.sessions!.filter((s) => s.role === 'review').map(
+        ({ model, tier, tierFrom }) => [model, tier, tierFrom],
+      );
+    } finally {
+      rmSync(config, { force: true });
+    }
+  }
+  const sonnet = ['sonnet', 'standard', 'risk'];
+
+  it('reviews a low risk with sonnet and a high one with opus', async () => {
+    expect(await run(601, { risks: { 601: 'low' } })).toEqual([sonnet]);
+    expect(await run(602, { risks: { 602: 'high' } })).toEqual([['opus', 'strong', 'risk']]);
+  });
+
+  it('reviews a low risk on a large diff with opus', async () => {
+    const diff = [{ path: 'src/a.ts', lines: 401 }];
+    expect(await run(603, { risks: { 603: 'low' }, diff })).toEqual([['opus', 'strong', 'floor']]);
+  });
+
+  it('reviews again with opus after a fix round that raises the risk to high', async () => {
+    expect(await run(604, { risks: { 604: ['low', 'high'] }, verdicts: ['changes'] })).toEqual([
+      sonnet,
+      ['opus', 'strong', 'risk'],
+    ]);
+  });
+});
+
+describe('reviewFloor', () => {
+  const floor = (diff: DiffFile[] | 'throw', files: Record<string, string[]> = {}) =>
+    reviewFloor({
+      tracker: {
+        diffOf: () => {
+          if (diff === 'throw') throw new Error('HTTP 500\nmore');
+          return diff;
+        },
+        // [base, head] of a file
+        fileAt: (sha: string, file: string) => files[file]?.[sha === 'base' ? 0 : 1],
+      } as unknown as Tracker,
+      refs: () => ({ base: 'base', head: 'head' }),
+      protectedPaths: () => protectedList(undefined),
+    });
+  const many = (count: number, lines: number): DiffFile[] =>
+    Array.from({ length: count }, (_, i) => ({ path: `src/${i}.ts`, lines }));
+
+  it('passes 400 lines in 15 unprotected files', () => {
+    expect(floor([...many(14, 1), { path: 'src/big.ts', lines: 386 }])).toBeUndefined();
+  });
+
+  it.each<[string, DiffFile[] | 'throw', string]>([
+    ['401 lines', [{ path: 'a.ts', lines: 401 }], 'changes more than 400 lines'],
+    ['16 files', many(16, 0), 'changes more than 15 files'],
+    [
+      'a protected path',
+      [{ path: '.github/workflows/ci.yml', lines: 1 }],
+      'changes protected paths (.github/workflows/ci.yml)',
+    ],
+    [
+      'a rename out of a protected path',
+      [{ path: 'a.md', previousPath: '.claude/a.md', lines: 0 }],
+      'changes protected paths (.claude/a.md)',
+    ],
+    ['an unreadable diff', 'throw', 'the diff cannot be read (HTTP 500)'],
+  ])('applies for %s', (_, diff, reason) => {
+    expect(floor(diff)).toBe(reason);
+  });
+
+  it('judges a manifest as the guard does: dependencies alone are no hit', () => {
+    const diff = [{ path: 'package.json', lines: 2 }];
+    const pkg = (version: string, scripts = {}) =>
+      JSON.stringify({ dependencies: { a: version }, scripts });
+    expect(floor(diff, { 'package.json': [pkg('1'), pkg('2')] })).toBeUndefined();
+    expect(floor(diff, { 'package.json': [pkg('1'), pkg('1', { x: 'y' })] })).toContain(
+      'package.json: scripts',
+    );
+  });
+});
+
+// the fake `gh` is a POSIX script
+describe.skipIf(process.platform === 'win32')('diffOf of the GitHub tracker', () => {
+  function diffOf(answer: object[]) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'diff-of-'));
+    const fake = createFakeGh(
+      dir,
+      `(call) => ({ rest: call.args.join(' ').includes('compare/b...h') ? ${JSON.stringify(JSON.stringify(answer))} : 'o/r' })`,
+    );
+    const saved = process.env.PATH;
+    process.env.PATH = `${fake.bin}${path.delimiter}${saved}`;
+    try {
+      const context = { cwd: dir, base: 'main', selection: {}, trustAuthors: false };
+      return create(context).diffOf('b', 'h');
+    } finally {
+      process.env.PATH = saved;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const file = { filename: 'b.ts', previous_filename: null, additions: 3, deletions: 2 };
+
+  it('sums added and deleted lines and keeps the old name of a rename', () => {
+    expect(diffOf([file, { ...file, filename: 'c.ts', previous_filename: 'a.ts' }])).toEqual([
+      { path: 'b.ts', lines: 5 },
+      { path: 'c.ts', previousPath: 'a.ts', lines: 5 },
+    ]);
+  });
+
+  it('throws for a file without its line counts', () => {
+    expect(() => diffOf([{ ...file, additions: null }])).toThrow('incomplete diff');
+  });
+});

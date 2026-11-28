@@ -30,6 +30,9 @@ export type Leaf = Item & { held?: string };
 /** `others`: the URLs of further open pull requests of the same item (`pullOf` only); the loop merges none of them. */
 export type Pull = { id: number; title: string; url: string; branch: string; others?: string[] };
 
+/** One changed file of a diff; `lines`: added plus deleted. A rename names the path before too. */
+export type DiffFile = { path: string; previousPath?: string; lines: number };
+
 /**
  * Where a pull request stands on its way to the merge.
  * `ready`: every required check has reported and is green, and nothing conflicts; `head` is the commit
@@ -185,6 +188,8 @@ export interface Tracker extends ObjectiveReader {
   reportBaseRed(failed: BaseState['failed'], env: Record<string, string>): Item;
   /** The paths the pull request changes, a rename with both names. */
   changedFiles(pull: Pull): string[];
+  /** The files that differ between two commits of `compareRefs`, with their changed lines. Throws when incomplete. */
+  diffOf(base: string, head: string): DiffFile[];
   /** The merge base of the pull request and the commit that is judged: `head` when given, else the current head of the pull request. */
   compareRefs(pull: Pull, head?: string): { base: string; head: string };
   /** The content of the file at the commit, `undefined` when the file does not exist there. Any other failure throws. */

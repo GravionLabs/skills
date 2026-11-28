@@ -101,6 +101,40 @@ describe('resolveModel', () => {
   });
 
   it.each([
+    ['low', 'standard', 'sonnet'],
+    ['medium', 'standard', 'sonnet'],
+    ['high', 'strong', 'opus'],
+    ['huge', 'strong', 'opus'],
+    [undefined, 'strong', 'opus'],
+  ])('reviews risk %s with tier %s without a models key', (risk, tier, model) => {
+    expect(resolveModel({ role: 'review', risk })).toMatchObject({
+      tier,
+      model,
+      tierFrom: 'risk',
+    });
+  });
+
+  it('maps a risk level by models.reviewByRisk; an unknown level and the floor stay strong', () => {
+    const layers = [layer('repository', { reviewByRisk: { medium: 'strong', high: 'fast' } })];
+    expect(resolveModel({ role: 'review', risk: 'medium', layers }).model).toBe('opus');
+    expect(resolveModel({ role: 'review', risk: 'high', layers }).model).toBe('haiku');
+    expect(resolveModel({ role: 'review', layers }).model).toBe('opus');
+    expect(resolveModel({ role: 'review', risk: 'high', floor: true, layers })).toMatchObject({
+      model: 'opus',
+      tierFrom: 'floor',
+    });
+  });
+
+  it('keeps a fixed review tier and --tier whatever the risk and the floor', () => {
+    const layers = [layer('repository', { roles: { review: 'fast' } })];
+    for (const input of [{ layers }, { tier: 'fast' }]) {
+      const out = resolveModel({ role: 'review', risk: 'high', floor: true, ...input });
+      expect(out.model).toBe('haiku');
+      expect(out.tierFrom).toBeUndefined();
+    }
+  });
+
+  it.each([
     [{ role: 'boss' }, /unknown role "boss": one of orchestrator, triage/],
     [{ role: 'review', tier: 'huge' }, /unknown tier "huge": one of fast, standard, strong/],
     [{ role: 'review', tier: 'tier' }, /unknown tier "tier"/],
@@ -130,7 +164,13 @@ describe('resolveModel', () => {
   });
 
   it.each([
-    [{ roles: { review: 'huge' } }, /models\.roles\.review.*one of fast, standard, strong, tier/],
+    [
+      { roles: { review: 'huge' } },
+      /models\.roles\.review.*one of fast, standard, strong, tier, risk/,
+    ],
+    [{ roles: { retro: 'risk' } }, /models\.roles\.retro.*"risk"/],
+    [{ reviewByRisk: { medium: 'huge' } }, /models\.reviewByRisk\.medium.*"huge"/],
+    [{ reviewByRisk: { low: 'tier' } }, /models\.reviewByRisk\.low/],
     [{ tiers: 'opus' }, /models\.tiers is an object/],
     ['opus', /models is an object/],
   ])('refuses the config %j', (models, message) => {
@@ -206,7 +246,13 @@ describe('resolve-model.mts', () => {
     });
   });
 
+  it('prints the review model of a risk level, strong without --risk', () => {
+    expect(run('repo', 'review', '--risk', 'low').stdout).toBe('mine\n');
+    expect(run('repo', 'review').stdout).toBe('opus\n');
+  });
+
   it.each([
+    ['repo', ['review', '--risk', 'huge'], 'one of low, medium, high'],
     ['repo', ['boss'], 'one of orchestrator'],
     ['repo', [], 'give exactly one role'],
     ['repo', ['review', '--model', 'x'], '--model'],

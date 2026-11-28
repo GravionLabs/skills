@@ -54,15 +54,21 @@ import { type GateResult, UsageError } from '../../deliver/scripts/gates/result.
 import { getStageGate, setStageGate } from '../../deliver/scripts/gates/stage.mts';
 import { verifyVerdict } from '../../deliver/scripts/gates/verify-verdict.mts';
 import { handoverNote } from '../../deliver/scripts/handover.mts';
-import { type ConfigLayer, resolveModel } from '../../deliver/scripts/resolve-model.mts';
+import {
+  type ConfigLayer,
+  type HarnessName,
+  resolveModel,
+} from '../../deliver/scripts/resolve-model.mts';
+import { protectedListAt, reviewFloor } from '../../deliver/scripts/review-floor.mts';
 import {
   RISK_LEVELS,
   type ReviewMark,
   type Verdict,
   findingsLine,
   markRisks,
+  reviewSettings,
 } from '../../deliver/scripts/review.mts';
-import { issueTier } from '../../deliver/scripts/session-models.mts';
+import { issueTier, sessionModels } from '../../deliver/scripts/session-models.mts';
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
 
@@ -97,6 +103,9 @@ export type Action =
       /** The reviewer's worktree is detached at this commit. */
       head?: string;
       model: string;
+      /** Reviewer: the tier of the model, and `tierFrom` when the risk of the pull request decided it. */
+      tier?: string;
+      tierFrom?: string;
       /** The environment the worker writes its file to; the brief names it as well. */
       env: Record<string, string>;
     }
@@ -174,7 +183,9 @@ export const GATES: LeafGates = {
   mergeApproved: mergeApprovedCli,
 };
 
-export type ProjectConfig = { deliver?: { base?: string; tracker?: string; harness?: string } };
+export type ProjectConfig = {
+  deliver?: { base?: string; tracker?: string; harness?: string; review?: unknown };
+};
 
 export type LeafInput = {
   /** The tracker of the lead's checkout. */
@@ -373,9 +384,19 @@ function startAction(issue: number, started: RunEvent): Action {
     base,
     head,
     model: String(d.model),
+    ...(str(d.tier) && { tier: str(d.tier) }),
+    ...(str(d.tierFrom) && { tierFrom: str(d.tierFrom) }),
     env: { DELIVER_REVIEW_FILE: file },
   };
 }
+
+/** The highest of the risk levels; `undefined` when none is a level. */
+const highestRisk = (levels: (string | undefined)[]): string | undefined =>
+  levels.reduce<string | undefined>(
+    (max, next) =>
+      next && RISK_LEVELS.indexOf(next) > RISK_LEVELS.indexOf(max ?? '') ? next : max,
+    undefined,
+  );
 
 /** The report of a finished task, from its `task.finished`. */
 function reportOf(issue: number, finished: RunEvent): Report {
@@ -855,6 +876,53 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     writeFileSync(resultFile, `${JSON.stringify({ risk: { level } })}\n`);
   }
 
+  /**
+   * The risk level the pull request holds from before this implementer: the result files and, only raising it
+   * (`markRisks`), the marks.
+   */
+  function riskBefore(at: Tracker, pull: Pull): string | undefined {
+    let marks: ReviewMark[] = [];
+    try {
+      marks = at.recordedVerdicts(pull);
+    } catch {
+      // unreadable marks hold no level
+    }
+    const files = [riskOf(resultFile), ...earlierRisks()];
+    return highestRisk([...files, ...markRisks(marks, files)]);
+  }
+
+  /**
+   * The model of the review of `head`, picked as the loop picks it (`sessionModels`): with the highest risk level the
+   * task saw (this result file and the earlier steps) and the floor of the diff. The fields of its `step.started`.
+   */
+  function reviewModel(at: Tracker, pull: Pull, head: string, body: string): Body {
+    const harness = config.deliver?.harness ?? 'claude';
+    const settings = reviewSettings({
+      flags: {},
+      config: config.deliver?.review,
+      implementer: { harnessName: harness },
+    });
+    const risk = highestRisk([
+      riskOf(resultFile),
+      ...history().map((event) => str(fieldsOf(event, 'deliver').risk)),
+    ]);
+    const { model, tier, tierFrom } = sessionModels({
+      layers: input.layers ?? [],
+      harness: harness as HarnessName,
+      reviewHarness: settings.harnessName as HarnessName,
+      reviewModel: settings.model,
+    }).review(body, {
+      risk,
+      floor: () =>
+        reviewFloor({
+          tracker: at,
+          refs: () => at.compareRefs(pull, head),
+          protectedPaths: (base) => protectedListAt(at, base),
+        }),
+    });
+    return { model, tier, ...(tierFrom && { tierFrom }), ...(risk && { risk }) };
+  }
+
   /** The risk levels of the result files of the issue in the other run folders beside this one. */
   function earlierRisks(): (string | undefined)[] {
     const beside = path.dirname(runDir);
@@ -925,13 +993,12 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       // unreadable marks: the pull request is reviewed
     }
     keepRisk(marks);
-    const model = (role: 'implement' | 'review') =>
-      resolveModel({
-        role,
-        ...(role === 'implement' && { issueTier: issueTier(found.body).tier }),
-        harness: config.deliver?.harness,
-        layers: input.layers ?? [],
-      }).model;
+    const implementModel = resolveModel({
+      role: 'implement',
+      issueTier: issueTier(found.body).tier,
+      harness: config.deliver?.harness,
+      layers: input.layers ?? [],
+    }).model;
     const text = `resumed from agent:${stage}: the pull request is open`;
     emit('step.started', {
       task,
@@ -940,7 +1007,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         role: 'implementer',
         base,
         branch: pull.branch,
-        model: model('implement'),
+        model: implementModel,
         resultFile,
         resumed: stage,
         ...(backmerge && { backmerge }),
@@ -962,7 +1029,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
           pr: pull.url,
           number: pull.id,
           head,
-          model: model('review'),
+          ...reviewModel(at, pull, head, found.body),
           verdictFile: known.file,
           resumed: known.source,
         },
@@ -1003,6 +1070,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       harness: config.deliver?.harness,
       layers: input.layers ?? [],
     }).model;
+    // the level an earlier pull request already holds counts for its review, as in the loop
+    const risk = earlier && riskBefore(atBase, earlier);
     // a result file of an earlier attempt is not the risk of this one
     rmSync(resultFile, { force: true });
     emit('step.started', {
@@ -1014,6 +1083,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         branch: str(mergeBase.evidence.branch) ?? branchOf(found, level),
         model,
         resultFile,
+        ...(risk && { risk }),
         ...(str(meanwhile.evidence.file) && { mergedMeanwhile: meanwhile.evidence.file }),
         ...(backmerge && { backmerge }),
         ...extra,
@@ -1223,11 +1293,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     // one verdict file per round: a verdict of an earlier round is never read as this one
     const verdictFile = path.join(runDir, `${issue}.review-${round}.json`);
     rmSync(verdictFile, { force: true });
-    const model = resolveModel({
-      role: 'review',
-      harness: config.deliver?.harness,
-      layers: input.layers ?? [],
-    }).model;
+    const body = tracker.issue({ repo, number: issue })?.body ?? '';
+    const picked = reviewModel(at, pull, head, body);
     emit('step.started', {
       task,
       step: { name: `review-${round}`, n: round, text: `review round ${round} of ${head}` },
@@ -1238,7 +1305,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         pr: pull.url,
         number: pull.id,
         head,
-        model,
+        ...picked,
         verdictFile,
       },
     });

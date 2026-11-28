@@ -7,6 +7,7 @@ import { DEFERRED, HOLD_LABELS, blockReason, isKind, objectiveLeaves } from '../
 import { syncLabels } from '../sync-labels.mts';
 import type {
   BaseState,
+  DiffFile,
   Gate,
   Item,
   Leaf,
@@ -856,6 +857,32 @@ export function create({
       )
         .split('\n')
         .filter(Boolean);
+    },
+
+    diffOf(base: string, head: string): DiffFile[] {
+      // one answer holds at most 300 files: a diff that long is far above every limit a caller judges
+      const files = JSON.parse(
+        gh(
+          'api',
+          `repos/${repo}/compare/${base}...${head}`,
+          '--jq',
+          '[.files[] | {filename, previous_filename, additions, deletions}]',
+        ),
+      ) as {
+        filename: string;
+        previous_filename: string | null;
+        additions: number;
+        deletions: number;
+      }[];
+      return files.map(({ filename, previous_filename, additions, deletions }) => {
+        if (!filename || !Number.isInteger(additions) || !Number.isInteger(deletions))
+          throw new Error(`incomplete diff of ${base}...${head}`);
+        return {
+          path: filename,
+          ...(previous_filename && { previousPath: previous_filename }),
+          lines: additions + deletions,
+        };
+      });
     },
 
     compareRefs(pull: Pull, head?: string): { base: string; head: string } {

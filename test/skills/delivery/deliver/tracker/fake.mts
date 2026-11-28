@@ -69,6 +69,8 @@ export type Scenario = {
   pullBases?: string[];
   /** Every merge() call throws this message, as a tracker that refuses the merge. */
   mergeRefused?: string;
+  /** The diff of every pull request (default: the `files`, one line each); `throw`: it cannot be read. */
+  diff?: { path: string; previousPath?: string; lines: number }[] | 'throw';
   /** The head of the pull request from this compareRefs() call on (1-based): a push while the guard reads. */
   pushedAtCompare?: number;
   /** `package.json` contents by commit: `base` is the merge base, `head` the commit that is judged (missing: no such file). */
@@ -504,6 +506,10 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
       const reads = fileReads - (scenario.filesFailures ?? 0);
       const files = reads > 1 ? (scenario.filesLater ?? scenario.files) : scenario.files;
       return files ?? ['src/a.ts'];
+    },
+    diffOf() {
+      if (scenario.diff === 'throw') throw new Error('HTTP 500');
+      return scenario.diff ?? (scenario.files ?? ['src/a.ts']).map((path) => ({ path, lines: 1 }));
     },
     // `abc123` is a tag of the fixture repository: the loop checks the head out for the review
     compareRefs: (pull: Pull, head?: string) => {
