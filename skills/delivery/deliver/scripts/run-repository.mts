@@ -225,12 +225,12 @@ function finishedResult(line: string): boolean {
 
 /**
  * The next step of an issue; `merge` names the approved commit, `reviewFile` holds the findings the implementer
- * fixes.
+ * fixes. `held`: a resumed pull request the merge gate only hands over again, it never merges.
  */
 type Step =
   | { step: 'implement'; reviewFile?: string }
   | { step: 'review' }
-  | { step: 'merge'; head: string };
+  | { step: 'merge'; head: string; held?: string };
 
 /** What one session is for: the implementer of the issue, the review of its pull request, or the retro of the run. */
 type Task = {
@@ -540,9 +540,10 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   }
 
   /**
-   * Where the label of an earlier run lets the loop go on with an open pull request. `approved` counts only with the
-   * approving verdict the loop recorded for the current head, else the pull request is reviewed. The marks of the
-   * earlier run also give back its risk level and, for `changes`, the findings of the last review.
+   * Where the label of an earlier run lets the loop go on with an open pull request. A recorded `approve` mark never
+   * merges: workers share the login of the loop and can write one (ADR 0013), so `approved` is reviewed again. The
+   * marks of the earlier run also give back the findings of the last review for `changes`, and they raise a risk level
+   * that a result file holds but are never its only source.
    */
   function resumeAt(item: Item, pull: Pull): Step {
     const stage = stageOf(item.labels);
@@ -552,27 +553,27 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     } catch (error) {
       log(`#${item.id} review marks unreadable: ${firstLine(error)}`, 'warn');
     }
-    for (const { risk } of marks ?? []) noteRisk(item.id, risk);
     // a run that ended before the verdict left the level only in its result file
-    for (const level of earlierRisks(item)) noteRisk(item.id, level);
-    // handed over for its risk: still approved, so it goes to the merge gate again and no session is paid for
-    const heldForRisk = stage === 'handover' && riskHold(item.id) !== undefined;
-    if (stage === 'approved' || heldForRisk) {
-      if (marks) {
-        try {
-          const { head } = tracker.compareRefs(pull);
-          const latest = [...marks].reverse().find((m) => m.head === head);
-          if (latest?.verdict === 'approve') return { step: 'merge', head };
-          if (!heldForRisk)
-            log(
-              `#${item.id} agent:approved without an approving review of ${head}: reviews it`,
-              'warn',
-            );
-        } catch (error) {
-          log(`#${item.id} review verdict unreadable: ${firstLine(error)}, reviews it`, 'warn');
-        }
+    const levels = earlierRisks(item).filter((level) => level !== undefined);
+    for (const level of levels) noteRisk(item.id, level);
+    if (levels.length > 0) for (const { risk } of marks ?? []) noteRisk(item.id, risk);
+    // handed over for its risk: the merge gate hands it over again (`held`) and no session is paid for
+    const held = stage === 'handover' ? riskHold(item.id) : undefined;
+    if (held !== undefined && marks) {
+      try {
+        const { head } = tracker.compareRefs(pull);
+        const latest = [...marks].reverse().find((m) => m.head === head);
+        if (latest?.verdict === 'approve') return { step: 'merge', head, held };
+      } catch (error) {
+        log(`#${item.id} review verdict unreadable: ${firstLine(error)}`, 'warn');
       }
-      if (!heldForRisk) return { step: 'review' };
+    }
+    if (stage === 'approved') {
+      log(
+        `#${item.id} agent:approved: a recorded verdict is no review of this run, reviews it`,
+        'warn',
+      );
+      return { step: 'review' };
     }
     if (stage === 'review') return { step: 'review' };
     const last = marks?.at(-1);
@@ -999,8 +1000,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
             tracker,
             pull,
             sha: reviewed,
-            // the loop reaches the merge only with an approving verdict of `reviewed`: the review it ran, or the
-            // verdict it recorded on the pull request for that head
+            // the loop reaches the merge only with an approving verdict of `reviewed` from a review it ran; a resume
+            // on a recorded mark comes here only `held`, and the guard hands it over
             verdict: { result: 'pass', reason: 'approved', evidence: { head: reviewed } },
             guard: async (head) => {
               const handsOff = await guard(pull, head);
@@ -1228,7 +1229,12 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         head = reviewed.head;
       }
       log(`#${item.id} approved, waits for checks`, 'info');
-      const gated = await merge(pull, head, riskHold(item.id));
+      // a resumed hold stays a hold, also when the level known now would let the merge through
+      const gated = await merge(
+        pull,
+        head,
+        riskHold(item.id) ?? (from.step === 'merge' ? from.held : undefined),
+      );
       reason = gated.reason;
       // a person closed it or has to look at it: no repair session
       if (!reason || reason === 'stopped' || reason === CLOSED || reason.endsWith(HANDS_OFF)) break;

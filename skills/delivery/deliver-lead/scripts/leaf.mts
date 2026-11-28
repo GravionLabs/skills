@@ -793,8 +793,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   }
 
   /**
-   * The verdict known for `head`: the newest verdict file of a review of this run, else the newest of the `marks` the
-   * login of the loop recorded on the pull request, written to a verdict file of the run. Neither bound to `head`: none.
+   * The verdict known for `head`: the newest verdict file of a review of this run, bound to its round record, else a
+   * `changes` mark of the loop's login with its findings, written to a verdict file of the run. An `approve` mark is no
+   * verdict: workers share that login and can write one (ADR 0013), so the pull request is reviewed again.
    */
   function knownVerdict(
     marks: ReviewMark[],
@@ -819,8 +820,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       return verdict && verdict === d.verdict ? { file, verdict, source: 'run' } : undefined;
     }
     const mark = [...marks].reverse().find((m) => m.head === head);
-    if (!mark || (mark.verdict === 'changes' && !mark.review)) return undefined;
-    const verdict: Verdict = mark.review ?? { verdict: 'approve', findings: [], unmet: [] };
+    // a `changes` mark can only hold the pull request back; an `approve` mark never leads to a merge
+    if (mark?.verdict !== 'changes' || !mark.review) return undefined;
+    const verdict: Verdict = mark.review;
     const file = path.join(runDir, `${issue}.review-recorded.json`);
     mkdirSync(runDir, { recursive: true });
     writeFileSync(file, `${JSON.stringify({ ...verdict, head }, null, 2)}\n`);
@@ -833,11 +835,13 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   }
 
   /**
-   * The risk level of the pull request for guard and merge: the highest of the marks, this result file and those of
-   * earlier runs, as in the loop. None known: no result file, and the merge gate hands over.
+   * The risk level of the pull request for guard and merge: the highest of this result file, those of earlier runs
+   * and the marks, as in the loop. A mark only raises a level a result file holds, it is never its only source. None
+   * known: no result file, and the merge gate hands over.
    */
   function keepRisk(marks: ReviewMark[]): void {
-    const levels = [...marks.map((m) => m.risk), riskOf(resultFile), ...earlierRisks()];
+    const files = [riskOf(resultFile), ...earlierRisks()].filter((level) => level !== undefined);
+    const levels = files.length > 0 ? [...files, ...marks.map((m) => m.risk)] : [];
     const level = levels.reduce<string | undefined>(
       (max, next) =>
         next && RISK_LEVELS.indexOf(next) > RISK_LEVELS.indexOf(max ?? '') ? next : max,

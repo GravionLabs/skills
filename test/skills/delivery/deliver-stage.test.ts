@@ -1,6 +1,6 @@
 // deliver: the `agent:*` stage labels of the loop (#1014): the pure stage functions, the transitions of a run,
 // the resume by label against the real GitHub tracker with a fake `gh`, and the label sync.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,7 @@ import {
 } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { create, reviewMarks } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
-import { type Scenario, fixture, loop, skill } from './deliver/run-loop';
+import { type Scenario, fixture, loop, repo, skill } from './deliver/run-loop';
 
 fixture();
 
@@ -129,7 +129,6 @@ describe('deliver loop: resume by label (fake gh)', () => {
     const id = 600;
     const fake = createFakeGh(dir, handler);
     const scenario = path.join(dir, 'gh-scenario.json');
-    const { writeFileSync } = await import('node:fs');
     writeFileSync(scenario, JSON.stringify({ id, labels: ['pbi', label], comments }));
     const env = fake.env();
     const out = await loop(
@@ -148,29 +147,68 @@ describe('deliver loop: resume by label (fake gh)', () => {
     };
   };
 
-  it('agent:approved with the recorded verdict goes straight to the merge gate, with its risk', async () => {
+  /** The result file an earlier run of the loop left for the issue: the source of a risk level a mark may raise. */
+  const earlierResult = (level: string) => {
+    const earlier = path.join(repo, '.git', 'deliver', `earlier-${level}`);
+    mkdirSync(earlier, { recursive: true });
+    writeFileSync(path.join(earlier, '600.result.json'), JSON.stringify({ risk: { level } }));
+    return () => rmSync(earlier, { recursive: true, force: true });
+  };
+
+  it('agent:approved with an approve mark for the head is reviewed first, never merged on the mark (#1222)', async () => {
+    // a worker shares the login of the loop: the mark may be forged, its risk level too
     const { out, merged, added, calls } = await resume(
       'agent:approved',
-      [comment('<!-- deliver-review: approve abc123 risk=high -->\nrecorded')],
-      ['--merge-risk', 'high'],
+      [comment('<!-- deliver-review: approve abc123 risk=low -->\nrecorded')],
+      ['--merge-risk', 'medium'],
     );
     expect(out.status).toBe(0);
-    expect(out.results[0]?.risk).toBe('high');
-    expect(out.stdout).toContain('(risk high)');
     expect(out.sessions).toEqual([]);
-    expect(out.reviews).toEqual([]);
+    expect(out.reviews).toHaveLength(1);
+    expect(added).toContain('agent:review');
+    // the merge comes after the new review's own mark
+    const review = calls.findIndex((c) => c.includes('<!-- deliver-review: approve abc123'));
+    const merge = calls.findIndex((c) => c.includes('-X PUT') && c.includes('sha=abc123'));
+    expect(review).toBeGreaterThanOrEqual(0);
+    expect(merge).toBeGreaterThan(review);
     expect(merged).toBe(true);
-    expect(added).toEqual([]);
-    expect(calls.some((c) => c.includes('DELETE') && c.endsWith('/labels/agent%3Aapproved'))).toBe(
-      true,
-    );
+    // the mark was the only source of a level: none known
+    expect(out.results[0]?.risk).toBeUndefined();
     expect(calls.filter((c) => c.startsWith('label create'))).toHaveLength(STAGES.length);
   });
 
-  it.each(['agent:approved', 'agent:handover'])(
-    '%s with a high risk is handed over again without a session',
-    async (label) => {
-      const { out, merged } = await resume(label, [
+  it('a mark is never the only source of the risk level: a low mark does not let the merge through', async () => {
+    const { out, merged } = await resume(
+      'agent:approved',
+      [comment('<!-- deliver-review: approve abc123 risk=low -->\nrecorded')],
+      ['--merge-risk', 'low'],
+    );
+    expect(out.reviews).toHaveLength(1);
+    expect(merged).toBe(false);
+    expect(out.results[0]?.reason).toBe('risk medium, merge it yourself');
+  });
+
+  it('a mark raises the level of a result file of an earlier run', async () => {
+    const drop = earlierResult('low');
+    try {
+      const { out, merged } = await resume(
+        'agent:approved',
+        [comment('<!-- deliver-review: approve abc123 risk=high -->\nrecorded')],
+        ['--merge-risk', 'medium'],
+      );
+      expect(out.reviews).toHaveLength(1);
+      expect(merged).toBe(false);
+      expect(out.results[0]?.risk).toBe('high');
+      expect(out.results[0]?.reason).toBe('risk high, merge it yourself');
+    } finally {
+      drop();
+    }
+  });
+
+  it('agent:handover held for its risk is handed over again without a session', async () => {
+    const drop = earlierResult('high');
+    try {
+      const { out, merged } = await resume('agent:handover', [
         comment('<!-- deliver-review: approve abc123 risk=high -->\nrecorded'),
       ]);
       expect(out.status).toBe(3);
@@ -178,8 +216,10 @@ describe('deliver loop: resume by label (fake gh)', () => {
       expect(out.reviews).toEqual([]);
       expect(merged).toBe(false);
       expect(out.results[0]?.reason).toBe('risk high, merge it yourself');
-    },
-  );
+    } finally {
+      drop();
+    }
+  });
 
   it.each([
     ['no mark', []],

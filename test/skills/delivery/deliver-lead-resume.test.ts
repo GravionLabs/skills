@@ -363,29 +363,103 @@ describe('a new lead resumes a run from its events', () => {
   });
 });
 
+/** A task that ended after its last step: what a worker that ends without a report leaves. */
+function endTask(file: string) {
+  const events = lines(file);
+  const last = events.at(-1)!;
+  const { step: _step, deliver: _deliver, ...envelope } = last;
+  const finished = {
+    ...envelope,
+    seq: Number(last.seq) + 1,
+    type: 'task.finished',
+    task: 'issue-12',
+    outcome: 'skipped',
+    text: 'the implementer left no report: the work is not done',
+    tone: 'warning',
+  };
+  writeFileSync(file, `${[...events, finished].map((e) => JSON.stringify(e)).join('\n')}\n`);
+}
+
 describe('a new lead resumes an issue from its agent:* label', () => {
   const pr = () => writeFileSync(path.join(fakeDir, 'pr-12'), '');
   /** A run whose first call resumes: the lead before is another run (or the loop). */
   const resumeNew = (phase: Phase, run = uuid7()) =>
     leads([{ stopAfter: 0, ...phase }, phase], run);
 
-  it('agent:approved with the loop mark for the head: merged without a session', async () => {
+  /** The result file an earlier run left: the risk level a mark may raise but never sets alone. */
+  const earlierResult = (level: string) => {
+    const earlier = path.join(runFolders(), 'earlier-run');
+    mkdirSync(earlier, { recursive: true });
+    writeFileSync(path.join(earlier, '12.result.json'), JSON.stringify({ risk: { level } }));
+  };
+
+  it('agent:approved with an approve mark for the head: a review first, no merge on the mark (#1222)', async () => {
     pr();
+    // a worker shares the login of the loop: the mark may be forged, also its risk level
     const out = await resumeNew({
       labels: ['agent:approved'],
       tracker: { pullComments: { 112: [mark('approve', 'abc123')] } },
     });
+    expect(out.perPhase[1]![0]).toMatchObject({ do: 'start-worker', role: 'reviewer' });
+    expect(named(out.events, 'step.started', 'review-1')).toMatchObject([
+      { deliver: { head: 'abc123' } },
+    ]);
+    expect(named(out.events, 'step.started', 'review-1')[0]).not.toHaveProperty('deliver.resumed');
+    // the mark was the only source of the level: none known, the merge gate hands over
+    expect(out.report).toMatchObject({ outcome: 'ended', gate: 'merge-approved', result: 'owner' });
+    expect(out.report!.reason).toMatch(/no risk level/);
+    expect(out.merges).toEqual([]);
+  });
+
+  it('agent:approved with an approve mark and a result file: merged after a review of this run', async () => {
+    pr();
+    earlierResult('low');
+    const out = await resumeNew({
+      labels: ['agent:approved'],
+      tracker: { pullComments: { 112: [mark('approve', 'abc123')] } },
+    });
+    expect(startsOf(out.perPhase[1]!).map((a) => a.role)).toEqual(['reviewer']);
     expect(out.report).toMatchObject({ outcome: 'merged', reason: 'merged' });
-    expect(out.perPhase[1]!.map((a) => a.do)).toEqual(['end']);
     expect(out.merges).toEqual([
       { pull: 112, head: 'abc123', base: 'release/next', title: 'fake #112' },
     ]);
     expect(out.calls).toContain('guard');
-    expect(named(out.events, 'step.started', 'review-1')).toMatchObject([
-      { deliver: { resumed: 'mark', head: 'abc123' } },
-    ]);
     expect(out.stages.at(-1)).toBeNull();
     profile.expectRun(out.events);
+  });
+
+  it('a mark raises the level of a result file: a high mark holds a low result back', async () => {
+    pr();
+    earlierResult('low');
+    const out = await resumeNew({
+      labels: ['agent:approved'],
+      tracker: { pullComments: { 112: [mark('approve', 'abc123', FAKE_LOGIN, 'high')] } },
+    });
+    expect(startsOf(out.perPhase[1]!).map((a) => a.role)).toEqual(['reviewer']);
+    expect(out.report).toMatchObject({ outcome: 'ended', result: 'owner' });
+    expect(out.report!.reason).toMatch(/risk high/);
+    expect(out.merges).toEqual([]);
+  });
+
+  it('a resume with the round record of this run: merged without a second review', async () => {
+    const run = uuid7();
+    // the checks are still pending after the approving round: the lead before ends while it waits for them
+    const pending = { state: 'pending', reported: false };
+    const before = await leads([{ stopAfter: 7, tracker: { gates: [pending] } }], run);
+    expect(startsOf(before.perPhase[0]!).map((a) => a.role)).toEqual(['implementer', 'reviewer']);
+    expect(before.merges).toEqual([]);
+    // the task ended after its approving round; its verdict file is unchanged
+    endTask(before.eventFile);
+    const out = await leads(
+      [{ stopAfter: 0, labels: ['agent:approved'] }, { labels: ['agent:approved'] }],
+      run,
+    );
+    expect(startsOf(out.perPhase[1]!)).toEqual([]);
+    expect(named(out.events, 'step.started', 'review-2')).toMatchObject([
+      { deliver: { resumed: 'run', head: 'abc123' } },
+    ]);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    expect(out.merges).toHaveLength(1);
   });
 
   it('agent:approved left by a stopped run of the loop: the same run resumes and merges', async () => {
@@ -418,6 +492,7 @@ describe('a new lead resumes an issue from its agent:* label', () => {
         .join('\n')
         .concat('\n'),
     );
+    earlierResult('low');
     const out = await resumeNew(
       {
         labels: ['agent:approved'],
@@ -425,6 +500,8 @@ describe('a new lead resumes an issue from its agent:* label', () => {
       },
       run,
     );
+    // the loop's events carry no round record: its mark is no verdict, the lead reviews first
+    expect(startsOf(out.perPhase[1]!).map((a) => a.role)).toEqual(['reviewer']);
     expect(out.report).toMatchObject({ outcome: 'merged' });
     expect(out.merges).toHaveLength(1);
     expect(named(out.events, 'step.started', 'resume')).toMatchObject([
@@ -452,13 +529,7 @@ describe('a new lead resumes an issue from its agent:* label', () => {
       return;
     }
     expect(startsOf(out.perPhase[1]!).map((a) => a.role)).toEqual(['reviewer']);
-    if (_ === 'another head') {
-      // the risk level of a mark of the loop counts for the pull request, as in the loop
-      expect(out.report).toMatchObject({ outcome: 'merged' });
-      expect(out.merges).toHaveLength(1);
-      return;
-    }
-    // a mark nobody can trust gives no risk level either: the merge gate hands the pull request over
+    // a mark is never the only source of a risk level: the merge gate hands the pull request over
     expect(out.report).toMatchObject({ outcome: 'ended', gate: 'merge-approved', result: 'owner' });
     expect(out.report!.reason).toMatch(/no risk level/);
     expect(out.merges).toEqual([]);
@@ -544,23 +615,6 @@ describe('a new lead resumes an issue from its agent:* label', () => {
 });
 
 describe('a resume trusts only what the run or the loop recorded', () => {
-  /** A task that ended in its fix round: what an implementer that ends without a report leaves. */
-  function endTask(file: string) {
-    const events = lines(file);
-    const last = events.at(-1)!;
-    const { step: _step, deliver: _deliver, ...envelope } = last;
-    const finished = {
-      ...envelope,
-      seq: Number(last.seq) + 1,
-      type: 'task.finished',
-      task: 'issue-12',
-      outcome: 'skipped',
-      text: 'the implementer left no report: the work is not done',
-      tone: 'warning',
-    };
-    writeFileSync(file, `${[...events, finished].map((e) => JSON.stringify(e)).join('\n')}\n`);
-  }
-
   it.each([
     ['rewritten to approve', 'approve'],
     ['removed', 'missing'],
