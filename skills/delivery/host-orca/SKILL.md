@@ -30,6 +30,7 @@ First load Orca's own guide: `ORCA skills get orchestration`. `ORCA` is the exec
 
 ## Host gaps
 
+- Effort: this adapter cannot set one. The `effort` of a start action is ignored; the worker runs at the default of its agent.
 - Model: `worker-start` takes `--model` only for some agents; others use the model of their own config. The resolver knows the harnesses `claude` and `copilot`, and Orca documents no `--model` for Copilot. Start workers with `--agent claude` only; another agent is not supported.
 - `wait-any` has no timeout: a wake comes with a message. A silent worker proves nothing; follow the guide's recovery reference.
 

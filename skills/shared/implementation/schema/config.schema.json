@@ -195,6 +195,16 @@
             "release": { "$ref": "#/$defs/roleTier" }
           }
         },
+        "effort": {
+          "description": "The reasoning effort of implementer sessions per tier (default: fast low, the others the harness default; none and minimal: copilot only).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fast": { "$ref": "#/$defs/effort" },
+            "standard": { "$ref": "#/$defs/effort" },
+            "strong": { "$ref": "#/$defs/effort" }
+          }
+        },
         "reviewByRisk": {
           "description": "The review tier per risk level of the pull request when roles.review is risk (default standard, standard, strong); a protected path, a large, binary or unreadable diff always gets strong.",
           "type": "object",
@@ -303,6 +313,9 @@
     },
     "tier": {
       "enum": ["fast", "standard", "strong"]
+    },
+    "effort": {
+      "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
     },
     "roleTier": {
       "enum": ["fast", "standard", "strong", "tier"]

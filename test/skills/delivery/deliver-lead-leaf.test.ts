@@ -808,6 +808,50 @@ describe('step.mts', () => {
   });
 });
 
+// #1220: the effort of the implementer's tier goes into every implementer start
+describe('leafStep: the effort of the implementer', () => {
+  it('passes models.effort to the first start and the fix round, never to a review', async () => {
+    const layers: ConfigLayer[] = [
+      {
+        source: 'repository',
+        file: 'config.json',
+        config: { models: { effort: { strong: 'medium' } } },
+      },
+    ];
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { reviewer: [{ verdict: 'changes' }, {}] },
+    });
+    expect(starts(out.actions).map(({ role, effort }) => [role, effort])).toEqual([
+      ['implementer', 'medium'],
+      ['reviewer', undefined],
+      ['implementer', 'medium'],
+      ['reviewer', undefined],
+    ]);
+  });
+
+  it('refuses a value the harness does not know in step.mts, before any event', async () => {
+    mkdirSync(path.join(repo, '.agents'), { recursive: true });
+    writeFileSync(
+      path.join(repo, '.agents/config.json'),
+      JSON.stringify({ deliver: { tracker: 'fake' }, models: { effort: { fast: 'none' } } }),
+    );
+    const run = uuid7();
+    try {
+      await expect(
+        runGate(stepScript, ['leaf', '12', '--run', run], { cwd: repo, env: { ...process.env } }),
+      ).resolves.toMatchObject({
+        result: 'usage',
+        reason: expect.stringContaining('models.effort.fast'),
+      });
+      expect(existsSync(path.join(eventsDir, `${run}.jsonl`))).toBe(false);
+    } finally {
+      rmSync(path.join(repo, '.agents'), { recursive: true, force: true });
+    }
+  });
+});
+
 // #1218: the review tier follows the risk level, as the loop picks it (deliver-review-risk.test.ts, same scenarios)
 describe('leafStep: the review model by risk', () => {
   const reviews = (actions: Action[]) =>

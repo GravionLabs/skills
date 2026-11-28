@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util';
 import { eventsDirectory } from '../../deliver/scripts/event-dir.mts';
 import { checkoutRoot, trackerDirOutside } from '../../deliver/scripts/gates/guard.mts';
 import { UsageError, emit } from '../../deliver/scripts/gates/result.mts';
-import { readLayers } from '../../deliver/scripts/resolve-model.mts';
+import { readLayers, resolveModel } from '../../deliver/scripts/resolve-model.mts';
 import { loadTracker } from '../../deliver/scripts/tracker.mts';
 import { type Action, type ProjectConfig, type StepResult, leafStep } from './leaf.mts';
 import { MILESTONE, type TreeAction, treeStep } from './tree.mts';
@@ -67,6 +67,13 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
     trustAuthors: false,
     log: (text: string) => console.error(text),
   });
+  const layers = readLayers(root);
+  try {
+    // a wrong `models` setting is wrong input (exit 64), before any worker starts
+    resolveModel({ role: 'implement', harness: config.deliver?.harness, layers });
+  } catch (error) {
+    throw new UsageError((error as Error).message);
+  }
   const base = config.deliver?.base ?? 'release/next';
   const tracker = await loadTracker(name, context(base));
   const input = {
@@ -77,7 +84,7 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
     resume: values.resume === true,
     cwd: root,
     config,
-    layers: readLayers(root),
+    layers,
   };
   if (flow === 'tree') return treeStep({ ...input, ref });
   return leafStep({

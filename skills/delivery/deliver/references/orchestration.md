@@ -14,6 +14,7 @@ node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <fast|standard
 - `--harness` is the one of the new session (default `claude`).
 - The output is the model. Claude Code agent call: pass it as `model`. poimen `start_agent`: pass it as `model`.
 - The loop (`deliver-loop.mts`) resolves the model of its own sessions. Pass `--model` or `--review-model` only to override the config.
+- Effort: for the role `implement`, `--json` also gives `effort` (`models.effort.<tier>`, default `low` for `fast` only; absent: the harness default). Pass it with the model where the start takes one (`claude --effort`, `copilot --reasoning-effort`), else ignore it. No other role has one here (the review: `deliver.review.effort`).
 - Exit 64 (wrong role, tier or config): fix the cause. Do not start the session without a model.
 
 ## Roles of the orchestrator's own starts
