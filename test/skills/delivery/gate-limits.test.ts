@@ -49,7 +49,13 @@ describe('limits', () => {
     for (const kind of Object.keys(LIMITS))
       expect(limits({ events: FIXTURE, issue: 8, kind })).toMatchObject({
         result: 'pass',
-        evidence: { kind, issue: 8, count: 0, limit: LIMITS[kind as keyof typeof LIMITS] },
+        evidence: {
+          kind,
+          issue: 8,
+          count: 0,
+          limit: LIMITS[kind as keyof typeof LIMITS],
+          resumes: 0,
+        },
       });
   });
 
@@ -57,7 +63,7 @@ describe('limits', () => {
     expect(limits({ events: FIXTURE, issue: 7, kind: 'fix' })).toEqual({
       result: 'owner',
       reason: 'needs-decision: review still asks for changes after 2 fix rounds',
-      evidence: { kind: 'fix', issue: 7, count: 2, limit: 2 },
+      evidence: { kind: 'fix', issue: 7, count: 2, limit: 2, resumes: 0 },
     });
     const one = FIXTURE.filter(
       (e) => !(e.type === 'step.started' && (e.step as { n?: number }).n === 2),
@@ -90,10 +96,45 @@ describe('limits', () => {
     });
   });
 
+  it('counts the resumes of a new lead per issue and run, and names them in every evidence', () => {
+    const resumed = (n: number) =>
+      Array.from({ length: n }, () => ({
+        type: 'step.started',
+        task: 'issue-9',
+        step: { name: 'resume' },
+        deliver: { counted: 'resume' },
+      }));
+    // a resume past the limit is written without `counted`: it never counts
+    const uncounted = { type: 'step.started', task: 'issue-9', step: { name: 'resume' } };
+    expect(limits({ events: [...resumed(2), uncounted], issue: 9, kind: 'resume' })).toEqual({
+      result: 'pass',
+      reason: 'resume 3 of 3 allowed',
+      evidence: { kind: 'resume', issue: 9, count: 2, limit: 3, resumes: 2 },
+    });
+    expect(limits({ events: resumed(3), issue: 9, kind: 'resume' })).toEqual({
+      result: 'owner',
+      reason: 'resume limit: 3 resumes per issue and run',
+      evidence: { kind: 'resume', issue: 9, count: 3, limit: 3, resumes: 3 },
+    });
+    expect(limits({ events: resumed(2), issue: 9, kind: 'timeout' }).evidence).toMatchObject({
+      count: 0,
+      resumes: 2,
+    });
+    expect(limits({ events: resumed(3), issue: 8, kind: 'resume' }).result).toBe('pass');
+  });
+
+  it('counts the review retries of the round an executor names', () => {
+    // round 3 runs by the finished rounds, but the open step says round 1: its retry counts
+    expect(limits({ events: FIXTURE, issue: 7, kind: 'review', round: 1 })).toMatchObject({
+      result: 'owner',
+      evidence: { round: 1, count: 1, limit: 1 },
+    });
+  });
+
   it('is usage for an unknown kind or issue', () => {
     expect(limits({ events: FIXTURE, issue: 7, kind: 'merge' })).toMatchObject({
       result: 'usage',
-      reason: expect.stringContaining('fix, review, conflict, timeout'),
+      reason: expect.stringContaining('fix, review, conflict, timeout, resume'),
     });
     expect(limits({ events: FIXTURE, issue: 0, kind: 'fix' }).result).toBe('usage');
   });
@@ -139,6 +180,10 @@ describe('limits CLI', () => {
     await expect(runGate(GATE, [RUN, '7', 'fix'], { env: env() })).resolves.toMatchObject({
       result: 'owner',
       reason: 'needs-decision: review still asks for changes after 2 fix rounds',
+    });
+    await expect(runGate(GATE, [RUN, '7', 'resume'], { env: env() })).resolves.toMatchObject({
+      result: 'pass',
+      evidence: { kind: 'resume', count: 0, resumes: 0 },
     });
     await expect(runGate(GATE, [RUN, '7', 'merge'], { env: env() })).resolves.toMatchObject({
       result: 'usage',

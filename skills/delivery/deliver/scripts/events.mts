@@ -26,6 +26,7 @@ const STARTS: [string, string][] = [
   ['risk ', 'merge-risk'],
   ['session ended without a pull request', 'no-pull-request'],
   ['review failed', 'review-failed'],
+  ['resume limit', 'resume-limit'],
   ['red: ', 'checks-red'],
   ['checks did not finish', 'checks-timeout'],
   ['merge refused', 'merge-refused'],
