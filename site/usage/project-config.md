@@ -57,7 +57,7 @@ node <deliver-skill-dir>/scripts/resolve-model.mts review --harness copilot --js
 - Review (`deliver-loop` and `deliver-lead` alike): `--review-model`, `deliver.review.model`, else the role `review`.
   - `risk` (the default): the tier `reviewByRisk` names for the highest `risk.level` of the pull request, `strong` without a known level. It may run the implementer's model: the fresh session with its own brief is the independent review.
   - Risk floor: the review runs `strong` whatever the level and the mapping say when the diff against the base changes a protected path, more than 400 lines (added plus deleted), more than 15 files or more than 40,000 characters in added lines, or cannot be read. A file without diff text (binary or too large) counts as unreadable; a rename without a content change does not.
-  - `deliver-lead` run by an agent: its action names no harness, so with a `deliver.review.harness` other than `deliver.harness` it picks the review model for `deliver.harness` and ignores `deliver.review.model`.
+  - `deliver-lead` run by an agent: its action names no harness, so with a `deliver.review.harness` other than `deliver.harness` it picks the review model for `deliver.harness` and ignores `deliver.review.model` and `deliver.review.effort`.
   - A fixed tier or `tier`: when it resolves to the implementer's model (the same name or Claude family), the review takes the next stronger tier; at `strong` it stays there, with a log line.
 - Retro: `deliver.retro.model`, else the role `retro`.
 

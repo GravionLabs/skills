@@ -60,7 +60,7 @@ import {
 import { type GateResult, UsageError } from '../../deliver/scripts/gates/result.mts';
 import { getStageGate, setStageGate } from '../../deliver/scripts/gates/stage.mts';
 import { verifyVerdict } from '../../deliver/scripts/gates/verify-verdict.mts';
-import { handoverNote } from '../../deliver/scripts/handover.mts';
+import { handoverNote, reviewNote } from '../../deliver/scripts/handover.mts';
 import {
   type ConfigLayer,
   type HarnessName,
@@ -111,7 +111,7 @@ export type Action =
       /** The reviewer's worktree is detached at this commit. */
       head?: string;
       model: string;
-      /** Implementer: the effort of its tier (`models.effort`), absent when none is set. */
+      /** The effort of the implementer's tier (`models.effort`), of a reviewer `deliver.review.effort`; absent when none. */
       effort?: string;
       /** Reviewer: the tier of the model, and `tierFrom` when the risk of the pull request decided it. */
       tier?: string;
@@ -420,6 +420,7 @@ function startAction(issue: number, started: RunEvent): Action {
     base,
     head,
     model: String(d.model),
+    ...(str(d.effort) && { effort: str(d.effort) }),
     ...(str(d.tier) && { tier: str(d.tier) }),
     ...(str(d.tierFrom) && { tierFrom: str(d.tierFrom) }),
     env: { DELIVER_REVIEW_FILE: file },
@@ -975,8 +976,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   }
 
   /**
-   * The model of the review of `head`, picked as the loop picks it (`sessionModels`): with the highest risk level the
-   * task saw (this result file and the earlier steps) and the floor of the diff. The fields of its `step.started`.
+   * The model and effort of the review of `head`, picked as the loop picks them (`reviewSettings`, `sessionModels`):
+   * with the highest risk level the task saw (this result file and the earlier steps) and the floor of the diff. The
+   * fields of its `step.started`.
    */
   function reviewModel(at: Tracker, pull: Pull, head: string, body: string): Body {
     const harness = config.deliver?.harness ?? 'claude';
@@ -990,12 +992,13 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       ...history().map((event) => str(fieldsOf(event, 'deliver').risk)),
     ]);
     const reviewHarness = input.reviewHarness ?? (harness as HarnessName);
+    // a model or effort set for another harness is none of the reviewer
+    const own = settings.harnessName === reviewHarness ? settings : undefined;
     const { model, tier, tierFrom } = sessionModels({
       layers: input.layers ?? [],
       harness: harness as HarnessName,
       reviewHarness,
-      // a model set for another harness is no model of the reviewer
-      reviewModel: settings.harnessName === reviewHarness ? settings.model : undefined,
+      reviewModel: own?.model,
     }).review(body, {
       risk,
       floor: () =>
@@ -1005,7 +1008,13 @@ export async function leafStep(input: LeafInput): Promise<Action> {
           protectedPaths: (base) => protectedListAt(at, base),
         }),
     });
-    return { model, tier, ...(tierFrom && { tierFrom }), ...(risk && { risk }) };
+    return {
+      model,
+      tier,
+      ...(own?.effort && { effort: own.effort }),
+      ...(tierFrom && { tierFrom }),
+      ...(risk && { risk }),
+    };
   }
 
   /** The risk levels of the result files of the issue in the other run folders beside this one. */
@@ -1180,23 +1189,27 @@ export async function leafStep(input: LeafInput): Promise<Action> {
    * The mark of the review on the pull request, as the loop records it (`recordVerdict`): a later run of the loop or
    * a lead resumes `agent:approved` or `agent:changes` from it. A failed write is no verdict: the step goes on.
    */
-  function recordMark(head: string, verdict: Verdict['verdict'], evidence: Body): void {
+  function recordMark(head: string, review: Verdict): void {
     const pull: Pull = {
       id: Number(cd.number),
       title: '',
       url: String(cd.pr),
       branch: String(cd.branch),
     };
-    // the verdict the gate verified, never the file read again
-    const review: Verdict = {
-      verdict,
-      findings: Array.isArray(evidence.findings) ? (evidence.findings as Verdict['findings']) : [],
-      unmet: Array.isArray(evidence.unmet) ? (evidence.unmet as string[]) : [],
-    };
     try {
       at.recordVerdict(pull, review, head, riskOf(resultFile));
     } catch {
       // unreadable or not written: the next run reviews again
+    }
+  }
+
+  /** The note of a review round on the issue, as the loop writes it; `commentOnce` posts its marker once. */
+  function noteRound(round: number, review: Verdict, head: string, url: string): void {
+    const { marker, body } = reviewNote(round, review, head, url);
+    try {
+      tracker.commentOnce(item(), marker, body);
+    } catch {
+      // a failing comment never stops the flow
     }
   }
 
@@ -1446,7 +1459,16 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       }
       text = `review round ${round}: ${verdict}`;
       recorded = roundRecord(verdict, head, String(cd.verdictFile), content!);
-      recordMark(head, verdict, checked.evidence);
+      // the verdict the gate verified, never the file read again
+      const { findings, unmet } = checked.evidence;
+      const review: Verdict = {
+        verdict,
+        findings: Array.isArray(findings) ? (findings as Verdict['findings']) : [],
+        unmet: Array.isArray(unmet) ? (unmet as string[]) : [],
+      };
+      recordMark(head, review);
+      // before the event, as the mark: a lead that dies in between writes the same marker again
+      noteRound(Number(round), review, head, String(cd.pr));
     }
     emit(
       'step.finished',
