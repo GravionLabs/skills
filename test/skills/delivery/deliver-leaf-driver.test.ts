@@ -202,6 +202,14 @@ describe('the child-process host', () => {
     expect(await long.waitAny([running.handle!], 20)).toMatchObject({ state: 'error' });
   });
 
+  it('names a worker the session limit ended, also when the wait ends at the same time (#1228)', async () => {
+    const host = hostOf('setInterval(() => {}, 1000)', 100);
+    const { handle } = await host.startWorker(start('issue-5-implement'));
+    // the wait is as long as the limit and started after it: the limit's timer fires first
+    expect(await host.waitAny([handle!], 100)).toEqual({ handle, state: 'error', timedOut: true });
+    await host.stop();
+  });
+
   it('refuses an answer, defers the owner, and names an unknown handle an error', async () => {
     const host = hostOf('');
     expect(host.answerWorker('h', 'q?')).toEqual({

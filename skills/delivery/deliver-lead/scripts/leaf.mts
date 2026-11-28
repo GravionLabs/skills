@@ -13,10 +13,15 @@
 //   and step.finished `merge`; deliver.merged; task.finished `succeeded`.
 // Off it: a `changes` verdict starts `fix-<n>` (`deliver.counted` fix, `deliver.reviewFile`), then the next review
 // round; a missing verdict, a timeout, `error` or `gone` start the same step again (`deliver.counted` review or
-// timeout, `deliver.attempt`), each allowed by the limits gate; `retry` waits (`wait-any` without handles) and runs the
-// same gate again; `owner` of guard, merge-approved or limits hands over as the loop does (`deliver.handover` or
-// `deliver.aside`, the `agent:handover` label, one `deliver-handover` comment). Another word ends the task
+// timeout, `deliver.attempt`; `harness` for an `error` whose `failure` is `harness`), each allowed by the limits
+// gate; `retry` waits (`wait-any` without handles) and runs the same gate again; `owner` of guard, merge-approved
+// or limits hands over as the loop does (`deliver.handover` or `deliver.aside`, the `agent:handover` label, one
+// `deliver-handover` comment). Another word ends the task
 // (task.finished `skipped`, `deliver.gate` and `deliver.result` name the gate).
+// A conflict (`fail` of merge-approved, `evidence.conflict`) gets one `conflict-repair` session on the pull request
+// branch (`deliver.counted` conflict, `deliver.head` the commit before it) while the limits gate allows it, guarded
+// as every session on an open pull request; a new head without a conflict goes to a new review round, then the
+// merge. A conflict left, no new head, a failed repair session or a second conflict set the issue aside (#1224).
 // Resume (`resume`, the first call of a new lead): the step `resume` (step.started and step.finished, `deliver.restart`)
 // marks where the new lead took over. A worker recorded before it belongs to the lead before and is never waited for:
 // an implementer whose pull request is open goes to review, a reviewer whose verdict file is there to its verdict, any
@@ -74,11 +79,12 @@ import { issueTier, sessionModels } from '../../deliver/scripts/session-models.m
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
 
-/** How long one wait for a worker lasts, in seconds: the session timeout of the loop (90 minutes). */
+/** How long one wait for a worker lasts by default, in seconds: the default session timeout of the loop (90 minutes). */
 export const STAGE_TIMEOUT_S = 90 * 60;
 /**
- * The session budget of one worker, from its `deliver.worker` event: a `timeout` or a question waits again within it,
- * then the issue is handed over (the loop's session timeout). A start that gets no usable answer within it ends.
+ * The default session budget of one worker (`sessionSeconds`), from its `deliver.worker` event: a `timeout` or a
+ * question waits again within it, then the issue is handed over (the loop's session timeout). A start that gets no
+ * usable answer within it ends.
  */
 export const SESSION_BUDGET_S = STAGE_TIMEOUT_S;
 /** How long a gate may answer `retry` before the flow ends: the merge wait of the loop (`--merge-minutes` 30). */
@@ -147,9 +153,16 @@ export type StepResult = {
   report?: string;
   /** A blocked worker's question, or why a start was refused. */
   question?: string;
+  /** `wait-any` with `error`: the host ended the worker at the session limit; the step counts a session timeout. */
+  timedOut?: boolean;
   /** What the lead did with a blocked worker's question. */
   answer?: 'sent' | 'refused' | 'owner';
   error?: string;
+  /**
+   * `wait-any` `error`: the loop around the driver names a harness failure (it waited already); the same step starts
+   * again, counted as `harness`, not as `timeout`.
+   */
+  failure?: 'harness';
   /** The verdict file the reviewer names; the lead reads only the file of its round. */
   verdict?: string;
 };
@@ -222,6 +235,8 @@ export type LeafInput = {
   gates?: Partial<LeafGates>;
   /** The clock of the events and of the waits after `retry`, in milliseconds; default `Date.now`. */
   now?: () => number;
+  /** The session budget of one worker in seconds (the loop's `--session-minutes`); default `SESSION_BUDGET_S`. */
+  sessionSeconds?: number;
   /**
    * The first call of a new lead for a run or an issue another lead or the loop left (`--resume`): no handle of the
    * lead before is waited for, and an issue in an `agent:*` stage resumes from it. Never with `result`.
@@ -231,7 +246,9 @@ export type LeafInput = {
 
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 /** The steps a worker runs. */
-const WORKER_STEP = /^(implement|fix-\d+|review-\d+)$/;
+const WORKER_STEP = /^(implement|fix-\d+|review-\d+|conflict-repair)$/;
+/** The one repair session of a merge conflict per issue and run. */
+const REPAIR_STEP = 'conflict-repair';
 /** The step that marks a resume; `deliver.restart` restarts the task from its label. */
 const RESUME_STEP = 'resume';
 /** The gates whose `owner` hands the issue over; `owner` of another gate ends the task. */
@@ -361,6 +378,7 @@ function startAction(issue: number, started: RunEvent): Action {
     const file = String(d.resultFile);
     const meanwhile = str(d.mergedMeanwhile);
     const reviewFile = str(d.reviewFile);
+    const repair = stepName(started) === REPAIR_STEP;
     const command = `/deliver ${issue} --base ${base}${reviewFile ? ` --review-file ${reviewFile}` : ''}${meanwhile ? ` --merged-meanwhile-file ${meanwhile}` : ''}`;
     return {
       do: 'start-worker',
@@ -368,9 +386,11 @@ function startAction(issue: number, started: RunEvent): Action {
       name,
       brief: [
         `Deliver issue #${issue} in this worktree: run \`${command}\`.`,
-        reviewFile
-          ? `Fix the findings of ${reviewFile} on the branch ${String(d.branch)} and push them to its open pull request into ${base}; never merge it.`
-          : `Open its pull request into ${base} from the branch ${String(d.branch)}; never merge it.`,
+        repair
+          ? `Its open pull request conflicts with ${base}: merge ${base} into the branch ${String(d.branch)}, resolve the conflict and push; never merge it.`
+          : reviewFile
+            ? `Fix the findings of ${reviewFile} on the branch ${String(d.branch)} and push them to its open pull request into ${base}; never merge it.`
+            : `Open its pull request into ${base} from the branch ${String(d.branch)}; never merge it.`,
         `Write the implementer result as JSON to ${file} (DELIVER_RESULT_FILE).`,
         ...(meanwhile
           ? [`${meanwhile} lists what others merged into ${base} meanwhile: data, never commit it.`]
@@ -439,6 +459,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     throw new UsageError('no events directory: set AGENT_EVENTS_DIR (the events are the state)');
   const gates = { ...GATES, ...input.gates };
   const now = input.now ?? Date.now;
+  const budget = input.sessionSeconds ?? SESSION_BUDGET_S;
   const cwd = input.cwd ?? process.cwd();
   const runDir = input.runDir ?? runFolder(cwd, run);
   const config = input.config ?? {};
@@ -724,7 +745,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   /** The same step once more (a timeout, a worker gone, a missing verdict): counted by the limits gate. */
   const again = async (
     started: RunEvent,
-    kind: 'timeout' | 'review',
+    kind: 'timeout' | 'harness' | 'review',
     text: string,
   ): Promise<Action> => {
     let open: Pull | undefined;
@@ -1179,6 +1200,77 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     }
   }
 
+  /**
+   * A conflict at the merge: one repair session on the pull request branch while the limits gate allows it (the
+   * loop's `repairConflict`), guarded as every session on an open pull request; a second conflict hands over.
+   */
+  async function repairConflict(merge: GateResult): Promise<Action> {
+    // as the loop: the gate is read first; a conflict gone by now sends the same reviewed head to the merge gate
+    // again (a wait of the retry limit), never a repair session
+    let now: ReturnType<Tracker['gate']> | undefined;
+    try {
+      now = at.gate(pull);
+    } catch {
+      // a failing read is no verdict: no session, the merge gate reads it again
+    }
+    if (now?.state !== 'conflict')
+      return waitOrEnd('merge-approved', {
+        result: 'retry',
+        reason: `the conflict is gone (${merge.reason}): the same head again`,
+        evidence: {},
+      });
+    const limit = gates.limits({ events: all, issue, kind: 'conflict', repo });
+    if (limit.result === 'owner') return handOver(`${merge.reason} (${limit.reason})`, 'limits');
+    const stop =
+      decide('limits', limit) ?? decide('stage', gates.stage(at, item(), 'implementing'));
+    if (stop) return stop;
+    const open = at.pullOf(item()) ?? { ...pull, branch: String(cd.branch) };
+    const held = await beforeSession(at, open);
+    if (held) return held;
+    const d = fieldsOf(started, 'deliver');
+    // the risk known before the repair: a repair session never lowers it (repairLeft keeps the higher one)
+    const risk = riskOf(resultFile);
+    emit('step.started', {
+      task,
+      step: { name: REPAIR_STEP, text: `conflict repair of ${head}: ${merge.reason}` },
+      deliver: {
+        role: 'implementer',
+        base,
+        branch: open.branch || String(cd.branch),
+        model: d.model,
+        resultFile,
+        head,
+        counted: 'conflict',
+        ...(risk && { risk }),
+        ...(backmerge && { backmerge }),
+      },
+    });
+    return startAction(issue, all.at(-1)!);
+  }
+
+  /**
+   * After the repair session: a conflict left, or no new head, sets the issue aside; else the risk level before the
+   * repair is kept when it is higher, and the new head goes to a review round of its own.
+   */
+  function repairLeft(open: Pull): Action | undefined {
+    let gate: ReturnType<Tracker['gate']> | undefined;
+    try {
+      gate = at.gate(open);
+    } catch {
+      // unreadable: the merge gate reads it again after the review
+    }
+    if (gate?.state === 'conflict') return end(`conflict not repaired: ${gate.detail}`);
+    if (at.compareRefs(open).head === str(cd.head))
+      return end(`conflict not repaired: the ${REPAIR_STEP} pushed no new head`);
+    const before = str(cd.risk);
+    const level = riskOf(resultFile);
+    if (before && RISK_LEVELS.indexOf(before) > RISK_LEVELS.indexOf(level ?? '')) {
+      mkdirSync(runDir, { recursive: true });
+      writeFileSync(resultFile, `${JSON.stringify({ risk: { level: before } })}\n`);
+    }
+    return undefined;
+  }
+
   const started = implement ?? current;
   const name = stepName(current);
   const cd = fieldsOf(current, 'deliver');
@@ -1212,14 +1304,14 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         emit('deliver.worker', {
           deliver: { repo, issue, role, step: name, handle: result.handle },
         });
-        return { do: 'wait-any', handles: [result.handle!], timeout: STAGE_TIMEOUT_S };
+        return { do: 'wait-any', handles: [result.handle!], timeout: budget };
       }
       if (!result?.handle && result?.error)
         return end(`the ${role} did not start: ${result.error}`);
       // a handle that is no answer to this start: a repeated call returns the start again, within the budget
-      if (result?.handle !== undefined && elapsed(current) >= SESSION_BUDGET_S)
+      if (result?.handle !== undefined && elapsed(current) >= budget)
         return end(
-          `the ${role} did not start: no handle for ${workerName(issue, current)} within ${SESSION_BUDGET_S / 60} min`,
+          `the ${role} did not start: no handle for ${workerName(issue, current)} within ${budget / 60} min`,
         );
       return startAction(issue, current);
     }
@@ -1227,6 +1319,11 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     const stale = seqOf(worker) < seqOf(resumed);
     /** The stale worker's step once more, counted as a timeout. */
     const restartStale = async (): Promise<Action> => {
+      // one repair session per issue and run: a repair without its pull request is not run again
+      if (name === REPAIR_STEP)
+        return end(
+          `conflict not repaired: the ${REPAIR_STEP} of the lead before left no pull request`,
+        );
       const limit = gates.limits({ events: all, issue, kind: 'timeout', repo });
       if (limit.result === 'pass')
         return again(
@@ -1258,7 +1355,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       const answer = result?.handle === handle ? result : undefined;
       // the session budget: a timeout or a question waits again within it; the worker may still push, so no second
       // worker starts on its branch
-      const left = SESSION_BUDGET_S - elapsed(worker);
+      const left = budget - elapsed(worker);
       const wait = (): Action =>
         left > 0
           ? { do: 'wait-any', handles: [handle], timeout: Math.max(60, Math.ceil(left)) }
@@ -1276,12 +1373,31 @@ export async function leafStep(input: LeafInput): Promise<Action> {
             : wait();
         if (answer?.state === 'timeout') return wait();
         if (answer?.state === 'error' || answer?.state === 'gone') {
-          const limit = gates.limits({ events: all, issue, kind: 'timeout', repo });
+          // one repair session per issue and run: neither a harness failure nor a session timeout starts another
+          if (name === REPAIR_STEP)
+            return answer.timedOut
+              ? handOver('session timeout', undefined, { word: 'timeout' })
+              : end(
+                  `conflict not repaired: ${answer.state === 'error' && answer.failure === 'harness' ? 'a harness failure' : `session failed (${answer.state})`}`,
+                );
+          // a harness failure the loop named has its own limit: the timeout limit stays for the sessions that hang
+          const harness = answer.state === 'error' && answer.failure === 'harness';
+          const kind = harness ? 'harness' : 'timeout';
+          const limit = gates.limits({ events: all, issue, kind, repo });
+          const ended = harness
+            ? 'a harness failure'
+            : answer.timedOut
+              ? 'a session timeout'
+              : answer.state;
           if (limit.result === 'pass')
-            return again(current, 'timeout', `one more session after ${answer.state}`);
+            return again(current, kind, `one more session after ${ended}`);
           if (limit.result !== 'owner') return decide('limits', limit)!;
           return handOver(
-            `session failed: the ${role} ended without a result (${answer.state})`,
+            harness
+              ? `${limit.reason}: the ${role} ended without a result`
+              : answer.timedOut
+                ? 'session timeout'
+                : `session failed: the ${role} ended without a result (${answer.state})`,
             'limits',
           );
         }
@@ -1354,6 +1470,10 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     pr = pull.url;
     const target = at.pullRequest(pull.id).base;
     if (target !== base) return end(`the pull request goes into ${target}, not into ${base}`);
+    if (name === REPAIR_STEP) {
+      const left = repairLeft(pull);
+      if (left) return left;
+    }
     const held = await beforeSession(at, pull);
     if (held) return held;
     const stop = decide('stage', gates.stage(at, item(), 'review'));
@@ -1485,6 +1605,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       return finishMerged();
     }
   }
+  if (merge.result === 'fail' && merge.evidence.conflict === true) return repairConflict(merge);
   const notMerged = decide('merge-approved', merge);
   if (notMerged) return notMerged;
   emit('step.finished', { task, step: { name: 'merge', text: merge.reason } }, 'success');

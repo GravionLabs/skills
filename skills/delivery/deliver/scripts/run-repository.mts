@@ -25,6 +25,7 @@ import { type Emit, reasonCode } from './events.mts';
 import {
   BASE_REPAIRS,
   FIX_ROUNDS,
+  HARNESS_WAITS_MINUTES,
   type LimitKind,
   type RunEvent,
   limits,
@@ -47,7 +48,7 @@ import { pnpmWorkspaceKeys } from './pnpm-workspace.mts';
 import { inPickOrder } from './gates/next-issue.mts';
 import type { Harness } from './harness.mts';
 import { driveLeaf } from './leaf-driver.mts';
-import { commandOf, processHost } from './process-host.mts';
+import { type WorkerStart, commandOf, processHost } from './process-host.mts';
 import { MergeLocks, Slots } from './parallel.mts';
 import { killTree, launch, promptPath } from './process.mts';
 import { progressLine } from './progress-bar.mts';
@@ -266,8 +267,8 @@ type Task = {
   role?: 'review';
 };
 
-// Harness failures (exit ≠ 0, no pull request, no timeout kill): wait 5, 15 and 60 minutes, the fourth in a row ends the run.
-const HARNESS_WAITS_MINUTES = [5, 15, 60];
+// Harness failures (exit ≠ 0, no pull request, no timeout kill): the waits of HARNESS_WAITS_MINUTES (gates/limits.mts,
+// which bounds the restarts of the step flow by their number), the fourth in a row ends the run.
 const HARNESS_FAILED = 'harness failed';
 
 type Review = { round: number; verdict: Verdict['verdict'] | 'failed' };
@@ -2022,19 +2023,46 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           reviewHarness: REVIEW.harnessName as HarnessName,
           layers: readLayers(root),
           now: leafClock,
+          sessionSeconds: SESSION_MINUTES * 60,
         });
       });
     // The harness failures of the loop (exit ≠ 0 without a result line, no timeout): the loop around the driver waits
-    // 5, 15 and 60 minutes before the step script sees the failure, and the fourth in a row ends the run. The driver
-    // gets the outcome unchanged.
+    // 5, 15 and 60 minutes before the step script sees the failure, named `failure: 'harness'` (the step starts again
+    // without the timeout limit), and the fourth in a row ends the run. The driver passes the outcome on unchanged.
+    // A session that left its work behind (the implementer's pull request, the reviewer's verdict file) is no harness
+    // failure, as in `runSession`: its outcome goes on without a wait.
+    const startedWorkers = new Map<string, WorkerStart>();
+    const deliveredBy = (handle: string): boolean => {
+      const start = startedWorkers.get(handle);
+      if (!start) return false;
+      if (start.role === 'reviewer') {
+        const file = start.env.DELIVER_REVIEW_FILE;
+        return file !== undefined && existsSync(file);
+      }
+      try {
+        return Boolean(tracker.pullOf(item));
+      } catch {
+        return false;
+      }
+    };
     const verbs = {
       ...host,
+      startWorker: async (start: WorkerStart) => {
+        const result = await host.startWorker(start);
+        if (result.handle) startedWorkers.set(result.handle, start);
+        return result;
+      },
       waitAny: async (handles: string[], timeout: number) => {
         const result = await host.waitAny(handles, timeout);
         const session = host.sessions().find((s) => s.handle === result.handle);
         if (!session || signal.stopped) return result;
         if (result.state === 'done') harnessFailures = 0;
-        else if (result.state === 'error' && session.exit !== 0 && !session.timedOut) {
+        else if (
+          result.state === 'error' &&
+          session.exit !== 0 &&
+          !session.timedOut &&
+          !deliveredBy(result.handle!)
+        ) {
           harnessFailures += 1;
           if (harnessFailures > HARNESS_WAITS_MINUTES.length) {
             harnessDead = { count: harnessFailures, exit: session.exit };
@@ -2046,6 +2074,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
             'warn',
           );
           for (let half = 0; half < minutes * 2 && !signal.stopped; half++) await sleep(30);
+          return { ...result, failure: 'harness' as const };
         }
         return result;
       },

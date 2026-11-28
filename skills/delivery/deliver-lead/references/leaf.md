@@ -21,7 +21,7 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 
 - `brief` goes to the worker unchanged. `model` is already resolved: pass it as it is.
 - `effort` (implementer only, absent when none): the effort of its tier (`models.effort`), already resolved: pass it as it is. A host that cannot set it ignores it.
-- Implementer: the worktree starts from `base`; the worker works on `branch`.
+- Implementer: the worktree starts from `base`; the worker works on `branch`. A fix round or the repair of a conflict at the merge (one per issue and run) pushes to the open pull request of `branch`.
 - Reviewer: the worktree is detached at `head`, a fresh one, never the implementer's.
 - A host that cannot start a worktree from a branch or commit: append to the brief the commands that fetch and check out what the line above names.
 - `env` names the files the worker writes. Create their folders if missing; set the variables if the host can, else the brief already names the paths.
@@ -29,6 +29,8 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 ## Waiting
 
 `timeout` covers the whole wait. When the host's wait returns earlier without a state, wait again; send `timeout` only once that time has passed. Pass `blocked` back with the question: never answer a worker unless an action says so.
+
+An `error` is a worker that ended without a result: the step starts once more within the timeout limit (one per issue and run). A host that knows the harness itself failed (an expired login, a rate limit) and has already waited for it adds `"failure": "harness"`: the step then starts again within the limit `harness` (three per issue and run), and the timeout limit stays unused.
 
 A `read-result` with `question` says so. A question about the flow of the work (which option of the issue, where a file goes): send the answer with `answer-worker`, then pass `"answer": "sent"`, or `"refused"` when the host refused it. A permission, secret or credential question, or one only the owner can decide: never answer it, pass `"answer": "owner"` with the `question`; the script hands the issue over. Each question waits within the worker's session budget; past it the script hands over.
 

@@ -129,7 +129,7 @@ appendFileSync(
     mintingVariables: Object.keys(process.env).filter((name) => /^DELIVER_(MIN_)?APP_/.test(name)),
   })}\n`,
 );
-// per session (by index): { exit, noPull, hangs, silent } overrides the scenario-wide fields for that session;
+// per session (by index): { exit, noPull, hangs, silent, push } overrides the scenario-wide fields for that session;
 // `silent` prints no `result:` line (a harness that failed before its work)
 const own = scenario.plan?.[index] ?? {};
 if (scenario.hangsOn?.includes(id)) await hang();
@@ -153,6 +153,8 @@ if (own.hangs ?? scenario.hangs) {
       JSON.stringify({ status: 'done', risk: { level, what: 'x', backout: 'revert' } }),
     );
   if (!(own.noPull ?? scenario.noPull)) writeFileSync(path.join(dir, `pr-${id}`), '');
+  // `push`: the session pushes this head to the pull request (read by a `shared` fake tracker)
+  if (own.push) writeFileSync(path.join(dir, `head-${100 + Number(id)}`), own.push);
   const final = scenario.blocked
     ? `result: blocked ${scenario.blocked}`
     : `result: pr https://example.test/pull/${100 + Number(id)}`;

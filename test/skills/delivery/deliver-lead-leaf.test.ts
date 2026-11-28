@@ -29,6 +29,7 @@ import {
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
 import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resolve-model.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
+import { limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
 import { runGate } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile.ts';
 import { type HostScenario, runLead } from './deliver-lead/fake-host.mts';
@@ -121,12 +122,15 @@ async function lead(
     tracker = {},
     host = {},
     run = uuid7(),
+    override = {},
     layers = [],
     config,
   }: {
     tracker?: object;
     host?: HostScenario;
     run?: string;
+    /** Gates in place of the real ones, logged as they are. */
+    override?: Partial<LeafGates>;
     layers?: ConfigLayer[];
     config?: ProjectConfig;
   } = {},
@@ -142,7 +146,7 @@ async function lead(
     writeFileSync(path.join(fakeDir, 'calls.jsonl'), `${JSON.stringify(call)}\n`, { flag: 'a' });
   // every gate call goes into the log of the fake tracker, before the gate runs
   const gates = Object.fromEntries(
-    Object.entries(GATES).map(([name, gate]) => [
+    Object.entries({ ...GATES, ...override }).map(([name, gate]) => [
       name,
       (...args: unknown[]) => {
         record({ call: 'gate', gate: name, ...(Array.isArray(args[0]) && { args: args[0] }) });
@@ -300,14 +304,29 @@ describe('leafStep on the pass path', () => {
 });
 
 /** The step of a run without the scripted host: a test passes each result itself. */
-function direct(run: string, scenario: object = {}, now: () => number = Date.now) {
+function direct(
+  run: string,
+  scenario: object = {},
+  now: () => number = Date.now,
+  sessionSeconds?: number,
+) {
   writeFileSync(
     path.join(fakeDir, 'scenario.json'),
     JSON.stringify({ items: [], repositories: { 'fake/repo': { issues: ISSUES } }, ...scenario }),
   );
   const fake = create({ cwd: repo, selection: {}, trustAuthors: false, base: 'release/next' });
   return (issue: number, result?: StepResult) =>
-    leafStep({ tracker: fake, events: eventsDir, issue, run, result, cwd: repo, layers: [], now });
+    leafStep({
+      tracker: fake,
+      events: eventsDir,
+      issue,
+      run,
+      result,
+      cwd: repo,
+      layers: [],
+      now,
+      sessionSeconds,
+    });
 }
 
 /** The run file without its events from the first of `types` on: a lead that died before writing them. */
@@ -509,6 +528,41 @@ describe('leafStep off the pass path', () => {
     profile.expectRun(gone.events);
   });
 
+  it('starts a step again after a harness failure the loop names, counted as harness, bounded (#1227)', async () => {
+    const harness = { state: 'error' as const, failure: 'harness' as const };
+    const again = await lead(12, { host: { implementer: [harness, harness, {}] } });
+    expect(starts(again.actions).map((a) => a.name)).toEqual([
+      'issue-12-implement',
+      'issue-12-implement-try-2',
+      'issue-12-implement-try-3',
+      'issue-12-review-1',
+    ]);
+    expect(ofType(again.events, 'step.started')[1]).toMatchObject({
+      step: { name: 'implement', text: 'one more session after a harness failure' },
+      deliver: { counted: 'harness', attempt: 2 },
+    });
+    expect(again.report).toMatchObject({ outcome: 'merged' });
+    profile.expectRun(again.events);
+
+    // a harness that never recovers: three restarts, the fourth failure hands the issue over
+    const dead = await lead(12, { host: { implementer: harness } });
+    expect(starts(dead.actions)).toHaveLength(4);
+    expect(dead.report).toMatchObject({
+      outcome: 'ended',
+      gate: 'limits',
+      reason: 'session failed: the harness failed 4 times: the implementer ended without a result',
+    });
+    profile.expectRun(dead.events);
+
+    // an `error` the loop does not name keeps the timeout limit: one restart
+    const plain = await lead(12, { host: { implementer: { state: 'error' } } });
+    expect(starts(plain.actions)).toHaveLength(2);
+    expect(plain.report).toMatchObject({
+      gate: 'limits',
+      reason: 'session failed: the implementer ended without a result (error)',
+    });
+  });
+
   it('reviews once more without a verdict, in a new file, and hands over the second time', async () => {
     const again = await lead(12, { host: { reviewer: [{ verdict: 'none' }, {}] } });
     const reviewers = starts(again.actions).filter((a) => a.role === 'reviewer');
@@ -631,6 +685,22 @@ describe('leafStep bounds what a worker or the lead does (#1212 review)', () => 
     expect(out.merges).toEqual([]);
   });
 
+  it('waits out a longer session budget before it hands over (#1228)', async () => {
+    let clock = Date.parse('2026-11-28T12:00:00Z');
+    const step = direct(uuid7(), {}, () => clock, 120 * 60);
+    await step(12);
+    expect(await step(12, { handle: 'h1' })).toHaveProperty('timeout', 120 * 60);
+    clock += 119 * 60_000;
+    const late = await step(12, { handle: 'h1', state: 'timeout' });
+    expect(late).toMatchObject({ do: 'wait-any', handles: ['h1'] });
+    expect(late).toHaveProperty('timeout', 60);
+    clock += 60_000;
+    expect(await step(12, { handle: 'h1', state: 'timeout' })).toMatchObject({
+      do: 'end',
+      report: { reason: 'session timeout' },
+    });
+  });
+
   it('ends a start that gets no usable handle within the budget', async () => {
     let clock = Date.parse('2026-11-28T12:00:00Z');
     const step = direct(uuid7(), {}, () => clock);
@@ -641,6 +711,194 @@ describe('leafStep bounds what a worker or the lead does (#1212 review)', () => 
       do: 'end',
       report: { reason: expect.stringMatching(/^the implementer did not start: no handle/) },
     });
+  });
+});
+
+describe('leafStep repairs a merge conflict once (#1224)', () => {
+  const CONFLICT = {
+    result: 'fail',
+    reason: 'conflicts with release/next',
+    evidence: { conflict: true },
+  };
+  const repairs = (events: ProfileEvent[]) =>
+    events.filter(
+      (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'conflict-repair',
+    );
+  const conflictCount = (events: ProfileEvent[]) =>
+    limits({ events: events as never, issue: 12, kind: 'conflict', repo: 'fake/repo' }).evidence
+      .count;
+  /**
+   * merge-approved answers a conflict for its first `times` calls, then the real gate runs; with `mark` the tracker's
+   * gate also says conflict for the head it judged (`conflict-<pull>`), else the conflict is gone when it is read.
+   */
+  const conflictFirst = (times: number, mark = true): Partial<LeafGates> => {
+    let calls = 0;
+    return {
+      mergeApproved: async (args) => {
+        if ((calls += 1) > times) return GATES.mergeApproved(args);
+        if (mark) writeFileSync(path.join(fakeDir, `conflict-${args[0]}`), String(args[1]));
+        return CONFLICT as never;
+      },
+    };
+  };
+
+  it('a conflict: one repair session, a review of the new head, merged exactly once', async () => {
+    const out = await lead(12, { tracker: { ...SHARED, conflictHeads: ['abc123'] } });
+    const [, review1, repair, review2] = starts(out.actions);
+    expect(repair).toMatchObject({
+      role: 'implementer',
+      name: 'issue-12-conflict-repair',
+      branch: 'feat/12-fake',
+      base: 'release/next',
+    });
+    expect(repair!.brief).toContain('`/deliver 12 --base release/next`');
+    expect(repair!.brief).toContain('conflicts with release/next: merge release/next into');
+    // the merge uses the verdict of the repaired head, never the one before the repair
+    expect(review1!.head).toBe('abc123');
+    expect(review2).toMatchObject({ name: 'issue-12-review-2', head: 'fade02' });
+    expect(out.merges).toEqual([
+      { pull: 112, head: 'fade02', base: 'release/next', title: 'fake #112' },
+    ]);
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: 'merged' });
+    expect(repairs(out.events)).toMatchObject([
+      { deliver: { counted: 'conflict', head: 'abc123', risk: 'low' } },
+    ]);
+    expect(conflictCount(out.events)).toBe(1);
+    expect(out.stages).toEqual([
+      'implementing',
+      'review',
+      'approved',
+      'implementing',
+      'review',
+      'approved',
+      null,
+    ]);
+    // the repair session is guarded as every session on an open pull request
+    const order = gateOrder(out.calls);
+    const repairAt = order.lastIndexOf('limits');
+    expect(order.slice(repairAt, repairAt + 3)).toEqual(['limits', 'stage', 'guard']);
+    profile.expectRun(out.events);
+  });
+
+  it('a second conflict hands the issue over; limits conflict counts 1', async () => {
+    const out = await lead(12, { tracker: SHARED, override: conflictFirst(2) });
+    expect(starts(out.actions).map((a) => a.name)).toEqual([
+      'issue-12-implement',
+      'issue-12-review-1',
+      'issue-12-conflict-repair',
+      'issue-12-review-2',
+    ]);
+    expect(out.merges).toEqual([]);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      gate: 'limits',
+      result: 'owner',
+      reason: 'conflicts with release/next (conflict repair used: 1 per run)',
+    });
+    expect(conflictCount(out.events)).toBe(1);
+    expect(out.stages.at(-1)).toBe('handover');
+    expect(out.comments).toHaveLength(1);
+    profile.expectRun(out.events);
+  });
+
+  it('a repair that pushes no new head sets the issue aside, never merging the head before it', async () => {
+    const out = await lead(12, {
+      host: { implementer: [{}, { noPush: true, clearsConflict: true }] },
+      tracker: SHARED,
+      override: conflictFirst(1),
+    });
+    expect(starts(out.actions).map((a) => a.name)).toEqual([
+      'issue-12-implement',
+      'issue-12-review-1',
+      'issue-12-conflict-repair',
+    ]);
+    expect(out.merges).toEqual([]);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      reason: 'conflict not repaired: the conflict-repair pushed no new head',
+    });
+    expect(out.stages.at(-1)).toBe('handover');
+    profile.expectRun(out.events);
+  });
+
+  it('a conflict the repair leaves sets the issue aside without a second review', async () => {
+    const out = await lead(12, { tracker: { ...SHARED, conflictHeads: ['abc123', 'fade02'] } });
+    expect(starts(out.actions).map((a) => a.role)).toEqual([
+      'implementer',
+      'reviewer',
+      'implementer',
+    ]);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      reason: 'conflict not repaired: conflicts with release/next',
+    });
+    expect(out.merges).toEqual([]);
+    profile.expectRun(out.events);
+  });
+
+  it('a repair session that fails is never run a second time', async () => {
+    const out = await lead(12, {
+      host: { implementer: [{}, { state: 'error' }] },
+      tracker: { ...SHARED, conflictHeads: ['abc123'] },
+    });
+    expect(repairs(out.events)).toHaveLength(1);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      reason: 'conflict not repaired: session failed (error)',
+    });
+    expect(out.merges).toEqual([]);
+  });
+
+  it('a conflict gone when the gate is read again: the same reviewed head is merged, no repair session', async () => {
+    const out = await lead(12, {
+      tracker: SHARED, // the first call and its repeat: both answer the conflict
+      override: conflictFirst(2, false),
+    });
+    expect(starts(out.actions).map((a) => a.name)).toEqual([
+      'issue-12-implement',
+      'issue-12-review-1',
+    ]);
+    expect(out.actions.filter((a) => a.do === 'wait-any' && a.handles.length === 0)).toMatchObject([
+      { why: expect.stringMatching(/^merge-approved: the conflict is gone/) },
+    ]);
+    expect(repairs(out.events)).toEqual([]);
+    expect(conflictCount(out.events)).toBe(0);
+    expect(out.merges).toEqual([
+      { pull: 112, head: 'abc123', base: 'release/next', title: 'fake #112' },
+    ]);
+  });
+
+  it.each<[string, object, string]>([
+    [
+      'a harness failure',
+      { state: 'error', failure: 'harness' },
+      'conflict not repaired: a harness failure',
+    ],
+    ['a session timeout', { state: 'error', timedOut: true }, 'session timeout'],
+  ])('a repair session that ends with %s is never run a second time', async (_, script, reason) => {
+    const out = await lead(12, {
+      host: { implementer: [{}, script] },
+      tracker: { ...SHARED, conflictHeads: ['abc123'] },
+    });
+    expect(starts(out.actions).map((a) => a.name)).toEqual([
+      'issue-12-implement',
+      'issue-12-review-1',
+      'issue-12-conflict-repair',
+    ]);
+    expect(repairs(out.events)).toHaveLength(1);
+    expect(out.report).toMatchObject({ outcome: 'ended', reason });
+    expect(out.merges).toEqual([]);
+    profile.expectRun(out.events);
+  });
+
+  it('the risk before the repair is kept when the repair writes a lower one', async () => {
+    const out = await lead(12, {
+      host: { implementer: [{ risk: 'medium' }, { risk: 'low' }] },
+      tracker: { ...SHARED, conflictHeads: ['abc123'] },
+    });
+    expect(repairs(out.events)).toMatchObject([{ deliver: { risk: 'medium' } }]);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    expect(ofType(out.events, 'deliver.merged')).toMatchObject([{ deliver: { risk: 'medium' } }]);
   });
 });
 
