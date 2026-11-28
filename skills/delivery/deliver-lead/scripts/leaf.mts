@@ -847,7 +847,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   /**
    * Before a worker starts on an open pull request, as the loop checks it (#1194): two open pull requests of the
    * issue, or one that changes a protected path (agent settings, hooks: a checkout would run them with the rights of
-   * the executor), are handed over. The guard judges the paths only here; the risk is judged at the merge.
+   * the executor), are handed over. The guard judges the paths only here; the risk is judged at the merge. A conflict
+   * of such a pull request gets no repair here, unlike the loop's `repairConflict`: that session checks out the branch,
+   * its protected paths too (#1229). Under the loop the repair of handed-over pull requests at the end of the run runs it.
    */
   async function beforeSession(at: Tracker, pull: Pull): Promise<Action | undefined> {
     let head = 'none';
