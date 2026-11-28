@@ -61,7 +61,7 @@ import {
   markRisks,
   type retroSettings,
 } from './review.mts';
-import { type Tier, readLayers } from './resolve-model.mts';
+import { type HarnessName, type Tier, readLayers } from './resolve-model.mts';
 import type { Pick, sessionModels } from './session-models.mts';
 import { type StageEvent, stageAfter, stageOf } from './stage.mts';
 import type { StopSignal } from './stop-signal.mts';
@@ -2015,6 +2015,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           cwd: root,
           runDir,
           config: leafConfig,
+          // the loop builds the command of the reviewer itself
+          reviewHarness: REVIEW.harnessName as HarnessName,
           layers: readLayers(root),
           now: leafClock,
         });

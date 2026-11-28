@@ -204,6 +204,11 @@ export type LeafInput = {
   config?: ProjectConfig;
   /** The model config layers (`readLayers`). */
   layers?: ConfigLayer[];
+  /**
+   * The harness the caller starts reviewers on, when it starts them itself (the loop). A `start-worker` action names no
+   * harness: without it a reviewer runs `deliver.harness`, and `deliver.review.harness` picks no model.
+   */
+  reviewHarness?: HarnessName;
   gates?: Partial<LeafGates>;
   /** The clock of the events and of the waits after `retry`, in milliseconds; default `Date.now`. */
   now?: () => number;
@@ -906,11 +911,13 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       riskOf(resultFile),
       ...history().map((event) => str(fieldsOf(event, 'deliver').risk)),
     ]);
+    const reviewHarness = input.reviewHarness ?? (harness as HarnessName);
     const { model, tier, tierFrom } = sessionModels({
       layers: input.layers ?? [],
       harness: harness as HarnessName,
-      reviewHarness: settings.harnessName as HarnessName,
-      reviewModel: settings.model,
+      reviewHarness,
+      // a model set for another harness is no model of the reviewer
+      reviewModel: settings.harnessName === reviewHarness ? settings.model : undefined,
     }).review(body, {
       risk,
       floor: () =>

@@ -45,7 +45,7 @@ export type Scenario = {
   files?: string[];
   filesLater?: string[];
   /** The diff the review model is picked from (`diffOf`). */
-  diff?: { path: string; previousPath?: string; lines: number }[] | 'throw';
+  diff?: { path: string; previousPath?: string; lines: number; characters?: number }[] | 'throw';
   required?: string[];
   needsDecision?: boolean;
   gateBlockMs?: number;

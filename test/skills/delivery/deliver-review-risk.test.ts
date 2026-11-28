@@ -48,7 +48,7 @@ describe.each(['legacy', 'step'])('deliver loop (%s): the review model by risk',
   });
 
   it('reviews a low risk on a large diff with opus', async () => {
-    const diff = [{ path: 'src/a.ts', lines: 401 }];
+    const diff = [{ path: 'src/a.ts', lines: 401, characters: 900 }];
     expect(await run(603, { risks: { 603: 'low' }, diff })).toEqual([['opus', 'strong', 'floor']]);
   });
 
@@ -75,23 +75,42 @@ describe('reviewFloor', () => {
       protectedPaths: () => protectedList(undefined),
     });
   const many = (count: number, lines: number): DiffFile[] =>
-    Array.from({ length: count }, (_, i) => ({ path: `src/${i}.ts`, lines }));
+    Array.from({ length: count }, (_, i) => ({ path: `src/${i}.ts`, lines, characters: 20 }));
 
   it('passes 400 lines in 15 unprotected files', () => {
-    expect(floor([...many(14, 1), { path: 'src/big.ts', lines: 386 }])).toBeUndefined();
+    const big = { path: 'src/big.ts', lines: 386, characters: 40_000 - 14 * 20 };
+    expect(floor([...many(14, 1), big])).toBeUndefined();
+  });
+
+  it('passes a rename without a content change', () => {
+    const renamed = { path: 'b.png', previousPath: 'a.png', lines: 0, characters: 0 };
+    expect(floor([renamed])).toBeUndefined();
   });
 
   it.each<[string, DiffFile[] | 'throw', string]>([
-    ['401 lines', [{ path: 'a.ts', lines: 401 }], 'changes more than 400 lines'],
+    ['401 lines', [{ path: 'a.ts', lines: 401, characters: 900 }], 'changes more than 400 lines'],
+    [
+      '40001 characters in two files',
+      [
+        { path: 'a.js', lines: 1, characters: 40_000 },
+        { path: 'b.js', lines: 1, characters: 1 },
+      ],
+      'changes more than 40000 characters of diff',
+    ],
+    [
+      'a file without diff text',
+      [{ path: 'a.bin', lines: 0 }],
+      'the diff cannot be read (no diff of a.bin)',
+    ],
     ['16 files', many(16, 0), 'changes more than 15 files'],
     [
       'a protected path',
-      [{ path: '.github/workflows/ci.yml', lines: 1 }],
+      [{ path: '.github/workflows/ci.yml', lines: 1, characters: 20 }],
       'changes protected paths (.github/workflows/ci.yml)',
     ],
     [
       'a rename out of a protected path',
-      [{ path: 'a.md', previousPath: '.claude/a.md', lines: 0 }],
+      [{ path: 'a.md', previousPath: '.claude/a.md', lines: 0, characters: 0 }],
       'changes protected paths (.claude/a.md)',
     ],
     ['an unreadable diff', 'throw', 'the diff cannot be read (HTTP 500)'],
@@ -100,7 +119,7 @@ describe('reviewFloor', () => {
   });
 
   it('judges a manifest as the guard does: dependencies alone are no hit', () => {
-    const diff = [{ path: 'package.json', lines: 2 }];
+    const diff = [{ path: 'package.json', lines: 2, characters: 40 }];
     const pkg = (version: string, scripts = {}) =>
       JSON.stringify({ dependencies: { a: version }, scripts });
     expect(floor(diff, { 'package.json': [pkg('1'), pkg('2')] })).toBeUndefined();
@@ -112,11 +131,14 @@ describe('reviewFloor', () => {
 
 // the fake `gh` is a POSIX script
 describe.skipIf(process.platform === 'win32')('diffOf of the GitHub tracker', () => {
-  function diffOf(answer: object[]) {
+  /** `blob`: the blob of every file at the merge base. */
+  function diffOf(answer: object[], blob = 'old') {
     const dir = mkdtempSync(path.join(tmpdir(), 'diff-of-'));
     const fake = createFakeGh(
       dir,
-      `(call) => ({ rest: call.args.join(' ').includes('compare/b...h') ? ${JSON.stringify(JSON.stringify(answer))} : 'o/r' })`,
+      `(call) => { const all = call.args.join(' ');
+        return { rest: all.includes('compare/b...h') ? ${JSON.stringify(JSON.stringify(answer))}
+          : all.includes('contents/') ? '${blob}' : 'o/r' }; }`,
     );
     const saved = process.env.PATH;
     process.env.PATH = `${fake.bin}${path.delimiter}${saved}`;
@@ -128,13 +150,42 @@ describe.skipIf(process.platform === 'win32')('diffOf of the GitHub tracker', ()
       rmSync(dir, { recursive: true, force: true });
     }
   }
-  const file = { filename: 'b.ts', previous_filename: null, additions: 3, deletions: 2 };
+  const file = {
+    filename: 'b.ts',
+    previous_filename: null,
+    status: 'modified',
+    sha: 'new',
+    additions: 3,
+    deletions: 2,
+    characters: 50,
+  };
+  const renamed = {
+    ...file,
+    filename: 'c.png',
+    previous_filename: 'a.png',
+    status: 'renamed',
+    additions: 0,
+    deletions: 0,
+    characters: null,
+  };
 
   it('sums added and deleted lines and keeps the old name of a rename', () => {
     expect(diffOf([file, { ...file, filename: 'c.ts', previous_filename: 'a.ts' }])).toEqual([
-      { path: 'b.ts', lines: 5 },
-      { path: 'c.ts', previousPath: 'a.ts', lines: 5 },
+      { path: 'b.ts', lines: 5, characters: 50 },
+      { path: 'c.ts', previousPath: 'a.ts', lines: 5, characters: 50 },
     ]);
+  });
+
+  it('leaves the characters of a file without a patch unset', () => {
+    expect(diffOf([{ ...file, additions: 0, deletions: 0, characters: null }])).toEqual([
+      { path: 'b.ts', lines: 0 },
+    ]);
+  });
+
+  it('counts a rename without a patch as empty only for the same content', () => {
+    const entry = { path: 'c.png', previousPath: 'a.png', lines: 0 };
+    expect(diffOf([renamed], 'new')).toEqual([{ ...entry, characters: 0 }]);
+    expect(diffOf([renamed], 'old')).toEqual([entry]);
   });
 
   it('throws for a file without its line counts', () => {

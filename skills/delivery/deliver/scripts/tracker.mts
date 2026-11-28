@@ -30,8 +30,12 @@ export type Leaf = Item & { held?: string };
 /** `others`: the URLs of further open pull requests of the same item (`pullOf` only); the loop merges none of them. */
 export type Pull = { id: number; title: string; url: string; branch: string; others?: string[] };
 
-/** One changed file of a diff; `lines`: added plus deleted. A rename names the path before too. */
-export type DiffFile = { path: string; previousPath?: string; lines: number };
+/**
+ * One changed file of a diff; `lines`: added plus deleted. A rename names the path before too. `characters`: the length
+ * of the diff text the tracker returns, 0 for a rename without a content change; unset when it returns none (a binary
+ * or too large file).
+ */
+export type DiffFile = { path: string; previousPath?: string; lines: number; characters?: number };
 
 /**
  * Where a pull request stands on its way to the merge.

@@ -817,7 +817,8 @@ describe('leafStep: the review model by risk', () => {
   const models = (value: object): ConfigLayer[] => [
     { source: 'repository', file: 'config.json', config: { models: value } },
   ];
-  const lines = (...sizes: number[]) => sizes.map((n, i) => ({ path: `src/${i}.ts`, lines: n }));
+  const lines = (...sizes: number[]) =>
+    sizes.map((n, i) => ({ path: `src/${i}.ts`, lines: n, characters: 20 }));
 
   it.each([
     ['low', 'sonnet'],
@@ -842,6 +843,8 @@ describe('leafStep: the review model by risk', () => {
     ['401 lines', lines(400, 1)],
     ['16 files', lines(...Array<number>(16).fill(1))],
     ['an unreadable diff', 'throw'],
+    ['a file without diff text', [{ path: 'dist/a.bin', lines: 0 }]],
+    ['40001 characters in one line', [{ path: 'dist/a.js', lines: 1, characters: 40_001 }]],
   ])('reviews a low risk with opus for %s, also with low mapped to fast', async (_, diff) => {
     const out = await lead(12, {
       tracker: { diff },
@@ -859,7 +862,7 @@ describe('leafStep: the review model by risk', () => {
   it('reads the protected list of the floor from the config at the merge base', async () => {
     const out = await lead(12, {
       tracker: {
-        diff: [{ path: 'infra/a.tf', lines: 1 }],
+        diff: [{ path: 'infra/a.tf', lines: 1, characters: 20 }],
         projectConfig: {
           base: JSON.stringify({ deliver: { protectedPaths: ['infra/'] } }),
           head: '{}',
@@ -896,6 +899,12 @@ describe('leafStep: the review model by risk', () => {
       tracker: { diff: 'throw' },
       config: { deliver: { review: { model: 'my-reviewer' } } },
     });
-    expect(reviews(named.actions)).toEqual([['my-reviewer', 'risk']]);
+    expect(reviews(named.actions)).toEqual([['my-reviewer', undefined]]);
+  });
+
+  it('picks no model for a review harness its action cannot name', async () => {
+    const config = { deliver: { review: { harness: 'copilot', model: 'copilot-only' } } };
+    const out = await lead(12, { config });
+    expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
   });
 });

@@ -866,21 +866,48 @@ export function create({
           'api',
           `repos/${repo}/compare/${base}...${head}`,
           '--jq',
-          '[.files[] | {filename, previous_filename, additions, deletions}]',
+          // the length of the patch only: the texts of a large diff are many megabytes
+          '[.files[] | {filename, previous_filename, status, sha, additions, deletions, characters: (if .patch then (.patch | length) else null end)}]',
         ),
       ) as {
         filename: string;
         previous_filename: string | null;
+        status: string;
+        sha: string;
         additions: number;
         deletions: number;
+        characters: number | null;
       }[];
-      return files.map(({ filename, previous_filename, additions, deletions }) => {
+      /** The blob of the file at the merge base. */
+      const blobAt = (file: string) =>
+        gh(
+          'api',
+          `repos/${repo}/contents/${file.split('/').map(encodeURIComponent).join('/')}?ref=${base}`,
+          '--jq',
+          '.sha',
+        );
+      return files.map((file) => {
+        const { filename, previous_filename: previous, additions, deletions } = file;
         if (!filename || !Number.isInteger(additions) || !Number.isInteger(deletions))
           throw new Error(`incomplete diff of ${base}...${head}`);
+        const lines = additions + deletions;
+        let characters = file.characters ?? undefined;
+        // no patch: a rename is pure only when the content is the same blob (a changed binary has no lines either).
+        // A longer list is above the file limit anyway: no read per file then.
+        if (
+          characters === undefined &&
+          file.status === 'renamed' &&
+          previous &&
+          lines === 0 &&
+          files.length <= 100 &&
+          blobAt(previous) === file.sha
+        )
+          characters = 0;
         return {
           path: filename,
-          ...(previous_filename && { previousPath: previous_filename }),
-          lines: additions + deletions,
+          ...(previous && { previousPath: previous }),
+          lines,
+          ...(characters !== undefined && { characters }),
         };
       });
     },

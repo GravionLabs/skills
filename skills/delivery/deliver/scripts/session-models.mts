@@ -76,10 +76,9 @@ export function sessionModels(input: {
       layers,
     };
     let resolved = resolveModel(base);
-    const { tier, tierFrom } = resolved;
-    if (input.reviewModel !== undefined)
-      return { model: input.reviewModel, tier, ...(tierFrom && { tierFrom }) };
-    if (tierFrom) {
+    // a model named by a flag or setting did not come from the risk: no `tierFrom`
+    if (input.reviewModel !== undefined) return { model: input.reviewModel, tier: resolved.tier };
+    if (resolved.tierFrom) {
       // the floor is only read for a role `risk`; unread is not safe
       const floor = change.floor ? change.floor() : 'the diff was not read';
       if (floor !== undefined) resolved = resolveModel({ ...base, floor: true });

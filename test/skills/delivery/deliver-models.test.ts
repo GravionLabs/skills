@@ -64,6 +64,7 @@ describe('deliver loop: models (fake harness)', () => {
       { model: 'my-model', tier: 'fast' },
       { role: 'review', model: 'my-reviewer', tier: 'strong' },
     ]);
+    expect(out.results[0]?.sessions?.[1]).not.toHaveProperty('tierFrom');
     expect(out.stdout).toContain('models: implement my-model, review my-reviewer');
   });
 
@@ -157,7 +158,9 @@ describe('session models', () => {
       const fixed = models({}, { models: { roles: { review } } });
       expect(fixed.review('', { risk: 'low', floor }).tierFrom).toBeUndefined();
       const named = models({ reviewModel: 'mine' });
-      expect(named.review('', { risk: 'low', floor }).model).toBe('mine');
+      const picked = named.review('', { risk: 'low', floor });
+      expect(picked.model).toBe('mine');
+      expect(picked.tierFrom).toBeUndefined();
     },
   );
 
