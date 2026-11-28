@@ -34,6 +34,8 @@ export type VerbResult = {
   /** `ask-owner` gives `deferred`: nobody answers a child process. */
   answer?: 'sent' | 'refused' | 'owner' | 'deferred';
   error?: string;
+  /** Never set by the host: the loop around the driver names a harness failure of a `wait-any` `error`. */
+  failure?: 'harness';
 };
 
 export type ProcessHostOptions = {

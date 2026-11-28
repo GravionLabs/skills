@@ -13,9 +13,10 @@
 //   and step.finished `merge`; deliver.merged; task.finished `succeeded`.
 // Off it: a `changes` verdict starts `fix-<n>` (`deliver.counted` fix, `deliver.reviewFile`), then the next review
 // round; a missing verdict, a timeout, `error` or `gone` start the same step again (`deliver.counted` review or
-// timeout, `deliver.attempt`), each allowed by the limits gate; `retry` waits (`wait-any` without handles) and runs the
-// same gate again; `owner` of guard, merge-approved or limits hands over as the loop does (`deliver.handover` or
-// `deliver.aside`, the `agent:handover` label, one `deliver-handover` comment). Another word ends the task
+// timeout, `deliver.attempt`; `harness` for an `error` whose `failure` is `harness`), each allowed by the limits
+// gate; `retry` waits (`wait-any` without handles) and runs the same gate again; `owner` of guard, merge-approved
+// or limits hands over as the loop does (`deliver.handover` or `deliver.aside`, the `agent:handover` label, one
+// `deliver-handover` comment). Another word ends the task
 // (task.finished `skipped`, `deliver.gate` and `deliver.result` name the gate).
 // Resume (`resume`, the first call of a new lead): the step `resume` (step.started and step.finished, `deliver.restart`)
 // marks where the new lead took over. A worker recorded before it belongs to the lead before and is never waited for:
@@ -139,6 +140,11 @@ export type StepResult = {
   /** What the lead did with a blocked worker's question. */
   answer?: 'sent' | 'refused' | 'owner';
   error?: string;
+  /**
+   * `wait-any` `error`: the loop around the driver names a harness failure (it waited already); the same step starts
+   * again, counted as `harness`, not as `timeout`.
+   */
+  failure?: 'harness';
   /** The verdict file the reviewer names; the lead reads only the file of its round. */
   verdict?: string;
 };
@@ -695,7 +701,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   /** The same step once more (a timeout, a worker gone, a missing verdict): counted by the limits gate. */
   const again = async (
     started: RunEvent,
-    kind: 'timeout' | 'review',
+    kind: 'timeout' | 'harness' | 'review',
     text: string,
   ): Promise<Action> => {
     let open: Pull | undefined;
@@ -1197,12 +1203,23 @@ export async function leafStep(input: LeafInput): Promise<Action> {
             : wait();
         if (answer?.state === 'timeout') return wait();
         if (answer?.state === 'error' || answer?.state === 'gone') {
-          const limit = gates.limits({ events: all, issue, kind: 'timeout', repo });
+          // a harness failure the loop named has its own limit: the timeout limit stays for the sessions that hang
+          const harness = answer.state === 'error' && answer.failure === 'harness';
+          const kind = harness ? 'harness' : 'timeout';
+          const limit = gates.limits({ events: all, issue, kind, repo });
           if (limit.result === 'pass')
-            return again(current, 'timeout', `one more session after ${answer.state}`);
+            return again(
+              current,
+              kind,
+              harness
+                ? 'one more session after a harness failure'
+                : `one more session after ${answer.state}`,
+            );
           if (limit.result !== 'owner') return decide('limits', limit)!;
           return handOver(
-            `session failed: the ${role} ended without a result (${answer.state})`,
+            harness
+              ? `${limit.reason}: the ${role} ended without a result`
+              : `session failed: the ${role} ended without a result (${answer.state})`,
             'limits',
           );
         }

@@ -14,6 +14,8 @@ import type {
 /** What one worker does: its final state (default `done`) and its file. */
 export type WorkerScript = {
   state?: StepResult['state'];
+  /** `error`: the loop around the driver names a harness failure. */
+  failure?: StepResult['failure'];
   /** Blocked first: the lead's answer to its question; after `sent` the worker finishes as `state` says. */
   blocked?: 'sent' | 'owner';
   /** Blocked: its question (default `which option?`). */
@@ -97,7 +99,7 @@ export async function runLead(
       // a worker that does not finish lets the whole wait pass
       if (state === 'timeout') onWait?.(action.timeout);
       if (state === 'done') work(worker.start, worker.script, fakeDir, issue, starts.implementer);
-      result = { handle, state };
+      result = { handle, state, ...(worker.script.failure && { failure: worker.script.failure }) };
     } else if (action.question !== undefined) {
       const worker = workers.get(action.handle)!;
       worker.blocked = worker.script.asksAgainAfter !== undefined;

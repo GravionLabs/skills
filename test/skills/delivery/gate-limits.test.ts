@@ -83,6 +83,20 @@ describe('limits', () => {
     expect(limits({ events: FIXTURE, issue: 7, kind: 'conflict' }).result).toBe('owner');
   });
 
+  it('counts the sessions after a harness failure apart from timeouts (#1227)', () => {
+    const failed = [1, 2, 3].map((n) => counted('issue-9', 'harness', n));
+    expect(limits({ events: failed.slice(0, 2), issue: 9, kind: 'harness' })).toMatchObject({
+      result: 'pass',
+      reason: 'harness 3 of 3 allowed',
+    });
+    expect(limits({ events: failed, issue: 9, kind: 'harness' })).toMatchObject({
+      result: 'owner',
+      reason: 'session failed: the harness failed 4 times',
+      evidence: { count: 3, limit: 3 },
+    });
+    expect(limits({ events: failed, issue: 9, kind: 'timeout' }).result).toBe('pass');
+  });
+
   it('counts review retries per review round', () => {
     // round 3 runs: the retry of round 1 does not count
     expect(limits({ events: FIXTURE, issue: 7, kind: 'review' })).toMatchObject({
@@ -134,7 +148,7 @@ describe('limits', () => {
   it('is usage for an unknown kind or issue', () => {
     expect(limits({ events: FIXTURE, issue: 7, kind: 'merge' })).toMatchObject({
       result: 'usage',
-      reason: expect.stringContaining('fix, review, conflict, timeout, resume'),
+      reason: expect.stringContaining('fix, review, conflict, timeout, harness, resume'),
     });
     expect(limits({ events: FIXTURE, issue: 0, kind: 'fix' }).result).toBe('usage');
   });

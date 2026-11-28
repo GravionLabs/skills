@@ -1981,8 +1981,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         });
       });
     // The harness failures of the loop (exit ≠ 0 without a result line, no timeout): the loop around the driver waits
-    // 5, 15 and 60 minutes before the step script sees the failure, and the fourth in a row ends the run. The driver
-    // gets the outcome unchanged.
+    // 5, 15 and 60 minutes before the step script sees the failure, named `failure: 'harness'` (the step starts again
+    // without the timeout limit), and the fourth in a row ends the run. The driver passes the outcome on unchanged.
     const verbs = {
       ...host,
       waitAny: async (handles: string[], timeout: number) => {
@@ -2002,6 +2002,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
             'warn',
           );
           for (let half = 0; half < minutes * 2 && !signal.stopped; half++) await sleep(30);
+          return { ...result, failure: 'harness' as const };
         }
         return result;
       },
