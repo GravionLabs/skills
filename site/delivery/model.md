@@ -131,7 +131,7 @@ The publish run is checked by `github-release finish`, not by the loop. The rele
 Every run writes events in the [agent-events](https://gravionlabs.github.io/agent-events/SPEC) format: a core every reader understands, plus profiles a reader may ignore.
 
 - **Envelope:** `v`, `seq`, `ts`, `run`, `type`, `tone`; `needsYou` marks what waits for a person. The core types are `run.started`, `run.finished`, `task.started`, `task.finished`, `step.started`, `step.finished`, `progress`, `attention` and `attention.resolved`.
-- **Loop events:** profile `deliver@2` with `deliver.merged`, `deliver.handover`, `deliver.aside` and `deliver.milestone.done`; their fields are the contract in the [`deliver` skill](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/SKILL.md).
+- **Loop events:** profile `deliver@2` with `deliver.merged`, `deliver.handover`, `deliver.aside` and `deliver.milestone.done`; their fields are the contract in the [`deliver` loop reference](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/loop.md).
 - **CI events:** the publish check writes a run of its own (profile `ci@1`) with `ci.run.completed` per workflow run and `ci.publish.ok` or `ci.publish.failed`.
 - **Directory:** one per user, `$XDG_STATE_HOME/agent-events/`, else `~/.local/state/agent-events/` (Windows `%LOCALAPPDATA%\agent-events\`); `AGENT_EVENTS_DIR` replaces it. One `<run>.jsonl` per run, for all repositories.
 - **Origin:** `run.started` names `origin.repo`, `.branch`, `.worktree` and `.host`, so one reader follows all runs without knowing the repositories.

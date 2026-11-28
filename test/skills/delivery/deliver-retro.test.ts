@@ -187,9 +187,9 @@ describe('GitHub tracker: retro (fake gh)', () => {
   });
 });
 
-describe('deliver SKILL.md: retro', () => {
+describe('deliver references/loop.md: retro', () => {
   const text = readFileSync(
-    path.resolve(__dirname, '../../../skills/delivery/deliver/SKILL.md'),
+    path.resolve(__dirname, '../../../skills/delivery/deliver/references/loop.md'),
     'utf8',
   );
   it('names the command, the settings and the flag', () => {

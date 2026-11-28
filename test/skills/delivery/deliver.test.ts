@@ -1933,3 +1933,59 @@ describe('deliver SKILL.md branch update rule', () => {
     expect(text).toMatch(/verify commands as after any change/);
   });
 });
+
+describe('deliver loop reference (#1217)', () => {
+  const read = (file: string) =>
+    readFileSync(path.join(skill, file), 'utf8').replaceAll('\r\n', '\n');
+  const text = read('SKILL.md');
+  const loop = read('references/loop.md');
+  const section = text.slice(text.indexOf('\n## Loop\n') + 1);
+
+  it('keeps SKILL.md small, with a short Loop section that points to the reference', () => {
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(7000);
+    expect(section.length).toBeLessThanOrEqual(600);
+    expect(section).toContain('node <skill-dir>/scripts/deliver-loop.mts --milestone M<nnn>');
+    expect(section).toContain('](references/loop.md)');
+    expect(section).toMatch(/Before you start or change the loop, read/);
+  });
+
+  it('holds every part of the moved Loop section', () => {
+    for (const phrase of [
+      '--feature 40',
+      '--dry-run',
+      '--objective',
+      'Objective report',
+      'Review: after every implementer session',
+      'Issue comments:',
+      'Stage labels:',
+      'Settings, all optional',
+      'protectedPaths',
+      'pnpm-workspace.yaml',
+      'Directory.Packages.props',
+      'Models:',
+      'resolve-model.mts',
+      'Risk:',
+      'DELIVER_MIN_*',
+      'Blockers:',
+      'required checks',
+      'DELIVER_APP_ID',
+      'loop.log',
+      'results.jsonl',
+      'Event contract',
+      '`deliver.triage.started`',
+      'ci.publish.ok',
+      'OSC 7501',
+      'taskkill /T',
+      'stop file',
+      'rate limit',
+      '[Bug] fix: <base> is red',
+      'Retro: with `--milestone`',
+      'release pull request',
+      '--harness copilot',
+      'harness failure',
+      'handoverMinutes',
+      'waiting for a handed-over PR',
+    ])
+      expect(loop).toContain(phrase);
+  });
+});

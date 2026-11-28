@@ -71,10 +71,10 @@ The only output contract of `planner`: one JSON object, returned to the caller, 
 
 ## Tiers
 
-| Tier       | When                                                                                 |
-| :--------- | :----------------------------------------------------------------------------------- |
-| `fast`     | mechanical or docs-only change of size S                                             |
-| `strong`   | size L, cross-package change, security-relevant code, persistence or a state machine |
-| `standard` | everything else                                                                      |
+| Tier       | When                                                                                                                                                                                        |
+| :--------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fast`     | size S and only one of: docs, tests for existing behavior, lint or format fixes, config or dependency bumps without code changes, a UI change of text, style or layout in at most two files |
+| `strong`   | size L, an architecture change across packages, crates or modules (a new or changed public interface used by another package), security-relevant code, persistence or a state machine       |
+| `standard` | everything else, including a change that touches several packages without changing an interface between them                                                                                |
 
 The tier carries no model id; the runner maps it.
