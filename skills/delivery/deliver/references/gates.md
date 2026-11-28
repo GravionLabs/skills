@@ -18,7 +18,7 @@ A run counts as `fail` when it prints no JSON object, an unknown word, or a word
 
 ## Trust
 
-Workers run under the executor's OS user and GitHub login (ADR 0013). A pull request comment is no approval: the `--verdict` of `merge-approved` is a verdict file of a review session of the executor, bound to its round record, never a `<!-- deliver-review: … -->` mark, and a mark never is the only source of `--risk`. Verdict, result and event files stay writable by a worker; only an isolated worker account closes that.
+Workers run under the executor's OS user and GitHub login (ADR 0013). A pull request comment is no approval: the `--verdict` of `merge-approved` is a verdict file of a review session of the executor, bound to its round record, never a `<!-- deliver-review: … -->` mark, and a mark only raises `--risk` (`markRisks`: alone, only a level above `medium` counts). Verdict, result and event files stay writable by a worker; only an isolated worker account closes that.
 
 ## Writing a gate script
 

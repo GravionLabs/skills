@@ -441,6 +441,18 @@ describe('a new lead resumes an issue from its agent:* label', () => {
     expect(out.merges).toEqual([]);
   });
 
+  it('a high mark without a result file is never lost: reviewed, then handed over', async () => {
+    pr();
+    const out = await resumeNew({
+      labels: ['agent:approved'],
+      tracker: { pullComments: { 112: [mark('approve', 'abc123', FAKE_LOGIN, 'high')] } },
+    });
+    expect(startsOf(out.perPhase[1]!).map((a) => a.role)).toEqual(['reviewer']);
+    expect(out.report).toMatchObject({ outcome: 'ended', result: 'owner' });
+    expect(out.report!.reason).toMatch(/risk high/);
+    expect(out.merges).toEqual([]);
+  });
+
   it('a resume with the round record of this run: merged without a second review', async () => {
     const run = uuid7();
     // the checks are still pending after the approving round: the lead before ends while it waits for them

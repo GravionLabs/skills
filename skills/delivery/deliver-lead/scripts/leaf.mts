@@ -60,6 +60,7 @@ import {
   type ReviewMark,
   type Verdict,
   findingsLine,
+  markRisks,
 } from '../../deliver/scripts/review.mts';
 import { issueTier } from '../../deliver/scripts/session-models.mts';
 import type { Stage } from '../../deliver/scripts/stage.mts';
@@ -836,12 +837,12 @@ export async function leafStep(input: LeafInput): Promise<Action> {
 
   /**
    * The risk level of the pull request for guard and merge: the highest of this result file, those of earlier runs
-   * and the marks, as in the loop. A mark only raises a level a result file holds, it is never its only source. None
-   * known: no result file, and the merge gate hands over.
+   * and the marks, as in the loop. A mark only raises (`markRisks`): alone, only a level above `medium` counts. None
+   * known: the merge gate hands over.
    */
   function keepRisk(marks: ReviewMark[]): void {
-    const files = [riskOf(resultFile), ...earlierRisks()].filter((level) => level !== undefined);
-    const levels = files.length > 0 ? [...files, ...marks.map((m) => m.risk)] : [];
+    const files = [riskOf(resultFile), ...earlierRisks()];
+    const levels = [...files, ...markRisks(marks, files)];
     const level = levels.reduce<string | undefined>(
       (max, next) =>
         next && RISK_LEVELS.indexOf(next) > RISK_LEVELS.indexOf(max ?? '') ? next : max,

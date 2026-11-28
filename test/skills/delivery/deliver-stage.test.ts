@@ -188,6 +188,17 @@ describe('deliver loop: resume by label (fake gh)', () => {
     expect(out.results[0]?.reason).toBe('risk medium, merge it yourself');
   });
 
+  it('a high mark without a result file is never lost: reviewed, then handed over', async () => {
+    // a resume from another run folder (an Objective run, another clone) finds no result file
+    const { out, merged } = await resume('agent:approved', [
+      comment('<!-- deliver-review: approve abc123 risk=high -->\nrecorded'),
+    ]);
+    expect(out.reviews).toHaveLength(1);
+    expect(merged).toBe(false);
+    expect(out.results[0]?.risk).toBe('high');
+    expect(out.results[0]?.reason).toBe('risk high, merge it yourself');
+  });
+
   it('a mark raises the level of a result file of an earlier run', async () => {
     const drop = earlierResult('low');
     try {

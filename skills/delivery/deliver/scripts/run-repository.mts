@@ -57,6 +57,7 @@ import {
   type Verdict,
   findingsLine,
   featureText,
+  markRisks,
   type retroSettings,
 } from './review.mts';
 import { type Tier, readLayers } from './resolve-model.mts';
@@ -542,8 +543,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   /**
    * Where the label of an earlier run lets the loop go on with an open pull request. A recorded `approve` mark never
    * merges: workers share the login of the loop and can write one (ADR 0013), so `approved` is reviewed again. The
-   * marks of the earlier run also give back the findings of the last review for `changes`, and they raise a risk level
-   * that a result file holds but are never its only source.
+   * marks of the earlier run also give back the findings of the last review for `changes`, and they only raise the
+   * risk level (`markRisks`).
    */
   function resumeAt(item: Item, pull: Pull): Step {
     const stage = stageOf(item.labels);
@@ -554,9 +555,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       log(`#${item.id} review marks unreadable: ${firstLine(error)}`, 'warn');
     }
     // a run that ended before the verdict left the level only in its result file
-    const levels = earlierRisks(item).filter((level) => level !== undefined);
-    for (const level of levels) noteRisk(item.id, level);
-    if (levels.length > 0) for (const { risk } of marks ?? []) noteRisk(item.id, risk);
+    const levels = earlierRisks(item);
+    for (const level of [...levels, ...markRisks(marks ?? [], levels)]) noteRisk(item.id, level);
     // handed over for its risk: the merge gate hands it over again (`held`) and no session is paid for
     const held = stage === 'handover' ? riskHold(item.id) : undefined;
     if (held !== undefined && marks) {

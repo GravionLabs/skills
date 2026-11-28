@@ -23,14 +23,16 @@ The workers (implementer, reviewer, repair) run under the same OS user and the s
 - A pull request handed over for its risk (`agent:handover`) may go to the merge gate again on a mark only together with that hold: the gate hands it over again and never merges it.
 - `recordVerdict` stays: people read the marks, and the `changes` resume uses them.
 
-**Marks never set a risk level alone.** A mark can raise the level that a result file of the run or of an earlier run holds. When a mark is the only source, the pull request has no risk level: the loop counts it as `medium`, the `merge-approved` gate of `deliver-lead` hands it over.
+**Marks only raise the risk level** (`markRisks` in `review.mts`, used by both executors). With a level from a result file of the run or of an earlier run, every mark level counts and the highest wins. Without one, only a mark level above `medium` counts: a pull request without a level counts as `medium` at the loop's merge gate (the `merge-approved` gate of `deliver-lead` hands it over), so a `low` mark is never the only source, and a `high` mark is never lost, also on a resume from another run folder (an Objective run, another clone, a deleted run folder). A resume never lowers the risk level.
 
 ## Consequences
 
 - A resume from `agent:approved` costs one review session more than before.
 - A pull request whose level was known only from a mark is handed over, or held at `medium`, instead of merged at the recorded level.
 - **Remaining gaps.** This ADR does not close them; only an isolated worker account does:
-  - Verdict, result and event files stay writable by a worker. A worker that rewrites the verdict file of the current round and its round record together, or writes a result file with a low risk level, is not detected.
+  - Verdict, result and event files stay writable by a worker, and a result file with a low risk level is not detected.
+  - `deliver-lead` ties a verdict to its round record in the agent-events: a worker has to rewrite the verdict file and that record together.
+  - The loop (`deliver.leafFlow: legacy`) keeps no round record: it reads the verdict file of a review it runs right after the session, so a parallel worker only has to write that review's verdict file in the run folder before the loop reads it.
   - The worker token has contents write on the repository: a worker can push, and with the executor's login it can still comment, label and edit its pull request.
 
 ## Alternatives
