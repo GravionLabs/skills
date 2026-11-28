@@ -1,7 +1,7 @@
 // Progress events in the agent-events core format (GravionLabs/agent-events, SPEC.md): the loop is the
 // only writer, so `seq` is gapless. Displays such as the Deliver panel of poimen read the file; the
 // session reports nothing. Writing never fails the caller. The types and fields of the loop are a contract,
-// documented in the SKILL.md of `deliver`; the profile `deliver@2` is `schema/deliver-profile.schema.json`.
+// documented in references/loop.md of `deliver`; the profile `deliver@2` is `schema/deliver-profile.schema.json`.
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';

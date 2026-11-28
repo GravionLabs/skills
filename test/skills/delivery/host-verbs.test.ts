@@ -25,8 +25,8 @@ describe('deliver references/host-verbs.md', () => {
     expect(rowIds(section(reference, 'Verbs'))).toEqual(VERBS);
   });
 
-  it('is linked from SKILL.md and from the orchestration reference', () => {
-    expect(read('deliver/SKILL.md')).toContain('](references/host-verbs.md)');
+  it('is linked from the loop and the orchestration reference', () => {
+    expect(read('deliver/references/loop.md')).toContain('](host-verbs.md)');
     expect(read('deliver/references/orchestration.md')).toContain('](host-verbs.md)');
   });
 

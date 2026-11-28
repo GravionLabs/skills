@@ -1565,7 +1565,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   function mergedFields(body: Record<string, unknown> | undefined): MergedFields {
     return body?.deliver as MergedFields;
   }
-  /** The events an orchestrator reacts to (contract: SKILL.md of `deliver`). */
+  /** The events an orchestrator reacts to (contract: references/loop.md of `deliver`). */
   function emitMerged(issue: number, pr: string | undefined): void {
     const deliver: MergedFields = { repo: tracker.repo, issue, pr, risk: risks.get(issue) };
     emit('deliver.merged', { deliver }, 'success');

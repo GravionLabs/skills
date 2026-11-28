@@ -118,7 +118,7 @@ describe('references/gates.md', () => {
       expect(text).toMatch(new RegExp(`\\| \`${word}\` +\\| ${EXIT[word]} `));
   });
 
-  it('is linked from SKILL.md', () => {
-    expect(readFileSync(path.join(skill, 'SKILL.md'), 'utf8')).toContain('(references/gates.md)');
+  it('is linked from references/loop.md', () => {
+    expect(readFileSync(path.join(skill, 'references/loop.md'), 'utf8')).toContain('](gates.md)');
   });
 });
