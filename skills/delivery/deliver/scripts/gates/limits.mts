@@ -1,5 +1,5 @@
-// The limits gate (references/gates.md): whether one more fix round, review retry, conflict repair or session after a
-// timeout is allowed for an issue. It counts the `step.started` events with `deliver.counted` of the run, which the loop
+// The limits gate (references/gates.md): whether one more fix round, review retry, conflict repair, session after a
+// timeout or resume of a new lead is allowed for an issue. It counts the `step.started` events with `deliver.counted` of the run, which the loop
 // writes before the session it counts starts; it never keeps a count of its own.
 // CLI: `node limits.mts <run> <issue> <kind>`, the events of `<run>` in the events directory (event-dir.mts).
 import { readFileSync } from 'node:fs';
@@ -16,6 +16,8 @@ export const REVIEW_ATTEMPTS = 2;
 export const CONFLICT_REPAIRS = 1;
 /** Sessions after a session timeout per issue and run; the next timeout sets the issue aside. */
 export const TIMEOUT_RETRIES = 1;
+/** Resumes of a new lead per issue and run (deliver-lead `--resume`); the next one hands the issue over. */
+export const RESUMES = 3;
 /** Repairs of a red base branch per run (counted by the loop, not an issue limit). */
 export const BASE_REPAIRS = 2;
 
@@ -25,6 +27,7 @@ export const LIMITS = {
   review: REVIEW_ATTEMPTS - 1,
   conflict: CONFLICT_REPAIRS,
   timeout: TIMEOUT_RETRIES,
+  resume: RESUMES,
 } as const;
 export type LimitKind = keyof typeof LIMITS;
 export const LIMIT_KINDS = Object.keys(LIMITS) as LimitKind[];
@@ -36,6 +39,7 @@ const OWNER_REASON: Record<LimitKind, string> = {
   review: `review failed after ${REVIEW_ATTEMPTS} attempts`,
   conflict: `conflict repair used: ${CONFLICT_REPAIRS} per run`,
   timeout: 'session timeout',
+  resume: `resume limit: ${RESUMES} resumes per issue and run`,
 };
 
 const deliverOf = (event: RunEvent) =>
@@ -111,7 +115,9 @@ export function limits({
   const known = kind as LimitKind;
   const limit = LIMITS[known];
   const count = countOf(events, issue, known, repo);
-  const evidence: Record<string, unknown> = { kind, issue, count, limit };
+  // every word names how often a new lead resumed the issue: each resume opens new waits and sessions
+  const resumes = known === 'resume' ? count : countOf(events, issue, 'resume', repo);
+  const evidence: Record<string, unknown> = { kind, issue, count, limit, resumes };
   if (repo) evidence.repo = repo;
   if (known === 'review') evidence.round = reviewRound(events, issue, repo);
   if (count < limit)

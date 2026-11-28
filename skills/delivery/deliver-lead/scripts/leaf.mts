@@ -23,6 +23,8 @@
 // other starts again (`deliver.counted` timeout). A task that ended without a merge, or that has no step of a lead (a
 // run of the loop), restarts (`deliver.restart`): the events before it are history, the `agent:*` label and the pull
 // request decide the next step (`deliver.resumed` on the replayed steps). Times run from the resume, never from before.
+// Each resume that goes on is counted (`deliver.counted` resume on its step); past the limits gate the issue is handed
+// over before any worker starts or wait opens, so a lead that keeps resuming starts a bounded number of sessions.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -462,6 +464,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       });
   };
 
+  /** A resume past the limits gate (`resume`): handed over once the hand-over can be written. */
+  let resumeLimit: GateResult | undefined;
   if (input.resume) {
     const done = ofType('task.finished').at(-1);
     if (done?.outcome === 'succeeded') return { do: 'end', report: reportOf(issue, done) };
@@ -483,10 +487,17 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       if (!found) throw new UsageError(`#${issue} not found in ${repo}`);
       startRun(found);
     }
+    // every resume that goes on opens new waits and may start a worker: it is counted, the fourth one hands over
+    const spent = gates.limits({ events: all, issue, kind: 'resume', repo });
+    if (spent.result !== 'pass') resumeLimit = spent;
     const text = restart
       ? 'a new lead resumes from the stage label'
       : 'a new lead resumes from the events';
-    emit('step.started', { task, step: { name: RESUME_STEP, text }, deliver: { restart } });
+    emit('step.started', {
+      task,
+      step: { name: RESUME_STEP, text },
+      deliver: { restart, ...(!resumeLimit && { counted: 'resume' }) },
+    });
     emit('step.finished', { task, step: { name: RESUME_STEP, text } });
   }
 
@@ -714,6 +725,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   if (handed.length) return completeHandover(handed.at(-1)!);
   // merged: never again through verify, guard or merge
   if (ofType('step.finished').some((event) => stepName(event) === 'merge')) return finishMerged();
+  // past the resume limit: no worker starts and no wait opens again
+  if (resumeLimit) return decide('limits', resumeLimit)!;
 
   const current = steps.at(-1);
 
@@ -950,7 +963,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     // `implementing`: the implementer may have pushed after any verdict, so the pull request is reviewed
     const known = stage === 'implementing' ? undefined : knownVerdict(marks, head);
     if (known) {
-      const round = reviewRound(history(), issue);
+      const round = reviewRound(all, issue, repo);
       const step = { name: `review-${round}`, n: round };
       emit('step.started', {
         task,
@@ -1219,8 +1232,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     const stop = decide('stage', gates.stage(at, item(), 'review'));
     if (stop) return stop;
     const head = at.compareRefs(pull).head;
-    const round = reviewRound(own(), issue);
-    // one verdict file per round: a verdict of an earlier round is never read as this one
+    // numbered over the whole run as the limits gate numbers it, a restart too: the retry limit of a round applies,
+    // and the verdict file of an earlier round is never removed or read as this one
+    const round = reviewRound(all, issue, repo);
     const verdictFile = path.join(runDir, `${issue}.review-${round}.json`);
     rmSync(verdictFile, { force: true });
     const model = resolveModel({

@@ -187,8 +187,9 @@ const persisted = (out: Outcome, id: number) => ({
   stage: out.stages.filter((s) => s.id === id).at(-1)?.stage ?? null,
   merges: out.merges,
   handovers: out.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover')),
+  // a resume is counted by the step script of deliver-lead only: the loop resumes without a new lead
   counts: Object.fromEntries(
-    LIMIT_KINDS.map((kind) => [
+    LIMIT_KINDS.filter((kind) => kind !== 'resume').map((kind) => [
       kind,
       limits({ events: out.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
         .count,
