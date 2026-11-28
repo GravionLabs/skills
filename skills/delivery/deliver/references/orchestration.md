@@ -83,7 +83,7 @@ repeat:
 
 The loop passes `--session-minutes` to `leafStep` as the session budget of each worker (`sessionSeconds`, default 90 minutes). A session that reaches it counts as a session timeout, as in the legacy loop: one more session, the second one hands the issue over with `session timeout`.
 
-The driver never decides, retries, skips or reorders an action and never calls a gate: it passes every outcome back unchanged as `result`. Stage labels, events, gates, limits, hand-over and merge happen inside `leafStep`, and so does the repair of a conflict at the merge: one `conflict-repair` session on the pull request branch (limits `conflict`), then a review of the new head before the merge, as `repairConflict()` of the legacy flow.
+The driver never decides, retries, skips or reorders an action and never calls a gate: it passes every outcome back unchanged as `result`. Stage labels, events, gates, limits, hand-over and merge happen inside `leafStep`, and so does the repair of a conflict at the merge: one `conflict-repair` session on the pull request branch (limits `conflict`), then a review of the new head before the merge, as `repairConflict()` of the legacy flow. A pull request of an earlier run that changes a protected path differs: the legacy flow repairs its conflict before any other session, `leafStep` starts no session on it (a repair checks out its branch, protected paths too) and hands it over at once; the repair of handed-over pull requests at the end of the run then runs its one repair session, so both flows end with the same stage, limit count and reason (#1229).
 
 The five verbs map to child processes in `scripts/process-host.mts` (wake kind `block`):
 

@@ -125,6 +125,7 @@ async function lead(
     override = {},
     layers = [],
     config,
+    earlier = false,
   }: {
     tracker?: object;
     host?: HostScenario;
@@ -133,9 +134,12 @@ async function lead(
     override?: Partial<LeafGates>;
     layers?: ConfigLayer[];
     config?: ProjectConfig;
+    /** The issue has an open pull request of an earlier run. */
+    earlier?: boolean;
   } = {},
 ) {
   clearFake();
+  if (earlier) writeFileSync(path.join(fakeDir, `pr-${issue}`), '');
   writeFileSync(
     path.join(fakeDir, 'scenario.json'),
     JSON.stringify({ items: [], repositories: { 'fake/repo': { issues: ISSUES } }, ...tracker }),
@@ -899,6 +903,30 @@ describe('leafStep repairs a merge conflict once (#1224)', () => {
     expect(repairs(out.events)).toMatchObject([{ deliver: { risk: 'medium' } }]);
     expect(out.report).toMatchObject({ outcome: 'merged' });
     expect(ofType(out.events, 'deliver.merged')).toMatchObject([{ deliver: { risk: 'medium' } }]);
+  });
+
+  // #1229: a repair session checks out the branch, its protected paths too: leafStep starts none and hands over
+  it('an earlier pull request with protected paths in conflict: handed over, no session, no repair counted', async () => {
+    const out = await lead(12, {
+      earlier: true,
+      tracker: { files: ['.github/workflows/ci.yml'], conflictHeads: ['abc123'] },
+    });
+    expect(starts(out.actions)).toEqual([]);
+    expect(repairs(out.events)).toEqual([]);
+    expect(conflictCount(out.events)).toBe(0);
+    expect(out.report).toMatchObject({ outcome: 'ended', gate: 'guard', result: 'owner' });
+    expect(out.report.reason).toBe(
+      'changes protected paths (.github/workflows/ci.yml), merge it yourself',
+    );
+    expect(ofType(out.events, 'deliver.handover')).toMatchObject([
+      { reason: 'deliver.protected-paths', deliver: { pr: 'https://example.test/pull/112' } },
+    ]);
+    expect(out.comments).toMatchObject([
+      { marker: '<!-- deliver-handover: protected-paths abc123 -->' },
+    ]);
+    expect(out.stages).toEqual(['implementing', 'handover']);
+    expect(out.merges).toEqual([]);
+    profile.expectRun(out.events);
   });
 });
 
