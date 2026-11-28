@@ -1,5 +1,6 @@
 // deliver: the loop of one repository is a module (run-repository.mts), the stop request a shared object
 // (stop-signal.mts). The loop itself is tested through deliver-loop.mts in deliver.test.ts.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -239,6 +240,17 @@ describe('deliver.leafFlow step (#1194)', () => {
       (id) => pbi(id, { earlierPull: true, twoPulls: [id] }),
     ],
     ['a session that asks for a decision', 216, (id) => pbi(id, { needsDecision: true })],
+    // #1224: one repair session, then a review of the new head; a conflict it leaves sets the issue aside
+    [
+      'a repaired conflict',
+      223,
+      (id) => {
+        // the head the repair pushes: the reviewer of either mode checks it out
+        execFileSync('git', ['-C', repo, 'tag', '-f', 'cafe01']);
+        return pbi(id, { conflictHeads: ['abc123'], plan: [{}, { push: 'cafe01' }] });
+      },
+    ],
+    ['an unrepaired conflict', 224, (id) => pbi(id, { conflictHeads: ['abc123'] })],
     [
       // the mark is no verdict and no risk source of its own (#1222): reviewed, the level from an earlier result
       'a resume from agent:approved',
@@ -261,6 +273,12 @@ describe('deliver.leafFlow step (#1194)', () => {
     expect(step.reviews.length).toBe(legacy.reviews.length);
     // a resume on an approve mark merges only after a review of its own
     if (id === 207) expect(step.reviews).toHaveLength(1);
+    // the repaired head is reviewed and merged, never the one before the repair
+    if (id === 223) {
+      expect(step.reviews).toHaveLength(2);
+      expect(step.merges).toEqual([expect.objectContaining({ pull: 323, head: 'cafe01' })]);
+    }
+    if (id === 224) expect(step.merges).toEqual([]);
     expect(step.results.map((r) => [r.issue, r.outcome, r.reason])).toEqual(
       legacy.results.map((r) => [r.issue, r.outcome, r.reason]),
     );

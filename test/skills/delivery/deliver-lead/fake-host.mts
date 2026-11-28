@@ -3,7 +3,7 @@
 // implementer opens the pull request (`pr-<issue>`) and writes its result file, a later implementer (a fix round or
 // a restart) pushes a new head (`head-<pull>`, read by a `shared` fake tracker), the reviewer writes its verdict file
 // for the commit it was started at.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type {
   Action,
@@ -26,6 +26,12 @@ export type WorkerScript = {
   asksAgainAfter?: number;
   /** Implementer: no pull request is opened. */
   noPull?: boolean;
+  /** A later implementer: pushes nothing to the pull request. */
+  noPush?: boolean;
+  /** Implementer: the conflict a test marked (`conflict-<pull>`) is gone after it, as after a revert on the base. */
+  clearsConflict?: boolean;
+  /** `error`: the host ended the worker at the session limit. */
+  timedOut?: boolean;
   /** Implementer: the risk level of its result file (default `low`). */
   risk?: string;
   /** Reviewer: the verdict it writes (default `approve`); `none` writes no file. */
@@ -99,7 +105,12 @@ export async function runLead(
       // a worker that does not finish lets the whole wait pass
       if (state === 'timeout') onWait?.(action.timeout);
       if (state === 'done') work(worker.start, worker.script, fakeDir, issue, starts.implementer);
-      result = { handle, state, ...(worker.script.failure && { failure: worker.script.failure }) };
+      result = {
+        handle,
+        state,
+        ...(worker.script.failure && { failure: worker.script.failure }),
+        ...(worker.script.timedOut && { timedOut: true }),
+      };
     } else if (action.question !== undefined) {
       const worker = workers.get(action.handle)!;
       worker.blocked = worker.script.asksAgainAfter !== undefined;
@@ -122,8 +133,10 @@ function work(
 ): void {
   if (worker.role === 'implementer') {
     if (!script.noPull) writeFileSync(path.join(fakeDir, `pr-${issue}`), '');
+    if (script.clearsConflict)
+      rmSync(path.join(fakeDir, `conflict-${100 + issue}`), { force: true });
     // a later implementer pushes to the pull request
-    if (implementers > 1)
+    if (implementers > 1 && !script.noPush)
       writeFileSync(path.join(fakeDir, `head-${100 + issue}`), `fade0${implementers}`);
     if (script.noResult) return;
     const file = worker.env.DELIVER_RESULT_FILE!;

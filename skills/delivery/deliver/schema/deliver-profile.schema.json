@@ -166,7 +166,7 @@
         "role": { "enum": ["implementer", "reviewer", "lead"] },
         "step": {
           "type": "string",
-          "pattern": "^(lead|implement|fix-[1-9][0-9]*|review-[1-9][0-9]*)$"
+          "pattern": "^(lead|implement|fix-[1-9][0-9]*|review-[1-9][0-9]*|conflict-repair)$"
         },
         "handle": { "type": "string", "minLength": 1 }
       }

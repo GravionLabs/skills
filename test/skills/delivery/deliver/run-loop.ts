@@ -69,7 +69,10 @@ export type Scenario = {
   hangs?: boolean;
   /** The sessions that never end: `<id>` (implementer) or `review:<id>`. */
   hangsOn?: string[];
-  plan?: { exit?: number; noPull?: boolean; hangs?: boolean; silent?: boolean }[];
+  /** `push`: the session pushes this head to the pull request (a `shared` tracker reads it). */
+  plan?: { exit?: number; noPull?: boolean; hangs?: boolean; silent?: boolean; push?: string }[];
+  /** The heads of a pull request that conflict with the base. */
+  conflictHeads?: string[];
   closeAfterCalls?: number;
   releaseTests?: number[];
   releaseCommits?: number;

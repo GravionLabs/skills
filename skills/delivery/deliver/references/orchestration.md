@@ -83,7 +83,7 @@ repeat:
 
 The loop passes `--session-minutes` to `leafStep` as the session budget of each worker (`sessionSeconds`, default 90 minutes). A session that reaches it counts as a session timeout, as in the legacy loop: one more session, the second one hands the issue over with `session timeout`.
 
-The driver never decides, retries, skips or reorders an action and never calls a gate: it passes every outcome back unchanged as `result`. Stage labels, events, gates, limits, hand-over and merge happen inside `leafStep`.
+The driver never decides, retries, skips or reorders an action and never calls a gate: it passes every outcome back unchanged as `result`. Stage labels, events, gates, limits, hand-over and merge happen inside `leafStep`, and so does the repair of a conflict at the merge: one `conflict-repair` session on the pull request branch (limits `conflict`), then a review of the new head before the merge, as `repairConflict()` of the legacy flow.
 
 The five verbs map to child processes in `scripts/process-host.mts` (wake kind `block`):
 

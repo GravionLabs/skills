@@ -717,6 +717,50 @@ describe('a resume trusts only what the run or the loop recorded', () => {
   });
 });
 
+describe('a resume during a conflict repair (#1224)', () => {
+  const conflict = { shared: true, conflictHeads: ['abc123'] };
+  // 8: the repair pushed, its lead ended; 9: its report was read
+  it.each([8, 9])(
+    'lead ends after action %i: no second repair session, merged once after a review of the new head',
+    async (stopAfter) => {
+      const out = await leads([{ stopAfter, tracker: conflict }, { tracker: conflict }]);
+      expect(startsOf(out.perPhase[0]!).at(-1)).toMatchObject({ name: 'issue-12-conflict-repair' });
+      expect(startsOf(out.perPhase[1]!).map((a) => a.name)).toEqual(['issue-12-review-2']);
+      expect(named(out.events, 'step.started', 'conflict-repair')).toHaveLength(1);
+      expect(out.report).toMatchObject({ outcome: 'merged' });
+      expect(out.merges).toEqual([
+        { pull: 112, head: 'fade02', base: 'release/next', title: 'fake #112' },
+      ]);
+      expectOwnHandles(out.perPhase);
+      profile.expectRun(out.events);
+    },
+  );
+
+  it('a repair start the lead before never recorded is the same start again, counted once', async () => {
+    const out = await leads([
+      { stopAfter: 7, tracker: conflict },
+      { tracker: conflict, stopAfter: 1 },
+    ]);
+    expect(startsOf(out.perPhase[1]!).map((a) => a.name)).toEqual(['issue-12-conflict-repair']);
+    expect(named(out.events, 'step.started', 'conflict-repair')).toHaveLength(1);
+  });
+
+  it('a repair of the lead before that pushed nothing sets the issue aside', async () => {
+    // the repair was started and recorded; the worker never ran
+    const out = await leads([
+      { stopAfter: 8, tracker: conflict, host: { implementer: [{}, { state: 'timeout' }] } },
+      { tracker: conflict },
+    ]);
+    expect(startsOf(out.perPhase[1]!)).toEqual([]);
+    expect(named(out.events, 'step.started', 'conflict-repair')).toHaveLength(1);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      reason: 'conflict not repaired: conflicts with release/next',
+    });
+    expect(out.merges).toEqual([]);
+  });
+});
+
 describe('a resumed leaf is bounded by the limits (#1223)', () => {
   const pr = () => writeFileSync(path.join(fakeDir, 'pr-12'), '');
   /** A first lead and three resumes that each return the pending start of the implementer again. */
