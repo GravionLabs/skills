@@ -181,6 +181,10 @@ export function openPullsOf(records: PullRecord[], repo: string, id: number): Pu
     .sort((a, b) => a.number - b.number);
 }
 
+/** jq over a file of a compare: the characters of the added lines of its patch (no `+`), null without a patch. */
+export const ADDED_CHARACTERS =
+  '(if .patch then ([.patch | split("\\n")[] | select(startswith("+")) | length - 1] | add // 0) else null end)';
+
 /** The default branch takes merge commits (its ruleset allows only those, and the Conventional Commits stay visible); every other base takes squash. */
 export function mergeMethodFor(base: string, defaultBranch: string): 'merge' | 'squash' {
   return base === defaultBranch ? 'merge' : 'squash';
@@ -866,8 +870,8 @@ export function create({
           'api',
           `repos/${repo}/compare/${base}...${head}`,
           '--jq',
-          // the length of the patch only: the texts of a large diff are many megabytes
-          '[.files[] | {filename, previous_filename, status, sha, additions, deletions, characters: (if .patch then (.patch | length) else null end)}]',
+          // the length of the added lines only: the texts of a large diff are many megabytes
+          `[.files[] | {filename, previous_filename, status, sha, additions, deletions, characters: ${ADDED_CHARACTERS}}]`,
         ),
       ) as {
         filename: string;

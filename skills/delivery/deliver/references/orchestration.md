@@ -28,7 +28,7 @@ node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <fast|standard
 
 A PBI without a `Tier:` line: no `--tier` (`standard`). "Of the role": no `--tier`, the config decides.
 
-"Of the risk": no `--tier`, and `--risk <level>` with the highest `risk.level` of the pull request. Without `--risk` the review runs `strong`. Pass `--risk` only for a diff you read that changes no protected path, at most 400 lines, 15 files and 40,000 characters, with no binary or unshown file; else omit it (the risk floor of the loop).
+"Of the risk": no `--tier`, and `--risk <level>` with the highest `risk.level` of the pull request. Without `--risk` the review runs `strong`. Pass `--risk` only for a diff you read that changes no protected path, at most 400 lines, 15 files and 40,000 characters in added lines, with no binary or unshown file; else omit it (the risk floor of the loop).
 
 `deliver-loop --objective` uses the same resolver for the sessions it starts.
 
@@ -56,7 +56,7 @@ node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <t>] [--harnes
 in the checkout of that repository and pass the output as `model` (agent call, poimen start_agent).
 - interactive PBI: implement --tier <Tier: line of the PBI; none: omit --tier>
 - independent review: review --risk <risk level of the PR> (omit --risk for a protected path, more than 400
-  changed lines, 15 files or 40,000 characters of diff, a binary file or an unread diff)
+  changed lines, 15 files or 40,000 added characters, a binary file or an unread diff)
 - release: release
 - planner pane: planner
 - docs: implement --tier fast

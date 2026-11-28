@@ -1,5 +1,6 @@
 // #1218: the review tier follows the implementer's risk level, with a floor from the diff. The loop in both leaf flows
 // over the fake harness (the same scenarios as deliver-lead in deliver-lead-leaf.test.ts), and the floor itself.
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,7 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { reviewFloor } from '../../../skills/delivery/deliver/scripts/review-floor.mts';
 import { protectedList } from '../../../skills/delivery/deliver/scripts/protected-paths.mts';
 import type { DiffFile, Tracker } from '../../../skills/delivery/deliver/scripts/tracker.mts';
-import { create } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
+import {
+  ADDED_CHARACTERS,
+  create,
+} from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
 import { type Scenario, fixture, loop, repo } from './deliver/run-loop';
 
@@ -95,7 +99,7 @@ describe('reviewFloor', () => {
         { path: 'a.js', lines: 1, characters: 40_000 },
         { path: 'b.js', lines: 1, characters: 1 },
       ],
-      'changes more than 40000 characters of diff',
+      'changes more than 40000 characters in added lines',
     ],
     [
       'a file without diff text',
@@ -187,6 +191,22 @@ describe.skipIf(process.platform === 'win32')('diffOf of the GitHub tracker', ()
     expect(diffOf([renamed], 'new')).toEqual([{ ...entry, characters: 0 }]);
     expect(diffOf([renamed], 'old')).toEqual([entry]);
   });
+
+  // the fake `gh` runs no jq: the filter is run on its own, where jq is installed
+  it.skipIf(spawnSync('jq', ['--version']).status !== 0)(
+    'counts the characters of the added lines only',
+    () => {
+      const count = (patch?: string) =>
+        spawnSync('jq', [ADDED_CHARACTERS], {
+          input: JSON.stringify({ patch }),
+          encoding: 'utf8',
+        }).stdout.trim();
+      const long = 'x'.repeat(50_000);
+      expect(count(`@@ -1,2 +1,2 @@ ${long}\n ${long}\n-${long}\n+abc\n+\n+de`)).toBe('5');
+      expect(count('@@ -1 +0,0 @@\n-gone')).toBe('0');
+      expect(count()).toBe('null');
+    },
+  );
 
   it('throws for a file without its line counts', () => {
     expect(() => diffOf([{ ...file, additions: null }])).toThrow('incomplete diff');

@@ -6,8 +6,8 @@ import { protectedList } from './protected-paths.mts';
 import type { Tracker } from './tracker.mts';
 
 /**
- * A larger diff is reviewed by `strong`: more changed files, more added plus deleted lines, or more characters of
- * diff text (long lines count few lines).
+ * A larger diff is reviewed by `strong`: more changed files, more added plus deleted lines, or more characters in
+ * added lines (long lines count few lines).
  */
 export const REVIEW_FLOOR = { files: 15, lines: 400, characters: 40_000 };
 
@@ -44,7 +44,7 @@ export function reviewFloor(input: {
     const unread = diff.find((file) => file.characters === undefined);
     if (unread) return `the diff cannot be read (no diff of ${unread.path})`;
     if (diff.reduce((sum, file) => sum + file.characters!, 0) > REVIEW_FLOOR.characters)
-      return `changes more than ${REVIEW_FLOOR.characters} characters of diff`;
+      return `changes more than ${REVIEW_FLOOR.characters} characters in added lines`;
     const check = guardCheck({
       files: diff.flatMap(({ path, previousPath }) =>
         previousPath === undefined ? [path] : [path, previousPath],
