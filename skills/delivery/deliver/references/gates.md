@@ -16,6 +16,10 @@ A script prints one JSON object on one line, `{"result": "...", "reason": "...",
 
 A run counts as `fail` when it prints no JSON object, an unknown word, or a word that does not match its exit code.
 
+## Trust
+
+Workers run under the executor's OS user and GitHub login (ADR 0013). A pull request comment is no approval: the `--verdict` of `merge-approved` is a verdict file of a review session of the executor, bound to its round record, never a `<!-- deliver-review: … -->` mark, and a mark only raises `--risk` (`markRisks`: alone, only a level above `medium` counts). Verdict, result and event files stay writable by a worker; only an isolated worker account closes that.
+
 ## Writing a gate script
 
 `scripts/gates/result.mts` holds the contract. A script wraps its body in `gateMain(fn)` and returns `{result, reason, evidence}`; a wrong argument throws `UsageError` (errors of `util.parseArgs` count too), and any other error becomes `fail`. Nothing else goes to stdout; diagnostics go to stderr. An executor in TypeScript runs a script with `runGate(script, args, {cwd, env})` or reads a finished run with `readResult(stdout, exitCode)`.
