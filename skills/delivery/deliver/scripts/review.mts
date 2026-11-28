@@ -1,6 +1,7 @@
 // The review of a delivered issue is its own session (`/deliver-review`, ADR 0009): its settings and the
 // verdict it writes to DELIVER_REVIEW_FILE. The file is written by an agent: it is validated, never trusted.
 import { HARNESSES, type Harness } from './harness.mts';
+import { RISK_LEVELS } from './resolve-model.mts';
 
 export type Verdict = {
   verdict: 'approve' | 'changes';
@@ -69,8 +70,7 @@ export function featureText(feature: { title: string; url: string; body: string 
   return `# ${feature.title}\n\n${feature.url}\n\n${sections}\n`;
 }
 
-/** The risk levels of an implementer result (`risk.level`). */
-export const RISK_LEVELS = ['low', 'medium', 'high'];
+export { RISK_LEVELS };
 
 /**
  * The risk levels of review marks a resume may use (ADR 0013). A mark is no trusted source, so it may only raise: with

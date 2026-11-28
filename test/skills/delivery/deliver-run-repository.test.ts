@@ -188,9 +188,10 @@ const persisted = (out: Outcome, id: number) => ({
   stage: out.stages.filter((s) => s.id === id).at(-1)?.stage ?? null,
   merges: out.merges,
   handovers: out.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover')),
-  // a resume is counted by the step script of deliver-lead only: the loop resumes without a new lead
+  // a resume and a session after a harness failure are counted by the step script of deliver-lead only: the loop
+  // resumes without a new lead and starts its fresh session after a harness failure uncounted
   counts: Object.fromEntries(
-    LIMIT_KINDS.filter((kind) => kind !== 'resume').map((kind) => [
+    LIMIT_KINDS.filter((kind) => kind !== 'resume' && kind !== 'harness').map((kind) => [
       kind,
       limits({ events: out.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
         .count,
@@ -284,6 +285,32 @@ describe('deliver.leafFlow step (#1194)', () => {
     profile.expectRun(step.events as never);
   });
 
+  it('gives a session at the limit one more, then hands over, alike in both modes (#1228)', async () => {
+    const env = { DELIVER_SESSION_MS: '250' };
+    const make = () => pbi(221, { hangs: true });
+    const legacy = await inMode('legacy', make(), { env });
+    const step = await inMode('step', make(), { env });
+    for (const out of [legacy, step]) {
+      expect(out.sessions).toHaveLength(2);
+      expect(out.results.map((r) => r.reason)).toEqual(['session timeout']);
+    }
+    expect(step.status).toBe(legacy.status);
+    expect(persisted(step, 221)).toEqual(persisted(legacy, 221));
+    profile.expectRun(step.events as never);
+  });
+
+  it('waits for a session as long as --session-minutes says', async () => {
+    // a hanging session the host never ends: only the wait budget of the step script ends the run, after one minute
+    // of the shortened clock (600 ms); with the default of 90 minutes the test would run into its timeout
+    const env = { DELIVER_TICK_MS: '10', DELIVER_SESSION_MS: '600000' };
+    const out = await inMode('step', pbi(222, { hangs: true }), {
+      env,
+      args: ['--session-minutes', '1'],
+    });
+    expect(out.sessions).toHaveLength(1);
+    expect(out.results.map((r) => r.reason)).toEqual(['session timeout']);
+  });
+
   it('never checks out a protected path: no review session in either mode', async () => {
     const make = () => pbi(217, { files: ['.github/workflows/ci.yml'] });
     for (const mode of MODES) expect((await inMode(mode, make())).reviews).toEqual([]);
@@ -318,6 +345,76 @@ describe('deliver.leafFlow step (#1194)', () => {
       ]);
       expect(out.stdout).toContain('failed: the harness failed 4 times in a row');
     }
+  });
+
+  it('waits and retries two harness failures on one issue, then merges it, as legacy does (#1227)', async () => {
+    const id = 223;
+    const silent = { exit: 1, noPull: true, silent: true };
+    const make = () => pbi(id, { plan: [silent, silent, {}] });
+    // legacy waits in real time, so a tiny tick; the step flow keeps the default (its session budget runs on it)
+    const legacy = await inMode('legacy', make(), { env: { DELIVER_TICK_MS: '0.01' } });
+    const step = await inMode('step', make());
+    for (const out of [legacy, step]) {
+      expect(out.status).toBe(0);
+      expect(out.sessions).toHaveLength(3);
+      expect(out.merges.filter((m) => m.pull === 100 + id)).toHaveLength(1);
+      expect(out.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover'))).toEqual([]);
+      expect([...out.stdout.matchAll(/in a row\): waits (\d+) min/g)].map((m) => m[1])).toEqual([
+        '5',
+        '15',
+      ]);
+    }
+    expect(persisted(step, id)).toEqual(persisted(legacy, id));
+    // the step flow counts each restart after a harness failure, the timeout limit stays unused
+    const count = (kind: string) =>
+      limits({ events: step.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
+        .count;
+    expect([count('harness'), count('timeout')]).toEqual([2, 0]);
+    profile.expectRun(step.events as never);
+  });
+
+  it('never counts a session that opened its pull request and then failed as a harness failure (#1227)', async () => {
+    const id = 225;
+    // exit 1 without a result line, but the pull request is open: the work is delivered, no wait follows
+    const make = () => pbi(id, { plan: [{ exit: 1, silent: true }, {}] });
+    const legacy = await inMode('legacy', make(), { env: { DELIVER_TICK_MS: '0.01' } });
+    const step = await inMode('step', make());
+    for (const out of [legacy, step]) {
+      expect(out.stdout).not.toMatch(/harness failed/);
+    }
+    const count = (kind: string) =>
+      limits({ events: step.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
+        .count;
+    // the step flow takes it as a plain `error` (one restart under the timeout limit); legacy sets it aside
+    expect([count('harness'), count('timeout')]).toEqual([0, 1]);
+    expect([legacy.status, step.status]).toEqual([2, 0]);
+    profile.expectRun(step.events as never);
+  });
+
+  it('ends a lone issue with exit 5 at the fourth harness failure in both modes (#1227)', async () => {
+    const id = 224;
+    const silent = { exit: 1, noPull: true, silent: true };
+    const make = () => pbi(id, { plan: [silent, silent, silent, silent] });
+    // legacy waits in real time, so a tiny tick; the step flow keeps the default (its session budget runs on it)
+    const legacy = await inMode('legacy', make(), { env: { DELIVER_TICK_MS: '0.01' } });
+    const step = await inMode('step', make());
+    for (const out of [legacy, step]) {
+      expect(out.status).toBe(5);
+      // three restarts after the waits, then nothing more starts: the restarts of one issue stay bounded
+      expect(out.sessions).toHaveLength(4);
+      expect(out.merges).toEqual([]);
+      expect(out.stdout).toContain('failed: the harness failed 4 times in a row');
+    }
+    const [was, now] = [persisted(legacy, id), persisted(step, id)];
+    expect(now.counts).toEqual(was.counts);
+    // legacy hands the issue over (`harness failed`); the step flow keeps its stage, the next run resumes it (#1194)
+    expect([was.stage, was.handovers.length]).toEqual(['handover', 1]);
+    expect([now.stage, now.handovers.length]).toEqual(['implementing', 0]);
+    const count = (kind: string) =>
+      limits({ events: step.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
+        .count;
+    expect([count('harness'), count('timeout')]).toEqual([3, 0]);
+    profile.expectRun(step.events as never);
   });
 
   it.each([

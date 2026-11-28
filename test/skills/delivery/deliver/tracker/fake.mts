@@ -60,6 +60,7 @@ export type Scenario = {
   gates?: (Gate | 'throw')[];
   /** The heads of a pull request that conflict with the base: gate() says `conflict` while it is at one of them. */
   conflictHeads?: string[];
+  /** Shared: `conflict-<pull>` names a head that conflicts (written by a test, removed by a repair that clears it). */
   files?: string[];
   /** The changed files from the second read on: a push after the session ended. */
   filesLater?: string[];
@@ -71,6 +72,8 @@ export type Scenario = {
   pullBases?: string[];
   /** Every merge() call throws this message, as a tracker that refuses the merge. */
   mergeRefused?: string;
+  /** The diff of every pull request (default: the `files`, one line each); `throw`: it cannot be read. */
+  diff?: { path: string; previousPath?: string; lines: number; characters?: number }[] | 'throw';
   /** The head of the pull request from this compareRefs() call on (1-based): a push while the guard reads. */
   pushedAtCompare?: number;
   /** `package.json` contents by commit: `base` is the merge base, `head` the commit that is judged (missing: no such file). */
@@ -453,7 +456,12 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         // the kernel delivers a signal to its own process asynchronously: wait until the handler has queued it
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
       }
-      if (scenario.conflictHeads?.includes(pushed(pull.id) ?? 'abc123'))
+      const marked = path.join(dir, `conflict-${pull.id}`);
+      const conflicting = scenario.shared && existsSync(marked) && readFileSync(marked, 'utf8');
+      if (
+        scenario.conflictHeads?.includes(pushed(pull.id) ?? 'abc123') ||
+        conflicting === (pushed(pull.id) ?? 'abc123')
+      )
         return { state: 'conflict', detail: `conflicts with ${base ?? 'release/next'}` };
       const gates = scenario.gates ?? [{ state: 'ready', reported: true, head: 'abc123' }];
       const gate = gates[Math.min(countGate(), gates.length - 1)];
@@ -508,6 +516,11 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
       const reads = fileReads - (scenario.filesFailures ?? 0);
       const files = reads > 1 ? (scenario.filesLater ?? scenario.files) : scenario.files;
       return files ?? ['src/a.ts'];
+    },
+    diffOf() {
+      if (scenario.diff === 'throw') throw new Error('HTTP 500');
+      const files = scenario.files ?? ['src/a.ts'];
+      return scenario.diff ?? files.map((path) => ({ path, lines: 1, characters: 20 }));
     },
     // `abc123` is a tag of the fixture repository: the loop checks the head out for the review
     compareRefs: (pull: Pull, head?: string) => {

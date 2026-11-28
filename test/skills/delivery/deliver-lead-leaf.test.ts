@@ -20,12 +20,14 @@ import {
   BACKOFF_S,
   GATES,
   type LeafGates,
+  type ProjectConfig,
   RETRY_LIMIT_S,
   SESSION_BUDGET_S,
   STAGE_TIMEOUT_S,
   type StepResult,
   leafStep,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resolve-model.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
 import { runGate } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
@@ -121,12 +123,16 @@ async function lead(
     host = {},
     run = uuid7(),
     override = {},
+    layers = [],
+    config,
   }: {
     tracker?: object;
     host?: HostScenario;
     run?: string;
     /** Gates in place of the real ones, logged as they are. */
     override?: Partial<LeafGates>;
+    layers?: ConfigLayer[];
+    config?: ProjectConfig;
   } = {},
 ) {
   clearFake();
@@ -160,7 +166,8 @@ async function lead(
       run,
       result,
       cwd: repo,
-      layers: [],
+      layers,
+      config,
       gates,
     });
   const eventFile = path.join(eventsDir, `${run}.jsonl`);
@@ -214,7 +221,13 @@ describe('leafStep on the pass path', () => {
     });
     expect(implementer!.brief).toContain('`/deliver 12 --base release/next`');
     expect(implementer!.brief).not.toContain('--merged-meanwhile-file');
-    expect(reviewer).toMatchObject({ role: 'reviewer', head: 'abc123', model: 'opus' });
+    expect(reviewer).toMatchObject({
+      role: 'reviewer',
+      head: 'abc123',
+      model: 'sonnet',
+      tier: 'standard',
+      tierFrom: 'risk',
+    });
     expect(reviewer!.brief).toContain(
       '`/deliver-review 12 --base release/next --pr https://example.test/pull/112`',
     );
@@ -291,14 +304,29 @@ describe('leafStep on the pass path', () => {
 });
 
 /** The step of a run without the scripted host: a test passes each result itself. */
-function direct(run: string, scenario: object = {}, now: () => number = Date.now) {
+function direct(
+  run: string,
+  scenario: object = {},
+  now: () => number = Date.now,
+  sessionSeconds?: number,
+) {
   writeFileSync(
     path.join(fakeDir, 'scenario.json'),
     JSON.stringify({ items: [], repositories: { 'fake/repo': { issues: ISSUES } }, ...scenario }),
   );
   const fake = create({ cwd: repo, selection: {}, trustAuthors: false, base: 'release/next' });
   return (issue: number, result?: StepResult) =>
-    leafStep({ tracker: fake, events: eventsDir, issue, run, result, cwd: repo, layers: [], now });
+    leafStep({
+      tracker: fake,
+      events: eventsDir,
+      issue,
+      run,
+      result,
+      cwd: repo,
+      layers: [],
+      now,
+      sessionSeconds,
+    });
 }
 
 /** The run file without its events from the first of `types` on: a lead that died before writing them. */
@@ -500,6 +528,41 @@ describe('leafStep off the pass path', () => {
     profile.expectRun(gone.events);
   });
 
+  it('starts a step again after a harness failure the loop names, counted as harness, bounded (#1227)', async () => {
+    const harness = { state: 'error' as const, failure: 'harness' as const };
+    const again = await lead(12, { host: { implementer: [harness, harness, {}] } });
+    expect(starts(again.actions).map((a) => a.name)).toEqual([
+      'issue-12-implement',
+      'issue-12-implement-try-2',
+      'issue-12-implement-try-3',
+      'issue-12-review-1',
+    ]);
+    expect(ofType(again.events, 'step.started')[1]).toMatchObject({
+      step: { name: 'implement', text: 'one more session after a harness failure' },
+      deliver: { counted: 'harness', attempt: 2 },
+    });
+    expect(again.report).toMatchObject({ outcome: 'merged' });
+    profile.expectRun(again.events);
+
+    // a harness that never recovers: three restarts, the fourth failure hands the issue over
+    const dead = await lead(12, { host: { implementer: harness } });
+    expect(starts(dead.actions)).toHaveLength(4);
+    expect(dead.report).toMatchObject({
+      outcome: 'ended',
+      gate: 'limits',
+      reason: 'session failed: the harness failed 4 times: the implementer ended without a result',
+    });
+    profile.expectRun(dead.events);
+
+    // an `error` the loop does not name keeps the timeout limit: one restart
+    const plain = await lead(12, { host: { implementer: { state: 'error' } } });
+    expect(starts(plain.actions)).toHaveLength(2);
+    expect(plain.report).toMatchObject({
+      gate: 'limits',
+      reason: 'session failed: the implementer ended without a result (error)',
+    });
+  });
+
   it('reviews once more without a verdict, in a new file, and hands over the second time', async () => {
     const again = await lead(12, { host: { reviewer: [{ verdict: 'none' }, {}] } });
     const reviewers = starts(again.actions).filter((a) => a.role === 'reviewer');
@@ -622,6 +685,22 @@ describe('leafStep bounds what a worker or the lead does (#1212 review)', () => 
     expect(out.merges).toEqual([]);
   });
 
+  it('waits out a longer session budget before it hands over (#1228)', async () => {
+    let clock = Date.parse('2026-11-28T12:00:00Z');
+    const step = direct(uuid7(), {}, () => clock, 120 * 60);
+    await step(12);
+    expect(await step(12, { handle: 'h1' })).toHaveProperty('timeout', 120 * 60);
+    clock += 119 * 60_000;
+    const late = await step(12, { handle: 'h1', state: 'timeout' });
+    expect(late).toMatchObject({ do: 'wait-any', handles: ['h1'] });
+    expect(late).toHaveProperty('timeout', 60);
+    clock += 60_000;
+    expect(await step(12, { handle: 'h1', state: 'timeout' })).toMatchObject({
+      do: 'end',
+      report: { reason: 'session timeout' },
+    });
+  });
+
   it('ends a start that gets no usable handle within the budget', async () => {
     let clock = Date.parse('2026-11-28T12:00:00Z');
     const step = direct(uuid7(), {}, () => clock);
@@ -648,12 +727,18 @@ describe('leafStep repairs a merge conflict once (#1224)', () => {
   const conflictCount = (events: ProfileEvent[]) =>
     limits({ events: events as never, issue: 12, kind: 'conflict', repo: 'fake/repo' }).evidence
       .count;
-  /** merge-approved answers a conflict for its first `times` calls, then the real gate runs. */
-  const conflictFirst = (times: number): Partial<LeafGates> => {
+  /**
+   * merge-approved answers a conflict for its first `times` calls, then the real gate runs; with `mark` the tracker's
+   * gate also says conflict for the head it judged (`conflict-<pull>`), else the conflict is gone when it is read.
+   */
+  const conflictFirst = (times: number, mark = true): Partial<LeafGates> => {
     let calls = 0;
     return {
-      mergeApproved: async (args) =>
-        (calls += 1) <= times ? (CONFLICT as never) : GATES.mergeApproved(args),
+      mergeApproved: async (args) => {
+        if ((calls += 1) > times) return GATES.mergeApproved(args);
+        if (mark) writeFileSync(path.join(fakeDir, `conflict-${args[0]}`), String(args[1]));
+        return CONFLICT as never;
+      },
     };
   };
 
@@ -718,7 +803,7 @@ describe('leafStep repairs a merge conflict once (#1224)', () => {
 
   it('a repair that pushes no new head sets the issue aside, never merging the head before it', async () => {
     const out = await lead(12, {
-      host: { implementer: [{}, { noPush: true }] },
+      host: { implementer: [{}, { noPush: true, clearsConflict: true }] },
       tracker: SHARED,
       override: conflictFirst(1),
     });
@@ -762,6 +847,48 @@ describe('leafStep repairs a merge conflict once (#1224)', () => {
       reason: 'conflict not repaired: session failed (error)',
     });
     expect(out.merges).toEqual([]);
+  });
+
+  it('a conflict gone when the gate is read again: the same reviewed head is merged, no repair session', async () => {
+    const out = await lead(12, {
+      tracker: SHARED, // the first call and its repeat: both answer the conflict
+      override: conflictFirst(2, false),
+    });
+    expect(starts(out.actions).map((a) => a.name)).toEqual([
+      'issue-12-implement',
+      'issue-12-review-1',
+    ]);
+    expect(out.actions.filter((a) => a.do === 'wait-any' && a.handles.length === 0)).toMatchObject([
+      { why: expect.stringMatching(/^merge-approved: the conflict is gone/) },
+    ]);
+    expect(repairs(out.events)).toEqual([]);
+    expect(conflictCount(out.events)).toBe(0);
+    expect(out.merges).toEqual([
+      { pull: 112, head: 'abc123', base: 'release/next', title: 'fake #112' },
+    ]);
+  });
+
+  it.each<[string, object, string]>([
+    [
+      'a harness failure',
+      { state: 'error', failure: 'harness' },
+      'conflict not repaired: a harness failure',
+    ],
+    ['a session timeout', { state: 'error', timedOut: true }, 'session timeout'],
+  ])('a repair session that ends with %s is never run a second time', async (_, script, reason) => {
+    const out = await lead(12, {
+      host: { implementer: [{}, script] },
+      tracker: { ...SHARED, conflictHeads: ['abc123'] },
+    });
+    expect(starts(out.actions).map((a) => a.name)).toEqual([
+      'issue-12-implement',
+      'issue-12-review-1',
+      'issue-12-conflict-repair',
+    ]);
+    expect(repairs(out.events)).toHaveLength(1);
+    expect(out.report).toMatchObject({ outcome: 'ended', reason });
+    expect(out.merges).toEqual([]);
+    profile.expectRun(out.events);
   });
 
   it('the risk before the repair is kept when the repair writes a lower one', async () => {
@@ -936,5 +1063,106 @@ describe('step.mts', () => {
       result: 'usage',
     });
     rmSync(path.join(repo, '.agents'), { recursive: true, force: true });
+  });
+});
+
+// #1218: the review tier follows the risk level, as the loop picks it (deliver-review-risk.test.ts, same scenarios)
+describe('leafStep: the review model by risk', () => {
+  const reviews = (actions: Action[]) =>
+    starts(actions)
+      .filter((a) => a.role === 'reviewer')
+      .map(({ model, tierFrom }) => [model, tierFrom]);
+  const models = (value: object): ConfigLayer[] => [
+    { source: 'repository', file: 'config.json', config: { models: value } },
+  ];
+  const lines = (...sizes: number[]) =>
+    sizes.map((n, i) => ({ path: `src/${i}.ts`, lines: n, characters: 20 }));
+
+  it.each([
+    ['low', 'sonnet'],
+    ['medium', 'sonnet'],
+    ['high', 'opus'],
+  ])('reviews risk %s with %s', async (risk, model) => {
+    const out = await lead(12, { host: { implementer: { risk } } });
+    expect(reviews(out.actions)).toEqual([[model, 'risk']]);
+    expect(
+      out.events.find(
+        (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'review-1',
+      ),
+    ).toMatchObject({ deliver: { model, tierFrom: 'risk', risk } });
+  });
+
+  it('reviews with opus without a result file', async () => {
+    const out = await lead(12, { host: { implementer: { noResult: true } } });
+    expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
+  });
+
+  it.each([
+    ['401 lines', lines(400, 1)],
+    ['16 files', lines(...Array<number>(16).fill(1))],
+    ['an unreadable diff', 'throw'],
+    ['a file without diff text', [{ path: 'dist/a.bin', lines: 0 }]],
+    ['40001 characters in one line', [{ path: 'dist/a.js', lines: 1, characters: 40_001 }]],
+  ])('reviews a low risk with opus for %s, also with low mapped to fast', async (_, diff) => {
+    const out = await lead(12, {
+      tracker: { diff },
+      layers: models({ reviewByRisk: { low: 'fast' } }),
+    });
+    expect(reviews(out.actions)).toEqual([['opus', 'floor']]);
+  });
+
+  it('keeps sonnet at 400 lines in 15 unprotected files', async () => {
+    const diff = lines(386, ...Array<number>(14).fill(1));
+    const out = await lead(12, { tracker: { diff } });
+    expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
+  });
+
+  it('reads the protected list of the floor from the config at the merge base', async () => {
+    const out = await lead(12, {
+      tracker: {
+        diff: [{ path: 'infra/a.tf', lines: 1, characters: 20 }],
+        projectConfig: {
+          base: JSON.stringify({ deliver: { protectedPaths: ['infra/'] } }),
+          head: '{}',
+        },
+      },
+    });
+    expect(reviews(out.actions)).toEqual([['opus', 'floor']]);
+  });
+
+  it('reviews a fix round that raises the risk with opus, and keeps it after a later low', async () => {
+    const out = await lead(12, {
+      tracker: SHARED,
+      host: {
+        implementer: [{ risk: 'low' }, { risk: 'high' }, { risk: 'low' }],
+        reviewer: [{ verdict: 'changes' }, { verdict: 'changes' }, {}],
+      },
+    });
+    expect(reviews(out.actions)).toEqual([
+      ['sonnet', 'risk'],
+      ['opus', 'risk'],
+      ['opus', 'risk'],
+    ]);
+  });
+
+  it('takes a fixed tier and deliver.review.model over the risk and the floor', async () => {
+    const fixed = await lead(12, {
+      tracker: { diff: 'throw' },
+      layers: models({ roles: { review: 'standard' } }),
+      host: { implementer: { risk: 'high' } },
+    });
+    // the issue implements with strong, so a fixed standard review stays sonnet
+    expect(reviews(fixed.actions)).toEqual([['sonnet', undefined]]);
+    const named = await lead(12, {
+      tracker: { diff: 'throw' },
+      config: { deliver: { review: { model: 'my-reviewer' } } },
+    });
+    expect(reviews(named.actions)).toEqual([['my-reviewer', undefined]]);
+  });
+
+  it('picks no model for a review harness its action cannot name', async () => {
+    const config = { deliver: { review: { harness: 'copilot', model: 'copilot-only' } } };
+    const out = await lead(12, { config });
+    expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
   });
 });

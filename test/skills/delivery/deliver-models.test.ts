@@ -35,23 +35,25 @@ describe('deliver loop: models (fake harness)', () => {
     expect(out.results.map((r) => r.sessions)).toMatchObject([
       [
         { model: 'haiku', tier: 'fast' },
-        { role: 'review', model: 'opus', tier: 'strong' },
+        { role: 'review', model: 'opus', tier: 'strong', tierFrom: 'risk' },
       ],
       [
         { model: 'sonnet', tier: 'standard' },
-        { role: 'review', model: 'opus', tier: 'strong' },
+        { role: 'review', model: 'opus', tier: 'strong', tierFrom: 'risk' },
       ],
       [
         { model: 'opus', tier: 'strong' },
-        { role: 'review', model: 'opus', tier: 'strong' },
+        { role: 'review', model: 'opus', tier: 'strong', tierFrom: 'risk' },
       ],
     ]);
     expect(out.stdout).toMatch(
-      /run \S+ in fake\/repo, models: implement by the issue's tier \(standard sonnet\), review opus, retro sonnet, results: /,
+      /run \S+ in fake\/repo, models: implement by the issue's tier \(standard sonnet\), review by risk \(low sonnet, medium sonnet, high opus\), retro sonnet, results: /,
     );
     expect(out.stdout).toContain('#402 no Tier: line in the issue: implements with tier standard');
     expect(out.stdout).not.toContain('#401 no Tier');
-    expect(out.stdout).toContain("#403 review runs the implementer's model (opus)");
+    // a review picked by risk may run the implementer's model
+    expect(out.stdout).not.toContain("review runs the implementer's model");
+    expect(out.stdout).toContain('#403 review model opus (tier strong, from risk unknown)');
   });
 
   it('lets --model and deliver.review.model win', async () => {
@@ -62,6 +64,7 @@ describe('deliver loop: models (fake harness)', () => {
       { model: 'my-model', tier: 'fast' },
       { role: 'review', model: 'my-reviewer', tier: 'strong' },
     ]);
+    expect(out.results[0]?.sessions?.[1]).not.toHaveProperty('tierFrom');
     expect(out.stdout).toContain('models: implement my-model, review my-reviewer');
   });
 
@@ -71,6 +74,15 @@ describe('deliver loop: models (fake harness)', () => {
       { model: 'sonnet', tier: 'standard' },
       { role: 'review', model: 'opus', tier: 'strong' },
     ]);
+  });
+
+  it('names a fixed review tier that runs the implementer model', async () => {
+    const out = await run([item(407, 'strong')], [], { models: { roles: { review: 'strong' } } });
+    expect(out.results[0]?.sessions?.[1]).toEqual(
+      expect.not.objectContaining({ tierFrom: expect.anything() }),
+    );
+    expect(out.stdout).toContain("#407 review runs the implementer's model (opus)");
+    expect(out.stdout).toContain('review opus, retro sonnet');
   });
 
   it('refuses a wrong models setting before any session', async () => {
@@ -113,6 +125,44 @@ describe('session models', () => {
     expect(fixed.retro).toEqual({ model: 'haiku', tier: 'fast' });
     expect(models().retro).toEqual({ model: 'sonnet', tier: 'standard' });
   });
+
+  it.each([
+    ['low', 'sonnet'],
+    ['medium', 'sonnet'],
+    ['high', 'opus'],
+    [undefined, 'opus'],
+  ])('reviews risk %s with %s, also on the implementer model', (risk, model) => {
+    const picked = models().review('Tier: standard', { risk, floor: () => undefined });
+    expect(picked).toMatchObject({ model, tierFrom: 'risk' });
+    expect(picked.note).toBeUndefined();
+  });
+
+  it('lets the floor win over the mapping, and treats an unread diff as the floor', () => {
+    const fast = models({}, { models: { reviewByRisk: { low: 'fast' } } });
+    expect(fast.review('', { risk: 'low', floor: () => undefined }).model).toBe('haiku');
+    expect(fast.review('', { risk: 'low', floor: () => 'large' })).toEqual({
+      model: 'opus',
+      tier: 'strong',
+      tierFrom: 'floor',
+      floor: 'large',
+    });
+    expect(fast.review('', { risk: 'low' })).toMatchObject({ model: 'opus', tierFrom: 'floor' });
+  });
+
+  it.each(['fast', 'standard', 'strong', 'tier'])(
+    'never reads the floor for the fixed review tier %s, nor with a review model',
+    (review) => {
+      const floor = () => {
+        throw new Error('read');
+      };
+      const fixed = models({}, { models: { roles: { review } } });
+      expect(fixed.review('', { risk: 'low', floor }).tierFrom).toBeUndefined();
+      const named = models({ reviewModel: 'mine' });
+      const picked = named.review('', { risk: 'low', floor });
+      expect(picked.model).toBe('mine');
+      expect(picked.tierFrom).toBeUndefined();
+    },
+  );
 
   it('compares models across harnesses by family, unknown names exactly', () => {
     const copilot = models({ reviewHarness: 'copilot' }, { models: { roles: { review: 'fast' } } });

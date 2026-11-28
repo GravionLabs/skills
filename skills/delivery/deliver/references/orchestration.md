@@ -21,12 +21,14 @@ node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <fast|standard
 | Start                      | Role        | Tier                                   |
 | :------------------------- | :---------- | :------------------------------------- |
 | Interactive PBI            | `implement` | the `Tier:` line of the PBI (`--tier`) |
-| Independent review of a PR | `review`    | of the role                            |
+| Independent review of a PR | `review`    | of the risk                            |
 | Release                    | `release`   | of the role                            |
 | Planner pane               | `planner`   | of the role                            |
 | Docs change                | `implement` | `--tier fast`                          |
 
 A PBI without a `Tier:` line: no `--tier` (`standard`). "Of the role": no `--tier`, the config decides.
+
+"Of the risk": no `--tier`, and `--risk <level>` with the highest `risk.level` of the pull request. Without `--risk` the review runs `strong`. Pass `--risk` only for a diff you read that changes no protected path, at most 400 lines, 15 files and 40,000 characters in added lines, with no binary or unshown file; else omit it (the risk floor of the loop).
 
 `deliver-loop --objective` uses the same resolver for the sessions it starts.
 
@@ -53,7 +55,8 @@ Models: never let a session inherit your model. Before each start, run
 node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <t>] [--harness <h>]
 in the checkout of that repository and pass the output as `model` (agent call, poimen start_agent).
 - interactive PBI: implement --tier <Tier: line of the PBI; none: omit --tier>
-- independent review: review
+- independent review: review --risk <risk level of the PR> (omit --risk for a protected path, more than 400
+  changed lines, 15 files or 40,000 added characters, a binary file or an unread diff)
 - release: release
 - planner pane: planner
 - docs: implement --tier fast
@@ -78,13 +81,15 @@ repeat:
   end           -> return the report as the issue's result
 ```
 
+The loop passes `--session-minutes` to `leafStep` as the session budget of each worker (`sessionSeconds`, default 90 minutes). A session that reaches it counts as a session timeout, as in the legacy loop: one more session, the second one hands the issue over with `session timeout`.
+
 The driver never decides, retries, skips or reorders an action and never calls a gate: it passes every outcome back unchanged as `result`. Stage labels, events, gates, limits, hand-over and merge happen inside `leafStep`, and so does the repair of a conflict at the merge: one `conflict-repair` session on the pull request branch (limits `conflict`), then a review of the new head before the merge, as `repairConflict()` of the legacy flow.
 
 The five verbs map to child processes in `scripts/process-host.mts` (wake kind `block`):
 
 - `start-worker`: a harness session (`harness.mts`, the review harness for the reviewer) with the command of the brief, the issue file and the file variable of the start; the implementer works in `<repo>-wt-<nr>`, the reviewer in a fresh `<repo>-wt-<nr>-review` detached at the reviewed commit. Each session takes a slot. The handle is the session id of the run folder (`<handle>.jsonl` holds its output).
-- `wait-any`: a call that returns when the first of the sessions ends (`done` with a `result:` line, else `error`), or `timeout`; without handles a plain wait. `blocked` never occurs.
+- `wait-any`: a call that returns when the first of the sessions ends (`done` with a `result:` line, else `error`), or `timeout`; without handles a plain wait. A session ended at `--session-minutes` is `error` with `timedOut`. `blocked` never occurs.
 - `read-result`: a report file with the result line, the exit code and the log path.
 - `answer-worker`: `refused`; `ask-owner`: `deferred`.
 
-What stays in the loop around the driver: the frontier (`next-issue`), the stop request (the sessions end, the task finishes `cancelled`), `deliver.parallel` and the slots, the rate-limit waits, the harness failures (a session that exits non-zero without a result line: a wait of 5, 15, then 60 minutes before its outcome reaches the step script, the fourth in a row ends the run with exit 5), the base check, the progress output, `results.jsonl`, the summary and the wait for handed-over pull requests. Steps of the repository run one at a time under its merge lock, so the run file has one writer at a time and merges stay one at a time. An item in an `agent:*` stage starts with `--resume`, so a leaf left by a lead or by an earlier run goes on from its label.
+What stays in the loop around the driver: the frontier (`next-issue`), the stop request (the sessions end, the task finishes `cancelled`), `deliver.parallel` and the slots, the rate-limit waits, the harness failures (a session that exits non-zero without a result line, not ended by the session timeout: a wait of 5, 15, then 60 minutes before its outcome reaches the step script as `error` with `failure: "harness"`, which starts the same step again without the `timeout` limit, counted `harness`; the fourth in a row ends the run with exit 5, the issue keeps its stage), the base check, the progress output, `results.jsonl`, the summary and the wait for handed-over pull requests. Steps of the repository run one at a time under its merge lock, so the run file has one writer at a time and merges stay one at a time. An item in an `agent:*` stage starts with `--resume`, so a leaf left by a lead or by an earlier run goes on from its label.

@@ -51,6 +51,14 @@ describe('config schema: deliver', () => {
 });
 
 describe('config schema: models', () => {
+  it('accepts the review by risk', () => {
+    expect(
+      validate({
+        models: { roles: { review: 'risk' }, reviewByRisk: { low: 'fast', medium: 'strong' } },
+      }),
+    ).toBe(true);
+  });
+
   it('accepts tiers per harness and roles', () => {
     expect(
       validate({
@@ -68,6 +76,9 @@ describe('config schema: models', () => {
     { tiers: { claude: { fast: 'two words' } } },
     { roles: { boss: 'fast' } },
     { roles: { review: 'huge' } },
+    { roles: { retro: 'risk' } },
+    { reviewByRisk: { low: 'risk' } },
+    { reviewByRisk: { critical: 'strong' } },
     { effort: 'high' },
   ])('rejects %j', (models) => {
     expect(validate({ models })).toBe(false);
