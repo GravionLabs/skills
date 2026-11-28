@@ -111,6 +111,8 @@ export type Action =
       /** The reviewer's worktree is detached at this commit. */
       head?: string;
       model: string;
+      /** Implementer: the effort of its tier (`models.effort`), absent when none is set. */
+      effort?: string;
       /** Reviewer: the tier of the model, and `tierFrom` when the risk of the pull request decided it. */
       tier?: string;
       tierFrom?: string;
@@ -398,6 +400,7 @@ function startAction(issue: number, started: RunEvent): Action {
       branch: String(d.branch),
       base,
       model: String(d.model),
+      ...(str(d.effort) && { effort: str(d.effort) }),
       env: { DELIVER_RESULT_FILE: file },
     };
   }
@@ -1075,12 +1078,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       // unreadable marks: the pull request is reviewed
     }
     keepRisk(marks);
-    const implementModel = resolveModel({
-      role: 'implement',
-      issueTier: issueTier(found.body).tier,
-      harness: config.deliver?.harness,
-      layers: input.layers ?? [],
-    }).model;
     const text = `resumed from agent:${stage}: the pull request is open`;
     emit('step.started', {
       task,
@@ -1089,7 +1086,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         role: 'implementer',
         base,
         branch: pull.branch,
-        model: implementModel,
+        ...implementPick(found.body),
         resultFile,
         resumed: stage,
         ...(backmerge && { backmerge }),
@@ -1130,6 +1127,17 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     return leafStep({ ...input, resume: false, result: undefined });
   }
 
+  /** The model and effort of an implementer session, picked as the loop picks them. */
+  function implementPick(body: string): { model: string; effort?: string } {
+    const { model, effort } = resolveModel({
+      role: 'implement',
+      issueTier: issueTier(body).tier,
+      harness: config.deliver?.harness,
+      layers: input.layers ?? [],
+    });
+    return { model, ...(effort && { effort }) };
+  }
+
   async function startImplementer(
     found: { number: number; title: string; body: string },
     level: string,
@@ -1146,12 +1154,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     const meanwhile = gates.mergedMeanwhile({ workspace: cwd, base, issue, runDir });
     const stop = decide('merged-meanwhile', meanwhile);
     if (stop) return stop;
-    const model = resolveModel({
-      role: 'implement',
-      issueTier: issueTier(found.body).tier,
-      harness: config.deliver?.harness,
-      layers: input.layers ?? [],
-    }).model;
     // the level an earlier pull request already holds counts for its review, as in the loop
     const risk = earlier && riskBefore(atBase, earlier);
     // a result file of an earlier attempt is not the risk of this one
@@ -1163,7 +1165,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         role: 'implementer',
         base,
         branch: str(mergeBase.evidence.branch) ?? branchOf(found, level),
-        model,
+        ...implementPick(found.body),
         resultFile,
         ...(risk && { risk }),
         ...(str(meanwhile.evidence.file) && { mergedMeanwhile: meanwhile.evidence.file }),
@@ -1545,6 +1547,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
           base,
           branch: d.branch,
           model: d.model,
+          ...(str(d.effort) && { effort: d.effort }),
           resultFile,
           reviewFile: verdictFile,
           counted: 'fix',

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Which model for this role: `node resolve-model.mts <role> [--tier <t>] [--risk <level>] [--harness <h>] [--json]`.
-// The key `models` maps roles to tiers and tiers to a model per harness. Per value the flag wins over the
+// The key `models` maps roles to tiers, tiers to a model per harness and, for the implementer, tiers to an effort. Per value the flag wins over the
 // repository's .agents/config.json, that over ~/.agents/config.json, that over the defaults.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -22,6 +22,14 @@ export const DEFAULT_REVIEW_BY_RISK: Record<string, Tier> = {
   medium: 'standard',
   high: 'strong',
 };
+
+/** The reasoning efforts each harness knows; harness.mts passes one on the command line. */
+export const EFFORTS: Record<(typeof HARNESS_NAMES)[number], string[]> = {
+  claude: ['low', 'medium', 'high', 'xhigh', 'max'],
+  copilot: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+};
+/** The effort of an implementer session per tier (`models.effort`); a tier without one runs the harness default. */
+export const DEFAULT_EFFORT: Partial<Record<(typeof TIERS)[number], string>> = { fast: 'low' };
 
 export type HarnessName = (typeof HARNESS_NAMES)[number];
 export type Tier = (typeof TIERS)[number];
@@ -62,6 +70,8 @@ export type Resolved = {
   harness: HarnessName;
   tier: Tier;
   model: string;
+  /** The role `implement` only: the effort of the tier (`models.effort`), absent when none is set. */
+  effort?: string;
   sources: { harness: Source; tier: Source; model: Source };
   /** Set when the role is `risk`: the tier came from the risk level, or from the floor of the diff. */
   tierFrom?: 'risk' | 'floor';
@@ -108,6 +118,10 @@ export function resolveModel(input: {
       { value: DEFAULT_REVIEW_BY_RISK[level]!, source: 'default' },
     ]),
   );
+  const efforts = new Map<string, string>(Object.entries(DEFAULT_EFFORT));
+  // only the implementer takes `models.effort`: the harness of another role never refuses a value of it
+  const knownEfforts =
+    role === 'implement' ? EFFORTS[harness] : [...new Set(Object.values(EFFORTS).flat())];
   const warnings: string[] = [];
 
   // every entry is checked, also the ones this call does not use: a bad config fails on the first call
@@ -127,6 +141,7 @@ export function resolveModel(input: {
         'tiers',
         'roles',
         'reviewByRisk',
+        'effort',
       ]),
     );
     for (const [name, entries] of section(root.tiers, 'models.tiers', HARNESS_NAMES))
@@ -146,9 +161,16 @@ export function resolveModel(input: {
       const tier = oneOf(`tier in ${file}: models.reviewByRisk.${level}`, value, TIERS);
       byRisk.set(level, { value: tier, source });
     }
+    for (const [tier, value] of section(root.effort, 'models.effort', TIERS)) {
+      if (!knownEfforts.includes(value as string))
+        throw new Error(
+          `${file}: models.effort.${tier} is one of ${knownEfforts.join(', ')}${role === 'implement' ? ` for harness ${harness}` : ''}: ${JSON.stringify(value)}`,
+        );
+      efforts.set(tier, value as string);
+    }
     if (unknown.length)
       warnings.push(
-        `${file}: ${unknown.join(', ')} ignored (models reads tiers.{${HARNESS_NAMES.join(', ')}}.{${TIERS.join(', ')}}, roles.{${ROLES.join(', ')}} and reviewByRisk.{${RISK_LEVELS.join(', ')}})`,
+        `${file}: ${unknown.join(', ')} ignored (models reads tiers.{${HARNESS_NAMES.join(', ')}}.{${TIERS.join(', ')}}, roles.{${ROLES.join(', ')}}, reviewByRisk.{${RISK_LEVELS.join(', ')}} and effort.{${TIERS.join(', ')}})`,
       );
   }
 
@@ -170,11 +192,13 @@ export function resolveModel(input: {
           : { value: 'standard', source: 'default' }
         : { value: roleTier.value, source: roleTier.source };
   const model = models.get(tier.value)!;
+  const effort = role === 'implement' ? efforts.get(tier.value) : undefined;
   return {
     role,
     harness,
     tier: tier.value,
     model: model.value,
+    ...(effort && { effort }),
     sources: {
       harness: input.harness === undefined ? 'default' : 'flag',
       tier: tier.source,

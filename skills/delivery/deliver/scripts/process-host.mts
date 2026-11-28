@@ -21,6 +21,8 @@ export type WorkerStart = {
   base: string;
   head?: string;
   model: string;
+  /** The effort of an implementer session (`models.effort`); none: the default of the harness. */
+  effort?: string;
   /** The tier of a reviewer's model and where it came from, for the results of the run. */
   tier?: string;
   tierFrom?: string;
@@ -49,7 +51,12 @@ export type ProcessHostOptions = {
   /** The run folder: the session logs and reports. */
   runDir: string;
   /** The argv of a session of `role`. */
-  command(input: { role: WorkerStart['role']; prompt: string; model: string }): string[];
+  command(input: {
+    role: WorkerStart['role'];
+    prompt: string;
+    model: string;
+    effort?: string;
+  }): string[];
   /** The prompt of a start; default the slash command the brief names. */
   prompt?(start: WorkerStart, issue: number): string | undefined;
   /** The environment of a session (token, run id); the host adds the file variables of the start. */
@@ -74,6 +81,7 @@ export type Session = {
   handle: string;
   role: WorkerStart['role'];
   model: string;
+  effort?: string;
   tier?: string;
   tierFrom?: string;
   exit: number | null;
@@ -179,15 +187,19 @@ export function processHost(options: ProcessHostOptions) {
     wake: WAKE,
     /** The workers started so far. */
     sessions: (): Session[] =>
-      [...workers.values()].map(({ handle, role, model, tier, tierFrom, exit, timedOut }) => ({
-        handle,
-        role,
-        model,
-        ...(tier && { tier }),
-        ...(tierFrom && { tierFrom }),
-        exit,
-        ...(timedOut && { timedOut }),
-      })),
+      [...workers.values()].map((worker) => {
+        const { handle, role, model, effort, tier, tierFrom, exit, timedOut } = worker;
+        return {
+          handle,
+          role,
+          model,
+          ...(effort && { effort }),
+          ...(tier && { tier }),
+          ...(tierFrom && { tierFrom }),
+          exit,
+          ...(timedOut && { timedOut }),
+        };
+      }),
 
     /** `start-worker`: a handle, or `error` with the reason (no worktree, no command, a stop). */
     async startWorker(start: WorkerStart): Promise<VerbResult> {
@@ -217,12 +229,12 @@ export function processHost(options: ProcessHostOptions) {
       Object.assign(env, start.env);
       const handle = handleOf(start.name);
       const log = path.join(runDir, `${handle}.jsonl`);
-      const { role, model, tier, tierFrom } = start;
-      const worker = { handle, role, model, tier, tierFrom, exit: null, log } as Worker;
+      const { role, model, effort, tier, tierFrom } = start;
+      const worker = { handle, role, model, effort, tier, tierFrom, exit: null, log } as Worker;
       worker.closed = false;
       let child: ChildProcess;
       try {
-        child = launch(options.command({ role: start.role, prompt, model: start.model }), {
+        child = launch(options.command({ role, prompt, model, effort }), {
           cwd,
           stdio: ['ignore', 'pipe', 'inherit'],
           env,

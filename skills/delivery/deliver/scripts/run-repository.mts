@@ -101,6 +101,8 @@ type Session = {
   tier: Tier;
   /** A review of a role `risk`: whether its tier came from the risk level or from the floor of the diff. */
   tierFrom?: Pick['tierFrom'];
+  /** The effort passed to the harness; absent when none was. */
+  effort?: string;
 };
 type Retro = { url?: string; failed?: string };
 export type Tone = 'ok' | 'bad' | 'warn' | 'info' | 'dim' | 'bold';
@@ -617,14 +619,14 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   const modelNotes = new Set<string>();
   function picked(
     item: Item,
-    { model, tier, tierFrom, note }: Pick,
-  ): { model: string; tier: Tier; tierFrom?: Pick['tierFrom'] } {
+    { model, tier, tierFrom, effort, note }: Pick,
+  ): { model: string; tier: Tier; tierFrom?: Pick['tierFrom']; effort?: string } {
     const line = note && `#${item.id} ${note}`;
     if (line && !modelNotes.has(line)) {
       modelNotes.add(line);
       log(line, 'warn');
     }
-    return { model, tier, ...(tierFrom && { tierFrom }) };
+    return { model, tier, ...(tierFrom && { tierFrom }), ...(effort && { effort }) };
   }
 
   /** The implementer session; `reviewFile` is the verdict whose findings it fixes. */
@@ -756,6 +758,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       model,
       tier: task.tier,
       ...(task.tierFrom && { tierFrom: task.tierFrom }),
+      ...(effort && { effort }),
     };
     const out = createWriteStream(file);
     return new Promise((done) => {
@@ -1489,7 +1492,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       return ended(64, `tracker: ${firstLine(error)}`);
     }
     console.log(
-      `harness: ${harnessName} (${harness.command({ prompt: '/deliver <nr> …', model: STANDARD.implement.model }).join(' ')})`,
+      `harness: ${harnessName} (${harness.command({ prompt: '/deliver <nr> …', ...STANDARD.implement }).join(' ')})`,
     );
     console.log(
       `review: ${REVIEW.harnessName} (${REVIEW.harness.command({ prompt: '/deliver-review <nr> …', model: STANDARD.review.model, effort: REVIEW.effort }).join(' ')})`,
@@ -1976,12 +1979,12 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     const host = processHost({
       root,
       runDir,
-      command: ({ role, prompt, model }) =>
+      command: ({ role, prompt, model, effort }) =>
         HARNESS_OVERRIDE
           ? [...HARNESS_OVERRIDE, prompt]
           : role === 'reviewer'
             ? REVIEW.harness.command({ prompt, model, effort: REVIEW.effort })
-            : harness.command({ prompt, model }),
+            : harness.command({ prompt, model, effort }),
       prompt: (start) => workerPrompt(item, start.role, start.brief),
       env: sessionEnv,
       acquire: () => slots.acquire(),
@@ -2174,13 +2177,18 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         reason,
         pr: pull?.url,
         minutes: Math.round((Date.now() - started) / 60_000),
-        sessions: host.sessions().map(({ role, model, tier, tierFrom, exit }) => ({
-          ...(role === 'reviewer' && { role: 'review' }),
-          model,
-          ...(tier && { tier }),
-          ...(tierFrom && { tierFrom }),
-          exit,
-        })),
+        sessions: host.sessions().map(({ role, model, effort, tier, tierFrom, exit }) => {
+          // the loop passes the review effort itself, the step script the implementer's
+          const passed = role === 'reviewer' ? REVIEW.effort : effort;
+          return {
+            ...(role === 'reviewer' && { role: 'review' }),
+            model,
+            ...(tier && { tier }),
+            ...(tierFrom && { tierFrom }),
+            ...(passed && { effort: passed }),
+            exit,
+          };
+        }),
       })}\n`,
     );
     emit('progress', { done: merged.length, total, label: 'PBIs' });
