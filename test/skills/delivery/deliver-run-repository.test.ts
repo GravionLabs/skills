@@ -266,6 +266,32 @@ describe('deliver.leafFlow step (#1194)', () => {
     profile.expectRun(step.events as never);
   });
 
+  it('gives a session at the limit one more, then hands over, alike in both modes (#1228)', async () => {
+    const env = { DELIVER_SESSION_MS: '250' };
+    const make = () => pbi(221, { hangs: true });
+    const legacy = await inMode('legacy', make(), { env });
+    const step = await inMode('step', make(), { env });
+    for (const out of [legacy, step]) {
+      expect(out.sessions).toHaveLength(2);
+      expect(out.results.map((r) => r.reason)).toEqual(['session timeout']);
+    }
+    expect(step.status).toBe(legacy.status);
+    expect(persisted(step, 221)).toEqual(persisted(legacy, 221));
+    profile.expectRun(step.events as never);
+  });
+
+  it('waits for a session as long as --session-minutes says', async () => {
+    // a hanging session the host never ends: only the wait budget of the step script ends the run, after one minute
+    // of the shortened clock (600 ms); with the default of 90 minutes the test would run into its timeout
+    const env = { DELIVER_TICK_MS: '10', DELIVER_SESSION_MS: '600000' };
+    const out = await inMode('step', pbi(222, { hangs: true }), {
+      env,
+      args: ['--session-minutes', '1'],
+    });
+    expect(out.sessions).toHaveLength(1);
+    expect(out.results.map((r) => r.reason)).toEqual(['session timeout']);
+  });
+
   it('never checks out a protected path: no review session in either mode', async () => {
     const make = () => pbi(217, { files: ['.github/workflows/ci.yml'] });
     for (const mode of MODES) expect((await inMode(mode, make())).reviews).toEqual([]);

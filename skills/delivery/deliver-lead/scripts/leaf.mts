@@ -74,11 +74,12 @@ import { issueTier, sessionModels } from '../../deliver/scripts/session-models.m
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
 
-/** How long one wait for a worker lasts, in seconds: the session timeout of the loop (90 minutes). */
+/** How long one wait for a worker lasts by default, in seconds: the default session timeout of the loop (90 minutes). */
 export const STAGE_TIMEOUT_S = 90 * 60;
 /**
- * The session budget of one worker, from its `deliver.worker` event: a `timeout` or a question waits again within it,
- * then the issue is handed over (the loop's session timeout). A start that gets no usable answer within it ends.
+ * The default session budget of one worker (`sessionSeconds`), from its `deliver.worker` event: a `timeout` or a
+ * question waits again within it, then the issue is handed over (the loop's session timeout). A start that gets no
+ * usable answer within it ends.
  */
 export const SESSION_BUDGET_S = STAGE_TIMEOUT_S;
 /** How long a gate may answer `retry` before the flow ends: the merge wait of the loop (`--merge-minutes` 30). */
@@ -145,6 +146,8 @@ export type StepResult = {
   report?: string;
   /** A blocked worker's question, or why a start was refused. */
   question?: string;
+  /** `wait-any` with `error`: the host ended the worker at the session limit; the step counts a session timeout. */
+  timedOut?: boolean;
   /** What the lead did with a blocked worker's question. */
   answer?: 'sent' | 'refused' | 'owner';
   error?: string;
@@ -220,6 +223,8 @@ export type LeafInput = {
   gates?: Partial<LeafGates>;
   /** The clock of the events and of the waits after `retry`, in milliseconds; default `Date.now`. */
   now?: () => number;
+  /** The session budget of one worker in seconds (the loop's `--session-minutes`); default `SESSION_BUDGET_S`. */
+  sessionSeconds?: number;
   /**
    * The first call of a new lead for a run or an issue another lead or the loop left (`--resume`): no handle of the
    * lead before is waited for, and an issue in an `agent:*` stage resumes from it. Never with `result`.
@@ -436,6 +441,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     throw new UsageError('no events directory: set AGENT_EVENTS_DIR (the events are the state)');
   const gates = { ...GATES, ...input.gates };
   const now = input.now ?? Date.now;
+  const budget = input.sessionSeconds ?? SESSION_BUDGET_S;
   const cwd = input.cwd ?? process.cwd();
   const runDir = input.runDir ?? runFolder(cwd, run);
   const config = input.config ?? {};
@@ -1210,14 +1216,14 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         emit('deliver.worker', {
           deliver: { repo, issue, role, step: name, handle: result.handle },
         });
-        return { do: 'wait-any', handles: [result.handle!], timeout: STAGE_TIMEOUT_S };
+        return { do: 'wait-any', handles: [result.handle!], timeout: budget };
       }
       if (!result?.handle && result?.error)
         return end(`the ${role} did not start: ${result.error}`);
       // a handle that is no answer to this start: a repeated call returns the start again, within the budget
-      if (result?.handle !== undefined && elapsed(current) >= SESSION_BUDGET_S)
+      if (result?.handle !== undefined && elapsed(current) >= budget)
         return end(
-          `the ${role} did not start: no handle for ${workerName(issue, current)} within ${SESSION_BUDGET_S / 60} min`,
+          `the ${role} did not start: no handle for ${workerName(issue, current)} within ${budget / 60} min`,
         );
       return startAction(issue, current);
     }
@@ -1256,7 +1262,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       const answer = result?.handle === handle ? result : undefined;
       // the session budget: a timeout or a question waits again within it; the worker may still push, so no second
       // worker starts on its branch
-      const left = SESSION_BUDGET_S - elapsed(worker);
+      const left = budget - elapsed(worker);
       const wait = (): Action =>
         left > 0
           ? { do: 'wait-any', handles: [handle], timeout: Math.max(60, Math.ceil(left)) }
@@ -1275,11 +1281,14 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         if (answer?.state === 'timeout') return wait();
         if (answer?.state === 'error' || answer?.state === 'gone') {
           const limit = gates.limits({ events: all, issue, kind: 'timeout', repo });
+          const ended = answer.timedOut ? 'a session timeout' : answer.state;
           if (limit.result === 'pass')
-            return again(current, 'timeout', `one more session after ${answer.state}`);
+            return again(current, 'timeout', `one more session after ${ended}`);
           if (limit.result !== 'owner') return decide('limits', limit)!;
           return handOver(
-            `session failed: the ${role} ended without a result (${answer.state})`,
+            answer.timedOut
+              ? 'session timeout'
+              : `session failed: the ${role} ended without a result (${answer.state})`,
             'limits',
           );
         }

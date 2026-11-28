@@ -81,12 +81,14 @@ repeat:
   end           -> return the report as the issue's result
 ```
 
+The loop passes `--session-minutes` to `leafStep` as the session budget of each worker (`sessionSeconds`, default 90 minutes). A session that reaches it counts as a session timeout, as in the legacy loop: one more session, the second one hands the issue over with `session timeout`.
+
 The driver never decides, retries, skips or reorders an action and never calls a gate: it passes every outcome back unchanged as `result`. Stage labels, events, gates, limits, hand-over and merge happen inside `leafStep`.
 
 The five verbs map to child processes in `scripts/process-host.mts` (wake kind `block`):
 
 - `start-worker`: a harness session (`harness.mts`, the review harness for the reviewer) with the command of the brief, the issue file and the file variable of the start; the implementer works in `<repo>-wt-<nr>`, the reviewer in a fresh `<repo>-wt-<nr>-review` detached at the reviewed commit. Each session takes a slot. The handle is the session id of the run folder (`<handle>.jsonl` holds its output).
-- `wait-any`: a call that returns when the first of the sessions ends (`done` with a `result:` line, else `error`), or `timeout`; without handles a plain wait. `blocked` never occurs.
+- `wait-any`: a call that returns when the first of the sessions ends (`done` with a `result:` line, else `error`), or `timeout`; without handles a plain wait. A session ended at `--session-minutes` is `error` with `timedOut`. `blocked` never occurs.
 - `read-result`: a report file with the result line, the exit code and the log path.
 - `answer-worker`: `refused`; `ask-owner`: `deferred`.
 

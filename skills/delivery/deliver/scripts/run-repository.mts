@@ -2019,6 +2019,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           reviewHarness: REVIEW.harnessName as HarnessName,
           layers: readLayers(root),
           now: leafClock,
+          sessionSeconds: SESSION_MINUTES * 60,
         });
       });
     // The harness failures of the loop (exit ≠ 0 without a result line, no timeout): the loop around the driver waits
