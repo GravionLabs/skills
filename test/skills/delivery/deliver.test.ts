@@ -1250,7 +1250,7 @@ describe('deliver loop', () => {
     expect(out.log).toMatch(/harness failed \(exit 1, 1 in a row\): waits 5 min/);
   });
 
-  it('ends the run failed with exit 5 at the third harness failure in a row, across PBIs', async () => {
+  it('ends the run failed with exit 5 at the fourth harness failure in a row, after waits of 5, 15 and 60 min', async () => {
     const fail = { exit: 7, noPull: true };
     const out = await loop(
       {
@@ -1258,14 +1258,23 @@ describe('deliver loop', () => {
           { id: 93, title: '[PBI] feat: a' },
           { id: 94, title: '[PBI] feat: b' },
         ],
-        plan: [fail, { exit: 0 }, fail, fail, fail],
+        plan: [fail, { exit: 0 }, fail, fail, fail, fail],
       },
       { env: { DELIVER_TICK_MS: '0.01' } },
     );
     expect(out.status).toBe(5);
-    expect(out.sessions).toHaveLength(5);
+    expect(out.sessions).toHaveLength(6);
+    // the success resets the count; then every declared wait is used once and the fourth failure waits no more
+    expect(
+      [...out.stdout.matchAll(/(\d+) in a row\): waits (\d+) min/g)].map((m) => [m[1], m[2]]),
+    ).toEqual([
+      ['1', '5'],
+      ['1', '5'],
+      ['2', '15'],
+      ['3', '60'],
+    ]);
     expect(out.log.trim().split('\n').at(-1)).toMatch(
-      /failed: the harness failed 3 times in a row, last exit code 7/,
+      /failed: the harness failed 4 times in a row, last exit code 7/,
     );
     expect(out.events.at(-1)).toMatchObject({ outcome: 'failed', reason: 'deliver.harness' });
     expect(out.final).toMatchObject({ status: 'failed' });
