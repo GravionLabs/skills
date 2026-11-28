@@ -495,7 +495,11 @@ describe('leafStep off the pass path', () => {
       result: 'owner',
       reason: 'needs-decision: review still asks for changes after 2 fix rounds (src/a.ts: bug)',
     });
+    // a note for each review round, then the hand-over
     expect(out.comments.map((c) => c.marker)).toEqual([
+      '<!-- deliver-review-summary: 1 changes abc123 -->',
+      '<!-- deliver-review-summary: 2 changes fade02 -->',
+      '<!-- deliver-review-summary: 3 changes fade03 -->',
       '<!-- deliver-handover: changes-remain fade03 -->',
     ]);
     expect(ofType(out.events, 'deliver.aside')).toMatchObject([
@@ -801,7 +805,9 @@ describe('leafStep repairs a merge conflict once (#1224)', () => {
     });
     expect(conflictCount(out.events)).toBe(1);
     expect(out.stages.at(-1)).toBe('handover');
-    expect(out.comments).toHaveLength(1);
+    expect(
+      out.comments.filter((c) => String(c.marker).startsWith('<!-- deliver-handover')),
+    ).toHaveLength(1);
     profile.expectRun(out.events);
   });
 
@@ -1117,6 +1123,19 @@ describe('leafStep: the effort of the implementer', () => {
     ]);
   });
 
+  it('passes deliver.review.effort to every review start (#1225)', async () => {
+    const out = await lead(12, {
+      tracker: SHARED,
+      config: { deliver: { review: { effort: 'high' } } },
+      host: { reviewer: [{ verdict: 'changes' }, {}] },
+    });
+    expect(
+      starts(out.actions)
+        .filter((a) => a.role === 'reviewer')
+        .map((a) => a.effort),
+    ).toEqual(['high', 'high']);
+  });
+
   it('refuses a value the harness does not know in step.mts, before any event', async () => {
     mkdirSync(path.join(repo, '.agents'), { recursive: true });
     writeFileSync(
@@ -1233,8 +1252,11 @@ describe('leafStep: the review model by risk', () => {
   });
 
   it('picks no model for a review harness its action cannot name', async () => {
-    const config = { deliver: { review: { harness: 'copilot', model: 'copilot-only' } } };
+    const config = {
+      deliver: { review: { harness: 'copilot', model: 'copilot-only', effort: 'minimal' } },
+    };
     const out = await lead(12, { config });
     expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
+    expect(starts(out.actions).find((a) => a.role === 'reviewer')!.effort).toBeUndefined();
   });
 });

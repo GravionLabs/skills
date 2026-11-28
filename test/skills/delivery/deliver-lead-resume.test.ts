@@ -203,6 +203,10 @@ async function leads(phases: Phase[], run = uuid7()) {
     eventFile,
     merges: lines(path.join(fakeDir, 'merges.jsonl')),
     stages: lines(path.join(fakeDir, 'stages.jsonl')).map((line) => line.stage),
+    /** Every review note asked for (the fake posts each call; a tracker posts a marker once). */
+    notes: lines(path.join(fakeDir, 'comments.jsonl'))
+      .map((line) => String(line.marker))
+      .filter((marker) => marker.startsWith('<!-- deliver-review-summary')),
   };
 }
 
@@ -264,6 +268,8 @@ describe('a new lead resumes a run from its events', () => {
     expect(named(out.events, 'step.started', 'resume')).toMatchObject([
       { task: 'issue-12', deliver: { restart: false } },
     ]);
+    // one note for the round, whichever lead read its verdict (#1225)
+    expect(out.notes).toEqual(['<!-- deliver-review-summary: 1 approve abc123 -->']);
     profile.expectRun(out.events);
   });
 
@@ -472,6 +478,8 @@ describe('a new lead resumes an issue from its agent:* label', () => {
     ]);
     expect(out.report).toMatchObject({ outcome: 'merged' });
     expect(out.merges).toHaveLength(1);
+    // the replayed round writes no note of its own (#1225)
+    expect(out.notes).toEqual(['<!-- deliver-review-summary: 1 approve abc123 -->']);
   });
 
   it('agent:approved left by a stopped run of the loop: the same run resumes and merges', async () => {

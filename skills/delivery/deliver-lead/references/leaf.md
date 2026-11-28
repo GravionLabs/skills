@@ -20,7 +20,7 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 ## Starting a worker
 
 - `brief` goes to the worker unchanged. `model` is already resolved: pass it as it is.
-- `effort` (implementer only, absent when none): the effort of its tier (`models.effort`), already resolved: pass it as it is. A host that cannot set it ignores it.
+- `effort` (absent when none): already resolved, the implementer's from its tier (`models.effort`), the reviewer's from `deliver.review.effort`: pass it as it is. A host that cannot set it ignores it.
 - Implementer: the worktree starts from `base`; the worker works on `branch`. A fix round or the repair of a conflict at the merge (one per issue and run) pushes to the open pull request of `branch`. An open pull request that changes a protected path gets no worker, not even a conflict repair: it is handed over (under the loop, its repair of handed-over pull requests takes the conflict at the end of the run).
 - Reviewer: the worktree is detached at `head`, a fresh one, never the implementer's.
 - A host that cannot start a worktree from a branch or commit: append to the brief the commands that fetch and check out what the line above names.
@@ -33,6 +33,10 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 An `error` is a worker that ended without a result: the step starts once more within the timeout limit (one per issue and run). A host that knows the harness itself failed (an expired login, a rate limit) and has already waited for it adds `"failure": "harness"`: the step then starts again within the limit `harness` (three per issue and run), and the timeout limit stays unused.
 
 A `read-result` with `question` says so. A question about the flow of the work (which option of the issue, where a file goes): send the answer with `answer-worker`, then pass `"answer": "sent"`, or `"refused"` when the host refused it. A permission, secret or credential question, or one only the owner can decide: never answer it, pass `"answer": "owner"` with the `question`; the script hands the issue over. Each question waits within the worker's session budget; past it the script hands over.
+
+## Review notes
+
+Each review round with a verdict comments it on the issue, once per marker, as the loop does (`<!-- deliver-review-summary: <round> <verdict> <sha> -->`). A round replayed on resume writes no second note.
 
 ## Resume
 

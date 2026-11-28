@@ -28,7 +28,7 @@ Hosts: poimen, Orca, plain Claude Code. On other hosts use the loop of `deliver`
 
 ## Config
 
-`.agents/config.json`: `deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.parallel` (leaf leads at once, default 1), `deliver.protectedPaths`, `deliver.mergeRisk`, `deliver.review.model` (ignored when `deliver.review.harness` differs from `deliver.harness`: the action names no harness), and `models`. `AGENT_EVENTS_DIR` sets where the events of a run are written.
+`.agents/config.json`: `deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.parallel` (leaf leads at once, default 1), `deliver.protectedPaths`, `deliver.mergeRisk`, `deliver.review.model` and `deliver.review.effort` (both ignored when `deliver.review.harness` differs from `deliver.harness`: the action names no harness), and `models`. `AGENT_EVENTS_DIR` sets where the events of a run are written.
 
 ## See also
 
