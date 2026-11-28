@@ -24,6 +24,8 @@ export type WorkerScript = {
   asksAgainAfter?: number;
   /** Implementer: no pull request is opened. */
   noPull?: boolean;
+  /** A later implementer: pushes nothing to the pull request. */
+  noPush?: boolean;
   /** Implementer: the risk level of its result file (default `low`). */
   risk?: string;
   /** Reviewer: the verdict it writes (default `approve`); `none` writes no file. */
@@ -121,7 +123,7 @@ function work(
   if (worker.role === 'implementer') {
     if (!script.noPull) writeFileSync(path.join(fakeDir, `pr-${issue}`), '');
     // a later implementer pushes to the pull request
-    if (implementers > 1)
+    if (implementers > 1 && !script.noPush)
       writeFileSync(path.join(fakeDir, `head-${100 + issue}`), `fade0${implementers}`);
     if (script.noResult) return;
     const file = worker.env.DELIVER_RESULT_FILE!;

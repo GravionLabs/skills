@@ -20,7 +20,7 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 ## Starting a worker
 
 - `brief` goes to the worker unchanged. `model` is already resolved: pass it as it is.
-- Implementer: the worktree starts from `base`; the worker works on `branch`.
+- Implementer: the worktree starts from `base`; the worker works on `branch`. A fix round or the repair of a conflict at the merge (one per issue and run) pushes to the open pull request of `branch`.
 - Reviewer: the worktree is detached at `head`, a fresh one, never the implementer's.
 - A host that cannot start a worktree from a branch or commit: append to the brief the commands that fetch and check out what the line above names.
 - `env` names the files the worker writes. Create their folders if missing; set the variables if the host can, else the brief already names the paths.

@@ -58,6 +58,8 @@ export type Scenario = {
   >;
   /** One entry per gate() call, the last one repeats. `throw` is a failing tracker call. */
   gates?: (Gate | 'throw')[];
+  /** The heads of a pull request that conflict with the base: gate() says `conflict` while it is at one of them. */
+  conflictHeads?: string[];
   files?: string[];
   /** The changed files from the second read on: a push after the session ended. */
   filesLater?: string[];
@@ -451,6 +453,8 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         // the kernel delivers a signal to its own process asynchronously: wait until the handler has queued it
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
       }
+      if (scenario.conflictHeads?.includes(pushed(pull.id) ?? 'abc123'))
+        return { state: 'conflict', detail: `conflicts with ${base ?? 'release/next'}` };
       const gates = scenario.gates ?? [{ state: 'ready', reported: true, head: 'abc123' }];
       const gate = gates[Math.min(countGate(), gates.length - 1)];
       if (gate === 'throw') throw new Error('network down');
