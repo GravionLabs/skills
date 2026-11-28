@@ -21,6 +21,9 @@ export type WorkerStart = {
   base: string;
   head?: string;
   model: string;
+  /** The tier of a reviewer's model and where it came from, for the results of the run. */
+  tier?: string;
+  tierFrom?: string;
   env: Record<string, string>;
 };
 
@@ -69,6 +72,8 @@ export type Session = {
   handle: string;
   role: WorkerStart['role'];
   model: string;
+  tier?: string;
+  tierFrom?: string;
   exit: number | null;
   /** Ended by the host at the session timeout. */
   timedOut?: boolean;
@@ -172,10 +177,12 @@ export function processHost(options: ProcessHostOptions) {
     wake: WAKE,
     /** The workers started so far. */
     sessions: (): Session[] =>
-      [...workers.values()].map(({ handle, role, model, exit, timedOut }) => ({
+      [...workers.values()].map(({ handle, role, model, tier, tierFrom, exit, timedOut }) => ({
         handle,
         role,
         model,
+        ...(tier && { tier }),
+        ...(tierFrom && { tierFrom }),
         exit,
         ...(timedOut && { timedOut }),
       })),
@@ -208,7 +215,8 @@ export function processHost(options: ProcessHostOptions) {
       Object.assign(env, start.env);
       const handle = handleOf(start.name);
       const log = path.join(runDir, `${handle}.jsonl`);
-      const worker = { handle, role: start.role, model: start.model, exit: null, log } as Worker;
+      const { role, model, tier, tierFrom } = start;
+      const worker = { handle, role, model, tier, tierFrom, exit: null, log } as Worker;
       worker.closed = false;
       let child: ChildProcess;
       try {
