@@ -77,7 +77,10 @@ export const RISK_LEVELS = ['low', 'medium', 'high'];
  * a level from a result file every mark level counts (the highest wins), without one only a level above `medium`,
  * the level a pull request without any counts as. A `low` mark is never the only source; a `high` one is never lost.
  */
-export function markRisks(marks: { risk?: string }[], fromResult: (string | undefined)[]): string[] {
+export function markRisks(
+  marks: { risk?: string }[],
+  fromResult: (string | undefined)[],
+): string[] {
   const known = fromResult.some((level) => level !== undefined);
   return marks.flatMap(({ risk }) =>
     risk && (known || RISK_LEVELS.indexOf(risk) > RISK_LEVELS.indexOf('medium')) ? [risk] : [],
