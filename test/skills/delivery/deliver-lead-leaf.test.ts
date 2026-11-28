@@ -283,14 +283,29 @@ describe('leafStep on the pass path', () => {
 });
 
 /** The step of a run without the scripted host: a test passes each result itself. */
-function direct(run: string, scenario: object = {}, now: () => number = Date.now) {
+function direct(
+  run: string,
+  scenario: object = {},
+  now: () => number = Date.now,
+  sessionSeconds?: number,
+) {
   writeFileSync(
     path.join(fakeDir, 'scenario.json'),
     JSON.stringify({ items: [], repositories: { 'fake/repo': { issues: ISSUES } }, ...scenario }),
   );
   const fake = create({ cwd: repo, selection: {}, trustAuthors: false, base: 'release/next' });
   return (issue: number, result?: StepResult) =>
-    leafStep({ tracker: fake, events: eventsDir, issue, run, result, cwd: repo, layers: [], now });
+    leafStep({
+      tracker: fake,
+      events: eventsDir,
+      issue,
+      run,
+      result,
+      cwd: repo,
+      layers: [],
+      now,
+      sessionSeconds,
+    });
 }
 
 /** The run file without its events from the first of `types` on: a lead that died before writing them. */
@@ -612,6 +627,22 @@ describe('leafStep bounds what a worker or the lead does (#1212 review)', () => 
     expect(out.report).toMatchObject({ gate: 'guard', result: 'owner' });
     expect(out.report.reason).toMatch(/^risk medium/);
     expect(out.merges).toEqual([]);
+  });
+
+  it('waits out a longer session budget before it hands over (#1228)', async () => {
+    let clock = Date.parse('2026-11-28T12:00:00Z');
+    const step = direct(uuid7(), {}, () => clock, 120 * 60);
+    await step(12);
+    expect(await step(12, { handle: 'h1' })).toHaveProperty('timeout', 120 * 60);
+    clock += 119 * 60_000;
+    const late = await step(12, { handle: 'h1', state: 'timeout' });
+    expect(late).toMatchObject({ do: 'wait-any', handles: ['h1'] });
+    expect(late).toHaveProperty('timeout', 60);
+    clock += 60_000;
+    expect(await step(12, { handle: 'h1', state: 'timeout' })).toMatchObject({
+      do: 'end',
+      report: { reason: 'session timeout' },
+    });
   });
 
   it('ends a start that gets no usable handle within the budget', async () => {
