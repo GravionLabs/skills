@@ -123,6 +123,14 @@ describe('limits', () => {
     expect(limits({ events: resumed(3), issue: 8, kind: 'resume' }).result).toBe('pass');
   });
 
+  it('counts the review retries of the round an executor names', () => {
+    // round 3 runs by the finished rounds, but the open step says round 1: its retry counts
+    expect(limits({ events: FIXTURE, issue: 7, kind: 'review', round: 1 })).toMatchObject({
+      result: 'owner',
+      evidence: { round: 1, count: 1, limit: 1 },
+    });
+  });
+
   it('is usage for an unknown kind or issue', () => {
     expect(limits({ events: FIXTURE, issue: 7, kind: 'merge' })).toMatchObject({
       result: 'usage',

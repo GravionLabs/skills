@@ -154,7 +154,13 @@ export type LeafGates = {
     prHead: string;
   }): GateResult;
   /** Whether one more counted session of `kind` is allowed, from the events of the run. */
-  limits(input: { events: RunEvent[]; issue: number; kind: string; repo?: string }): GateResult;
+  limits(input: {
+    events: RunEvent[];
+    issue: number;
+    kind: string;
+    repo?: string;
+    round?: number;
+  }): GateResult;
   /** The guard CLI: its settings come from the config at the merge base of the pull request. */
   guard(args: string[]): Promise<GateResult>;
   /** The merge-approved CLI: the only path to a merge. */
@@ -725,8 +731,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   if (handed.length) return completeHandover(handed.at(-1)!);
   // merged: never again through verify, guard or merge
   if (ofType('step.finished').some((event) => stepName(event) === 'merge')) return finishMerged();
-  // past the resume limit: no worker starts and no wait opens again
-  if (resumeLimit) return decide('limits', resumeLimit)!;
+  // past the resume limit: no worker starts and no wait opens again; a pull request merged meanwhile ends as merged
+  if (resumeLimit) return (await mergedBefore()) ?? decide('limits', resumeLimit)!;
 
   const current = steps.at(-1);
 
@@ -750,6 +756,41 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         },
       };
     return startFresh(found, reader);
+  }
+
+  /** A pull request of the issue merged already (by a merge of the run or by a person): it ends as merged. */
+  async function mergedBefore(): Promise<Action | undefined> {
+    const known = history()
+      .filter((event) => event.type === 'step.started' && fieldsOf(event, 'deliver').base)
+      .at(-1);
+    let base = str(fieldsOf(known, 'deliver').base);
+    if (!base) {
+      const gate = gates.mergeBase(tracker, issue, config);
+      if (gate.result !== 'pass') return undefined;
+      base = String(gate.evidence.base);
+    }
+    const at = await (input.trackerAt ?? (() => tracker))(base);
+    const review = fieldsOf(
+      history()
+        .filter((event) => event.type === 'step.started' && fieldsOf(event, 'deliver').pr)
+        .at(-1),
+      'deliver',
+    );
+    let open: Pull | undefined;
+    try {
+      open = at.pullOf(item());
+    } catch {
+      // unreadable: the pull request the run reviewed is checked
+    }
+    const pull =
+      open ??
+      (str(review.pr)
+        ? ({ id: Number(review.number), title: '', url: String(review.pr), branch: '' } as Pull)
+        : undefined);
+    const merged = mergedOf(at, pull);
+    if (!merged) return undefined;
+    pr = merged.url;
+    return finishMerged();
   }
 
   /**
@@ -1186,7 +1227,14 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       const round = String(fieldsOf(current, 'step').n);
       if (!verdict) {
         if (stale) return restartStale();
-        const limit = gates.limits({ events: all, issue, kind: 'review', repo });
+        // the retries of this step's own round count, whatever `n` an earlier version gave it
+        const limit = gates.limits({
+          events: all,
+          issue,
+          kind: 'review',
+          repo,
+          round: Number(fieldsOf(current, 'step').n),
+        });
         if (limit.result === 'pass')
           return again(current, 'review', `review round ${round}: ${checked.reason}, one retry`);
         const failed = () =>

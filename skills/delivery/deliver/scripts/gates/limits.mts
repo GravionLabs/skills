@@ -77,9 +77,20 @@ export function reviewRound(events: RunEvent[], issue: number, repo?: string): n
   return finished.length + 1;
 }
 
-/** The counted sessions of `kind` for `issue`: those of the current review round for `review`. */
-export function countOf(events: RunEvent[], issue: number, kind: LimitKind, repo?: string): number {
-  const round = kind === 'review' ? reviewRound(events, issue, repo) : undefined;
+/**
+ * The counted sessions of `kind` for `issue`: for `review` those of `round`, default the review round that runs now.
+ * An executor that knows the `n` of its open review step passes it: a step an earlier version numbered otherwise
+ * keeps its own `n` on every retry, and its retries still count.
+ */
+export function countOf(
+  events: RunEvent[],
+  issue: number,
+  kind: LimitKind,
+  repo?: string,
+  round?: number,
+): number {
+  if (kind === 'review') round ??= reviewRound(events, issue, repo);
+  else round = undefined;
   return events.filter(
     (event) =>
       event.type === 'step.started' &&
@@ -98,11 +109,14 @@ export function limits({
   issue,
   kind,
   repo,
+  round,
 }: {
   events: RunEvent[];
   issue: number;
   kind: string;
   repo?: string;
+  /** `review`: the `n` of the open review step; default the review round that runs now. */
+  round?: number;
 }): GateResult {
   if (!Object.hasOwn(LIMITS, kind))
     return {
@@ -114,12 +128,13 @@ export function limits({
     return { result: 'usage', reason: `no issue number: ${issue}`, evidence: { issue } };
   const known = kind as LimitKind;
   const limit = LIMITS[known];
-  const count = countOf(events, issue, known, repo);
+  const ofRound = known === 'review' && Number.isInteger(round) ? round : undefined;
+  const count = countOf(events, issue, known, repo, ofRound);
   // every word names how often a new lead resumed the issue: each resume opens new waits and sessions
   const resumes = known === 'resume' ? count : countOf(events, issue, 'resume', repo);
   const evidence: Record<string, unknown> = { kind, issue, count, limit, resumes };
   if (repo) evidence.repo = repo;
-  if (known === 'review') evidence.round = reviewRound(events, issue, repo);
+  if (known === 'review') evidence.round = ofRound ?? reviewRound(events, issue, repo);
   if (count < limit)
     return { result: 'pass', reason: `${kind} ${count + 1} of ${limit} allowed`, evidence };
   return { result: 'owner', reason: OWNER_REASON[known], evidence };
