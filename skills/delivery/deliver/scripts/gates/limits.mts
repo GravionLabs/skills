@@ -1,5 +1,5 @@
 // The limits gate (references/gates.md): whether one more fix round, review retry, conflict repair, session after a
-// timeout or resume of a new lead is allowed for an issue. It counts the `step.started` events with `deliver.counted` of the run, which the loop
+// timeout, session after a harness failure or resume of a new lead is allowed for an issue. It counts the `step.started` events with `deliver.counted` of the run, which the loop
 // writes before the session it counts starts; it never keeps a count of its own.
 // CLI: `node limits.mts <run> <issue> <kind>`, the events of `<run>` in the events directory (event-dir.mts).
 import { readFileSync } from 'node:fs';
@@ -16,6 +16,16 @@ export const REVIEW_ATTEMPTS = 2;
 export const CONFLICT_REPAIRS = 1;
 /** Sessions after a session timeout per issue and run; the next timeout sets the issue aside. */
 export const TIMEOUT_RETRIES = 1;
+/**
+ * The loop's waits after harness failures in a row (exit ≠ 0, nothing delivered, no timeout kill): 5, 15 and 60
+ * minutes; the failure after the last wait ends the run.
+ */
+export const HARNESS_WAITS_MINUTES: readonly number[] = [5, 15, 60];
+/**
+ * Sessions after a harness failure per issue and run (the `step` flow; the loop names the failure and waits first):
+ * one per wait of the loop, so only failures that are not in a row can reach it; the next one sets the issue aside.
+ */
+export const HARNESS_RETRIES = HARNESS_WAITS_MINUTES.length;
 /** Resumes of a new lead per issue and run (deliver-lead `--resume`); the next one hands the issue over. */
 export const RESUMES = 3;
 /** Repairs of a red base branch per run (counted by the loop, not an issue limit). */
@@ -27,6 +37,7 @@ export const LIMITS = {
   review: REVIEW_ATTEMPTS - 1,
   conflict: CONFLICT_REPAIRS,
   timeout: TIMEOUT_RETRIES,
+  harness: HARNESS_RETRIES,
   resume: RESUMES,
 } as const;
 export type LimitKind = keyof typeof LIMITS;
@@ -39,6 +50,7 @@ const OWNER_REASON: Record<LimitKind, string> = {
   review: `review failed after ${REVIEW_ATTEMPTS} attempts`,
   conflict: `conflict repair used: ${CONFLICT_REPAIRS} per run`,
   timeout: 'session timeout',
+  harness: `session failed: the harness failed ${HARNESS_RETRIES + 1} times`,
   resume: `resume limit: ${RESUMES} resumes per issue and run`,
 };
 

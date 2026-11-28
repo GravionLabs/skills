@@ -524,6 +524,41 @@ describe('leafStep off the pass path', () => {
     profile.expectRun(gone.events);
   });
 
+  it('starts a step again after a harness failure the loop names, counted as harness, bounded (#1227)', async () => {
+    const harness = { state: 'error' as const, failure: 'harness' as const };
+    const again = await lead(12, { host: { implementer: [harness, harness, {}] } });
+    expect(starts(again.actions).map((a) => a.name)).toEqual([
+      'issue-12-implement',
+      'issue-12-implement-try-2',
+      'issue-12-implement-try-3',
+      'issue-12-review-1',
+    ]);
+    expect(ofType(again.events, 'step.started')[1]).toMatchObject({
+      step: { name: 'implement', text: 'one more session after a harness failure' },
+      deliver: { counted: 'harness', attempt: 2 },
+    });
+    expect(again.report).toMatchObject({ outcome: 'merged' });
+    profile.expectRun(again.events);
+
+    // a harness that never recovers: three restarts, the fourth failure hands the issue over
+    const dead = await lead(12, { host: { implementer: harness } });
+    expect(starts(dead.actions)).toHaveLength(4);
+    expect(dead.report).toMatchObject({
+      outcome: 'ended',
+      gate: 'limits',
+      reason: 'session failed: the harness failed 4 times: the implementer ended without a result',
+    });
+    profile.expectRun(dead.events);
+
+    // an `error` the loop does not name keeps the timeout limit: one restart
+    const plain = await lead(12, { host: { implementer: { state: 'error' } } });
+    expect(starts(plain.actions)).toHaveLength(2);
+    expect(plain.report).toMatchObject({
+      gate: 'limits',
+      reason: 'session failed: the implementer ended without a result (error)',
+    });
+  });
+
   it('reviews once more without a verdict, in a new file, and hands over the second time', async () => {
     const again = await lead(12, { host: { reviewer: [{ verdict: 'none' }, {}] } });
     const reviewers = starts(again.actions).filter((a) => a.role === 'reviewer');
