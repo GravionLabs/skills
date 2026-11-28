@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Which model for this role: `node resolve-model.mts <role> [--tier <t>] [--harness <h>] [--json]`.
+// Which model for this role: `node resolve-model.mts <role> [--tier <t>] [--risk <level>] [--harness <h>] [--json]`.
 // The key `models` maps roles to tiers and tiers to a model per harness. Per value the flag wins over the
 // repository's .agents/config.json, that over ~/.agents/config.json, that over the defaults.
 import { execFileSync } from 'node:child_process';
@@ -14,9 +14,19 @@ export const TIERS = ['fast', 'standard', 'strong'] as const;
 /** `tier`: the tier of the issue (`--tier`), `standard` without one. */
 export const ROLE_TIERS = [...TIERS, 'tier'] as const;
 
+/** The risk levels of an implementer result (`risk.level`), weakest first. */
+export const RISK_LEVELS = ['low', 'medium', 'high'];
+/** The review tier per risk level when the role `review` is `risk` (`models.reviewByRisk`). */
+export const DEFAULT_REVIEW_BY_RISK: Record<string, Tier> = {
+  low: 'standard',
+  medium: 'standard',
+  high: 'strong',
+};
+
 export type HarnessName = (typeof HARNESS_NAMES)[number];
 export type Tier = (typeof TIERS)[number];
-export type RoleTier = (typeof ROLE_TIERS)[number];
+/** `risk` (the role `review` only): the tier of the risk level of the pull request. */
+export type RoleTier = (typeof ROLE_TIERS)[number] | 'risk';
 
 export const DEFAULT_TIERS: Record<HarnessName, Record<Tier, string>> = {
   claude: { fast: 'haiku', standard: 'sonnet', strong: 'opus' },
@@ -32,7 +42,7 @@ export const DEFAULT_ROLES = {
   triage: 'strong',
   planner: 'strong',
   implement: 'tier',
-  review: 'strong',
+  review: 'risk',
   retro: 'standard',
   release: 'standard',
 } satisfies Record<string, RoleTier>;
@@ -53,6 +63,8 @@ export type Resolved = {
   tier: Tier;
   model: string;
   sources: { harness: Source; tier: Source; model: Source };
+  /** Set when the role is `risk`: the tier came from the risk level, or from the floor of the diff. */
+  tierFrom?: 'risk' | 'floor';
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -73,6 +85,10 @@ export function resolveModel(input: {
   /** The tier of the issue: only a role mapped to `tier` takes it, and `tier` (the flag) wins over it. */
   issueTier?: Tier;
   harness?: string;
+  /** The risk level of the pull request, for a role `risk`; missing or unknown resolves to `strong`. */
+  risk?: string;
+  /** The risk floor applies to the diff (review-floor.mts): a role `risk` resolves to `strong`. */
+  floor?: boolean;
   layers?: ConfigLayer[];
 }): Resolved & { warnings: string[] } {
   const role = oneOf('role', input.role, ROLES);
@@ -85,6 +101,12 @@ export function resolveModel(input: {
   };
   const models = new Map<Tier, { value: string; source: Source }>(
     TIERS.map((tier) => [tier, { value: DEFAULT_TIERS[harness][tier], source: 'default' }]),
+  );
+  const byRisk = new Map<string, { value: Tier; source: Source }>(
+    RISK_LEVELS.map((level) => [
+      level,
+      { value: DEFAULT_REVIEW_BY_RISK[level]!, source: 'default' },
+    ]),
   );
   const warnings: string[] = [];
 
@@ -101,7 +123,11 @@ export function resolveModel(input: {
       });
     };
     const root = Object.fromEntries(
-      section(isObject(config) ? config.models : undefined, 'models', ['tiers', 'roles']),
+      section(isObject(config) ? config.models : undefined, 'models', [
+        'tiers',
+        'roles',
+        'reviewByRisk',
+      ]),
     );
     for (const [name, entries] of section(root.tiers, 'models.tiers', HARNESS_NAMES))
       for (const [tier, model] of section(entries, `models.tiers.${name}`, TIERS)) {
@@ -112,22 +138,37 @@ export function resolveModel(input: {
         if (name === harness) models.set(tier as Tier, { value: model, source });
       }
     for (const [name, value] of section(root.roles, 'models.roles', ROLES)) {
-      const tier = oneOf(`tier in ${file}: models.roles.${name}`, value, ROLE_TIERS);
+      const valid: readonly RoleTier[] = name === 'review' ? [...ROLE_TIERS, 'risk'] : ROLE_TIERS;
+      const tier = oneOf(`tier in ${file}: models.roles.${name}`, value, valid);
       if (name === role) roleTier = { value: tier, source };
+    }
+    for (const [level, value] of section(root.reviewByRisk, 'models.reviewByRisk', RISK_LEVELS)) {
+      const tier = oneOf(`tier in ${file}: models.reviewByRisk.${level}`, value, TIERS);
+      byRisk.set(level, { value: tier, source });
     }
     if (unknown.length)
       warnings.push(
-        `${file}: ${unknown.join(', ')} ignored (models reads tiers.{${HARNESS_NAMES.join(', ')}}.{${TIERS.join(', ')}} and roles.{${ROLES.join(', ')}})`,
+        `${file}: ${unknown.join(', ')} ignored (models reads tiers.{${HARNESS_NAMES.join(', ')}}.{${TIERS.join(', ')}}, roles.{${ROLES.join(', ')}} and reviewByRisk.{${RISK_LEVELS.join(', ')}})`,
       );
   }
 
+  const tierFrom: Resolved['tierFrom'] =
+    flagTier || roleTier.value !== 'risk' ? undefined : input.floor ? 'floor' : 'risk';
+  // an unknown level is never mapped: it takes `strong`
+  const ofRisk = (): { value: Tier; source: Source } =>
+    (tierFrom === 'risk' ? byRisk.get(input.risk ?? '') : undefined) ?? {
+      value: 'strong',
+      source: roleTier.source,
+    };
   const tier: { value: Tier; source: Source } = flagTier
     ? { value: flagTier, source: 'flag' }
-    : roleTier.value === 'tier'
-      ? input.issueTier
-        ? { value: input.issueTier, source: roleTier.source }
-        : { value: 'standard', source: 'default' }
-      : { value: roleTier.value, source: roleTier.source };
+    : roleTier.value === 'risk'
+      ? ofRisk()
+      : roleTier.value === 'tier'
+        ? input.issueTier
+          ? { value: input.issueTier, source: roleTier.source }
+          : { value: 'standard', source: 'default' }
+        : { value: roleTier.value, source: roleTier.source };
   const model = models.get(tier.value)!;
   return {
     role,
@@ -139,6 +180,7 @@ export function resolveModel(input: {
       tier: tier.source,
       model: model.source,
     },
+    ...(tierFrom && { tierFrom }),
     warnings,
   };
 }
@@ -184,14 +226,17 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       options: {
         tier: { type: 'string' },
         harness: { type: 'string' },
+        risk: { type: 'string' },
         json: { type: 'boolean', default: false },
       },
     });
     if (positionals.length !== 1) throw new Error(`give exactly one role: ${ROLES.join(', ')}`);
+    if (values.risk !== undefined) oneOf('risk', values.risk, RISK_LEVELS);
     const { warnings, ...resolved } = resolveModel({
       role: positionals[0]!,
       tier: values.tier,
       harness: values.harness,
+      risk: values.risk,
       layers: readLayers(projectRoot()),
     });
     for (const warning of warnings) console.error(warning);

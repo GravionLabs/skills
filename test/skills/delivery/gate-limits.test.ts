@@ -1,9 +1,11 @@
 // The limits gate (#1166): counts the counted sessions of a run from its events, per kind, issue and run.
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  HARNESS_RETRIES,
+  HARNESS_WAITS_MINUTES,
   LIMITS,
   type RunEvent,
   limits,
@@ -81,6 +83,18 @@ describe('limits', () => {
       evidence: { count: 1, limit: 1 },
     });
     expect(limits({ events: FIXTURE, issue: 7, kind: 'conflict' }).result).toBe('owner');
+  });
+
+  it('allows one session after a harness failure per wait of the loop (#1227)', () => {
+    expect(HARNESS_RETRIES).toBe(HARNESS_WAITS_MINUTES.length);
+    expect(LIMITS.harness).toBe(HARNESS_WAITS_MINUTES.length);
+    // the loop reads the waits from the limits gate and keeps no copy of its own
+    const loop = readFileSync(
+      path.resolve(__dirname, '../../../skills/delivery/deliver/scripts/run-repository.mts'),
+      'utf8',
+    );
+    expect(loop).not.toMatch(/const HARNESS_WAITS_MINUTES\b/);
+    expect(loop).toMatch(/HARNESS_WAITS_MINUTES,\n[\s\S]*?from '\.\/gates\/limits\.mts'/);
   });
 
   it('counts the sessions after a harness failure apart from timeouts (#1227)', () => {

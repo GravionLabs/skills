@@ -20,12 +20,14 @@ import {
   BACKOFF_S,
   GATES,
   type LeafGates,
+  type ProjectConfig,
   RETRY_LIMIT_S,
   SESSION_BUDGET_S,
   STAGE_TIMEOUT_S,
   type StepResult,
   leafStep,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resolve-model.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { runGate } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile.ts';
@@ -119,7 +121,15 @@ async function lead(
     tracker = {},
     host = {},
     run = uuid7(),
-  }: { tracker?: object; host?: HostScenario; run?: string } = {},
+    layers = [],
+    config,
+  }: {
+    tracker?: object;
+    host?: HostScenario;
+    run?: string;
+    layers?: ConfigLayer[];
+    config?: ProjectConfig;
+  } = {},
 ) {
   clearFake();
   writeFileSync(
@@ -152,7 +162,8 @@ async function lead(
       run,
       result,
       cwd: repo,
-      layers: [],
+      layers,
+      config,
       gates,
     });
   const eventFile = path.join(eventsDir, `${run}.jsonl`);
@@ -206,7 +217,13 @@ describe('leafStep on the pass path', () => {
     });
     expect(implementer!.brief).toContain('`/deliver 12 --base release/next`');
     expect(implementer!.brief).not.toContain('--merged-meanwhile-file');
-    expect(reviewer).toMatchObject({ role: 'reviewer', head: 'abc123', model: 'opus' });
+    expect(reviewer).toMatchObject({
+      role: 'reviewer',
+      head: 'abc123',
+      model: 'sonnet',
+      tier: 'standard',
+      tierFrom: 'risk',
+    });
     expect(reviewer!.brief).toContain(
       '`/deliver-review 12 --base release/next --pr https://example.test/pull/112`',
     );
@@ -283,14 +300,29 @@ describe('leafStep on the pass path', () => {
 });
 
 /** The step of a run without the scripted host: a test passes each result itself. */
-function direct(run: string, scenario: object = {}, now: () => number = Date.now) {
+function direct(
+  run: string,
+  scenario: object = {},
+  now: () => number = Date.now,
+  sessionSeconds?: number,
+) {
   writeFileSync(
     path.join(fakeDir, 'scenario.json'),
     JSON.stringify({ items: [], repositories: { 'fake/repo': { issues: ISSUES } }, ...scenario }),
   );
   const fake = create({ cwd: repo, selection: {}, trustAuthors: false, base: 'release/next' });
   return (issue: number, result?: StepResult) =>
-    leafStep({ tracker: fake, events: eventsDir, issue, run, result, cwd: repo, layers: [], now });
+    leafStep({
+      tracker: fake,
+      events: eventsDir,
+      issue,
+      run,
+      result,
+      cwd: repo,
+      layers: [],
+      now,
+      sessionSeconds,
+    });
 }
 
 /** The run file without its events from the first of `types` on: a lead that died before writing them. */
@@ -649,6 +681,22 @@ describe('leafStep bounds what a worker or the lead does (#1212 review)', () => 
     expect(out.merges).toEqual([]);
   });
 
+  it('waits out a longer session budget before it hands over (#1228)', async () => {
+    let clock = Date.parse('2026-11-28T12:00:00Z');
+    const step = direct(uuid7(), {}, () => clock, 120 * 60);
+    await step(12);
+    expect(await step(12, { handle: 'h1' })).toHaveProperty('timeout', 120 * 60);
+    clock += 119 * 60_000;
+    const late = await step(12, { handle: 'h1', state: 'timeout' });
+    expect(late).toMatchObject({ do: 'wait-any', handles: ['h1'] });
+    expect(late).toHaveProperty('timeout', 60);
+    clock += 60_000;
+    expect(await step(12, { handle: 'h1', state: 'timeout' })).toMatchObject({
+      do: 'end',
+      report: { reason: 'session timeout' },
+    });
+  });
+
   it('ends a start that gets no usable handle within the budget', async () => {
     let clock = Date.parse('2026-11-28T12:00:00Z');
     const step = direct(uuid7(), {}, () => clock);
@@ -823,5 +871,106 @@ describe('step.mts', () => {
       result: 'usage',
     });
     rmSync(path.join(repo, '.agents'), { recursive: true, force: true });
+  });
+});
+
+// #1218: the review tier follows the risk level, as the loop picks it (deliver-review-risk.test.ts, same scenarios)
+describe('leafStep: the review model by risk', () => {
+  const reviews = (actions: Action[]) =>
+    starts(actions)
+      .filter((a) => a.role === 'reviewer')
+      .map(({ model, tierFrom }) => [model, tierFrom]);
+  const models = (value: object): ConfigLayer[] => [
+    { source: 'repository', file: 'config.json', config: { models: value } },
+  ];
+  const lines = (...sizes: number[]) =>
+    sizes.map((n, i) => ({ path: `src/${i}.ts`, lines: n, characters: 20 }));
+
+  it.each([
+    ['low', 'sonnet'],
+    ['medium', 'sonnet'],
+    ['high', 'opus'],
+  ])('reviews risk %s with %s', async (risk, model) => {
+    const out = await lead(12, { host: { implementer: { risk } } });
+    expect(reviews(out.actions)).toEqual([[model, 'risk']]);
+    expect(
+      out.events.find(
+        (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'review-1',
+      ),
+    ).toMatchObject({ deliver: { model, tierFrom: 'risk', risk } });
+  });
+
+  it('reviews with opus without a result file', async () => {
+    const out = await lead(12, { host: { implementer: { noResult: true } } });
+    expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
+  });
+
+  it.each([
+    ['401 lines', lines(400, 1)],
+    ['16 files', lines(...Array<number>(16).fill(1))],
+    ['an unreadable diff', 'throw'],
+    ['a file without diff text', [{ path: 'dist/a.bin', lines: 0 }]],
+    ['40001 characters in one line', [{ path: 'dist/a.js', lines: 1, characters: 40_001 }]],
+  ])('reviews a low risk with opus for %s, also with low mapped to fast', async (_, diff) => {
+    const out = await lead(12, {
+      tracker: { diff },
+      layers: models({ reviewByRisk: { low: 'fast' } }),
+    });
+    expect(reviews(out.actions)).toEqual([['opus', 'floor']]);
+  });
+
+  it('keeps sonnet at 400 lines in 15 unprotected files', async () => {
+    const diff = lines(386, ...Array<number>(14).fill(1));
+    const out = await lead(12, { tracker: { diff } });
+    expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
+  });
+
+  it('reads the protected list of the floor from the config at the merge base', async () => {
+    const out = await lead(12, {
+      tracker: {
+        diff: [{ path: 'infra/a.tf', lines: 1, characters: 20 }],
+        projectConfig: {
+          base: JSON.stringify({ deliver: { protectedPaths: ['infra/'] } }),
+          head: '{}',
+        },
+      },
+    });
+    expect(reviews(out.actions)).toEqual([['opus', 'floor']]);
+  });
+
+  it('reviews a fix round that raises the risk with opus, and keeps it after a later low', async () => {
+    const out = await lead(12, {
+      tracker: SHARED,
+      host: {
+        implementer: [{ risk: 'low' }, { risk: 'high' }, { risk: 'low' }],
+        reviewer: [{ verdict: 'changes' }, { verdict: 'changes' }, {}],
+      },
+    });
+    expect(reviews(out.actions)).toEqual([
+      ['sonnet', 'risk'],
+      ['opus', 'risk'],
+      ['opus', 'risk'],
+    ]);
+  });
+
+  it('takes a fixed tier and deliver.review.model over the risk and the floor', async () => {
+    const fixed = await lead(12, {
+      tracker: { diff: 'throw' },
+      layers: models({ roles: { review: 'standard' } }),
+      host: { implementer: { risk: 'high' } },
+    });
+    // the issue implements with strong, so a fixed standard review stays sonnet
+    expect(reviews(fixed.actions)).toEqual([['sonnet', undefined]]);
+    const named = await lead(12, {
+      tracker: { diff: 'throw' },
+      config: { deliver: { review: { model: 'my-reviewer' } } },
+    });
+    expect(reviews(named.actions)).toEqual([['my-reviewer', undefined]]);
+  });
+
+  it('picks no model for a review harness its action cannot name', async () => {
+    const config = { deliver: { review: { harness: 'copilot', model: 'copilot-only' } } };
+    const out = await lead(12, { config });
+    expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
   });
 });

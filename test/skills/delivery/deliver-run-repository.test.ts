@@ -267,6 +267,32 @@ describe('deliver.leafFlow step (#1194)', () => {
     profile.expectRun(step.events as never);
   });
 
+  it('gives a session at the limit one more, then hands over, alike in both modes (#1228)', async () => {
+    const env = { DELIVER_SESSION_MS: '250' };
+    const make = () => pbi(221, { hangs: true });
+    const legacy = await inMode('legacy', make(), { env });
+    const step = await inMode('step', make(), { env });
+    for (const out of [legacy, step]) {
+      expect(out.sessions).toHaveLength(2);
+      expect(out.results.map((r) => r.reason)).toEqual(['session timeout']);
+    }
+    expect(step.status).toBe(legacy.status);
+    expect(persisted(step, 221)).toEqual(persisted(legacy, 221));
+    profile.expectRun(step.events as never);
+  });
+
+  it('waits for a session as long as --session-minutes says', async () => {
+    // a hanging session the host never ends: only the wait budget of the step script ends the run, after one minute
+    // of the shortened clock (600 ms); with the default of 90 minutes the test would run into its timeout
+    const env = { DELIVER_TICK_MS: '10', DELIVER_SESSION_MS: '600000' };
+    const out = await inMode('step', pbi(222, { hangs: true }), {
+      env,
+      args: ['--session-minutes', '1'],
+    });
+    expect(out.sessions).toHaveLength(1);
+    expect(out.results.map((r) => r.reason)).toEqual(['session timeout']);
+  });
+
   it('never checks out a protected path: no review session in either mode', async () => {
     const make = () => pbi(217, { files: ['.github/workflows/ci.yml'] });
     for (const mode of MODES) expect((await inMode(mode, make())).reviews).toEqual([]);
@@ -326,6 +352,24 @@ describe('deliver.leafFlow step (#1194)', () => {
       limits({ events: step.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
         .count;
     expect([count('harness'), count('timeout')]).toEqual([2, 0]);
+    profile.expectRun(step.events as never);
+  });
+
+  it('never counts a session that opened its pull request and then failed as a harness failure (#1227)', async () => {
+    const id = 225;
+    // exit 1 without a result line, but the pull request is open: the work is delivered, no wait follows
+    const make = () => pbi(id, { plan: [{ exit: 1, silent: true }, {}] });
+    const legacy = await inMode('legacy', make(), { env: { DELIVER_TICK_MS: '0.01' } });
+    const step = await inMode('step', make());
+    for (const out of [legacy, step]) {
+      expect(out.stdout).not.toMatch(/harness failed/);
+    }
+    const count = (kind: string) =>
+      limits({ events: step.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
+        .count;
+    // the step flow takes it as a plain `error` (one restart under the timeout limit); legacy sets it aside
+    expect([count('harness'), count('timeout')]).toEqual([0, 1]);
+    expect([legacy.status, step.status]).toEqual([2, 0]);
     profile.expectRun(step.events as never);
   });
 

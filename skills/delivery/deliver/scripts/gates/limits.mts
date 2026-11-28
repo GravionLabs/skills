@@ -17,10 +17,15 @@ export const CONFLICT_REPAIRS = 1;
 /** Sessions after a session timeout per issue and run; the next timeout sets the issue aside. */
 export const TIMEOUT_RETRIES = 1;
 /**
- * Sessions after a harness failure per issue and run (the `step` flow; the loop names the failure and waits first):
- * as many as the loop's waits, so only failures that are not in a row can reach it; the next one sets the issue aside.
+ * The loop's waits after harness failures in a row (exit ≠ 0, nothing delivered, no timeout kill): 5, 15 and 60
+ * minutes; the failure after the last wait ends the run.
  */
-export const HARNESS_RETRIES = 3;
+export const HARNESS_WAITS_MINUTES: readonly number[] = [5, 15, 60];
+/**
+ * Sessions after a harness failure per issue and run (the `step` flow; the loop names the failure and waits first):
+ * one per wait of the loop, so only failures that are not in a row can reach it; the next one sets the issue aside.
+ */
+export const HARNESS_RETRIES = HARNESS_WAITS_MINUTES.length;
 /** Resumes of a new lead per issue and run (deliver-lead `--resume`); the next one hands the issue over. */
 export const RESUMES = 3;
 /** Repairs of a red base branch per run (counted by the loop, not an issue limit). */

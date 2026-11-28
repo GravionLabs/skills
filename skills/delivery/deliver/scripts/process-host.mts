@@ -21,6 +21,9 @@ export type WorkerStart = {
   base: string;
   head?: string;
   model: string;
+  /** The tier of a reviewer's model and where it came from, for the results of the run. */
+  tier?: string;
+  tierFrom?: string;
   env: Record<string, string>;
 };
 
@@ -31,6 +34,8 @@ export type VerbResult = {
   state?: 'done' | 'blocked' | 'error' | 'gone' | 'timeout';
   report?: string;
   question?: string;
+  /** `wait-any` with `error`: the host ended the worker at the session limit. */
+  timedOut?: boolean;
   /** `ask-owner` gives `deferred`: nobody answers a child process. */
   answer?: 'sent' | 'refused' | 'owner' | 'deferred';
   error?: string;
@@ -69,6 +74,8 @@ export type Session = {
   handle: string;
   role: WorkerStart['role'];
   model: string;
+  tier?: string;
+  tierFrom?: string;
   exit: number | null;
   /** Ended by the host at the session timeout. */
   timedOut?: boolean;
@@ -172,10 +179,12 @@ export function processHost(options: ProcessHostOptions) {
     wake: WAKE,
     /** The workers started so far. */
     sessions: (): Session[] =>
-      [...workers.values()].map(({ handle, role, model, exit, timedOut }) => ({
+      [...workers.values()].map(({ handle, role, model, tier, tierFrom, exit, timedOut }) => ({
         handle,
         role,
         model,
+        ...(tier && { tier }),
+        ...(tierFrom && { tierFrom }),
         exit,
         ...(timedOut && { timedOut }),
       })),
@@ -208,7 +217,8 @@ export function processHost(options: ProcessHostOptions) {
       Object.assign(env, start.env);
       const handle = handleOf(start.name);
       const log = path.join(runDir, `${handle}.jsonl`);
-      const worker = { handle, role: start.role, model: start.model, exit: null, log } as Worker;
+      const { role, model, tier, tierFrom } = start;
+      const worker = { handle, role, model, tier, tierFrom, exit: null, log } as Worker;
       worker.closed = false;
       let child: ChildProcess;
       try {
@@ -276,6 +286,7 @@ export function processHost(options: ProcessHostOptions) {
       const state = (worker: Worker): VerbResult => ({
         handle: worker.handle,
         state: worker.result ? 'done' : 'error',
+        ...(!worker.result && worker.timedOut && { timedOut: true }),
       });
       const ended = known.find((worker) => worker!.closed);
       if (ended) return state(ended);
@@ -284,10 +295,15 @@ export function processHost(options: ProcessHostOptions) {
         timer = setTimeout(() => done({ handle: handles[0], state: 'timeout' }), timeout * tick);
       });
       try {
-        return await Promise.race([
+        const first = await Promise.race([
           ...known.map((worker) => worker!.ended.then(() => state(worker!))),
           late,
         ]);
+        // a worker the session limit is ending right now: its end is the outcome, not the timeout of this wait
+        const ending = first.state === 'timeout' && known.find((worker) => worker!.timedOut);
+        if (!ending) return first;
+        await ending.ended;
+        return state(ending);
       } finally {
         clearTimeout(timer);
       }
