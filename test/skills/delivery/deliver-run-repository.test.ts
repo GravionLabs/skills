@@ -238,15 +238,27 @@ describe('deliver.leafFlow step (#1194)', () => {
     ],
     ['a session that asks for a decision', 216, (id) => pbi(id, { needsDecision: true })],
     [
+      // the mark is no verdict and no risk source of its own (#1222): reviewed, the level from an earlier result
       'a resume from agent:approved',
       207,
-      (id) => pbi(id, { earlierPull: true, pullComments: approvedMark(id) }, ['agent:approved']),
+      (id) => {
+        const earlier = path.join(repo, '.git', 'deliver', `earlier-${id}`);
+        mkdirSync(earlier, { recursive: true });
+        writeFileSync(
+          path.join(earlier, `${id}.result.json`),
+          JSON.stringify({ risk: { level: 'low' } }),
+        );
+        return pbi(id, { earlierPull: true, pullComments: approvedMark(id) }, ['agent:approved']);
+      },
     ],
   ])('%s ends alike in both modes', async (_, id, make) => {
     const legacy = await inMode('legacy', make(id));
     const step = await inMode('step', make(id));
     expect(step.status).toBe(legacy.status);
     expect(persisted(step, id)).toEqual(persisted(legacy, id));
+    expect(step.reviews.length).toBe(legacy.reviews.length);
+    // a resume on an approve mark merges only after a review of its own
+    if (id === 207) expect(step.reviews).toHaveLength(1);
     expect(step.results.map((r) => [r.issue, r.outcome, r.reason])).toEqual(
       legacy.results.map((r) => [r.issue, r.outcome, r.reason]),
     );

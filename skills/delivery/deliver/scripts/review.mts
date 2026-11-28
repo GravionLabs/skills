@@ -72,6 +72,21 @@ export function featureText(feature: { title: string; url: string; body: string 
 /** The risk levels of an implementer result (`risk.level`). */
 export const RISK_LEVELS = ['low', 'medium', 'high'];
 
+/**
+ * The risk levels of review marks a resume may use (ADR 0013). A mark is no trusted source, so it may only raise: with
+ * a level from a result file every mark level counts (the highest wins), without one only a level above `medium`,
+ * the level a pull request without any counts as. A `low` mark is never the only source; a `high` one is never lost.
+ */
+export function markRisks(
+  marks: { risk?: string }[],
+  fromResult: (string | undefined)[],
+): string[] {
+  const known = fromResult.some((level) => level !== undefined);
+  return marks.flatMap(({ risk }) =>
+    risk && (known || RISK_LEVELS.indexOf(risk) > RISK_LEVELS.indexOf('medium')) ? [risk] : [],
+  );
+}
+
 /** A verdict the loop recorded on a pull request; `review` is the validated verdict of a `changes` mark. */
 export type ReviewMark = {
   verdict: Verdict['verdict'];
