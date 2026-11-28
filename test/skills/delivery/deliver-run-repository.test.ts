@@ -187,8 +187,9 @@ const persisted = (out: Outcome, id: number) => ({
   stage: out.stages.filter((s) => s.id === id).at(-1)?.stage ?? null,
   merges: out.merges,
   handovers: out.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover')),
+  // a resume is counted by the step script of deliver-lead only: the loop resumes without a new lead
   counts: Object.fromEntries(
-    LIMIT_KINDS.map((kind) => [
+    LIMIT_KINDS.filter((kind) => kind !== 'resume').map((kind) => [
       kind,
       limits({ events: out.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
         .count,
@@ -272,7 +273,7 @@ describe('deliver.leafFlow step (#1194)', () => {
     expect(earlier.sessions).toEqual([]);
   });
 
-  it('ends the run with exit 5 at the third harness failure in a row, as legacy does', async () => {
+  it('ends the run with exit 5 at the fourth harness failure in a row, as legacy does', async () => {
     const silent = { exit: 1, noPull: true, silent: true };
     const issue = (id: number) => ({
       number: id,
@@ -284,13 +285,21 @@ describe('deliver.leafFlow step (#1194)', () => {
       items: [219, 220].map((id) => ({ id, title: `[PBI] feat: parity ${id}` })),
       repositories: { 'fake/repo': { issues: [issue(219), issue(220)] } },
     });
-    const legacy = await inMode('legacy', make());
-    const step = await inMode('step', make());
-    expect(legacy.status).toBe(5);
-    expect(step.status).toBe(5);
-    // three failed sessions, then nothing more starts
-    expect(step.sessions).toHaveLength(3);
-    expect(step.stdout).toContain('harness failed (exit 1, 1 in a row): waits 5 min');
+    for (const mode of MODES) {
+      // The step flow measures its session budget (90 min) on the clock of DELIVER_TICK_MS: a tiny tick makes a
+      // slow session a `session timeout`. It keeps the default tick (5.4 s a session); legacy times out in real time.
+      const env: Record<string, string> = mode === 'legacy' ? { DELIVER_TICK_MS: '0.01' } : {};
+      const out = await inMode(mode, make(), { env });
+      expect(out.status).toBe(5);
+      // four failed sessions, then nothing more starts (a fifth would succeed)
+      expect(out.sessions).toHaveLength(4);
+      expect([...out.stdout.matchAll(/in a row\): waits (\d+) min/g)].map((m) => m[1])).toEqual([
+        '5',
+        '15',
+        '60',
+      ]);
+      expect(out.stdout).toContain('failed: the harness failed 4 times in a row');
+    }
   });
 
   it.each([

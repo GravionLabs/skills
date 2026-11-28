@@ -13,6 +13,7 @@ const KINDS: [RegExp, string][] = [
   [/(^|, )risk (medium|high)$/, 'merge-risk'],
   [/^high risk/, 'high-risk'],
   [/^review failed/, 'review-failed'],
+  [/^resume limit/, 'resume-limit'],
   [/^red: /, 'red-checks'],
   [/conflict/, 'conflict'],
   [/^merge refused/, 'merge-refused'],

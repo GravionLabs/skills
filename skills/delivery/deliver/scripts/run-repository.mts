@@ -264,7 +264,7 @@ type Task = {
   role?: 'review';
 };
 
-// Harness failures (exit ≠ 0, no pull request, no timeout kill): wait 5, 15, 60 minutes, the third in a row ends the run.
+// Harness failures (exit ≠ 0, no pull request, no timeout kill): wait 5, 15 and 60 minutes, the fourth in a row ends the run.
 const HARNESS_WAITS_MINUTES = [5, 15, 60];
 const HARNESS_FAILED = 'harness failed';
 
@@ -841,7 +841,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       }
       if (task.delivered()) return { session };
       harnessFailures += 1;
-      if (harnessFailures >= HARNESS_WAITS_MINUTES.length) {
+      if (harnessFailures > HARNESS_WAITS_MINUTES.length) {
         harnessDead = { count: harnessFailures, exit: session.exit };
         return { session, reason: HARNESS_FAILED };
       }
@@ -2022,7 +2022,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         });
       });
     // The harness failures of the loop (exit ≠ 0 without a result line, no timeout): the loop around the driver waits
-    // 5, 15, 60 minutes before the step script sees the failure, and the third in a row ends the run. The driver
+    // 5, 15 and 60 minutes before the step script sees the failure, and the fourth in a row ends the run. The driver
     // gets the outcome unchanged.
     const verbs = {
       ...host,
@@ -2033,7 +2033,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         if (result.state === 'done') harnessFailures = 0;
         else if (result.state === 'error' && session.exit !== 0 && !session.timedOut) {
           harnessFailures += 1;
-          if (harnessFailures >= HARNESS_WAITS_MINUTES.length) {
+          if (harnessFailures > HARNESS_WAITS_MINUTES.length) {
             harnessDead = { count: harnessFailures, exit: session.exit };
             return result;
           }

@@ -717,6 +717,197 @@ describe('a resume trusts only what the run or the loop recorded', () => {
   });
 });
 
+describe('a resumed leaf is bounded by the limits (#1223)', () => {
+  const pr = () => writeFileSync(path.join(fakeDir, 'pr-12'), '');
+  /** A first lead and three resumes that each return the pending start of the implementer again. */
+  const threeResumes = (run: string) =>
+    leads([{ stopAfter: 1 }, { stopAfter: 1 }, { stopAfter: 1 }, { stopAfter: 1 }], run);
+  /** The fourth resume: handed over by the limits gate, no worker started. */
+  const expectHandedOver = (out: Awaited<ReturnType<typeof leads>>) => {
+    expect(startsOf(out.perPhase.at(-1)!)).toEqual([]);
+    expect(out.perPhase.at(-1)).toMatchObject([{ do: 'end' }]);
+    expect(out.report).toMatchObject({ outcome: 'ended', gate: 'limits', result: 'owner' });
+    expect(out.report!.reason).toBe('resume limit: 3 resumes per issue and run');
+    expect(ofType(out.events, 'deliver.aside').at(-1)).toMatchObject({
+      reason: 'deliver.resume-limit',
+    });
+    expect(out.stages.at(-1)).toBe('handover');
+    // three counted resumes, the fourth one is written without `counted`
+    expect(named(out.events, 'step.started', 'resume').map((e) => e.deliver)).toMatchObject([
+      { counted: 'resume' },
+      { counted: 'resume' },
+      { counted: 'resume' },
+      expect.not.objectContaining({ counted: expect.anything() }),
+    ]);
+    expect(out.merges).toEqual([]);
+    profile.expectRun(out.events);
+  };
+
+  it('a pending start returned again: the fourth resume hands over', async () => {
+    const out = await leads([
+      { stopAfter: 1 },
+      { stopAfter: 1 },
+      { stopAfter: 1 },
+      { stopAfter: 1 },
+      {},
+    ]);
+    // the first three resumes start the implementer again
+    for (const phase of out.perPhase.slice(1, 4))
+      expect(startsOf(phase).map((a) => a.name)).toEqual(['issue-12-implement']);
+    expectHandedOver(out);
+  });
+
+  it('a stale implementer whose pull request is open: the fourth resume starts no review', async () => {
+    // the third resume records its implementer, which opens the pull request; the lead ends before its report
+    const out = await leads([
+      { stopAfter: 1 },
+      { stopAfter: 1 },
+      { stopAfter: 1 },
+      { stopAfter: 2 },
+      {},
+    ]);
+    expect(out.perPhase[3]!.at(-1)).toMatchObject({ do: 'wait-any' });
+    expectHandedOver(out);
+  });
+
+  it.each(['agent:implementing', 'agent:review'])(
+    'a restart of a task that ended without a hand-over (%s): no new review after the replayed implementer',
+    async (label) => {
+      const run = uuid7();
+      const before = await threeResumes(run);
+      endTask(before.eventFile);
+      pr();
+      const out = await leads([{ stopAfter: 0, labels: [label] }, { labels: [label] }], run);
+      expect(named(out.events, 'step.started', 'resume').at(-1)).toMatchObject({
+        deliver: { restart: true },
+      });
+      expectHandedOver(out);
+    },
+  );
+
+  it('a fresh start without a stage label: the fourth resume starts no implementer', async () => {
+    const run = uuid7();
+    const before = await threeResumes(run);
+    endTask(before.eventFile);
+    const out = await leads([{ stopAfter: 0 }, {}], run);
+    expectHandedOver(out);
+  });
+
+  it('a pull request merged before the fourth resume ends as merged, never handed over', async () => {
+    const run = uuid7();
+    const before = await threeResumes(run);
+    endTask(before.eventFile);
+    const merged = { mergedBefore: [12] };
+    const out = await leads([{ stopAfter: 0, tracker: merged }, { tracker: merged }], run);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    expect(startsOf(out.perPhase[1]!)).toEqual([]);
+    expect(ofType(out.events, 'deliver.aside')).toEqual([]);
+    expect(ofType(out.events, 'deliver.merged')).toHaveLength(1);
+    expect(out.stages.at(-1)).toBeNull();
+    expect(out.merges).toEqual([]);
+  });
+
+  it('a merge the run performed without its step.finished ends as merged past the limit, merged once', async () => {
+    const run = uuid7();
+    const done = await leads([{}], run);
+    expect(done.merges).toHaveLength(1);
+    const merge = done.events.findIndex(
+      (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'merge',
+    );
+    const kept = done.events.slice(0, merge + 1);
+    const last = kept.at(-1)!;
+    // three counted resumes of leads before, then the lead died in the merge
+    const resumes = [1, 2, 3].map((i) => ({
+      ...last,
+      seq: Number(last.seq) + i,
+      type: 'step.started',
+      step: { name: 'resume', text: 'a new lead resumes from the events' },
+      deliver: { restart: false, counted: 'resume' },
+    }));
+    writeFileSync(
+      done.eventFile,
+      `${[...kept, ...resumes].map((e) => JSON.stringify(e)).join('\n')}\n`,
+    );
+    const shared = { shared: true, gates: [{ state: 'merged' }] };
+    const out = await leads([{ stopAfter: 0, tracker: shared }, { tracker: shared }], run);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    expect(ofType(out.events, 'deliver.aside')).toEqual([]);
+    expect(out.calls).not.toContain('mergeApproved');
+    expect(out.merges).toHaveLength(1);
+  });
+
+  it('a review round an earlier version numbered from the restart keeps its retry limit', async () => {
+    const run = uuid7();
+    const before = await leads([{ stopAfter: 7, host: { reviewer: { verdict: 'changes' } } }], run);
+    endTask(before.eventFile);
+    // the restart starts the review of round 2 and ends before its handle is passed
+    const restarted = await leads(
+      [
+        { stopAfter: 0, labels: ['agent:implementing'] },
+        { stopAfter: 1, labels: ['agent:implementing'] },
+      ],
+      run,
+    );
+    expect(startsOf(restarted.perPhase[1]!).map((a) => a.name)).toEqual(['issue-12-review-2']);
+    // as the version before #1223 wrote it: round 1 again, numbered from the events since the restart
+    const restart = restarted.events.lastIndexOf(
+      named(restarted.events, 'step.started', 'resume').at(-1)!,
+    );
+    const old = restarted.events.map((e, i) =>
+      i > restart && e.type === 'step.started' && (e.step as { name: string }).name === 'review-2'
+        ? { ...e, step: { ...(e.step as object), name: 'review-1', n: 1 } }
+        : e,
+    );
+    writeFileSync(restarted.eventFile, `${old.map((e) => JSON.stringify(e)).join('\n')}\n`);
+    const out = await leads(
+      [
+        { stopAfter: 0, labels: ['agent:review'] },
+        { labels: ['agent:review'], host: { reviewer: { verdict: 'none' } } },
+      ],
+      run,
+    );
+    expect(startsOf(out.perPhase[1]!).map((a) => a.name)).toEqual([
+      'issue-12-review-1',
+      'issue-12-review-1-try-2',
+    ]);
+    expect(out.report).toMatchObject({ outcome: 'ended', gate: 'limits', result: 'owner' });
+    expect(out.report!.reason).toMatch(/^review failed/);
+  });
+
+  it('a new run starts with fresh limits', async () => {
+    await threeResumes(uuid7());
+    const out = await leads([{ stopAfter: 0 }, {}]);
+    expect(startsOf(out.perPhase[1]!).map((a) => a.role)).toEqual(['implementer', 'reviewer']);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+  });
+
+  it('numbers review rounds across a restart as the limits gate does: the retry limit applies', async () => {
+    const run = uuid7();
+    const before = await leads([{ stopAfter: 7, host: { reviewer: { verdict: 'changes' } } }], run);
+    const first = startsOf(before.perPhase[0]!).find((a) => a.role === 'reviewer')!;
+    const file = first.env.DELIVER_REVIEW_FILE!;
+    const verdict = readFileSync(file, 'utf8');
+    // the task ended without a hand-over: the resume restarts it from its label
+    endTask(before.eventFile);
+    const out = await leads(
+      [
+        { stopAfter: 0, labels: ['agent:implementing'] },
+        { labels: ['agent:implementing'], host: { reviewer: { verdict: 'none' } } },
+      ],
+      run,
+    );
+    // round 1 finished before the restart: the next round is 2, and its one retry is the last
+    expect(startsOf(out.perPhase[1]!).map((a) => a.name)).toEqual([
+      'issue-12-review-2',
+      'issue-12-review-2-try-2',
+    ]);
+    expect(out.report).toMatchObject({ outcome: 'ended', gate: 'limits', result: 'owner' });
+    expect(out.report!.reason).toMatch(/^review failed/);
+    // the verdict file of round 1 is kept
+    expect(readFileSync(file, 'utf8')).toBe(verdict);
+  });
+});
+
 describe('step.mts --resume', () => {
   it('passes --resume and refuses it with --result', async () => {
     scenario();
