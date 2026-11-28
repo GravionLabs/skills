@@ -8,7 +8,7 @@ One PBI or Bug: implemented, reviewed, guarded and merged. `scripts/step.mts` ru
 
 | `do`            | Execute                                                                                                                | Outcome (`--result` file)                                                                                                                                   |
 | :-------------- | :--------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `start-worker`  | start one worker with `name`, `brief`, `model` and a worktree of its own (below)                                       | `{ "handle": "…", "name": "<its name>" }`; refused or failed: `{ "error": "<reason>" }`                                                                     |
+| `start-worker`  | start one worker with `name`, `brief`, `model`, `effort` and a worktree of its own (below)                             | `{ "handle": "…", "name": "<its name>" }`; refused or failed: `{ "error": "<reason>" }`                                                                     |
 | `wait-any`      | wait for the first of `handles`, at most `timeout` seconds; no `handles`: wait `timeout` seconds (`why` says for what) | `{ "handle": "…", "state": "done" }`; `state` also `blocked` (add `question`), `error`, `gone` or `timeout`; no `handles`: `{ "state": "timeout" }`         |
 | `read-result`   | read the final report of `handle`; with `question` the worker is blocked (below)                                       | `{ "handle": "…", "report": "<text or path>" }`; none: `"report": ""`; with `question`: `{ "handle": "…", "answer": "sent" }`, `refused` or `owner` (below) |
 | `answer-worker` | send the action's text to its worker                                                                                   | `{ "handle": "…" }`; refused: add `error`                                                                                                                   |
@@ -20,6 +20,7 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 ## Starting a worker
 
 - `brief` goes to the worker unchanged. `model` is already resolved: pass it as it is.
+- `effort` (implementer only, absent when none): the effort of its tier (`models.effort`), already resolved: pass it as it is. A host that cannot set it ignores it.
 - Implementer: the worktree starts from `base`; the worker works on `branch`. A fix round or the repair of a conflict at the merge (one per issue and run) pushes to the open pull request of `branch`. An open pull request that changes a protected path gets no worker, not even a conflict repair: it is handed over (under the loop, its repair of handed-over pull requests takes the conflict at the end of the run).
 - Reviewer: the worktree is detached at `head`, a fresh one, never the implementer's.
 - A host that cannot start a worktree from a branch or commit: append to the brief the commands that fetch and check out what the line above names.

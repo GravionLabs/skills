@@ -13,6 +13,8 @@ import {
 export type Pick = {
   model: string;
   tier: Tier;
+  /** An implementer pick only: the effort of its tier (`models.effort`). */
+  effort?: string;
   tierFrom?: 'risk' | 'floor';
   floor?: string;
   note?: string;
@@ -55,11 +57,13 @@ export function sessionModels(input: {
   function implement(body: string): Pick {
     const { tier, named } = issueTier(body);
     const resolved = resolveModel({ role: 'implement', issueTier: tier, harness, layers });
-    if (input.model !== undefined) return { model: input.model, tier: resolved.tier };
+    // the effort follows the tier, also when a flag names the model
+    const run = { tier: resolved.tier, ...(resolved.effort && { effort: resolved.effort }) };
+    if (input.model !== undefined) return { model: input.model, ...run };
     const note = tier
       ? undefined
       : `${named === undefined ? 'no Tier: line' : `unknown tier "${named}"`} in the issue: implements with tier ${resolved.tier}`;
-    return { model: resolved.model, tier: resolved.tier, note };
+    return { model: resolved.model, ...run, note };
   }
 
   /**

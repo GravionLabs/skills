@@ -29,6 +29,8 @@ Once poimen ships its own tool skill (`poimen skills get`, poimen#1344), read to
 - Never answer a permission or secret question for the owner.
 - Every start gets the model of `node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <t>] [--harness <h>]` ([orchestration.md](../deliver/references/orchestration.md)), passed as `model`. Never let a worker inherit one.
 
+`start_agent` cannot set an effort: the `effort` of a start action is ignored, the worker runs at the default of its harness.
+
 ## Leading workers
 
 For an interactive session that splits a task itself; a workflow skill's own flow comes first.

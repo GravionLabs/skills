@@ -34,6 +34,7 @@ Other keys of `deliver` (`roles`, `loopThreshold`, `sessionTimeoutMinutes`) are 
 - `tiers.<harness>.{fast,standard,strong}`: the model, harness `claude` or `copilot`. Defaults: claude `haiku`, `sonnet`, `opus`; copilot `claude-haiku-5.5`, `claude-sonnet-5.5`, `claude-opus-5.5`. A model name is one token of letters, digits and `. _ : / -`, optionally with a suffix like `[1m]`: it ends up in a command line.
 - `roles.<role>`: `fast`, `standard`, `strong` or `tier` (the tier of the issue); `review` also `risk`. Defaults: `orchestrator`, `triage` and `planner` `strong`; `review` `risk`; `implement` `tier`; `retro` and `release` `standard`.
 - `reviewByRisk.{low,medium,high}`: the review tier per risk level when `review` is `risk`. Defaults: `standard`, `standard`, `strong`.
+- `effort.{fast,standard,strong}`: the reasoning effort of the implementer and fix sessions of a tier (`deliver-loop` and `deliver-lead`). Default: `fast` `low`, the others the default of the harness. Values: claude `low`, `medium`, `high`, `xhigh`, `max`; copilot also `none` and `minimal`. The review takes `deliver.review.effort` instead. A host adapter that cannot set an effort ignores it.
 
 ```json
 {
@@ -50,7 +51,7 @@ The script `resolve-model.mts` of the `deliver` skill answers for one role:
 node <deliver-skill-dir>/scripts/resolve-model.mts review --harness copilot --json
 ```
 
-`resolve-model <role> [--tier fast|standard|strong] [--risk low|medium|high] [--harness claude|copilot] [--json]` prints the model, or with `--json` the role, harness, tier, model and the source of harness, tier and model (`flag`, `repository`, `user`, `default`). The harness is `claude` without `--harness`. `--tier` wins over the role's tier; a role mapped to `tier` without `--tier` uses `standard`. An unknown key under `models` is ignored with a warning; an unknown role, tier or harness, an invalid model name or tier in a file and invalid JSON exit 64. `deliver-loop` picks each session's model this way (harness: the one of the session):
+`resolve-model <role> [--tier fast|standard|strong] [--risk low|medium|high] [--harness claude|copilot] [--json]` prints the model, or with `--json` the role, harness, tier, model, `effort` (role `implement`, absent when none) and the source of harness, tier and model (`flag`, `repository`, `user`, `default`). The harness is `claude` without `--harness`. `--tier` wins over the role's tier; a role mapped to `tier` without `--tier` uses `standard`. An unknown key under `models` is ignored with a warning; an unknown role, tier or harness, an invalid model name or tier in a file, an effort the harness does not know (role `implement`) and invalid JSON exit 64. `deliver-loop` picks each session's model this way (harness: the one of the session):
 
 - Implementer: `--model` for every issue, else the role `implement` with the tier of the first `Tier: <tier> — <reason>` line of the issue body. No line or an unknown tier means `standard`, with a log line. A role mapped to a fixed tier ignores the line.
 - Review (`deliver-loop` and `deliver-lead` alike): `--review-model`, `deliver.review.model`, else the role `review`.
@@ -60,7 +61,7 @@ node <deliver-skill-dir>/scripts/resolve-model.mts review --harness copilot --js
   - A fixed tier or `tier`: when it resolves to the implementer's model (the same name or Claude family), the review takes the next stronger tier; at `strong` it stays there, with a log line.
 - Retro: `deliver.retro.model`, else the role `retro`.
 
-The start line of the run names the models, and every session in `results.jsonl` has `model` and `tier` (the tier of its role, also when a flag or setting names the model); a review picked by risk also has `tierFrom` `risk` or `floor` (none when a flag or setting names the model). A wrong `models` setting ends the loop with exit 64 before the first session.
+The start line of the run names the models, and every session in `results.jsonl` has `model` and `tier` (the tier of its role, also when a flag or setting names the model), and `effort` when one was passed; a review picked by risk also has `tierFrom` `risk` or `floor` (none when a flag or setting names the model). A wrong `models` setting ends the loop with exit 64 before the first session.
 
 ## Release test
 

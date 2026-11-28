@@ -1,7 +1,7 @@
 // The agent CLIs the loop can start. The project config names one of them (`deliver.harness`); the
 // command line is built here, never read from a repository, so a change in a repository cannot make
 // the loop run another program.
-import { DEFAULT_TIERS } from './resolve-model.mts';
+import { DEFAULT_TIERS, EFFORTS } from './resolve-model.mts';
 
 export type HarnessInput = {
   /** The slash command of the skill with its arguments. */
@@ -27,7 +27,7 @@ export const HARNESSES: Record<string, Harness> = {
   claude: {
     defaultModel: DEFAULT_TIERS.claude.standard,
     claudeStream: true,
-    efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+    efforts: EFFORTS.claude,
     command: ({ prompt, model, effort, deny = [] }) => [
       'claude',
       '-p',
@@ -51,7 +51,7 @@ export const HARNESSES: Record<string, Harness> = {
   copilot: {
     defaultModel: DEFAULT_TIERS.copilot.standard,
     claudeStream: false,
-    efforts: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+    efforts: EFFORTS.copilot,
     command: ({ prompt, model, effort, deny = [] }) => [
       'copilot',
       '-p',
