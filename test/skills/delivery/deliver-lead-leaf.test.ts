@@ -275,6 +275,8 @@ describe('leafStep on the pass path', () => {
       expect(brief).toContain('write the files of your worktree, with your file tool');
       expect(brief).toContain('never with a heredoc');
       expect(brief).toContain('plain and on its own');
+      // no host sets a temp dir per worker (#1298)
+      expect(brief).toContain('go below `$TMPDIR`, never to a fixed `/tmp/<name>` path');
       expect(brief).toContain("never `git -C` into the lead's checkout");
     }
     // one wait lasts the session timeout of the loop, 90 minutes

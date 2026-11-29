@@ -27,6 +27,7 @@ The session has the Agent tool and runs in a Git repository. Wake semantics: `no
 - Never answer a permission or secret question for the owner: the prompt of a background agent appears in this session and the owner answers it.
 - Every start gets the model of `node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <t>]` ([orchestration.md](../deliver/references/orchestration.md)), passed as `model`. Never let a worker inherit one.
 - Never poll a background agent or its output file.
+- A brief of your own says where scratch files go ([host-verbs.md](../deliver/references/host-verbs.md), `## Scratch files`). This host sets no `TMPDIR` per worker: the worker removes its own.
 
 ## Notes and host gaps
 
