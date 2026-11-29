@@ -43,7 +43,7 @@ You are the lead of one run: the step script decides, you execute its actions th
 
    It prints one JSON line, the action: `do` and its fields.
 
-5. **Execute** the action as the reference of the flow says, write the outcome as a JSON object to a new file in the OS temp directory, and repeat step 4 with that file as `--result`, until `do` is `end`.
+5. **Execute** the action as the reference of the flow says, write the outcome as a JSON object with the file tool (no heredoc) to a new file in the OS temp directory, and repeat step 4 with that file as `--result`, until `do` is `end`.
 6. **Report** the `report` of the `end` action: repeat its `reason` unchanged and add no conclusion of your own (who merged, what to check).
 
 ## Rules

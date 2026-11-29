@@ -21,6 +21,11 @@ describe('host-claude-code', () => {
     expect(skill).toMatch(/isolated agent cannot write into the lead's checkout.*one plain `mv`/);
   });
 
+  it('says what the worktree guard refuses and where a leaf lead writes its results', () => {
+    expect(skill).toMatch(/heredocs.*`git -C`.*file tool and plain separate commands/);
+    expect(skill).toMatch(/scratchpad directory\): a leaf lead puts its `--result` files there/);
+  });
+
   it('passes the model of the resolver to every start', () => {
     expect(skill).toContain('resolve-model.mts <role>');
   });

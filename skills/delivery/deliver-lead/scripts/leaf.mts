@@ -399,6 +399,13 @@ function fileBrief(file: string): string {
   return `Never write that path with the file tool: it lies outside your worktree. Write the JSON with the file tool to \`${draft}\` at the root of your worktree, then run there \`mv ${draft} '${file.replaceAll("'", "'\\''")}'\` as a command of its own: nothing chained, piped or redirected, no variable.`;
 }
 
+/**
+ * What every brief says up front: the worktree guard of a host refuses a command it cannot verify, which costs an
+ * isolated agent an extra turn each time (#1262). A file in the lead's checkout still goes as `fileBrief` says.
+ */
+export const GUARD_BRIEF =
+  "A worktree guard may refuse a command it cannot verify. Read files, and write the files of your worktree, with your file tool, never with a heredoc. Run each command plain and on its own, nothing chained with `&&`, `;` or a new line, and never `git -C` into the lead's checkout.";
+
 /** The start of a worker, rebuilt from its `step.started`: a repeated call returns the same action. */
 function startAction(issue: number, started: RunEvent): Action {
   const d = fieldsOf(started, 'deliver');
@@ -416,6 +423,7 @@ function startAction(issue: number, started: RunEvent): Action {
       name,
       brief: [
         `Deliver issue #${issue} in this worktree.`,
+        GUARD_BRIEF,
         ...skillBrief('deliver', command, ['implementation', 'github-pull-request', 'lessons']),
         repair
           ? `Its open pull request conflicts with ${base}: merge ${base} into the branch ${String(d.branch)}, resolve the conflict and push; never merge it.`
@@ -449,6 +457,7 @@ function startAction(issue: number, started: RunEvent): Action {
     name,
     brief: [
       `Review the pull request of issue #${issue} in a worktree detached at ${head}.`,
+      GUARD_BRIEF,
       ...skillBrief(
         'deliver-review',
         `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)} --no-comment`,
