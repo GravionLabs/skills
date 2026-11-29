@@ -141,7 +141,7 @@ export type Report = {
   outcome: 'merged' | 'ended';
   reason: string;
   pr?: string;
-  /** The gate whose word ended the flow, and that word. */
+  /** The gate whose word ended the flow, and that word; `merge-approved` `pass` when the step script merged. */
   gate?: string;
   result?: string;
   /** A hotfix: the back-merge the lead runs next (named, not run). */
@@ -838,12 +838,23 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       }
       emit('deliver.merged', { deliver: { repo, issue, pr, ...(risk && { risk }) } }, 'success');
     }
+    // only the step.finished of a merge this script performed names the commit: the report says who merged (#1248)
+    const performed = history().some(
+      (event) =>
+        event.type === 'step.finished' &&
+        stepName(event) === 'merge' &&
+        str(fieldsOf(event, 'deliver').merged),
+    );
+    const how = performed ? 'merged by the step script (gate merge-approved: pass)' : 'merged';
     const notes = [
-      'merged',
+      how,
       cleared.result === 'pass' ? undefined : `stage not cleared: ${cleared.reason}`,
       await closeDelivered(),
     ];
-    return end(notes.filter(Boolean).join('; '), { merged: true });
+    return end(notes.filter(Boolean).join('; '), {
+      merged: true,
+      ...(performed && { gate: 'merge-approved', word: 'pass' }),
+    });
   };
 
   /** The same step once more (a timeout, a worker gone, a missing verdict): counted by the limits gate. */

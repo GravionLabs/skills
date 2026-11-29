@@ -253,6 +253,25 @@ describe('treeStep', () => {
     ]);
   });
 
+  it.each([
+    ['a leaf of tier fast', 'Tier: fast — small', []],
+    [
+      'the role implement mapped to fast',
+      'Tier: strong — hard',
+      [
+        {
+          source: 'repository' as const,
+          file: 'config.json',
+          config: { models: { roles: { implement: 'fast' } } },
+        },
+      ],
+    ],
+  ])('never leads a leaf below the tier standard: %s (#1248)', async (_, body, layers) => {
+    change(33, { body });
+    const first = (await treeLead('6', { layers }).step()) as Start;
+    expect(first).toMatchObject({ name: 'issue-33-lead', model: 'sonnet' });
+  });
+
   it('walks an Epic flat: leaf leads only, no lead of a Feature', async () => {
     const out = await drive(treeLead('2'));
     expect(leaves(out.actions)).toEqual([13, 15, 14, 12, 21].map((nr) => `issue-${nr}-lead`));
