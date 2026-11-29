@@ -25,6 +25,7 @@ import { removeLeftovers } from './cleanup.mts';
 import { skillBrief } from './skill-path.mts';
 import {
   BACKOFF_S,
+  GUARD_BRIEF,
   type ProjectConfig,
   RETRY_LIMIT_S,
   SESSION_BUDGET_S,
@@ -148,6 +149,8 @@ function startAction(started: RunEvent): TreeAction {
     // a host whose worker is a subagent runs no slash command: the brief names the skill file of this installation
     brief: [
       `Lead the delivery of issue #${issue} with the skill \`deliver-lead\`.`,
+      GUARD_BRIEF,
+      'Write each `--result` file of the step script with your file tool, to a new file in the OS temp directory (your scratchpad directory, when the session has one), never inside a checkout.',
       ...skillBrief('deliver-lead', `/deliver-lead ${issue}`, ['deliver']),
       `You are the leaf lead of #${issue} only, in a worktree of your own from ${String(d.base)}: your workers do the work through the host adapter; take no other issue.`,
       'End with the report of the skill.',

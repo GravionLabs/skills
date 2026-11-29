@@ -241,6 +241,12 @@ describe('treeStep', () => {
     expect(strong!.brief).toContain(
       path.resolve(import.meta.dirname, '../../../skills/delivery/deliver-lead/SKILL.md'),
     );
+    // a leaf lead is isolated too (#1262)
+    expect(strong!.brief).toContain('never with a heredoc');
+    expect(strong!.brief).toContain("never `git -C` into the lead's checkout");
+    expect(strong!.brief).toMatch(
+      /`--result` file .* with your file tool, to a new file in the OS temp directory .* never inside a checkout/,
+    );
     expect(strong!.branch).not.toMatch(/^[a-z]+\/13-/);
     expect(out.peak).toBe(1);
     expect(out.report).toEqual({

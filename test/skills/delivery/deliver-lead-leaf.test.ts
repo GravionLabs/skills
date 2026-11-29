@@ -268,6 +268,13 @@ describe('leafStep on the pass path', () => {
     }
     expect(implementer!.brief).toContain('Never commit the draft.');
     expect(reviewer!.brief).toContain('never edit (that draft is the one exception)');
+    // told up front what the worktree guard refuses (#1262)
+    for (const { brief } of [implementer!, reviewer!]) {
+      expect(brief).toContain('write the files of your worktree, with your file tool');
+      expect(brief).toContain('never with a heredoc');
+      expect(brief).toContain('plain and on its own');
+      expect(brief).toContain("never `git -C` into the lead's checkout");
+    }
     // one wait lasts the session timeout of the loop, 90 minutes
     const wait = out.actions.find((a) => a.do === 'wait-any') as { timeout: number };
     expect(wait.timeout).toBe(STAGE_TIMEOUT_S);
