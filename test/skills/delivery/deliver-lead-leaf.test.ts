@@ -447,6 +447,8 @@ describe('leafStep off the pass path', () => {
       marker: '<!-- deliver-handover: protected-paths abc123 -->',
     });
     expect(out.comments[0]!.body).toContain('Pull request: https://example.test/pull/112');
+    expect(out.comments[0]!.body).toContain('The deliver-lead run hands this issue to you.');
+    expect(out.comments[0]!.body).toMatch(/resume the run with `\/deliver-lead 12 --run [^`]+`/);
     const [handover] = ofType(out.events, 'deliver.handover');
     expect(handover).toMatchObject({
       reason: 'deliver.protected-paths',

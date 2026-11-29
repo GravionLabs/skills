@@ -29,16 +29,25 @@ export const reasonKind = (reason: string): string => {
   return KINDS.find(([pattern]) => pattern.test(own))?.[1] ?? 'other';
 };
 
-const NEXT: Record<string, string> = {
-  'changes-remain':
-    'Read the findings on the pull request, fix them or adjust this issue, then start the loop again.',
-  'needs-decision':
-    'Answer the open question on this issue, remove the label `needs-decision` if it is set, then start the loop again.',
-  'more-pulls': 'Close the stale pull request, then start the loop again.',
-  'high-risk': 'The pull request is merged: check the change.',
+/** Who wrote a note when it is not the legacy loop: the name in the text and the command that resumes the run. */
+export type Executor = { name: string; resume: string };
+
+/** The step script of deliver-lead for one issue and run (`leafStep`), the executor of its notes. */
+export const leadExecutor = (issue: number, run: string): Executor => ({
+  name: 'deliver-lead',
+  resume: `/deliver-lead ${issue} --run ${run}`,
+});
+
+const NEXT: Record<string, (again: string) => string> = {
+  'changes-remain': (again) =>
+    `Read the findings on the pull request, fix them or adjust this issue, then ${again}.`,
+  'needs-decision': (again) =>
+    `Answer the open question on this issue, remove the label \`needs-decision\` if it is set, then ${again}.`,
+  'more-pulls': (again) => `Close the stale pull request, then ${again}.`,
+  'high-risk': () => 'The pull request is merged: check the change.',
 };
-const MERGE = 'Check the pull request and merge it yourself, then start the loop again.';
-const FIX = 'Remove the cause, then start the loop again.';
+const MERGE = (again: string) => `Check the pull request and merge it yourself, then ${again}.`;
+const FIX = (again: string) => `Remove the cause, then ${again}.`;
 
 export type Note = { marker: string; body: string };
 
@@ -50,19 +59,25 @@ export function handoverNote(input: {
   head: string;
   urls: string[];
   risk?: string;
+  /** The writer of the note when it is not the legacy loop. */
+  executor?: Executor;
 }): Note {
   const kind = reasonKind(input.reason);
+  const who = input.executor ? `${input.executor.name} run` : 'deliver loop';
+  const again = input.executor
+    ? `resume the run with \`${input.executor.resume}\``
+    : 'start the loop again';
   const marker = `<!-- deliver-handover: ${kind} ${input.head} -->`;
   // the reason may quote an agent or a file name: in a code span it mentions nobody and opens no marker
   const reason = input.reason.replace(/[\u0000-\u001f\u007f-\u009f`]+/g, ' ').slice(0, 1000);
   const body = [
     marker,
-    'The deliver loop hands this issue to you.',
+    `The ${who} hands this issue to you.`,
     '',
     `- Reason: \`${reason}\``,
     `- Pull request: ${input.urls.length ? input.urls.join(', ') : 'none'}`,
     ...(input.risk ? [`- Risk: ${input.risk}`] : []),
-    `- Next step: ${NEXT[kind] ?? (input.planned ? MERGE : FIX)}`,
+    `- Next step: ${NEXT[kind]?.(again) ?? (input.planned ? MERGE(again) : FIX(again))}`,
   ].join('\n');
   return { marker, body };
 }

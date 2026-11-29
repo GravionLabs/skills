@@ -60,7 +60,7 @@ import {
 import { type GateResult, UsageError } from '../../deliver/scripts/gates/result.mts';
 import { getStageGate, setStageGate } from '../../deliver/scripts/gates/stage.mts';
 import { verifyVerdict } from '../../deliver/scripts/gates/verify-verdict.mts';
-import { handoverNote, reviewNote } from '../../deliver/scripts/handover.mts';
+import { handoverNote, leadExecutor, reviewNote } from '../../deliver/scripts/handover.mts';
 import {
   type ConfigLayer,
   type HarnessName,
@@ -609,6 +609,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       head: str(d.head) ?? 'none',
       urls: Array.isArray(d.pulls) ? d.pulls.map(String) : pr ? [pr] : [],
       risk: riskOf(resultFile),
+      executor: leadExecutor(issue, run),
     });
     try {
       tracker.commentOnce(item(), marker, body);
@@ -728,6 +729,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
           head,
           urls: pr ? [pr] : [],
           risk,
+          executor: leadExecutor(issue, run),
         });
         try {
           tracker.commentOnce(item(), marker, body);
