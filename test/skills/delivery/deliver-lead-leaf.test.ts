@@ -27,6 +27,7 @@ import {
   type StepResult,
   leafStep,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+import { commandOf } from '../../../skills/delivery/deliver/scripts/process-host.mts';
 import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resolve-model.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
@@ -195,6 +196,7 @@ async function lead(
     calls: lines(path.join(fakeDir, 'calls.jsonl')),
     stages: lines(path.join(fakeDir, 'stages.jsonl')).map((line) => line.stage),
     merges: lines(path.join(fakeDir, 'merges.jsonl')),
+    closes: lines(path.join(fakeDir, 'closes.jsonl')),
     comments: lines(path.join(fakeDir, 'comments.jsonl')),
     step,
     eventFile,
@@ -235,6 +237,17 @@ describe('leafStep on the pass path', () => {
     expect(reviewer!.brief).toContain(
       '`/deliver-review 12 --base release/next --pr https://example.test/pull/112`',
     );
+    // the worker reads the skill files next to the lead, never another installation (#1243)
+    const skills = path.resolve(import.meta.dirname, '../../../skills');
+    expect(implementer!.brief).toContain(
+      `\`${path.join(skills, 'delivery/deliver/SKILL.md')}\` (skill \`deliver\`)`,
+    );
+    expect(implementer!.brief).toContain(path.join(skills, 'shared/implementation/SKILL.md'));
+    expect(reviewer!.brief).toContain(
+      `\`${path.join(skills, 'delivery/deliver-review/SKILL.md')}\` (skill \`deliver-review\`)`,
+    );
+    expect(reviewer!.brief).toContain(path.join(skills, 'shared/code-review/SKILL.md'));
+    expect(commandOf(implementer!.brief)).toBe('/deliver 12 --base release/next');
     expect(reviewer!.env.DELIVER_REVIEW_FILE).toMatch(/deliver\/[^/]+\/12\.review-1\.json$/);
     // one wait lasts the session timeout of the loop, 90 minutes
     const wait = out.actions.find((a) => a.do === 'wait-any') as { timeout: number };
@@ -934,6 +947,51 @@ describe('leafStep repairs a merge conflict once (#1224)', () => {
     ]);
     expect(out.stages).toEqual(['implementing', 'handover']);
     expect(out.merges).toEqual([]);
+    profile.expectRun(out.events);
+  });
+});
+
+describe('leafStep closes the issue its merge delivered (#1245)', () => {
+  const closes = () => lines(path.join(fakeDir, 'closes.jsonl')).map((line) => line.id);
+  /** A repository without closing automation, whose tracker names what the run merged. */
+  const BARE = { closingAutomation: false, recordsMerges: true };
+
+  it('closes it after its own merge where nothing else closes it', async () => {
+    const out = await lead(12, { tracker: BARE });
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: 'merged' });
+    expect(out.closes).toEqual([{ id: 12 }]);
+    // a lead that died before the task ended closes again (a closed issue is fine) and never merges again
+    cutFrom(out.eventFile, 'deliver.merged');
+    rmSync(path.join(fakeDir, 'closes.jsonl'));
+    expect(await out.step(undefined)).toMatchObject({ report: { reason: 'merged' } });
+    expect(closes()).toEqual([12]);
+    expect(lines(path.join(fakeDir, 'merges.jsonl'))).toHaveLength(1);
+  });
+
+  it.each([
+    ['into a base with closing automation', 12, { closingAutomation: true }],
+    ['into the default branch', 13, { pullBases: ['main'] }],
+  ])('leaves a merge %s to the repository', async (_, issue, tracker) => {
+    const out = await lead(issue, { tracker: { ...BARE, ...tracker } });
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: 'merged' });
+    expect(out.merges).toHaveLength(1);
+    expect(out.closes).toEqual([]);
+  });
+
+  const open = 'merged; issue not closed: ';
+  it.each([
+    ['merged by someone else', { gates: [{ state: 'merged' }] }, 'merged', 0],
+    ['that does not close the issue', { recordsMerges: false }, `${open}the tracker`, 1],
+    ['and unreadable workflows', { closingAutomation: 'throw' }, `${open}whether`, 1],
+    ['and fails to close', { closeFails: true }, `${open}HTTP 403`, 1],
+  ])('closes nothing for a pull request %s', async (_, extra, reason, merges) => {
+    const out = await lead(12, { tracker: { ...BARE, ...extra } });
+    expect(out.report.outcome).toBe('merged');
+    expect(out.report.reason.slice(0, reason.length)).toBe(reason);
+    expect(out.closes).toEqual([]);
+    expect(out.merges).toHaveLength(merges);
+    // the task is over: a repeated call repeats neither the merge nor the close
+    expect(await out.step(undefined)).toEqual({ do: 'end', report: out.report });
     profile.expectRun(out.events);
   });
 });

@@ -19,6 +19,7 @@ import { isKind } from '../../deliver/scripts/objective.mts';
 import { type ConfigLayer, resolveModel } from '../../deliver/scripts/resolve-model.mts';
 import { issueTier } from '../../deliver/scripts/session-models.mts';
 import type { Leaf, Tracker } from '../../deliver/scripts/tracker.mts';
+import { skillBrief } from './skill-path.mts';
 import {
   BACKOFF_S,
   type ProjectConfig,
@@ -29,6 +30,11 @@ import {
   eventWriter,
 } from './leaf.mts';
 
+/**
+ * How long the lead waits for a merged leaf that nobody else will close: its leaf lead closes what it merged before it
+ * ends (#1245). Where the repository closes it, the lead waits `RETRY_LIMIT_S`.
+ */
+export const CLOSE_WAIT_S = 2 * 60;
 /** The budget of one leaf lead, which runs several worker sessions: past it the lead no longer waits for it. */
 export const LEAD_BUDGET_S = 8 * STAGE_TIMEOUT_S;
 
@@ -126,9 +132,10 @@ function startAction(started: RunEvent): TreeAction {
     do: 'start-worker',
     role: 'lead',
     name: String(d.name),
-    // a host whose worker is a subagent runs no slash command: the brief names the skill too
+    // a host whose worker is a subagent runs no slash command: the brief names the skill file of this installation
     brief: [
-      `Lead the delivery of issue #${issue} with the skill \`deliver-lead\`: load that skill and follow it with the input \`/deliver-lead ${issue}\`. Without slash commands, load the skill by its name.`,
+      `Lead the delivery of issue #${issue} with the skill \`deliver-lead\`.`,
+      ...skillBrief('deliver-lead', `/deliver-lead ${issue}`, ['deliver']),
       `You are the leaf lead of #${issue} only, in a worktree of your own from ${String(d.base)}: your workers do the work through the host adapter; take no other issue.`,
       'End with the report of the skill.',
     ].join('\n'),
@@ -324,7 +331,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       fieldsOf(lead.finished, 'deliver').stalled === true && states.get(lead.issue) === 'open',
   );
 
-  /** Merged and still open: the tracker closes it a moment after the merge. */
+  /** Merged and still open: closing automation may close it a moment after the merge. */
   const merged: Held[] = [];
   const skip = new Set<number>(states.keys());
   const same = (other: string | undefined) => (other ?? repo).toLowerCase() === repo.toLowerCase();
@@ -434,9 +441,9 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       merged.push({ ...leaf, reason: 'merged, the issue is still open' });
   }
   if (merged.length > 0) {
-    // blocked leaves follow once the tracker has closed what is merged
+    // blocked leaves follow once what is merged is closed
     const waited = elapsed(all.at(-1)!);
-    if (waited < RETRY_LIMIT_S)
+    if (waited < closeWait())
       return {
         do: 'wait-any',
         handles: [],
@@ -479,6 +486,21 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     waiting.length ? 'warning' : 'success',
   );
   return { do: 'end', report };
+
+  /**
+   * How long a merged leaf is waited for: the short wait only when nothing of the repository closes what is merged into
+   * the base (not the default branch, no closing automation); unreadable counts as closing.
+   */
+  function closeWait(): number {
+    const base = config.deliver?.base ?? 'release/next';
+    try {
+      return base === tracker.defaultBranch() || tracker.closesMergedIssues(base)
+        ? RETRY_LIMIT_S
+        : CLOSE_WAIT_S;
+    } catch {
+      return RETRY_LIMIT_S;
+    }
+  }
 
   /** `release-gate`, once per run: a later call or lead takes the result recorded in the events. */
   function release(): NonNullable<TreeReport['release']> {

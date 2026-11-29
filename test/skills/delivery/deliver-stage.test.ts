@@ -402,6 +402,16 @@ describe('GitHub tracker: labels', () => {
     expect(calls[1]).toEqual(expect.arrayContaining(['--color', '--description']));
     expect(syncLabels(gh, 'o/r')).toEqual([]);
   });
+
+  it('syncLabels treats empty label list output as no labels and creates all five (#1242)', () => {
+    const calls: string[][] = [];
+    const gh = (...args: string[]) => {
+      calls.push(args);
+      return '';
+    };
+    expect(syncLabels(gh, 'o/r')).toEqual(STAGES.map((s) => `agent:${s}`));
+    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(STAGES.length);
+  });
 });
 
 describe('agent labels in the skills', () => {
