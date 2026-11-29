@@ -243,6 +243,7 @@ describe('treeStep', () => {
     );
     // a leaf lead is isolated too (#1262)
     expect(strong!.brief).toContain('never with a heredoc');
+    expect(strong!.brief).toContain('go below `$TMPDIR`');
     expect(strong!.brief).toContain("never `git -C` into the lead's checkout");
     expect(strong!.brief).toMatch(
       /`--result` file .* with your file tool, to a new file in the OS temp directory .* never inside a checkout/,

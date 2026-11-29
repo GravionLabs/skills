@@ -3,7 +3,7 @@ name: code-review
 description: 'Review a diff against acceptance criteria and language rules; blocking findings versus notes. Use for "review this code".'
 ---
 
-Read-only: report findings, never edit.
+Read-only: report findings, never edit. Temporary files (a copy of the repository, logs, downloads) go below `$TMPDIR` and are removed again, by the rules of `implementation` `## Scratch files`.
 
 ## Steps
 

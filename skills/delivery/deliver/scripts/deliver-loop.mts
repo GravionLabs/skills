@@ -317,6 +317,8 @@ const trackerContext = {
   stopFile: path.join(runDir, 'stop'),
   onStop: signal.request,
   onExhausted: (error: Error) => {
+    // the run ends: no session keeps running behind it (their scratch directories go with the process)
+    signal.request();
     const body = {
       outcome: 'failed',
       text: firstLine(error).slice(0, 300),

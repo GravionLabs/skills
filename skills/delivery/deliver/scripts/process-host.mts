@@ -9,6 +9,7 @@ import { createWriteStream, existsSync, mkdirSync, writeFileSync } from 'node:fs
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { killTree, launch } from './process.mts';
+import { createScratch } from './scratch.mts';
 
 export const WAKE = 'block';
 
@@ -227,6 +228,15 @@ export function processHost(options: ProcessHostOptions) {
       }
       for (const name of FILE_VARIABLES) delete env[name];
       Object.assign(env, start.env);
+      // the temp dir of this session alone, gone with it
+      let scratch: ReturnType<typeof createScratch>;
+      try {
+        scratch = createScratch();
+      } catch (error) {
+        free();
+        return { error: `no scratch directory: ${firstLine(error)}` };
+      }
+      Object.assign(env, scratch.env);
       const handle = handleOf(start.name);
       const log = path.join(runDir, `${handle}.jsonl`);
       const { role, model, effort, tier, tierFrom } = start;
@@ -241,9 +251,11 @@ export function processHost(options: ProcessHostOptions) {
         });
       } catch (error) {
         // no process: the slot is free again, the start is refused
+        scratch.remove();
         free();
         return { error: `the harness did not start: ${firstLine(error)}` };
       }
+      scratch.started(child.pid);
       const out = createWriteStream(log);
       worker.ended = new Promise<void>((done) => {
         worker.child = child;
@@ -274,6 +286,8 @@ export function processHost(options: ProcessHostOptions) {
           clearTimeout(grace);
           unlist();
           out.end();
+          // a directory that stays is removed by a later run
+          scratch.remove();
           free();
           worker.exit = finished ? 0 : code;
           worker.closed = true;

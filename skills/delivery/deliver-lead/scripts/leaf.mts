@@ -409,6 +409,10 @@ function fileBrief(file: string): string {
 export const GUARD_BRIEF =
   "A worktree guard may refuse a command it cannot verify. Read files, and write the files of your worktree, with your file tool, never with a heredoc. Run each command plain and on its own, nothing chained with `&&`, `;` or a new line, and never `git -C` into the lead's checkout.";
 
+/** Where a worker puts its temporary files (#1298): a host sets no temp dir per worker, so the brief says it. */
+export const SCRATCH_BRIEF =
+  'Scratch files (copies, logs, downloads, helper scripts) go below `$TMPDIR`, never to a fixed `/tmp/<name>` path: make one directory of your own with `mktemp -d "${TMPDIR:-/tmp}/scratch.XXXXXX"` (PowerShell: below `[IO.Path]::GetTempPath()`) and, before your final report, also after a failure, remove that directory and nothing else of the temp dir.';
+
 /** The start of a worker, rebuilt from its `step.started`: a repeated call returns the same action. */
 function startAction(issue: number, started: RunEvent): Action {
   const d = fieldsOf(started, 'deliver');
@@ -427,6 +431,7 @@ function startAction(issue: number, started: RunEvent): Action {
       brief: [
         `Deliver issue #${issue} in this worktree.`,
         GUARD_BRIEF,
+        SCRATCH_BRIEF,
         ...skillBrief('deliver', command, ['implementation', 'github-pull-request', 'lessons']),
         repair
           ? `Its open pull request conflicts with ${base}: merge ${base} into the branch ${String(d.branch)}, resolve the conflict and push; never merge it.`
@@ -463,6 +468,7 @@ function startAction(issue: number, started: RunEvent): Action {
     brief: [
       `Review the pull request of issue #${issue} in a worktree detached at ${head}.`,
       GUARD_BRIEF,
+      SCRATCH_BRIEF,
       ...skillBrief(
         'deliver-review',
         `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)}${feature} --no-comment`,
