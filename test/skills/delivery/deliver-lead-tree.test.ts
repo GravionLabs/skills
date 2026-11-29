@@ -224,6 +224,9 @@ describe('treeStep', () => {
     // a host without slash commands finds the skill by its name
     expect(strong!.brief).toContain('skill `deliver-lead`');
     expect(strong!.brief).toContain('`/deliver-lead 13`');
+    expect(strong!.brief).toContain(
+      path.resolve(import.meta.dirname, '../../../skills/delivery/deliver-lead/SKILL.md'),
+    );
     expect(strong!.branch).not.toMatch(/^[a-z]+\/13-/);
     expect(out.peak).toBe(1);
     expect(out.report).toEqual({

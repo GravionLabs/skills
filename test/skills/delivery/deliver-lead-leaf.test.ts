@@ -27,6 +27,7 @@ import {
   type StepResult,
   leafStep,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+import { commandOf } from '../../../skills/delivery/deliver/scripts/process-host.mts';
 import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resolve-model.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
@@ -235,6 +236,17 @@ describe('leafStep on the pass path', () => {
     expect(reviewer!.brief).toContain(
       '`/deliver-review 12 --base release/next --pr https://example.test/pull/112`',
     );
+    // the worker reads the skill files next to the lead, never another installation (#1243)
+    const skills = path.resolve(import.meta.dirname, '../../../skills');
+    expect(implementer!.brief).toContain(
+      `\`${path.join(skills, 'delivery/deliver/SKILL.md')}\` (skill \`deliver\`)`,
+    );
+    expect(implementer!.brief).toContain(path.join(skills, 'shared/implementation/SKILL.md'));
+    expect(reviewer!.brief).toContain(
+      `\`${path.join(skills, 'delivery/deliver-review/SKILL.md')}\` (skill \`deliver-review\`)`,
+    );
+    expect(reviewer!.brief).toContain(path.join(skills, 'shared/code-review/SKILL.md'));
+    expect(commandOf(implementer!.brief)).toBe('/deliver 12 --base release/next');
     expect(reviewer!.env.DELIVER_REVIEW_FILE).toMatch(/deliver\/[^/]+\/12\.review-1\.json$/);
     // one wait lasts the session timeout of the loop, 90 minutes
     const wait = out.actions.find((a) => a.do === 'wait-any') as { timeout: number };
