@@ -35,7 +35,7 @@ Plans an issue one level down with blockers and sizes, grills the open decisions
 
 ```text
 /planner 42
-/planner GravionLabs/telos#3
+/planner GravionLabs/skills#3
 /planner refine 42
 /planner deep plan for #42
 /planner add rate limiting to the gateway

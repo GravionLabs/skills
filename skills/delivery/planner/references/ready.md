@@ -62,4 +62,4 @@ node <skill-dir>/scripts/check-protected.mts --plan <plan.json> --root <reposito
 
 ## Milestone
 
-`refine M<nnn>`: read the open PBIs and Bugs of the milestone (`github-milestone` `Get-Milestones.ps1 -Mode issues`). Per item without a `Tier:` line add `Tier: <tier> — <reason>` (size table of `plan-schema.md`), then report `#<nr> Tier: <tier> — <reason>` for each changed item and `unchanged` for the rest.
+`refine M<nnn>`: read the open PBIs and Bugs of the milestone (`github-milestone` `Get-Milestones.ps1 -Mode issues`). Per item without a `Tier:` line add `Tier: <tier> — <reason>` (tier table of `plan-schema.md`; without a clear match the size fallback: S fast, M standard, L strong), then report `#<nr> Tier: <tier> — <reason>` for each changed item and `unchanged` for the rest.

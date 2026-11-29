@@ -23,7 +23,7 @@ export type Result = {
   outcome: string;
   reason?: string;
   risk?: string;
-  sessions?: { role?: string; model: string; tier: string }[];
+  sessions?: { role?: string; model: string; tier: string; tierFrom?: string }[];
 };
 
 export type Scenario = {
@@ -35,10 +35,17 @@ export type Scenario = {
     body?: string;
     blockedBy?: number[];
     feature?: number;
+    labels?: string[];
   }[];
+  /** The comments of a pull request by its number (`recordedVerdicts`). */
+  pullComments?: Record<string, { login: string; body: string; edited?: boolean }[]>;
+  /** Trackers of one case share their gate calls and pushes (the gate CLIs of the step script load their own). */
+  shared?: boolean;
   gates?: unknown[];
   files?: string[];
   filesLater?: string[];
+  /** The diff the review model is picked from (`diffOf`). */
+  diff?: { path: string; previousPath?: string; lines: number; characters?: number }[] | 'throw';
   required?: string[];
   needsDecision?: boolean;
   gateBlockMs?: number;
@@ -46,7 +53,8 @@ export type Scenario = {
   stopInChangedFiles?: boolean;
   exits?: number[];
   noPull?: boolean;
-  risks?: Record<number, string>;
+  /** The risk level by issue; a list: one per implementer session of it. */
+  risks?: Record<number, string | string[]>;
   filesFailures?: number;
   packageJson?: { base?: string; head?: string };
   cargoToml?: { base?: string; head?: string };
@@ -61,7 +69,10 @@ export type Scenario = {
   hangs?: boolean;
   /** The sessions that never end: `<id>` (implementer) or `review:<id>`. */
   hangsOn?: string[];
-  plan?: { exit?: number; noPull?: boolean; hangs?: boolean }[];
+  /** `push`: the session pushes this head to the pull request (a `shared` tracker reads it). */
+  plan?: { exit?: number; noPull?: boolean; hangs?: boolean; silent?: boolean; push?: string }[];
+  /** The heads of a pull request that conflict with the base. */
+  conflictHeads?: string[];
   closeAfterCalls?: number;
   releaseTests?: number[];
   releaseCommits?: number;

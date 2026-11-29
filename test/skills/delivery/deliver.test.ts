@@ -1250,7 +1250,7 @@ describe('deliver loop', () => {
     expect(out.log).toMatch(/harness failed \(exit 1, 1 in a row\): waits 5 min/);
   });
 
-  it('ends the run failed with exit 5 at the third harness failure in a row, across PBIs', async () => {
+  it('ends the run failed with exit 5 at the fourth harness failure in a row, after waits of 5, 15 and 60 min', async () => {
     const fail = { exit: 7, noPull: true };
     const out = await loop(
       {
@@ -1258,14 +1258,23 @@ describe('deliver loop', () => {
           { id: 93, title: '[PBI] feat: a' },
           { id: 94, title: '[PBI] feat: b' },
         ],
-        plan: [fail, { exit: 0 }, fail, fail, fail],
+        plan: [fail, { exit: 0 }, fail, fail, fail, fail],
       },
       { env: { DELIVER_TICK_MS: '0.01' } },
     );
     expect(out.status).toBe(5);
-    expect(out.sessions).toHaveLength(5);
+    expect(out.sessions).toHaveLength(6);
+    // the success resets the count; then every declared wait is used once and the fourth failure waits no more
+    expect(
+      [...out.stdout.matchAll(/(\d+) in a row\): waits (\d+) min/g)].map((m) => [m[1], m[2]]),
+    ).toEqual([
+      ['1', '5'],
+      ['1', '5'],
+      ['2', '15'],
+      ['3', '60'],
+    ]);
     expect(out.log.trim().split('\n').at(-1)).toMatch(
-      /failed: the harness failed 3 times in a row, last exit code 7/,
+      /failed: the harness failed 4 times in a row, last exit code 7/,
     );
     expect(out.events.at(-1)).toMatchObject({ outcome: 'failed', reason: 'deliver.harness' });
     expect(out.final).toMatchObject({ status: 'failed' });
@@ -1931,5 +1940,61 @@ describe('deliver SKILL.md branch update rule', () => {
       expect(text).toContain(cmd);
     expect(text).toMatch(/any other lockfile: the command of the project's `AGENTS\.md`/);
     expect(text).toMatch(/verify commands as after any change/);
+  });
+});
+
+describe('deliver loop reference (#1217)', () => {
+  const read = (file: string) =>
+    readFileSync(path.join(skill, file), 'utf8').replaceAll('\r\n', '\n');
+  const text = read('SKILL.md');
+  const loop = read('references/loop.md');
+  const section = text.slice(text.indexOf('\n## Loop\n') + 1);
+
+  it('keeps SKILL.md small, with a short Loop section that points to the reference', () => {
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(7000);
+    expect(section.length).toBeLessThanOrEqual(600);
+    expect(section).toContain('node <skill-dir>/scripts/deliver-loop.mts --milestone M<nnn>');
+    expect(section).toContain('](references/loop.md)');
+    expect(section).toMatch(/Before you start or change the loop, read/);
+  });
+
+  it('holds every part of the moved Loop section', () => {
+    for (const phrase of [
+      '--feature 40',
+      '--dry-run',
+      '--objective',
+      'Objective report',
+      'Review: after every implementer session',
+      'Issue comments:',
+      'Stage labels:',
+      'Settings, all optional',
+      'protectedPaths',
+      'pnpm-workspace.yaml',
+      'Directory.Packages.props',
+      'Models:',
+      'resolve-model.mts',
+      'Risk:',
+      'DELIVER_MIN_*',
+      'Blockers:',
+      'required checks',
+      'DELIVER_APP_ID',
+      'loop.log',
+      'results.jsonl',
+      'Event contract',
+      '`deliver.triage.started`',
+      'ci.publish.ok',
+      'OSC 7501',
+      'taskkill /T',
+      'stop file',
+      'rate limit',
+      '[Bug] fix: <base> is red',
+      'Retro: with `--milestone`',
+      'release pull request',
+      '--harness copilot',
+      'harness failure',
+      'handoverMinutes',
+      'waiting for a handed-over PR',
+    ])
+      expect(loop).toContain(phrase);
   });
 });

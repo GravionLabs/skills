@@ -7,6 +7,8 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 export const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 // the comment of the loop that records a verdict on a pull request (`deliver/scripts/review.mts`)
 const MARK = /^<!-- deliver-review: (approve|changes) /;
+/** The review comment the step script posts for the reviewer of a round, before the mark of the round. */
+const TEXT = '<!-- deliver-review-text: ';
 
 type Note = { body?: string; url?: string; authorAssociation?: string };
 type Comment = Note & { createdAt: string };
@@ -83,7 +85,8 @@ const asksChanges = (body: string): boolean =>
 /**
  * The changes requested on a pull request by others than the loop, and the number of `changes` marks of the loop.
  * `deliver-review` never uses `gh pr review`; its one comment of a round is the last one before the mark of the
- * round, so every `changes` mark takes that comment out.
+ * round, so every `changes` mark takes that comment out. A comment the step script posted for it (`TEXT`) is the
+ * loop's own: the mark then takes nothing out.
  */
 function reviews(pull: Pull) {
   const view = gh<{ comments: Comment[]; reviews: Review[] }>(
@@ -98,6 +101,7 @@ function reviews(pull: Pull) {
   const others: Comment[] = [];
   let marks = 0;
   let marked = false;
+  let posted = false;
   for (const comment of [...view.comments].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     const body = comment.body ?? '';
     const mark = MARK.exec(body);
@@ -105,11 +109,13 @@ function reviews(pull: Pull) {
       marked = true;
       if (mark[1] === 'changes') {
         marks++;
-        open.pop();
+        if (!posted) open.pop();
       }
+      posted = false;
       others.push(...open);
       open = [];
-    } else if (!mark && asksChanges(body)) open.push(comment);
+    } else if (body.startsWith(TEXT) && trusted(comment)) posted = true;
+    else if (!mark && asksChanges(body)) open.push(comment);
   }
   const urls = [
     ...[...others, ...open].filter(trusted).map((c) => c.url ?? pull.url),

@@ -54,8 +54,11 @@ if (command === 'deliver-review') {
     },
     invalid: { verdict: 'maybe' },
   };
+  // the reviewed commit, as deliver-review names it: the head of the fake pull request (a push of a shared tracker)
+  const headFile = path.join(dir, `head-${100 + Number(id)}`);
+  const head = existsSync(headFile) ? readFileSync(headFile, 'utf8').trim() : 'abc123';
   if (verdict !== 'none')
-    writeFileSync(process.env.DELIVER_REVIEW_FILE, JSON.stringify(answers[verdict]));
+    writeFileSync(process.env.DELIVER_REVIEW_FILE, JSON.stringify({ ...answers[verdict], head }));
   console.log(`result: reviewed ${verdict}`);
   process.exit(0);
 }
@@ -126,7 +129,8 @@ appendFileSync(
     mintingVariables: Object.keys(process.env).filter((name) => /^DELIVER_(MIN_)?APP_/.test(name)),
   })}\n`,
 );
-// per session (by index): { exit, noPull, hangs } overrides the scenario-wide fields for that session
+// per session (by index): { exit, noPull, hangs, silent, push } overrides the scenario-wide fields for that session;
+// `silent` prints no `result:` line (a harness that failed before its work)
 const own = scenario.plan?.[index] ?? {};
 if (scenario.hangsOn?.includes(id)) await hang();
 if (own.hangs ?? scenario.hangs) {
@@ -136,13 +140,21 @@ if (own.hangs ?? scenario.hangs) {
 } else {
   await working();
   // the implementer result of the scenario (risk by issue id), written where the loop says
-  const level = scenario.risks?.[id];
+  // a list: one level per implementer session of the issue, the last one repeats
+  const levels = [scenario.risks?.[id]].flat();
+  const nth = readFileSync(log, 'utf8')
+    .trim()
+    .split('\n')
+    .filter((line) => JSON.parse(line).id === Number(id)).length;
+  const level = levels[Math.min(nth, levels.length) - 1];
   if (level && process.env.DELIVER_RESULT_FILE && !(scenario.riskOnce && index > 0))
     writeFileSync(
       process.env.DELIVER_RESULT_FILE,
       JSON.stringify({ status: 'done', risk: { level, what: 'x', backout: 'revert' } }),
     );
   if (!(own.noPull ?? scenario.noPull)) writeFileSync(path.join(dir, `pr-${id}`), '');
+  // `push`: the session pushes this head to the pull request (read by a `shared` fake tracker)
+  if (own.push) writeFileSync(path.join(dir, `head-${100 + Number(id)}`), own.push);
   const final = scenario.blocked
     ? `result: blocked ${scenario.blocked}`
     : `result: pr https://example.test/pull/${100 + Number(id)}`;
@@ -151,7 +163,7 @@ if (own.hangs ?? scenario.hangs) {
     console.log(JSON.stringify({ type: 'result', is_error: false, result: `done\n${final}` }));
     setTimeout(() => {}, 60_000);
   } else {
-    console.log(final);
+    if (!own.silent) console.log(final);
     process.exit(own.exit ?? scenario.exits?.[index] ?? 0);
   }
 }

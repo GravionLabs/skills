@@ -6,6 +6,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Stage } from './stage.mts';
+import type { Executor } from './handover.mts';
 import type { ReviewMark, Verdict } from './review.mts';
 
 /** What a reader of the run sees: a milestone, an issue, a repository. */
@@ -20,10 +21,22 @@ export type Item = {
   labels: string[];
   body: string;
   feature?: number;
+  /** The repository of a leaf of an Objective or Epic tree (`leaves()`); default: the tracker's. */
+  repo?: string;
 };
+
+/** A work item of `leaves()`. `held`: why its tree holds it back (a `Requires:` line that is not met). */
+export type Leaf = Item & { held?: string };
 
 /** `others`: the URLs of further open pull requests of the same item (`pullOf` only); the loop merges none of them. */
 export type Pull = { id: number; title: string; url: string; branch: string; others?: string[] };
+
+/**
+ * One changed file of a diff; `lines`: added plus deleted. A rename names the path before too. `characters`: the length
+ * of the added lines, 0 for a rename without a content change; unset when the tracker returns no diff text (a binary or
+ * too large file).
+ */
+export type DiffFile = { path: string; previousPath?: string; lines: number; characters?: number };
 
 /**
  * Where a pull request stands on its way to the merge.
@@ -43,6 +56,12 @@ export type BaseState = {
   state: 'green' | 'pending' | 'red';
   failed: { name: string; url: string }[];
 };
+
+/**
+ * The publish job of the latest release run of the default branch; `none`: no such run found. `url`: the job that
+ * failed or runs (a run whose publish job has not started yet: the run).
+ */
+export type PublishState = { state: 'none' | 'ok' | 'running' | 'failed'; url?: string };
 
 /**
  * Exactly one of `milestone`, `feature` and `issues` is set. `feature`: the number of a Feature. `skipDeferred`: the
@@ -119,6 +138,12 @@ export interface Tracker extends ObjectiveReader {
    * also list the Bug of a red base this run got from `reportBaseRed`, while it is open.
    */
   items(): Item[];
+  /**
+   * The open PBIs and Bugs below `ref` in delivery order, whatever the selection. A milestone title or a Feature
+   * number: as `items()` of that selection. An Epic or Objective number: the sub-issue tree (`objectiveLeaves`).
+   * `undefined`: `ref` names no milestone, Feature, Epic or Objective of this repository.
+   */
+  leaves(ref: string): Leaf[] | undefined;
   itemSubject(item: Item): Subject;
   /**
    * The parent Feature of the item in this repository, whose scope and criteria the review reads; `undefined`
@@ -136,7 +161,13 @@ export interface Tracker extends ObjectiveReader {
   /** Comments `body` on the item unless a comment of the login of the loop already starts with `marker`. */
   commentOnce(item: Item, marker: string, body: string): void;
   /** Marks on the pull request the verdict the loop accepted for the commit `head` (`markBody`), with the risk level. */
-  recordVerdict(pull: Pull, review: Verdict, head: string, risk?: string): void;
+  recordVerdict(
+    pull: Pull,
+    review: Verdict,
+    head: string,
+    risk?: string,
+    executor?: Executor,
+  ): void;
   /** The marks the login of the loop recorded on the pull request, oldest first (`parseMark`); anyone else's are ignored. */
   recordedVerdicts(pull: Pull): ReviewMark[];
   /** Why the item cannot start now (a hold label, an open blocker, an author without write access), else nothing. */
@@ -151,9 +182,22 @@ export interface Tracker extends ObjectiveReader {
    * keyword or a closing reference; a merged pull request that does not, such as an ADR step, is no delivery). The item is delivered.
    */
   mergedPullOf(item: Item): Pull | undefined;
+  /** The pull request of number `id` with the name of the branch it goes into. Throws when it cannot be read. */
+  pullRequest(id: number): { pull: Pull; base: string };
   gate(pull: Pull): Gate;
   /** Merges exactly the commit `head`: a merge commit into the default branch, a squash into every other base. Throws an Error whose message is the reason when the tracker refuses. */
   merge(pull: Pull, head: string): void;
+  /**
+   * Closes the issue as completed; a closed one keeps its reason. For the issue a merge of the executor delivered into
+   * a base that is not the default branch and where `closesMergedIssues` is false (`deliver-lead`), and there for a
+   * Feature whose sub-issues are all closed (its tree flow). A failed read or write throws.
+   */
+  closeIssue(item: Item): void;
+  /**
+   * Whether automation of the repository closes the issues merged into the branch, as its files on that branch say now.
+   * Throws when they cannot be read.
+   */
+  closesMergedIssues(branch: string): boolean;
   /** Removes the branch of a merged pull request on the remote. */
   dropBranch(pull: Pull): void;
   /** The checks the base branch requires before a merge. None: the tracker does not guard the merge. */
@@ -166,6 +210,8 @@ export interface Tracker extends ObjectiveReader {
   reportBaseRed(failed: BaseState['failed'], env: Record<string, string>): Item;
   /** The paths the pull request changes, a rename with both names. */
   changedFiles(pull: Pull): string[];
+  /** The files that differ between two commits of `compareRefs`, with their changed lines. Throws when incomplete. */
+  diffOf(base: string, head: string): DiffFile[];
   /** The merge base of the pull request and the commit that is judged: `head` when given, else the current head of the pull request. */
   compareRefs(pull: Pull, head?: string): { base: string; head: string };
   /** The content of the file at the commit, `undefined` when the file does not exist there. Any other failure throws. */
@@ -182,12 +228,20 @@ export interface Tracker extends ObjectiveReader {
    * a person merges, closes or retargets them. Nothing outside a milestone selection.
    */
   foreignPulls(): Pull[];
+  publishState(): PublishState;
+  /** The open release pull request from the base branch into the default branch, `undefined` without one. */
+  releasePull(): Pull | undefined;
   /** The open release pull request from the base branch into the default branch; opens it when missing. Never merges it. */
   ensureReleasePull(): Pull;
   /** An item of the milestone (open or closed) has a Feature of this repository as parent: the retro comments there. */
   hasRetroFeature(): boolean;
   /** `url` is a comment of this repository whose body starts with `marker`. The URL comes from a session. */
   isRetroComment(url: string, marker: string): boolean;
+  /**
+   * The URL of the newest comment of the milestone's time that starts with `marker`, written by an author with write
+   * access or by an app; `undefined` without one.
+   */
+  retroComment(marker: string): string | undefined;
   /** Puts the line `Retro: <url>` into the body of the release pull request, replacing an earlier one. */
   linkRetro(pull: Pull, url: string): void;
   /** The environment that makes a session act with `token` instead of the login of the user. */

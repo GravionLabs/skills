@@ -131,7 +131,7 @@ The publish run is checked by `github-release finish`, not by the loop. The rele
 Every run writes events in the [agent-events](https://gravionlabs.github.io/agent-events/SPEC) format: a core every reader understands, plus profiles a reader may ignore.
 
 - **Envelope:** `v`, `seq`, `ts`, `run`, `type`, `tone`; `needsYou` marks what waits for a person. The core types are `run.started`, `run.finished`, `task.started`, `task.finished`, `step.started`, `step.finished`, `progress`, `attention` and `attention.resolved`.
-- **Loop events:** profile `deliver@2` with `deliver.merged`, `deliver.handover`, `deliver.aside` and `deliver.milestone.done`; their fields are the contract in the [`deliver` skill](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/SKILL.md).
+- **Loop events:** profile `deliver@2` with `deliver.merged`, `deliver.handover`, `deliver.aside` and `deliver.milestone.done`; their fields are the contract in the [`deliver` loop reference](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/loop.md).
 - **CI events:** the publish check writes a run of its own (profile `ci@1`) with `ci.run.completed` per workflow run and `ci.publish.ok` or `ci.publish.failed`.
 - **Directory:** one per user, `$XDG_STATE_HOME/agent-events/`, else `~/.local/state/agent-events/` (Windows `%LOCALAPPDATA%\agent-events\`); `AGENT_EVENTS_DIR` replaces it. One `<run>.jsonl` per run, for all repositories.
 - **Origin:** `run.started` names `origin.repo`, `.branch`, `.worktree` and `.host`, so one reader follows all runs without knowing the repositories.
@@ -162,7 +162,7 @@ How events travel is a [binding](https://gravionlabs.github.io/agent-events/docs
 - **Reading events:** poimen sets `AGENT_EVENTS_DIR` in its terminals and places each run by its `origin`. The app reads local runs, `poimen-server` reads the runs of a remote machine and relays them, and `poimen mcp` reads them for its tools; all follow the same rules ([runs](https://gravionlabs.github.io/poimen/guide/runs)).
 - **Remote machines:** their runs show in the app; the MCP run tools read only the computer the agent runs on ([remote machines](https://gravionlabs.github.io/poimen/guide/remote-machines)).
 - **MCP run tools:** `list_runs`, `get_events` and `wait_any` follow runs without polling; `start_shell` and `create_space` start loops, `request_grant` lets you confirm a plan once ([MCP server](https://gravionlabs.github.io/poimen/guide/mcp)).
-- **Lead runs:** an agent that leads a run records plan, members and decisions with `record_run`; a new session resumes it with `read_run`. The skill `poimen-lead` teaches an agent to lead workers; the loop does not use it.
+- **Lead runs:** an agent that leads a run records plan, members and decisions with `record_run`; a new session resumes it with `read_run`. The skill `host-poimen` holds the rules for leading workers; the loop does not use it.
 
 ## Next
 

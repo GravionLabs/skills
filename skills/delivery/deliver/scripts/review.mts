@@ -1,6 +1,11 @@
 // The review of a delivered issue is its own session (`/deliver-review`, ADR 0009): its settings and the
 // verdict it writes to DELIVER_REVIEW_FILE. The file is written by an agent: it is validated, never trusted.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import type { Executor } from './handover.mts';
 import { HARNESSES, type Harness } from './harness.mts';
+import { RISK_LEVELS } from './resolve-model.mts';
+import type { Item, Tracker } from './tracker.mts';
 
 export type Verdict = {
   verdict: 'approve' | 'changes';
@@ -33,6 +38,16 @@ export function parseVerdict(content: string): Verdict | undefined {
   if (!valid || !unmet.every(text)) return undefined;
   if ((findings.length + unmet.length === 0) !== (verdict === 'approve')) return undefined;
   return { verdict, findings, unmet } as Verdict;
+}
+
+/** The `comment` of the file content: the review text of a reviewer that posts none itself (`--no-comment`). */
+export function reviewerText(content: string): string | undefined {
+  try {
+    const value: unknown = JSON.parse(content);
+    return object(value) && text(value.comment) ? value.comment : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The findings and unmet criteria as one line of the report, without control characters. */
@@ -69,8 +84,39 @@ export function featureText(feature: { title: string; url: string; body: string 
   return `# ${feature.title}\n\n${feature.url}\n\n${sections}\n`;
 }
 
-/** The risk levels of an implementer result (`risk.level`). */
-export const RISK_LEVELS = ['low', 'medium', 'high'];
+/**
+ * Writes the parent Feature of `item` to `<nr>.feature.md` in the run folder, for `--feature-file` of its review:
+ * the file, or `undefined` without a parent Feature. A failed read or write throws.
+ */
+export function writeFeatureFile(
+  tracker: Pick<Tracker, 'parentFeature'>,
+  item: Item,
+  runDir: string,
+): string | undefined {
+  const feature = tracker.parentFeature(item);
+  if (!feature) return undefined;
+  const file = path.join(runDir, `${item.id}.feature.md`);
+  mkdirSync(runDir, { recursive: true });
+  writeFileSync(file, featureText(feature));
+  return file;
+}
+
+export { RISK_LEVELS };
+
+/**
+ * The risk levels of review marks a resume may use (ADR 0013). A mark is no trusted source, so it may only raise: with
+ * a level from a result file every mark level counts (the highest wins), without one only a level above `medium`,
+ * the level a pull request without any counts as. A `low` mark is never the only source; a `high` one is never lost.
+ */
+export function markRisks(
+  marks: { risk?: string }[],
+  fromResult: (string | undefined)[],
+): string[] {
+  const known = fromResult.some((level) => level !== undefined);
+  return marks.flatMap(({ risk }) =>
+    risk && (known || RISK_LEVELS.indexOf(risk) > RISK_LEVELS.indexOf('medium')) ? [risk] : [],
+  );
+}
 
 /** A verdict the loop recorded on a pull request; `review` is the validated verdict of a `changes` mark. */
 export type ReviewMark = {
@@ -89,7 +135,12 @@ const VERDICT_LINE_MAX = 60_000;
  * The comment that records a verdict: the mark line, for `changes` the verdict as base64 JSON (agent text could
  * close an HTML comment), then one readable line. The risk token is left out without a level.
  */
-export function markBody(review: Verdict, head: string, risk?: string): string {
+export function markBody(
+  review: Verdict,
+  head: string,
+  risk?: string,
+  executor?: Executor,
+): string {
   const level = risk && RISK_LEVELS.includes(risk) ? ` risk=${risk}` : '';
   const lines = [`<!-- deliver-review: ${review.verdict} ${head}${level} -->`];
   if (review.verdict === 'changes') {
@@ -103,7 +154,8 @@ export function markBody(review: Verdict, head: string, risk?: string): string {
     if (encoded.length <= VERDICT_LINE_MAX)
       lines.push(`<!-- deliver-review-verdict: ${encoded} -->`);
   }
-  lines.push(`The deliver loop recorded the review verdict \`${review.verdict}\` for ${head}.`);
+  const writer = executor ? `${executor.name} run` : 'deliver loop';
+  lines.push(`The ${writer} recorded the review verdict \`${review.verdict}\` for ${head}.`);
   return lines.join('\n');
 }
 
