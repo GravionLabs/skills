@@ -1,6 +1,6 @@
 # ADR 0014: An Objective lives in the leading repository of its outcome
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Issues: #1266
 - Supersedes: [ADR 0004](0004-objectives-coordinate-milestones-across-repositories.md) in part: the place of an Objective (one private coordination repository)
