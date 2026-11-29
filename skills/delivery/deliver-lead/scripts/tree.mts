@@ -247,13 +247,15 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     const task = `issue-${lead.issue}`;
     const state = stateOf(lead.issue);
     const delivered = state === 'delivered' || state === 'merged';
-    emit('step.finished', { task, step: { name: 'lead', text: text.slice(0, 1000) } });
+    // `text` says why a leaf is held: a delivered one is named so in both events (#1258)
+    const said = delivered ? 'delivered' : text.slice(0, 1000);
+    emit('step.finished', { task, step: { name: 'lead', text: said } });
     emit(
       'task.finished',
       {
         task,
         outcome: delivered ? 'succeeded' : 'skipped',
-        text: (delivered ? 'delivered' : text).slice(0, 1000),
+        text: said,
         deliver: { repo, issue: lead.issue, ...(stalled && { stalled }) },
       },
       delivered ? 'success' : 'warning',
