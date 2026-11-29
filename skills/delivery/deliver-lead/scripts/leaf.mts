@@ -67,8 +67,12 @@ import {
 import { type GateResult, UsageError } from '../../deliver/scripts/gates/result.mts';
 import { getStageGate, setStageGate } from '../../deliver/scripts/gates/stage.mts';
 import { verifyVerdict } from '../../deliver/scripts/gates/verify-verdict.mts';
-import { handoverNote, leadExecutor, reviewNote } from '../../deliver/scripts/handover.mts';
-import { handoverNote, reviewComment, reviewNote } from '../../deliver/scripts/handover.mts';
+import {
+  handoverNote,
+  leadExecutor,
+  reviewComment,
+  reviewNote,
+} from '../../deliver/scripts/handover.mts';
 import {
   type ConfigLayer,
   type HarnessName,
