@@ -36,6 +36,8 @@ export type WorkerScript = {
   risk?: string;
   /** Reviewer: the verdict it writes (default `approve`); `none` writes no file. */
   verdict?: 'approve' | 'changes' | 'none';
+  /** Reviewer: the review text of its verdict file (`--no-comment`). */
+  comment?: string;
 };
 /** Per role one script, or one per start of that role (the last one repeats). */
 export type HostScenario = {
@@ -156,6 +158,7 @@ function work(
         verdict === 'changes' ? [{ severity: 'blocking', file: 'src/a.ts', summary: 'bug' }] : [],
       unmet: [],
       head: worker.head,
+      ...(script.comment !== undefined && { comment: script.comment }),
     }),
   );
 }

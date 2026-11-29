@@ -1,6 +1,8 @@
 // What the loop writes on the issue: the issue is the surface a person reads, the feature pull request is transport.
+// Under the step script it also posts the review text on the pull request.
 // Every comment starts with a marker, and the tracker posts a marker once (no repeat on resume).
-import type { Verdict } from './review.mts';
+import { createHash } from 'node:crypto';
+import { type Verdict, reviewerText } from './review.mts';
 
 /** The reason of the loop as one word of the marker; the first match wins. */
 const KINDS: [RegExp, string][] = [
@@ -77,6 +79,44 @@ export function reviewNote(round: number, verdict: Verdict, head: string, url: s
     `- Blocking findings: ${verdict.findings.length}`,
     `- Unmet criteria: ${verdict.unmet.length}`,
     `- Pull request: ${url} (the findings are in its review comment)`,
+  ].join('\n');
+  return { marker, body };
+}
+
+/** The most of the review text a comment takes: it is one argument of `gh`, on every platform. */
+export const REVIEW_TEXT_MAX = 20_000;
+
+/**
+ * The review comment of a round on the pull request, from the verdict file `content`: its `comment`, without one the
+ * findings and unmet criteria. The text is worker output and posted as data: bounded, in a code block it cannot close
+ * (it mentions nobody) and without an HTML comment opener (executors read their marks back, ADR 0013).
+ */
+export function reviewComment(
+  round: number,
+  verdict: Verdict,
+  head: string,
+  content: string,
+): Note {
+  const digest = createHash('sha256').update(content).digest('hex').slice(0, 12);
+  const marker = `<!-- deliver-review-text: ${round} ${head} ${digest} -->`;
+  const listed = [
+    ...verdict.findings.map((f) => `blocking: ${f.file}: ${f.summary}`),
+    ...verdict.unmet.map((criterion) => `unmet: ${criterion}`),
+  ].join('\n');
+  const data = (reviewerText(content) ?? (listed || 'No blocking findings, no unmet criteria.'))
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]+/g, ' ')
+    .replace(/<!--/g, '<! --');
+  const cut = data.length > REVIEW_TEXT_MAX ? `${data.slice(0, REVIEW_TEXT_MAX)}\n… (cut)` : data;
+  const longest = Math.max(2, ...(cut.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(longest + 1);
+  const body = [
+    marker,
+    `Review round ${round} of ${head}: \`${verdict.verdict}\``,
+    '',
+    `${fence}text`,
+    cut,
+    fence,
   ].join('\n');
   return { marker, body };
 }

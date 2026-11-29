@@ -60,7 +60,7 @@ import {
 import { type GateResult, UsageError } from '../../deliver/scripts/gates/result.mts';
 import { getStageGate, setStageGate } from '../../deliver/scripts/gates/stage.mts';
 import { verifyVerdict } from '../../deliver/scripts/gates/verify-verdict.mts';
-import { handoverNote, reviewNote } from '../../deliver/scripts/handover.mts';
+import { handoverNote, reviewComment, reviewNote } from '../../deliver/scripts/handover.mts';
 import {
   type ConfigLayer,
   type HarnessName,
@@ -416,11 +416,12 @@ function startAction(issue: number, started: RunEvent): Action {
       `Review the pull request of issue #${issue} in a worktree detached at ${head}.`,
       ...skillBrief(
         'deliver-review',
-        `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)}`,
+        `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)} --no-comment`,
         ['code-review', 'lessons'],
       ),
       `Write the verdict as JSON to ${file} (DELIVER_REVIEW_FILE), with \`head\` the commit you reviewed.`,
-      'Read-only: never edit, push, merge or label.',
+      'Post no comment: put the review text into the `comment` field of that file; the step script posts it.',
+      'Read-only: never edit, push, merge, comment or label.',
       'End with a final report: the verdict and the file.',
     ].join('\n'),
     branch: String(d.branch),
@@ -1212,6 +1213,16 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     }
   }
 
+  /** The review text on the pull request: the reviewer only writes it into the verdict file (#1246). */
+  function postReview(round: number, review: Verdict, head: string, content: string): void {
+    const { marker, body } = reviewComment(round, review, head, content);
+    try {
+      at.commentOnce({ ...item(), id: Number(cd.number) }, marker, body);
+    } catch {
+      // a failing comment never stops the flow
+    }
+  }
+
   /** The note of a review round on the issue, as the loop writes it; `commentOnce` posts its marker once. */
   function noteRound(round: number, review: Verdict, head: string, url: string): void {
     const { marker, body } = reviewNote(round, review, head, url);
@@ -1475,6 +1486,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         findings: Array.isArray(findings) ? (findings as Verdict['findings']) : [],
         unmet: Array.isArray(unmet) ? (unmet as string[]) : [],
       };
+      // before the mark: the retro takes the comment before a `changes` mark as the review of the round
+      postReview(Number(round), review, head, content!);
       recordMark(head, review);
       // before the event, as the mark: a lead that dies in between writes the same marker again
       noteRound(Number(round), review, head, String(cd.pr));
