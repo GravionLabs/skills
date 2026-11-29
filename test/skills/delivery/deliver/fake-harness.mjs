@@ -2,13 +2,28 @@
 // It records the session in <dir>/sessions.jsonl, "opens" the pull request by writing <dir>/pr-<id> (unless the
 // scenario says noPull) and exits with the code the scenario names for this session.
 // Every session line has its pid and start time (`at`); <dir>/ends.jsonl gets `{ pid, at }` when it exits.
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 
 const [dir, prompt] = process.argv.slice(2);
 const [, command, id] = /^\/(deliver|deliver-review) (\d+)/.exec(prompt) ?? [];
 const scenario = JSON.parse(readFileSync(path.join(dir, 'scenario.json'), 'utf8'));
 const at = Date.now();
+// what a session leaves in its temp dir (#1298): a file in a directory without write permission, as a cache has them
+const tmp = process.env.TMPDIR;
+if (scenario.leaves && tmp) {
+  mkdirSync(path.join(tmp, 'cache'), { recursive: true });
+  writeFileSync(path.join(tmp, 'cache', 'left'), 'x');
+  chmodSync(path.join(tmp, 'cache'), 0o500);
+  appendFileSync(path.join(dir, 'scratch.jsonl'), `${JSON.stringify({ tmp, pid: process.pid })}\n`);
+}
 process.on('exit', () =>
   appendFileSync(
     path.join(dir, 'ends.jsonl'),

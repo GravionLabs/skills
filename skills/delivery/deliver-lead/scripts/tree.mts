@@ -28,6 +28,7 @@ import {
   GUARD_BRIEF,
   type ProjectConfig,
   RETRY_LIMIT_S,
+  SCRATCH_BRIEF,
   SESSION_BUDGET_S,
   STAGE_TIMEOUT_S,
   type StepResult,
@@ -150,6 +151,7 @@ function startAction(started: RunEvent): TreeAction {
     brief: [
       `Lead the delivery of issue #${issue} with the skill \`deliver-lead\`.`,
       GUARD_BRIEF,
+      SCRATCH_BRIEF,
       'Write each `--result` file of the step script with your file tool, to a new file in the OS temp directory (your scratchpad directory, when the session has one), never inside a checkout.',
       ...skillBrief('deliver-lead', `/deliver-lead ${issue}`, ['deliver']),
       `You are the leaf lead of #${issue} only, in a worktree of your own from ${String(d.base)}: your workers do the work through the host adapter; take no other issue.`,

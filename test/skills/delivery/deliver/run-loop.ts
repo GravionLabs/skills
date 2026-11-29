@@ -88,6 +88,8 @@ export type Scenario = {
   retro?: 'post' | 'fail' | 'none' | 'hang';
   /** Only the first implementer session writes the risk level. */
   riskOnce?: boolean;
+  /** Each session leaves files in its `TMPDIR` and records it in `scratch.jsonl`. */
+  leaves?: boolean;
   /** Every implementer and review session of the fake harness works this long. */
   sessionMs?: number;
   /** Repositories of an Objective run whose release pull request releases its milestone at once. */

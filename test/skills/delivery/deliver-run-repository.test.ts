@@ -38,6 +38,7 @@ describe('StopSignal', () => {
     for (const signal of watched.splice(0)) {
       process.removeListener('SIGINT', signal.request);
       process.removeListener('SIGBREAK', signal.request);
+      process.removeListener('SIGTERM', signal.request);
     }
   });
 
@@ -64,6 +65,8 @@ describe('StopSignal', () => {
       signal.watch(path.join(dir, 'one', 'stop'));
       signal.watch(path.join(dir, 'stop'));
       expect(process.listenerCount('SIGINT')).toBe(before + 1);
+      // a terminated run ends its sessions too, so their scratch directories go (#1298)
+      expect(process.listeners('SIGTERM')).toContain(signal.request);
       let ended = false;
       signal.enlist(() => {
         ended = true;

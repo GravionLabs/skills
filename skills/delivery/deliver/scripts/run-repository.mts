@@ -65,6 +65,7 @@ import {
 import { type HarnessName, type Tier, readLayers } from './resolve-model.mts';
 import type { Pick, sessionModels } from './session-models.mts';
 import { type StageEvent, stageAfter, stageOf } from './stage.mts';
+import { createScratch, sweepScratch } from './scratch.mts';
 import type { StopSignal } from './stop-signal.mts';
 import {
   type BaseState,
@@ -747,6 +748,13 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         ...(task.tierFrom && { tierFrom: task.tierFrom }),
       };
     env[task.output.name] = task.output.file;
+    // the temp dir of this session alone, gone with it
+    const scratch = createScratch();
+    Object.assign(env, scratch.env);
+    const cleared = () => {
+      const failed = scratch.remove();
+      if (failed) log(`${label} scratch directory not removed: ${failed}`, 'warn');
+    };
     // the answer of an earlier session is not the answer of this one
     rmSync(task.output.file, { force: true });
     const session: Session = {
@@ -762,11 +770,18 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     };
     const out = createWriteStream(file);
     return new Promise((done) => {
-      const child = launch(argv, {
-        cwd,
-        stdio: ['ignore', 'pipe', 'inherit'],
-        env,
-      });
+      let child: ReturnType<typeof launch>;
+      try {
+        child = launch(argv, {
+          cwd,
+          stdio: ['ignore', 'pipe', 'inherit'],
+          env,
+        });
+      } catch (error) {
+        cleared();
+        throw error;
+      }
+      scratch.started(child.pid);
       const timer = setTimeout(
         () => {
           session.timedOut = true;
@@ -806,6 +821,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         clearTimeout(grace);
         unlist();
         out.end();
+        cleared();
         session.exit = finished ? 0 : code;
         done(session);
       });
@@ -1505,6 +1521,11 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
 
   mkdirSync(runDir, { recursive: true });
   out.toFile(path.join(path.dirname(runDir), 'loop.log'));
+  // the temp dirs a killed run left behind (scratch.mts removes only those whose run and session are gone)
+  const leftovers = sweepScratch();
+  if (leftovers.removed.length)
+    log(`removed scratch directories of ended runs: ${leftovers.removed.length}`, 'dim');
+  for (const failed of leftovers.failed) log(`scratch directory not removed: ${failed}`, 'warn');
   // the run id of the events is a UUIDv7 (agent-events contract); the run folder keeps `runId`
   const { run: eventRun, dir: eventDir, origin } = events.open();
   limitSource = { dir: eventDir, run: eventRun };
