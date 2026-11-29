@@ -249,6 +249,17 @@ describe('leafStep on the pass path', () => {
     expect(reviewer!.brief).toContain(path.join(skills, 'shared/code-review/SKILL.md'));
     expect(commandOf(implementer!.brief)).toBe('/deliver 12 --base release/next');
     expect(reviewer!.env.DELIVER_REVIEW_FILE).toMatch(/deliver\/[^/]+\/12\.review-1\.json$/);
+    // an isolated worker writes a draft in its worktree and moves it with one plain command (#1247)
+    for (const [start, file, draft] of [
+      [implementer!, implementer!.env.DELIVER_RESULT_FILE, 'deliver-draft-12.result.json'],
+      [reviewer!, reviewer!.env.DELIVER_REVIEW_FILE, 'deliver-draft-12.review-1.json'],
+    ] as const) {
+      expect(start.brief).toContain('Never write that path with the file tool');
+      expect(start.brief).toContain(`to \`${draft}\` at the root of your worktree`);
+      expect(start.brief).toContain(`\`mv ${draft} '${file}'\` as a command of its own`);
+    }
+    expect(implementer!.brief).toContain('Never commit the draft.');
+    expect(reviewer!.brief).toContain('never edit (that draft is the one exception)');
     // one wait lasts the session timeout of the loop, 90 minutes
     const wait = out.actions.find((a) => a.do === 'wait-any') as { timeout: number };
     expect(wait.timeout).toBe(STAGE_TIMEOUT_S);
