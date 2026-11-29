@@ -199,6 +199,18 @@ async function drive(
   throw new Error(`no end after ${max} actions`);
 }
 
+/** The issues the tracker was told to close. */
+const closes = (): number[] =>
+  existsSync(path.join(dir, 'closes.jsonl'))
+    ? readFileSync(path.join(dir, 'closes.jsonl'), 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line).id)
+    : [];
+const featureStates = (report: TreeReport) =>
+  report.features.map((f) => [f.number, f.closed, f.reason]);
+const CLOSED_HERE = 'closed by the tree flow: all its sub-issues are closed';
+
 const starts = (actions: TreeAction[]) =>
   actions.filter((a): a is Start => a.do === 'start-worker');
 const leaves = (actions: TreeAction[]) => starts(actions).map((a) => a.name);
@@ -237,10 +249,91 @@ describe('treeStep', () => {
       reason: 'no open PBI or Bug below 4',
       delivered: [13, 15, 14, 12],
       waiting: [],
+      features: [
+        {
+          number: 4,
+          title: '[Feature] 4',
+          closed: false,
+          reason: 'left to the repository (closing automation or the default branch)',
+        },
+      ],
     });
+    expect(closes()).toEqual([]);
     expect(lead.gateCalls).toEqual([]);
     profile.expectRun(lead.written());
     expect(lead.written().filter((e) => e.type === 'deliver.worker')).toHaveLength(4);
+  });
+
+  describe('a delivered Feature (#1260)', () => {
+    beforeEach(() => scenario({ closingAutomation: false }));
+
+    it('is closed once where nothing else closes it, a new lead included', async () => {
+      const lead = treeLead('4');
+      const out = await drive(lead);
+      expect(featureStates(out.report)).toEqual([[4, true, CLOSED_HERE]]);
+      expect(await lead.step()).toEqual({ do: 'end', report: out.report });
+      const resumed = await lead.step(undefined, true);
+      expect(resumed).toMatchObject({
+        do: 'end',
+        report: { features: [{ number: 4, closed: true, reason: 'closed' }] },
+      });
+      expect(closes()).toEqual([4]);
+      profile.expectRun(lead.written());
+    });
+
+    it('is closed by a run that finds every sub-issue closed already', async () => {
+      [12, 13, 14, 15].forEach(close);
+      const end = (await treeLead('4').step()) as { report: TreeReport };
+      expect(featureStates(end.report)).toEqual([[4, true, CLOSED_HERE]]);
+      expect(closes()).toEqual([4]);
+    });
+
+    it('stays open with a held sub-issue', async () => {
+      const out = await drive(treeLead('6'));
+      expect(featureStates(out.report)).toEqual([[6, false, 'open sub-issues: #31, #32']]);
+      expect(closes()).toEqual([]);
+    });
+
+    it('stays open with an open sub-issue that is no leaf', async () => {
+      scenario({ closingAutomation: false }, [
+        parent('Feature', 4, [12, 16]),
+        work(12),
+        { number: 16, title: '[Spike] item 16', labels: [] },
+      ]);
+      const out = await drive(treeLead('4'));
+      expect(out.report).toMatchObject({ outcome: 'done', delivered: [12] });
+      expect(featureStates(out.report)).toEqual([[4, false, 'open sub-issues: #16']]);
+      expect(closes()).toEqual([]);
+    });
+
+    it.each(['2', 'M001'])('closes the Features of %s, never an Epic', async (ref) => {
+      const out = await drive(treeLead(ref));
+      expect(closes()).toEqual([4, 5]);
+      expect(featureStates(out.report)).toEqual([4, 5].map((nr) => [nr, true, CLOSED_HERE]));
+    });
+
+    it.each([
+      ['automation runs', { closingAutomation: true }, {}, 'left to the repository'],
+      [
+        'the base is the default branch',
+        { closingAutomation: false },
+        { config: { deliver: { base: 'main' } } },
+        'left to the repository',
+      ],
+      ['the workflows cannot be read', { closingAutomation: 'throw' }, {}, 'cannot be read'],
+      [
+        'the tracker refuses',
+        { closingAutomation: false, closeFails: true },
+        {},
+        'not closed: HTTP 403',
+      ],
+    ] as const)('is not closed when %s', async (_, extra, options, reason) => {
+      scenario(extra);
+      const out = await drive(treeLead('4', options));
+      expect(out.report).toMatchObject({ outcome: 'done', features: [{ closed: false }] });
+      expect(out.report.features[0]!.reason).toContain(reason);
+      expect(closes()).toEqual([]);
+    });
   });
 
   it('ends with a blocked leaf and what it blocks under waiting', async () => {

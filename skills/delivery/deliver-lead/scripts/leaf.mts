@@ -482,6 +482,21 @@ function reportOf(issue: number, finished: RunEvent): Report {
 }
 
 /**
+ * Who closes the issue of a merge into `branch`: automation of the repository also sets the milestone and closes
+ * parents, and it skips a closed issue, so the executor closes only where nothing else does; `unknown`, when that
+ * cannot be read, closes nothing. The leaf flow reads it before the merge, the tree flow for a Feature too.
+ */
+export function closerOf(into: Tracker, branch: string): 'executor' | 'repository' | 'unknown' {
+  try {
+    return branch === into.defaultBranch() || into.closesMergedIssues(branch)
+      ? 'repository'
+      : 'executor';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
  * One step of the leaf flow: the next action for `issue` in `run`. Throws for wrong input (the CLI reports `usage`).
  */
 export async function leafStep(input: LeafInput): Promise<Action> {
@@ -771,20 +786,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         planned: name !== 'limits' && gate.reason.endsWith(HANDS_OFF),
       });
     return end(`${name}: ${gate.reason}`, { gate: name, word: gate.result });
-  };
-
-  /**
-   * Who closes the issue of a merge into `branch`, read before that merge: automation of the repository also sets the
-   * milestone and closes parents, and it skips a closed issue, so the executor closes only where nothing else does.
-   */
-  const closerOf = (into: Tracker, branch: string): 'executor' | 'repository' | 'unknown' => {
-    try {
-      return branch === into.defaultBranch() || into.closesMergedIssues(branch)
-        ? 'repository'
-        : 'executor';
-    } catch {
-      return 'unknown';
-    }
   };
 
   /**

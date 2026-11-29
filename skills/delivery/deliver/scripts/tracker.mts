@@ -189,8 +189,8 @@ export interface Tracker extends ObjectiveReader {
   merge(pull: Pull, head: string): void;
   /**
    * Closes the issue as completed; a closed one keeps its reason. For the issue a merge of the executor delivered into
-   * a base that is not the default branch and where `closesMergedIssues` is false (`deliver-lead`). A failed read or
-   * write throws.
+   * a base that is not the default branch and where `closesMergedIssues` is false (`deliver-lead`), and there for a
+   * Feature whose sub-issues are all closed (its tree flow). A failed read or write throws.
    */
   closeIssue(item: Item): void;
   /**
