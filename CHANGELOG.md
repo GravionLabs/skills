@@ -5,6 +5,69 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.3.0] — 2026-11-29
+
+### Bug Fixes
+- **deliver**: A resume never merges on a review comment alone (#1222) (#1232)
+- **deliver**: The third harness wait of 60 minutes is never waited (#1191) (#1233)
+- **deliver-lead**: Restarts of a resumed leaf are bounded by the limits (#1223) (#1235)
+- **deliver**: --session-minutes sets the wait budget of the step flow (#1228) (#1236)
+- **deliver-lead**: A harness failure waits and retries in the step flow as in the loop (#1227) (#1237)
+- **deliver-lead**: Leaf reviews use the review settings of the loop and write the round notes (#1225) (#1241)
+- **deliver**: The first stage write crashes in a repository without agent:* labels (#1242) (#1250)
+- **deliver-lead**: Workers cannot run /deliver and /deliver-review (#1243) (#1251)
+- **deliver-lead**: A Feature run waits for a merged leaf that nobody closes (#1245) (#1253)
+- **host-claude-code**: An isolated worker cannot write its result and verdict files with the file tools (#1247) (#1254)
+- **deliver-lead**: Passing gate results are not in agent-events (#1244) (#1255)
+- **host-claude-code**: The review comment of a worker is denied by the permission classifier (#1246) (#1256)
+- **deliver-lead**: A leaf lead on the fast tier misreports the merge (#1248) (#1257)
+- **deliver-lead**: Hand-over and verdict comments name the deliver loop (#1249) (#1252)
+- **deliver-lead**: The events of a delivered leaf say it is not delivered (#1258) (#1263)
+- **implementation**: The lint step fails for a plain JavaScript project (#1261) (#1264)
+- **deliver-lead**: A delivered Feature stays open without closing automation (#1260) (#1265)
+- **deliver-lead**: Worktrees and branches stay after a merge (#1259) (#1268)
+- **host-claude-code**: Isolated agents run commands the worktree guard refuses (#1262) (#1269)
+- **deliver-lead**: The branch of a locked worktree is neither removed nor named (#1288) (#1289)
+- **code-review**: Reviewers look for Format-Changed.ps1 under the language skill (#1286) (#1290)
+- **deliver-lead**: A review gets no parent Feature file (#1287) (#1291)
+
+
+### Documentation
+- **planner**: Tier table sends more routine work to fast and less to strong (#1219) (#1230)
+- Objectives live in the leading repository, not in a coordination repository (#1266) (#1267)
+
+
+### Features
+- **deliver**: Shared result contract for gate scripts (JSON and exit code) (#1155) (#1195)
+- **deliver**: Merged-meanwhile gate script lists commits merged on the base since a workspace was created (#1165) (#1199)
+- **deliver**: Merge-base gate script names the base branch of an issue (#1159) (#1201)
+- **deliver**: Next-issue gate script returns the next ready leaf of a tree (#1161) (#1204)
+- Host adapters host-poimen, host-orca and host-claude-code (#1168, #1169, #1170) (#1202)
+- **deliver-lead**: Leaf step script delivers a PBI or Bug on the pass path (#1181) (#1210)
+- **deliver-lead**: The deliver-lead skill routes an issue to the leaf flow (#1184) (#1211)
+- **deliver-lead**: Leaf step handles changes, retry, owner hand-over and limits (#1182) (#1212)
+- **deliver-lead**: A new lead resumes a leaf from its agent:* label and agent-events (#1183) (#1213)
+- **deliver-lead**: Tree flow delivers the leaves of a Feature, Epic or milestone (#1185) (#1214)
+- **deliver**: Deliver-loop drives the leaf flow through the step script of deliver-lead (#1194) (#1215)
+- **deliver**: Review tier follows the implementer's risk level (#1218) (#1234)
+- **deliver-lead**: The leaf flow repairs a merge conflict once (#1224) (#1238)
+- **deliver**: Effort of implementer sessions follows their tier (#1220) (#1239)
+- **deliver-lead**: An earlier pull request with protected paths gets the conflict repair before a session (#1229) (#1240)
+
+
+### Refactoring
+- **deliver**: Verify-verdict gate script for the review verdict file (#1157) (#1197)
+- **deliver**: Stage get|set gate script over the agent:* labels (#1160) (#1198)
+- **deliver**: Guard gate script for protected paths, manifest diffs and merge risk (#1156) (#1200)
+- **deliver**: Objective plan gate script with --json (#1162) (#1203)
+- **deliver**: Release-gate gate script for release/next (#1163) (#1206)
+- **deliver**: Limits gate script counts fix rounds, review retries, conflict repairs and timeouts from agent-events (#1166) (#1205)
+- **deliver**: App-token gate script mints a token per repository (#1164) (#1207)
+- **deliver**: Merge-approved gate script that merges only the reviewed commit (#1158) (#1208)
+- Fold poimen-lead into host-poimen (#1171) (#1209)
+- **deliver**: Move the loop docs out of SKILL.md into references/loop.md (#1217) (#1231)
+
+
 ## [6.2.0] — 2026-11-28
 
 ### Features
