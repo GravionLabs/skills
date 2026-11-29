@@ -30,7 +30,7 @@ import {
 import { REVIEW_TEXT_MAX } from '../../../skills/delivery/deliver/scripts/handover.mts';
 import { commandOf } from '../../../skills/delivery/deliver/scripts/process-host.mts';
 import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resolve-model.mts';
-import { parseMark } from '../../../skills/delivery/deliver/scripts/review.mts';
+import { featureText, parseMark } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
 import { runGate } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
@@ -1435,5 +1435,83 @@ describe('leafStep: the review model by risk', () => {
     const out = await lead(12, { config });
     expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
     expect(starts(out.actions).find((a) => a.role === 'reviewer')!.effort).toBeUndefined();
+  });
+});
+
+describe('leafStep passes the parent Feature to the review (#1287)', () => {
+  const FEATURE = {
+    title: '[Feature] parent',
+    body: '## Overview\nleft out\n## Acceptance Criteria\n- [ ] one flag',
+  };
+  const withFeature = (featureReadsFail?: number[]) => ({
+    shared: true,
+    features: { 12: FEATURE },
+    featureReadsFail,
+  });
+  const reviewers = (actions: Action[]) => starts(actions).filter((a) => a.role === 'reviewer');
+  const reviewSteps = (events: ProfileEvent[]) =>
+    ofType(events, 'step.started').filter(
+      (e) => (e.deliver as { role?: string }).role === 'reviewer',
+    );
+
+  it('names the file of the loop in each review round, never for the implementer', async () => {
+    const out = await lead(12, {
+      tracker: withFeature(),
+      host: { reviewer: [{ verdict: 'changes' }, {}] },
+    });
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    expect(reviewers(out.actions)).toHaveLength(2);
+    for (const start of reviewers(out.actions)) {
+      const file = path.join(path.dirname(start.env.DELIVER_REVIEW_FILE!), '12.feature.md');
+      expect(commandOf(start.brief)).toBe(
+        `/deliver-review 12 --base release/next --pr https://example.test/pull/112 --feature-file ${file} --no-comment`,
+      );
+      expect(readFileSync(file, 'utf8')).toBe(
+        featureText({ ...FEATURE, url: 'https://example.test/issues/1' }),
+      );
+      // the Feature is tracker text: the brief holds the path only
+      expect(start.brief).not.toContain('one flag');
+    }
+    for (const start of starts(out.actions).filter((a) => a.role === 'implementer'))
+      expect(start.brief).not.toContain('--feature-file');
+    profile.expectRun(out.events);
+  });
+
+  it('passes no flag without a parent Feature', async () => {
+    const out = await lead(12);
+    expect(reviewers(out.actions)[0]!.brief).not.toContain('--feature-file');
+  });
+
+  it('reads the Feature once more after a failed read, which uses the retry of the round', async () => {
+    const out = await lead(12, {
+      tracker: withFeature([1]),
+      host: { reviewer: { verdict: 'none' } },
+    });
+    expect(reviewers(out.actions)).toHaveLength(1);
+    expect(reviewers(out.actions)[0]!.brief).toContain('--feature-file');
+    expect(reviewSteps(out.events)).toMatchObject([{ deliver: { counted: 'review' } }]);
+    expect(out.report).toMatchObject({ gate: 'limits', reason: 'review failed: no verdict' });
+  });
+
+  it.each<[string, number[], number]>([
+    ['twice before the first attempt', [1, 2], 0],
+    ['before the retry of a review', [2], 1],
+  ])('hands over when the read fails %s', async (_, failing, sessions) => {
+    const out = await lead(12, {
+      tracker: withFeature(failing),
+      host: { reviewer: { verdict: 'none' } },
+    });
+    expect(reviewers(out.actions)).toHaveLength(sessions);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      gate: 'limits',
+      reason: 'review failed: HTTP 502: parent',
+    });
+    expect(out.stages.at(-1)).toBe('handover');
+    expect(out.merges).toEqual([]);
+    expect(ofType(out.events, 'step.finished').at(-1)).toMatchObject({
+      step: { name: 'review-1', text: 'review round 1: failed' },
+    });
+    profile.expectRun(out.events);
   });
 });

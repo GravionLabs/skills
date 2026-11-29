@@ -289,11 +289,17 @@ describe('a new lead resumes a run from its events', () => {
   });
 
   it('starts the reviewer again when the one before left no verdict', async () => {
-    const out = await leads([{ stopAfter: 5, host: { reviewer: { verdict: 'none' } } }, {}]);
+    const tracker = { features: { 12: { title: '[Feature] parent', body: '' } } };
+    const out = await leads([
+      { stopAfter: 5, tracker, host: { reviewer: { verdict: 'none' } } },
+      { tracker },
+    ]);
     expect(out.report).toMatchObject({ outcome: 'merged' });
     expect(startsOf(out.perPhase[1]!)).toMatchObject([
       { role: 'reviewer', name: 'issue-12-review-1-try-2' },
     ]);
+    // the new attempt names the Feature file too (#1287)
+    expect(startsOf(out.perPhase[1]!)[0]!.brief).toContain('12.feature.md --no-comment');
     expectOwnHandles(out.perPhase);
   });
 

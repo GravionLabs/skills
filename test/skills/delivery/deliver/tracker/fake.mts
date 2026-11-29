@@ -131,6 +131,8 @@ export type Scenario = {
   retroFeature?: boolean;
   /** The parent Feature by item id. */
   features?: Record<number, { title: string; body: string }>;
+  /** The reads of a parent Feature that throw, counted from 1. */
+  featureReadsFail?: number[];
   /** Items that have a second open pull request once their first one exists. */
   twoPulls?: number[];
   /** Repositories whose release pull request is merged and tagged at once: its milestone closes (`released.jsonl`). */
@@ -370,6 +372,13 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
     },
     needsDecision: () => scenario.needsDecision ?? false,
     parentFeature(item: Item): Item | undefined {
+      if (scenario.featureReadsFail) {
+        // counted over every tracker of $FAKE_DIR
+        const file = path.join(dir, 'feature-reads');
+        appendFileSync(file, '.');
+        if (scenario.featureReadsFail.includes(readFileSync(file, 'utf8').length))
+          throw new Error('HTTP 502: parent\ndetails');
+      }
       const feature = scenario.features?.[item.id];
       return (
         feature && {

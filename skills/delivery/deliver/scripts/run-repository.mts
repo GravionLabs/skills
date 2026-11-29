@@ -58,7 +58,7 @@ import {
   type ReviewSettings,
   type Verdict,
   findingsLine,
-  featureText,
+  writeFeatureFile,
   markRisks,
   type retroSettings,
 } from './review.mts';
@@ -883,12 +883,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         run('git', ['worktree', 'add', '--quiet', '--detach', worktree, head], root);
         // the parent Feature as context of the review; the session never reads it from the tracker
         let prompt = `/deliver-review ${item.id} --base ${BASE} --pr ${pull.url}`;
-        const feature = tracker.parentFeature(item);
-        if (feature) {
-          const featureFile = path.join(runDir, `${item.id}.feature.md`);
-          writeFileSync(featureFile, featureText(feature));
-          prompt += ` --feature-file ${promptPath(featureFile)}`;
-        }
+        const featureFile = writeFeatureFile(tracker, item, runDir);
+        if (featureFile) prompt += ` --feature-file ${promptPath(featureFile)}`;
         const risk = risks.get(item.id);
         const chosen = MODELS.review(item.body, {
           risk,
@@ -1949,20 +1945,13 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   const clockStart = Date.now();
   const leafClock = () => clockStart + ((Date.now() - clockStart) * 1000) / TICK_MS;
 
-  /** The prompt of a worker: the command of its brief, with the issue file (and the Feature file of a review). */
-  function workerPrompt(item: Item, role: 'implementer' | 'reviewer', brief: string) {
+  /** The prompt of a worker: the command of its brief (a review names its Feature file) with the issue file. */
+  function workerPrompt(item: Item, brief: string) {
     const command = commandOf(brief);
     if (!command) return undefined;
     const issueFile = path.join(runDir, `${item.id}.issue.md`);
     writeFileSync(issueFile, `# ${item.title}\n\n${item.url}\n\n${item.body}\n`);
-    let prompt = `${command} --issue-file ${promptPath(issueFile)}`;
-    const feature = role === 'reviewer' ? tracker.parentFeature(item) : undefined;
-    if (feature) {
-      const featureFile = path.join(runDir, `${item.id}.feature.md`);
-      writeFileSync(featureFile, featureText(feature));
-      prompt += ` --feature-file ${promptPath(featureFile)}`;
-    }
-    return prompt;
+    return `${command} --issue-file ${promptPath(issueFile)}`;
   }
 
   /** One item through the leaf driver; what its end means for the run is kept as `settle` keeps it. */
@@ -1985,7 +1974,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           : role === 'reviewer'
             ? REVIEW.harness.command({ prompt, model, effort: REVIEW.effort })
             : harness.command({ prompt, model, effort }),
-      prompt: (start) => workerPrompt(item, start.role, start.brief),
+      prompt: (start) => workerPrompt(item, start.brief),
       env: sessionEnv,
       acquire: () => slots.acquire(),
       stopped: () => signal.stopped,
