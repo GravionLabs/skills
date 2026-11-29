@@ -11,6 +11,8 @@
 //   `deliver`: the reviewed commit `head`, the pull request, the verdict file of that round); deliver.worker;
 //   step.finished `review-<n>` (`review round <n>: <verdict>`, as the loop writes it); step.started (`deliver.head`)
 //   and step.finished `merge`; deliver.merged; task.finished `succeeded`.
+// Between them, each result of the gates merge-base, guard and merge-approved is a `deliver.gate` event without a task
+// (`deliver.gate`, `deliver.result`), once per word until the next event of the task. No decision reads it.
 // Off it: a `changes` verdict starts `fix-<n>` (`deliver.counted` fix, `deliver.reviewFile`), then the next review
 // round; a missing verdict, a timeout, `error` or `gone` start the same step again (`deliver.counted` review or
 // timeout, `deliver.attempt`; `harness` for an `error` whose `failure` is `harness`), each allowed by the limits
@@ -482,7 +484,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   if (!RUN.test(run)) throw new UsageError(`no run id: ${run}`);
   if (!input.events)
     throw new UsageError('no events directory: set AGENT_EVENTS_DIR (the events are the state)');
-  const gates = { ...GATES, ...input.gates };
+  const given = { ...GATES, ...input.gates };
   const now = input.now ?? Date.now;
   const budget = input.sessionSeconds ?? SESSION_BUDGET_S;
   const cwd = input.cwd ?? process.cwd();
@@ -496,6 +498,32 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   const emit = eventWriter(input.events, run, all, now);
   /** Every event of the task, before a restart too. */
   const history = () => all.filter((event) => event.task === task);
+  /**
+   * The `deliver.gate` event of a result, passing ones too (#1244). It names no task, so no count, resume decision or
+   * wait reads it; the same word again before the next event of the task (a repeated call, a retry) is not written.
+   */
+  const record = (gate: string, found: GateResult): GateResult => {
+    const since = seqOf(history().at(-1));
+    const known = all.some((event) => {
+      const d = fieldsOf(event, 'deliver');
+      return (
+        event.type === 'deliver.gate' &&
+        seqOf(event) > since &&
+        d.repo === repo &&
+        d.issue === issue &&
+        d.gate === gate &&
+        d.result === found.result
+      );
+    });
+    if (!known) emit('deliver.gate', { deliver: { repo, issue, gate, result: found.result } });
+    return found;
+  };
+  const gates: LeafGates = {
+    ...given,
+    mergeBase: (...args) => record('merge-base', given.mergeBase(...args)),
+    guard: async (args) => record('guard', await given.guard(args)),
+    mergeApproved: async (args) => record('merge-approved', await given.mergeApproved(args)),
+  };
   const resumes = () =>
     history().filter((event) => event.type === 'step.started' && stepName(event) === RESUME_STEP);
   /** The restart the task's state begins with: the events before it are history (limits still count them). */
