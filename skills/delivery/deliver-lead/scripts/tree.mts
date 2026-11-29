@@ -19,6 +19,7 @@ import { isKind } from '../../deliver/scripts/objective.mts';
 import { type ConfigLayer, resolveModel } from '../../deliver/scripts/resolve-model.mts';
 import { issueTier } from '../../deliver/scripts/session-models.mts';
 import type { Leaf, Tracker } from '../../deliver/scripts/tracker.mts';
+import { skillBrief } from './skill-path.mts';
 import {
   BACKOFF_S,
   type ProjectConfig,
@@ -131,9 +132,10 @@ function startAction(started: RunEvent): TreeAction {
     do: 'start-worker',
     role: 'lead',
     name: String(d.name),
-    // a host whose worker is a subagent runs no slash command: the brief names the skill too
+    // a host whose worker is a subagent runs no slash command: the brief names the skill file of this installation
     brief: [
-      `Lead the delivery of issue #${issue} with the skill \`deliver-lead\`: load that skill and follow it with the input \`/deliver-lead ${issue}\`. Without slash commands, load the skill by its name.`,
+      `Lead the delivery of issue #${issue} with the skill \`deliver-lead\`.`,
+      ...skillBrief('deliver-lead', `/deliver-lead ${issue}`, ['deliver']),
       `You are the leaf lead of #${issue} only, in a worktree of your own from ${String(d.base)}: your workers do the work through the host adapter; take no other issue.`,
       'End with the report of the skill.',
     ].join('\n'),

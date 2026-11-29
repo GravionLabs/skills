@@ -83,6 +83,7 @@ import {
 import { issueTier, sessionModels } from '../../deliver/scripts/session-models.mts';
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
+import { skillBrief } from './skill-path.mts';
 
 /** How long one wait for a worker lasts by default, in seconds: the default session timeout of the loop (90 minutes). */
 export const STAGE_TIMEOUT_S = 90 * 60;
@@ -390,7 +391,8 @@ function startAction(issue: number, started: RunEvent): Action {
       role: 'implementer',
       name,
       brief: [
-        `Deliver issue #${issue} in this worktree: run \`${command}\`.`,
+        `Deliver issue #${issue} in this worktree.`,
+        ...skillBrief('deliver', command, ['implementation', 'github-pull-request', 'lessons']),
         repair
           ? `Its open pull request conflicts with ${base}: merge ${base} into the branch ${String(d.branch)}, resolve the conflict and push; never merge it.`
           : reviewFile
@@ -416,7 +418,12 @@ function startAction(issue: number, started: RunEvent): Action {
     role: 'reviewer',
     name,
     brief: [
-      `Review the pull request of issue #${issue} in a worktree detached at ${head}: run \`/deliver-review ${issue} --base ${base} --pr ${String(d.pr)}\`.`,
+      `Review the pull request of issue #${issue} in a worktree detached at ${head}.`,
+      ...skillBrief(
+        'deliver-review',
+        `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)}`,
+        ['code-review', 'lessons'],
+      ),
       `Write the verdict as JSON to ${file} (DELIVER_REVIEW_FILE), with \`head\` the commit you reviewed.`,
       'Read-only: never edit, push, merge or label.',
       'End with a final report: the verdict and the file.',
