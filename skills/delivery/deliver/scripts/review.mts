@@ -1,8 +1,11 @@
 // The review of a delivered issue is its own session (`/deliver-review`, ADR 0009): its settings and the
 // verdict it writes to DELIVER_REVIEW_FILE. The file is written by an agent: it is validated, never trusted.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import type { Executor } from './handover.mts';
 import { HARNESSES, type Harness } from './harness.mts';
 import { RISK_LEVELS } from './resolve-model.mts';
+import type { Item, Tracker } from './tracker.mts';
 
 export type Verdict = {
   verdict: 'approve' | 'changes';
@@ -79,6 +82,23 @@ export function featureText(feature: { title: string; url: string; body: string 
   const sections =
     kept.join('\n').trim() || 'The Feature has no Scope or Acceptance Criteria section.';
   return `# ${feature.title}\n\n${feature.url}\n\n${sections}\n`;
+}
+
+/**
+ * Writes the parent Feature of `item` to `<nr>.feature.md` in the run folder, for `--feature-file` of its review:
+ * the file, or `undefined` without a parent Feature. A failed read or write throws.
+ */
+export function writeFeatureFile(
+  tracker: Pick<Tracker, 'parentFeature'>,
+  item: Item,
+  runDir: string,
+): string | undefined {
+  const feature = tracker.parentFeature(item);
+  if (!feature) return undefined;
+  const file = path.join(runDir, `${item.id}.feature.md`);
+  mkdirSync(runDir, { recursive: true });
+  writeFileSync(file, featureText(feature));
+  return file;
 }
 
 export { RISK_LEVELS };

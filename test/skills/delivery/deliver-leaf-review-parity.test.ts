@@ -1,6 +1,6 @@
 // #1225: a leaf review of `deliver.leafFlow` `step` follows the review settings of the loop (model, effort, harness,
 // escalation) and writes the same note comment per round. Each scenario runs in both modes.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { type Outcome, fixture, loop, repo } from './deliver/run-loop';
@@ -11,7 +11,7 @@ const ID = 231;
 type Settings = { deliver?: object; models?: object };
 
 /** Runs one PBI with a fix round through the loop with `settings` in the project config. */
-async function inMode(leafFlow: 'legacy' | 'step', settings: Settings) {
+async function inMode(leafFlow: 'legacy' | 'step', settings: Settings, scenario: object = {}) {
   const config = path.join(repo, '.agents', 'config.json');
   mkdirSync(path.dirname(config), { recursive: true });
   const deliver = { ...settings.deliver, leafFlow };
@@ -28,6 +28,7 @@ async function inMode(leafFlow: 'legacy' | 'step', settings: Settings) {
         shared: true,
         risks: { [ID]: 'low' },
         verdicts: ['changes', 'approve'],
+        ...scenario,
       },
       { args: ['--base', 'release/next'] },
     );
@@ -46,6 +47,28 @@ const notes = (out: Outcome) =>
   out.comments.filter((c) => c.marker.startsWith('<!-- deliver-review-summary'));
 
 describe('the reviews of both leaf flows (#1225)', () => {
+  it('pass the parent Feature file once, with the same text (#1287)', async () => {
+    const scenario = {
+      features: {
+        [ID]: { title: '[Feature] parent', body: '## Acceptance Criteria\n- [ ] one' },
+      },
+    };
+    const files = async (mode: 'legacy' | 'step') => {
+      const out = await inMode(mode, {}, scenario);
+      expect(out.reviews).toHaveLength(2);
+      return out.reviews.map(({ prompt }) => {
+        const flags = [...prompt.matchAll(/--feature-file (\S+)/g)];
+        expect(flags).toHaveLength(1);
+        const file = flags[0]![1]!;
+        expect(path.basename(file)).toBe(`${ID}.feature.md`);
+        return readFileSync(file, 'utf8');
+      });
+    };
+    const legacy = await files('legacy');
+    expect(await files('step')).toEqual(legacy);
+    expect(legacy[0]).toContain('- [ ] one');
+  });
+
   it.each<[string, Settings, object]>([
     [
       'deliver.review.model and effort',

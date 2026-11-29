@@ -24,6 +24,7 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 - Implementer: the worktree starts from `base`; the worker works on `branch`. A fix round or the repair of a conflict at the merge (one per issue and run) pushes to the open pull request of `branch`. An open pull request that changes a protected path gets no worker, not even a conflict repair: it is handed over (under the loop, its repair of handed-over pull requests takes the conflict at the end of the run).
 - A fix round or a repair starts although an earlier worktree still holds `branch`: its brief says to work detached and push with `git push origin HEAD:<branch>`.
 - Reviewer: the worktree is detached at `head`, a fresh one, never the implementer's.
+- Review of an issue with a parent Feature: the brief passes `--feature-file <run folder>/<nr>.feature.md`, the text and the author rule of the loop ([loop.md](../../deliver/references/loop.md), Review), written anew for each review attempt. A failed read of the Feature is a failed review attempt: it is read once more within the review retry of the round, then the issue is handed over (`review failed: …`).
 - A host that cannot start a worktree from a branch or commit: append to the brief the commands that fetch and check out what the line above names.
 - `env` names the files the worker writes. Create their folders if missing; set the variables if the host can, else the brief already names the paths.
 

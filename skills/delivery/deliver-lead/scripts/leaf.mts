@@ -8,7 +8,8 @@
 // Events of the task `issue-<n>` (profile deliver@2), in this order on the pass path:
 //   task.started; step.started `implement` (`deliver`: role, base, branch, model, result file, merged-meanwhile file);
 //   deliver.worker (the handle of the started worker); step.finished `implement`; step.started `review-<n>` (`n`,
-//   `deliver`: the reviewed commit `head`, the pull request, the verdict file of that round); deliver.worker;
+//   `deliver`: the reviewed commit `head`, the pull request, the verdict file of that round and, with a parent
+//   Feature, its file); deliver.worker;
 //   step.finished `review-<n>` (`review round <n>: <verdict>`, as the loop writes it); step.started (`deliver.head`)
 //   and step.finished `merge`; deliver.merged; task.finished `succeeded`.
 // Between them, each result of the gates merge-base, guard and merge-approved is a `deliver.gate` event without a task
@@ -90,7 +91,9 @@ import {
   findingsLine,
   markRisks,
   reviewSettings,
+  writeFeatureFile,
 } from '../../deliver/scripts/review.mts';
+import { promptPath } from '../../deliver/scripts/process.mts';
 import { issueTier, sessionModels } from '../../deliver/scripts/session-models.mts';
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
@@ -451,6 +454,8 @@ function startAction(issue: number, started: RunEvent): Action {
   }
   const file = String(d.verdictFile);
   const head = String(d.head);
+  const featureFile = str(d.featureFile);
+  const feature = featureFile ? ` --feature-file ${promptPath(featureFile)}` : '';
   return {
     do: 'start-worker',
     role: 'reviewer',
@@ -460,7 +465,7 @@ function startAction(issue: number, started: RunEvent): Action {
       GUARD_BRIEF,
       ...skillBrief(
         'deliver-review',
-        `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)} --no-comment`,
+        `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)}${feature} --no-comment`,
         ['code-review', 'lessons'],
       ),
       `Write the verdict as JSON to ${file} (DELIVER_REVIEW_FILE), with \`head\` the commit you reviewed.`,
@@ -957,6 +962,38 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     });
   };
 
+  /**
+   * The Feature file of a review attempt of `round` (`writeFeatureFile`, the text of the loop). A failed read is a
+   * failed review attempt, as in the loop: it is read once more while the limit `review` allows one (`spent`: the
+   * attempt about to start is that retry already).
+   */
+  const readFeature = (
+    round: number,
+    spent: boolean,
+  ): { file?: string; retried: boolean } | { problem: string } => {
+    for (let retried = false; ; retried = true) {
+      try {
+        return { file: writeFeatureFile(tracker, item(), runDir), retried };
+      } catch (error) {
+        const more =
+          !spent &&
+          !retried &&
+          gates.limits({ events: all, issue, kind: 'review', repo, round }).result === 'pass';
+        if (!more) return { problem: String((error as Error)?.message ?? error).split('\n')[0]! };
+      }
+    }
+  };
+
+  /** The `step.finished` of a review round that ends without a verdict. */
+  const failedRound = (started: RunEvent): void => {
+    const step = fieldsOf(started, 'step');
+    emit(
+      'step.finished',
+      { task, step: { ...step, text: `review round ${Number(step.n)}: failed` } },
+      'warning',
+    );
+  };
+
   /** The same step once more (a timeout, a worker gone, a missing verdict): counted by the limits gate. */
   const again = async (
     started: RunEvent,
@@ -975,6 +1012,16 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     const attempt = (Number(d.attempt) || 1) + 1;
     const name = stepName(started);
     const deliver: Body = { ...d, counted: kind, attempt };
+    if (d.role === 'reviewer') {
+      const round = Number(fieldsOf(started, 'step').n);
+      // read again for each attempt, as in the loop
+      const feature = readFeature(round, kind === 'review');
+      if ('problem' in feature)
+        return handOver(`review failed: ${feature.problem}`, 'limits', {
+          before: () => failedRound(started),
+        });
+      deliver.featureFile = feature.file;
+    }
     // the result of the worker before is not the risk of this one
     if (d.role === 'implementer') rmSync(resultFile, { force: true });
     if (d.role === 'reviewer') {
@@ -1682,12 +1729,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         });
         if (limit.result === 'pass')
           return again(current, 'review', `review round ${round}: ${checked.reason}, one retry`);
-        const failed = () =>
-          emit(
-            'step.finished',
-            { task, step: { ...fieldsOf(current, 'step'), text: `review round ${round}: failed` } },
-            'warning',
-          );
+        const failed = () => failedRound(current);
         if (limit.result !== 'owner') {
           failed();
           return decide('limits', limit)!;
@@ -1747,20 +1789,35 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     rmSync(verdictFile, { force: true });
     const body = tracker.issue({ repo, number: issue })?.body ?? '';
     const picked = reviewModel(at, pull, head, body);
-    emit('step.started', {
-      task,
-      step: { name: `review-${round}`, n: round, text: `review round ${round} of ${head}` },
-      deliver: {
-        role: 'reviewer',
-        base,
-        branch: pull.branch,
-        pr: pull.url,
-        number: pull.id,
+    const feature = readFeature(round, false);
+    const failed = 'problem' in feature;
+    const start = () =>
+      emit('step.started', {
+        task,
+        step: { name: `review-${round}`, n: round, text: `review round ${round} of ${head}` },
+        deliver: {
+          role: 'reviewer',
+          base,
+          branch: pull.branch,
+          pr: pull.url,
+          number: pull.id,
+          head,
+          ...picked,
+          verdictFile,
+          ...(!failed && feature.file && { featureFile: feature.file }),
+          // a failed read before this attempt used the retry of the round
+          ...((failed || feature.retried) && { counted: 'review' }),
+        },
+      });
+    if (failed)
+      return handOver(`review failed: ${feature.problem}`, 'limits', {
         head,
-        ...picked,
-        verdictFile,
-      },
-    });
+        before: () => {
+          start();
+          failedRound(all.at(-1)!);
+        },
+      });
+    start();
     return startAction(issue, all.at(-1)!);
   }
 
