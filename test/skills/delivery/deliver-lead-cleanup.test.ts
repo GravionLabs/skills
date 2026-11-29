@@ -127,7 +127,8 @@ describe('removeLeftovers', () => {
       'branch feat/1-x (checked out in .claude/worktrees/agent-a1)',
     ]);
     expect(existsSync(path.join(tree('a1'), 'note'))).toBe(true);
-    expect(branches(repo)).toContain('worktree-agent-a1');
+    // the harness branch is merged and checked out nowhere: it goes although its worktree stays
+    expect(branches(repo)).toEqual(['feat/1-x', 'release/next']);
   });
 
   it('never unlocks: a locked worktree and one of a worker not known to have ended stay', () => {
@@ -142,7 +143,28 @@ describe('removeLeftovers', () => {
       'worktree .claude/worktrees/agent-a2 (its worker is not known to have ended)',
     ]);
     expect([existsSync(tree('a1')), existsSync(tree('a2'))]).toEqual([true, true]);
-    expect(branches(repo)).toContain('worktree-agent-a2');
+    expect(branches(repo)).toEqual(['feat/1-x', 'release/next', 'worktree-agent-a2']);
+  });
+
+  it('names the harness branch of a kept worktree when it is held or not merged', () => {
+    const head = implement('a1', 'feat/1-x');
+    // a1 is still on its harness branch, a2 left a commit on its own and went on detached
+    agent('held');
+    git(repo, 'worktree', 'lock', tree('held'));
+    const at = agent('a2');
+    commit(at, 'not merged');
+    git(at, 'checkout', '-q', '--detach', head);
+    git(repo, 'worktree', 'lock', at);
+
+    expect(removeLeftovers(merged(head, { handles: ['held', 'a2'], branches: [] }))).toEqual([
+      'worktree .claude/worktrees/agent-held (locked)',
+      'worktree .claude/worktrees/agent-a2 (locked)',
+      'branch worktree-agent-held (checked out in .claude/worktrees/agent-held)',
+      'branch worktree-agent-a2 (holds commits the merge does not contain)',
+    ]);
+    expect(branches(repo)).toEqual(
+      expect.arrayContaining(['worktree-agent-a2', 'worktree-agent-held']),
+    );
   });
 
   it('keeps commits the merge does not contain: worktree, local and remote branch', () => {
@@ -398,7 +420,7 @@ describe('treeStep at the end', () => {
       `branch ${leads[1]} (checked out in .claude/worktrees/agent-l2)`,
     ]);
     expect([existsSync(tree('l1')), existsSync(tree('l2'))]).toEqual([false, true]);
-    expect(branches(repo)).toEqual([leads[1], 'release/next', 'worktree-agent-l2']);
+    expect(branches(repo)).toEqual([leads[1], 'release/next']);
     expect(await step()).toEqual(action);
   });
 });

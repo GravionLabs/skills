@@ -125,8 +125,10 @@ export function removeLeftovers(input: Leftovers): string[] {
       const found = worktrees(cwd)
         .slice(1)
         .find((one) => one.path.replaceAll('\\', '/').endsWith(`/${name}`));
+      if (found && real(found.path) === own) continue;
+      // the branch the harness made the worktree on: handled like every branch, also when the worktree stays
+      if (!unfinished.has(handle)) branches.add(`worktree-agent-${handle}`);
       if (found) {
-        if (real(found.path) === own) continue;
         const stays = (reason: string) => kept.push(`worktree ${shown(found.path)} (${reason})`);
         if (unfinished.has(handle)) {
           stays('its worker is not known to have ended');
@@ -156,8 +158,6 @@ export function removeLeftovers(input: Leftovers): string[] {
         // without --force: git refuses what became dirty or locked meanwhile
         git(main, 'worktree', 'remove', found.path);
       }
-      // the branch the harness made the worktree on
-      if (!unfinished.has(handle)) branches.add(`worktree-agent-${handle}`);
     } catch (error) {
       kept.push(`worktree ${name} (${why(error)})`);
     }
