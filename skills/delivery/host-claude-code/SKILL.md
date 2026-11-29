@@ -36,7 +36,7 @@ The session has the Agent tool and runs in a Git repository. Wake semantics: `no
 - `model` takes an alias (`sonnet`, `opus`, `haiku`), the resolver's default. A full model id in the config may be refused: report it, never start without a model.
 - The Agent tool takes no branch or issue: the worktree starts from the default branch, so the brief names the base and the branch the worker creates.
 - An agent cannot invoke a skill with `disable-model-invocation` and does not expand a slash command in its prompt: pass the brief unchanged, it names the `SKILL.md` files of the lead's installation to read.
-- The harness removes a worktree left unchanged; a changed one stays.
+- The harness removes a worktree left unchanged; a changed one stays. After a merge the step script of `deliver-lead` removes the run's own: give the agent id as the handle, since it finds `.claude/worktrees/agent-<id>` and `worktree-agent-<id>` only by it. It never forces or unlocks. A worktree the harness still locks (seen for leaf leads, after their end too) stays and is named: once its session is over, the owner runs `git worktree unlock <path>`, then `git worktree remove <path>`.
 - An isolated agent cannot write into the lead's checkout (the result and verdict files under `.git/deliver/`): the file tool refuses the path, and a compound shell command naming it is refused. The brief says how: a draft in the worktree, then one plain `mv`. Never widen permissions or settings for it.
 - `wait-any` has no timeout, and the lead's session stays open while it waits (ADR 0012).
 
