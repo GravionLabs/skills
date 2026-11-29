@@ -5,6 +5,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.3.1] — 2026-11-29
+
+### Bug Fixes
+- **vault-clip**: Keep clippings verbatim and name their gaps (#1295) (#1296)
+- Delivery runs remove the scratch files of their agents (#1298) (#1299)
+
+
 ## [6.3.0] — 2026-11-29
 
 ### Bug Fixes
