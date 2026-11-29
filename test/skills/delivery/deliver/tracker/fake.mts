@@ -70,6 +70,12 @@ export type Scenario = {
   projectConfig?: { base?: string; head?: string } | 'throw';
   /** The base branch of `pullRequest()`, one entry per call, the last one repeats: a retarget while a gate runs. */
   pullBases?: string[];
+  /** Every closeIssue() call throws, as a tracker that refuses the write. */
+  closeFails?: boolean;
+  /** Whether closing automation runs for every branch (default true: nothing is the executor's to close). */
+  closingAutomation?: boolean | 'throw';
+  /** `mergedPullOf` also names a pull request merged during the run (`merges.jsonl`), as a real tracker does. */
+  recordsMerges?: boolean;
   /** Every merge() call throws this message, as a tracker that refuses the merge. */
   mergeRefused?: string;
   /** The diff of every pull request (default: the `files`, one line each); `throw`: it cannot be read. */
@@ -422,7 +428,12 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         readFileSync(sessions, 'utf8')
           .split('\n')
           .some((line) => line && JSON.parse(line).id === item.id);
+      // a merge of any tracker of $FAKE_DIR: the merge gate loads its own
+      const byRun =
+        scenario.recordsMerges &&
+        readLines(path.join(dir, 'merges.jsonl')).some((line) => line.pull === 100 + item.id);
       const isMerged =
+        byRun ||
         (scenario.mergedBefore ?? []).includes(item.id) ||
         ((scenario.mergedDuring ?? []).includes(item.id) && started);
       if (!isMerged) return undefined;
@@ -481,6 +492,19 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         `${JSON.stringify({ pull: pull.id, head, base, title: pull.title })}\n`,
       );
       merged.add(itemOf(pull));
+    },
+    // its own file: what a run closes is no call two leaf flows have in common
+    closeIssue(item: Item): void {
+      if (scenario.closeFails) throw new Error('HTTP 403');
+      appendFileSync(
+        path.join(dir, 'closes.jsonl'),
+        `${JSON.stringify({ id: item.id, repo: named })}\n`,
+      );
+      closed.add(item.id);
+    },
+    closesMergedIssues(): boolean {
+      if (scenario.closingAutomation === 'throw') throw new Error('HTTP 500');
+      return scenario.closingAutomation ?? true;
     },
     dropBranch: (pull: Pull) => record({ call: 'dropBranch', pull: pull.id }),
     requiredChecks: () => scenario.required ?? ['ci'],
