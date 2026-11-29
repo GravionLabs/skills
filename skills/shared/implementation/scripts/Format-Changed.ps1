@@ -4,19 +4,19 @@
   Without -Language, -Extensions and -Command the changed files are grouped by extension (.ts .tsx .js .jsx .mjs .cjs .json .css .html: ts; .py: py;
   .cs .csproj .sln .slnx: dotnet; .rs: rust; .go: go) and each detected language runs its defaults (a `format.<Language>` config entry still replaces them); other extensions are ignored.
   Precedence: `.agents/config.json` entry `format.<Language>` (legacy `.agents/format.json`; `"format": false` disables), then explicit -Extensions/-Command, then the built-in defaults of -Language
-  (ts, ng: prettier then eslint, or biome check when biome.json[c] is at the git toplevel; in an oxc project oxfmt instead of prettier
+  (ts, js (same as ts), ng: prettier then eslint, or biome check when biome.json[c] is at the git toplevel; in an oxc project oxfmt instead of prettier
   (.oxfmtrc.json[c]) and oxlint --fix instead of eslint (.oxlintrc.json), ng then eslint on .html only; py: ruff format then ruff check --fix;
   dotnet: dotnet format; rust: cargo fmt; go: gofmt).
 .PARAMETER Language
   Key into `format` of `<repo>/.agents/config.json`; an entry there replaces -Extensions, -Command and -Requires (a configured tool that is missing is an error).
-  Without -Extensions and -Command it also selects the built-in defaults (ts, ng, py, dotnet, rust, go); -Check uses their read-only variants.
+  Without -Extensions and -Command it also selects the built-in defaults (ts, js, ng, py, dotnet, rust, go); -Check uses their read-only variants.
 .PARAMETER Extensions
   Extensions to keep, e.g. '.ts','.tsx' (one comma-separated string works too; the leading dot is optional).
 .PARAMETER Command
   Command line with a {files} placeholder, e.g. 'npx prettier --write {files}'. Without the placeholder the files are appended.
 .PARAMETER Lint
   Lint instead of format: reads the `lint` key of `.agents/config.json` (`false` disables; entry `lint.<Language>` with `command` (string or array) and optional `extensions`),
-  else the built-in lint defaults of -Language (ts, ng: eslint, or biome lint in a Biome project, or oxlint (ng: plus eslint on .html) with .oxlintrc.json; py: ruff check; dotnet: dotnet format analyzers; rust: cargo clippy; go: golangci-lint).
+  else the built-in lint defaults of -Language (ts, js (same as ts), ng: eslint, or biome lint in a Biome project, or oxlint (ng: plus eslint on .html) with .oxlintrc.json; py: ruff check; dotnet: dotnet format analyzers; rust: cargo clippy; go: golangci-lint).
   Read-only: a command that exits non-zero fails the run with that exit code; a command without {files} runs as it is (no files appended); the success line reads `linted: <n> files`. Not combinable with -Check.
 .PARAMETER Requires
   Optional probe command; it must exit 0 (e.g. 'npx --no-install prettier --version'), otherwise the run is skipped with `skipped: <tool> not configured`.
@@ -251,6 +251,10 @@ if ($hasStylelint) {
     $lintDefaults[$lang] += @{ Tool = 'stylelint'; Ext = @('.css', '.scss'); Requires = 'npx --no-install stylelint --version'; Lint = @('npx --no-install stylelint {files}') }
   }
 }
+
+# plain JavaScript (detect-techstack reports `js`): the ts defaults, after every project-dependent replacement above
+$defaults['js'] = $defaults['ts']
+$lintDefaults['js'] = $lintDefaults['ts']
 
 $steps = @()
 if ($override) {

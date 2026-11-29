@@ -101,6 +101,22 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
     expect(callLines()).toEqual([cmd]);
   });
 
+  // plain JavaScript (detect-techstack `js`) takes the ts defaults, project-dependent ones included
+  it.each([
+    ['no linter config', 'langs', 'npx --no-install eslint a.ts'],
+    ['an oxc project', 'oxc', 'npx --no-install oxlint --no-error-on-unmatched-pattern a.ts'],
+  ] as const)('js lints with the ts default in %s', async (_name, key, cmd) => {
+    const r = await go(repo[key], ['-Lint', '-Language', 'js']);
+    expect(r).toMatchObject({ status: 0, stdout: 'linted: 1 files\n' });
+    expect(callLines()).toEqual([cmd]);
+  });
+
+  it('js without a configured linter is skipped, not failed', async () => {
+    const r = await go(repo.langs, ['-Lint', '-Language', 'js'], bins.noProbe);
+    expect(r).toMatchObject({ status: 0, stdout: 'skipped: eslint not configured\n' });
+    expect(callLines()).toEqual([]);
+  });
+
   // ADR 0008: stylelint.config.* adds Stylelint on .css/.scss
   it('lints changed .css and .scss with Stylelint once stylelint.config.* exists', async () => {
     const r = await go(repo.style, ['-Lint', '-Language', 'ng']);

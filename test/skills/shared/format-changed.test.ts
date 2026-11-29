@@ -234,6 +234,16 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     expect(f).toMatchObject({ status: 0, stdout: `formatted: ${n} files\n` });
     expect(callLines()).toEqual(format);
   });
+  it.each(['langs', 'oxc'] as const)('js resolves to the ts steps (%s repo)', async (r) => {
+    const steps = async (lang: string) => {
+      const w = await go(repo[r], ['-Language', lang, '-WhatIf']);
+      expect(w.status).toBe(0);
+      return JSON.parse(w.stdout) as unknown[];
+    };
+    const js = await steps('js');
+    expect(js).not.toEqual([]);
+    expect(js).toEqual(await steps('ts'));
+  });
   it('without -Language a Biome project formats a changed Markdown/YAML file alone', async () => {
     const f = await go(repo.mdbiome, []);
     expect(f).toMatchObject({ status: 0, stdout: 'formatted: 3 files\n' });
