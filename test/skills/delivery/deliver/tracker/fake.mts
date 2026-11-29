@@ -72,8 +72,10 @@ export type Scenario = {
   pullBases?: string[];
   /** Every closeIssue() call throws, as a tracker that refuses the write. */
   closeFails?: boolean;
-  /** The merged pull request of the run does not close its item: `mergedPullOf` knows no delivery. */
-  refsOnly?: boolean;
+  /** Whether closing automation runs for every branch (default true: nothing is the executor's to close). */
+  closingAutomation?: boolean | 'throw';
+  /** `mergedPullOf` also names a pull request merged during the run (`merges.jsonl`), as a real tracker does. */
+  recordsMerges?: boolean;
   /** Every merge() call throws this message, as a tracker that refuses the merge. */
   mergeRefused?: string;
   /** The diff of every pull request (default: the `files`, one line each); `throw`: it cannot be read. */
@@ -426,14 +428,12 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         readFileSync(sessions, 'utf8')
           .split('\n')
           .some((line) => line && JSON.parse(line).id === item.id);
-      // a merge of any tracker of $FAKE_DIR (the merge gate loads its own), or by a person
-      const byMerge =
-        merged.has(item.id) ||
-        readLines(path.join(dir, 'merges.jsonl')).some(
-          (line) => line.pull === 100 + item.id && line.repo === named,
-        );
+      // a merge of any tracker of $FAKE_DIR: the merge gate loads its own
+      const byRun =
+        scenario.recordsMerges &&
+        readLines(path.join(dir, 'merges.jsonl')).some((line) => line.pull === 100 + item.id);
       const isMerged =
-        (byMerge && !scenario.refsOnly) ||
+        byRun ||
         (scenario.mergedBefore ?? []).includes(item.id) ||
         ((scenario.mergedDuring ?? []).includes(item.id) && started);
       if (!isMerged) return undefined;
@@ -489,7 +489,7 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
       // what a merge depends on beside the commit: the base branch of the tracker (method, required checks) and the title
       appendFileSync(
         path.join(dir, 'merges.jsonl'),
-        `${JSON.stringify({ pull: pull.id, head, base, title: pull.title, repo: named })}\n`,
+        `${JSON.stringify({ pull: pull.id, head, base, title: pull.title })}\n`,
       );
       merged.add(itemOf(pull));
     },
@@ -501,6 +501,10 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         `${JSON.stringify({ id: item.id, repo: named })}\n`,
       );
       closed.add(item.id);
+    },
+    closesMergedIssues(): boolean {
+      if (scenario.closingAutomation === 'throw') throw new Error('HTTP 500');
+      return scenario.closingAutomation ?? true;
     },
     dropBranch: (pull: Pull) => record({ call: 'dropBranch', pull: pull.id }),
     requiredChecks: () => scenario.required ?? ['ci'],

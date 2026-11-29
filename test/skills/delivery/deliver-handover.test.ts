@@ -172,3 +172,51 @@ describe('GitHub tracker: closeIssue (fake gh)', () => {
     expect(written.map((call) => call.args.slice(0, 6))).toEqual(writes);
   });
 });
+
+describe('GitHub tracker: closesMergedIssues (fake gh)', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'deliver-automation-'));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const template = readFileSync(
+    path.resolve(__dirname, '../../../skills/github/github-release/templates/release-branch.yml'),
+    'utf8',
+  );
+  /** `folder`: what the read of the workflows folder answers, `HTTP <status>` a failing one. */
+  const read = (folder: string) => {
+    const content = Buffer.from(template).toString('base64');
+    const fake = createFakeGh(
+      dir,
+      `(call) => {
+        const a = call.args;
+        if (a[0] === 'repo') return { rest: 'o/r' };
+        if (a[1] === 'repos/o/r/git/ref/heads/release/next') return { rest: 'f00' };
+        if (a[1] === 'repos/o/r/contents/.github/workflows?ref=f00') {
+          if (${JSON.stringify(folder)}.startsWith('HTTP')) throw new Error(${JSON.stringify(folder)});
+          return { rest: [{ name: ${JSON.stringify(folder)}, path: '.github/workflows/x.yml' }] };
+        }
+        return { rest: '${content}' };
+      }`,
+    );
+    for (const [k, v] of Object.entries(fake.env())) if (v !== undefined) vi.stubEnv(k, v);
+    const context = { cwd: dir, base: 'release/next', selection: {}, trustAuthors: false };
+    return create(context).closesMergedIssues('release/next');
+  };
+
+  it.each([
+    ['x.yml', true],
+    ['notes.md', false],
+    ['HTTP 404', false],
+  ])('reads the workflows of the branch (%s)', (folder, closes) => {
+    expect(read(folder)).toBe(closes);
+  });
+
+  it('throws when the workflows cannot be read', () => {
+    expect(() => read('HTTP 500')).toThrow();
+  });
+});

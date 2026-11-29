@@ -30,7 +30,7 @@ A `read-result` with `question`: a question about the flow of the work is answer
 
 ## Merged and still open
 
-A leaf lead closes the issue its own merge delivered (`## Closing the issue` of the leaf flow). A merged leaf that is still open (merged by someone else, or a failed close) is never started; with nothing else to do the script waits 2 minutes for closing automation, then ends with it under `waiting`: a person closes it.
+A leaf lead closes the issue its own merge delivered where nothing else does (`## Closing the issue` of the leaf flow). A merged leaf that is still open is never started; with nothing else to do the script waits for the close, 30 minutes when the repository closes it (closing automation, the default branch, or workflows it cannot read), else 2 minutes, then ends with it under `waiting`: a person closes it.
 
 ## Resume
 

@@ -40,7 +40,7 @@ Each review round with a verdict comments it on the issue, once per marker, as t
 
 ## Closing the issue
 
-After a merge the flow performed itself into a base that is not the default branch, the script closes the issue as completed (an already closed one is fine): only while the tracker says that pull request delivers it. A pull request merged by anyone else, or by an attempt the events do not record as the merge of this run, closes nothing. A failed close is named in `reason` (`merged; issue not closed: …`); the outcome stays `merged`: report it, a person closes the issue.
+After a merge the flow performed itself, the script closes the issue as completed (an already closed one is fine) only when nothing else will: the base is not the default branch and no closing automation runs for it. Closing automation is a workflow on the base, read before the merge, that uses `release-branch.yml` or its close action for merged issues (`GravionLabs/ci`) and runs on a push to the base; it closes the issue itself, sets its milestone and closes parents (a trigger the script does not understand counts as running; closing by anything else is not detected). Also only while the tracker says that pull request delivers the issue. A pull request merged by anyone else, or by an attempt the events do not record as the merge of this run, closes nothing. Unreadable workflows or a failed close are named in `reason` (`merged; issue not closed: …`); the outcome stays `merged`: report it, a person checks the issue.
 
 ## Resume
 

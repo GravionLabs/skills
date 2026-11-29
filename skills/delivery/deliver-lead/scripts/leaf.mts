@@ -18,8 +18,10 @@
 // or limits hands over as the loop does (`deliver.handover` or `deliver.aside`, the `agent:handover` label, one
 // `deliver-handover` comment). Another word ends the task
 // (task.finished `skipped`, `deliver.gate` and `deliver.result` name the gate).
-// A merge the flow performed itself (`deliver.merged` of its step.finished `merge`: the commit) into a base that is
-// not the default branch closes the issue, when that pull request delivers it (#1245). A pull request merged by anyone
+// A merge the flow performed itself (`deliver.merged` of its step.finished `merge`: the commit) closes the issue when
+// that pull request delivers it and nothing else will (#1245): the step.started `merge` records in `deliver.closer`,
+// read before the merge, `executor` only for a base that is not the default branch and has no closing automation
+// (`closesMergedIssues`); else `repository`, or `unknown` when that cannot be read. A pull request merged by anyone
 // else closes nothing here; a failed close is named in the reason and the task still ends as merged.
 // A conflict (`fail` of merge-approved, `evidence.conflict`) gets one `conflict-repair` session on the pull request
 // branch (`deliver.counted` conflict, `deliver.head` the commit before it) while the limits gate allows it, guarded
@@ -718,15 +720,37 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   };
 
   /**
-   * Closes the issue after the merge of this run (its step.finished `merge` records the commit) into a base that is not
-   * the default branch, where nothing else may close it; only while the tracker says this pull request delivers the
-   * issue. Returns why it stays open, for the reason: a failed close never undoes the merge.
+   * Who closes the issue of a merge into `branch`, read before that merge: automation of the repository also sets the
+   * milestone and closes parents, and it skips a closed issue, so the executor closes only where nothing else does.
+   */
+  const closerOf = (into: Tracker, branch: string): 'executor' | 'repository' | 'unknown' => {
+    try {
+      return branch === into.defaultBranch() || into.closesMergedIssues(branch)
+        ? 'repository'
+        : 'executor';
+    } catch {
+      return 'unknown';
+    }
+  };
+
+  /**
+   * Closes the issue after the merge of this run (its step.finished `merge` records the commit) where its step.started
+   * names the executor as the closer; only while the tracker says this pull request delivers the issue. Returns why it
+   * may stay open, for the reason: a failed close never undoes the merge.
    */
   const closeDelivered = async (): Promise<string | undefined> => {
     const merge = history()
       .filter((e) => e.type === 'step.finished' && stepName(e) === 'merge')
       .find((e) => str(fieldsOf(e, 'deliver').merged));
     if (!merge) return undefined;
+    const closer = history()
+      .filter((e) => e.type === 'step.started' && stepName(e) === 'merge')
+      .filter((e) => seqOf(e) < seqOf(merge))
+      .map((e) => fieldsOf(e, 'deliver').closer)
+      .at(-1);
+    if (closer === 'unknown')
+      return 'issue not closed: whether automation of the repository closes it cannot be read';
+    if (closer !== 'executor') return undefined;
     const reviewed = history()
       .filter((e) => e.type === 'step.started' && fieldsOf(e, 'deliver').role === 'reviewer')
       .filter((e) => seqOf(e) < seqOf(merge))
@@ -734,7 +758,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     const { base, number } = fieldsOf(reviewed, 'deliver');
     try {
       const into = await (input.trackerAt ?? (() => tracker))(String(base));
-      if (base === into.defaultBranch()) return undefined;
       if (into.mergedPullOf(item())?.id !== Number(number))
         return `issue not closed: the tracker does not say that pull request #${Number(number)} closes it`;
       into.closeIssue(item());
@@ -1631,7 +1654,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     emit('step.started', {
       task,
       step: { name: 'merge', text: `merge of ${head}` },
-      deliver: { head },
+      deliver: { head, closer: closerOf(at, base) },
     });
   }
   // a merge that began runs the merge gate only: it checks the verdict and the guard itself

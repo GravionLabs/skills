@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  BACKOFF_S,
+  RETRY_LIMIT_S,
   SESSION_BUDGET_S,
   type StepResult,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
@@ -408,16 +410,20 @@ describe('treeStep', () => {
     expect(await lead.step({ state: 'timeout' })).toMatchObject({ name: 'issue-15-lead' });
   });
 
-  it('ends when a merged leaf stays open, and never starts a merged leaf', async () => {
+  it.each([
+    ['nothing else closes it', { closingAutomation: false }, CLOSE_WAIT_S],
+    ['the repository closes merged issues', {}, RETRY_LIMIT_S],
+    ['the workflows cannot be read', { closingAutomation: 'throw' as const }, RETRY_LIMIT_S],
+  ])('ends when a merged leaf stays open and %s', async (_, extra, limit) => {
+    scenario(extra);
     mergeOnly(13);
     const lead = treeLead('4');
     const out = await drive(lead);
     expect(starts(out.actions)).toEqual([]);
     expect(held(out.report)).toContainEqual([13, 'merged, the issue is still open']);
     const waited = out.actions.reduce((sum, a) => sum + (a.do === 'wait-any' ? a.timeout : 0), 0);
-    expect(waited).toBeGreaterThanOrEqual(CLOSE_WAIT_S);
-    // nothing but the executor closes it in a repository without closing automation: no long wait (#1245)
-    expect(waited).toBeLessThan(2 * CLOSE_WAIT_S);
+    expect(waited).toBeGreaterThanOrEqual(limit);
+    expect(waited).toBeLessThan(limit + BACKOFF_S.max);
   });
 
   it('goes on after a refused start, once, and ends a start that is never answered', async () => {
