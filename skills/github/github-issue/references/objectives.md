@@ -2,6 +2,16 @@
 
 An `[Objective]` (label `objective`) is the level above the Epic, an outcome that spans several Epics or Features, also in other repositories of the same owner. It names the outcome, never the implementation. How an Objective becomes releases: [delivery model](https://gravionlabs.github.io/skills/delivery/model).
 
+## Place
+
+An Objective lives in the leading repository of its outcome, the one that carries most of the work ([ADR 0014](https://github.com/GravionLabs/skills/blob/main/docs/adr/0014-an-objective-lives-in-the-leading-repository-of-its-outcome.md)). One affected repository is private: the Objective lies in a private repository, and no public issue names it.
+
+## Public and private
+
+- A public issue can be a sub-issue of a private Objective. Readers without access see no parent on the public issue.
+- A public issue can be blocked by a private one. Only readers with access to the blocker see the link.
+- The token needs read access to the Objective's repository and to every target repository; `GH_TOKEN` of Actions sees only its own repository.
+
 ## Body
 
 - `## Outcome`: what is true when it is done.

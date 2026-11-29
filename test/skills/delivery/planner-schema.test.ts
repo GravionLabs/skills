@@ -281,7 +281,7 @@ describe('objective plans across repositories (#541)', () => {
   const objective = () => ({
     ...clone(),
     parent_issue: 3,
-    parent_repo: 'GravionLabs/telos',
+    parent_repo: 'GravionLabs/skills',
     input_type: 'objective',
     level: 'feature',
     questions: [],
