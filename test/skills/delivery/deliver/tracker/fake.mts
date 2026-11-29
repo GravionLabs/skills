@@ -514,6 +514,14 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         `${JSON.stringify({ id: item.id, repo: named })}\n`,
       );
       closed.add(item.id);
+      // an issue of `repositories` reads as closed from now on, for every later tracker too
+      const issue = repository(repo)?.issues?.find((i) => i.number === item.id);
+      if (!issue) return;
+      issue.state = 'closed';
+      const file = path.join(dir, 'scenario.json');
+      const stored: Scenario = JSON.parse(readFileSync(file, 'utf8'));
+      stored.repositories![repo]!.issues!.find((i) => i.number === item.id)!.state = 'closed';
+      writeFileSync(file, JSON.stringify(stored));
     },
     closesMergedIssues(): boolean {
       if (scenario.closingAutomation === 'throw') throw new Error('HTTP 500');

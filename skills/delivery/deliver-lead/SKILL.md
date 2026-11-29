@@ -61,4 +61,4 @@ You are the lead of one run: the step script decides, you execute its actions th
 
 ## Report
 
-`<#issue|milestone>: <outcome>: <reason>` and the run id. Leaf flow: plus the pull request, the gate and its word, the back-merge still to run (named, not run). Tree flow: plus the delivered leaves, every held one with its reason, and the release gate with the retro still to run (named, not run).
+`<#issue|milestone>: <outcome>: <reason>` and the run id. Leaf flow: plus the pull request, the gate and its word, the back-merge still to run (named, not run). Tree flow: plus the delivered leaves, every held one with its reason, each Feature with whether it is closed, and the release gate with the retro still to run (named, not run).

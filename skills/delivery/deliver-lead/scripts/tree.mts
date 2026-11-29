@@ -18,7 +18,7 @@ import { runOrigin } from '../../deliver/scripts/event-dir.mts';
 import { isKind } from '../../deliver/scripts/objective.mts';
 import { type ConfigLayer, resolveModel } from '../../deliver/scripts/resolve-model.mts';
 import { issueTier } from '../../deliver/scripts/session-models.mts';
-import type { Leaf, Tracker } from '../../deliver/scripts/tracker.mts';
+import type { Leaf, TrackedIssue, Tracker } from '../../deliver/scripts/tracker.mts';
 import { skillBrief } from './skill-path.mts';
 import {
   BACKOFF_S,
@@ -27,6 +27,7 @@ import {
   SESSION_BUDGET_S,
   STAGE_TIMEOUT_S,
   type StepResult,
+  closerOf,
   eventWriter,
 } from './leaf.mts';
 
@@ -60,6 +61,9 @@ export type TreeAction =
 /** A leaf that is not delivered, and why. */
 export type Held = { repo: string; number: number; title: string; reason: string };
 
+/** A Feature of the tree at the end: whether it is closed, and why (not). */
+export type FeatureState = { number: number; title: string; closed: boolean; reason: string };
+
 export type TreeReport = {
   ref: string;
   /** `done`: no leaf of the tree is open. */
@@ -68,6 +72,8 @@ export type TreeReport = {
   /** The leaves this run started that are delivered. */
   delivered: number[];
   waiting: Held[];
+  /** The Feature led, the Features of an Epic, and those above the leaves this run started. */
+  features: FeatureState[];
   /** A milestone whose tree is done: the word of `release-gate`. */
   release?: {
     result: string;
@@ -450,14 +456,16 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     waiting.push(...merged);
   }
 
-  /** The leaves any lead of this run started that the tracker calls delivered now. */
-  const delivered = [
+  /** The leaves any lead of this run started. */
+  const taken = [
     ...new Set(
       all
         .filter((event) => event.type === 'step.started' && stepName(event) === 'lead')
         .map((event) => Number(fieldsOf(event, 'deliver').issue)),
     ),
-  ].filter(
+  ];
+  /** Those the tracker calls delivered now. */
+  const delivered = taken.filter(
     (issue) =>
       !waiting.some((leaf) => same(leaf.repo) && leaf.number === issue) &&
       ['delivered', 'merged'].includes(stateOf(issue)),
@@ -470,6 +478,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       : `no open PBI or Bug below ${ref}`,
     delivered,
     waiting,
+    features: features(taken),
   };
   if (number === undefined && waiting.length === 0) report.release = release();
   emit(
@@ -496,18 +505,57 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     return found.tier === 'fast' ? resolveModel({ ...pick, tier: 'standard' }).model : found.model;
   }
 
-  /**
-   * How long a merged leaf is waited for: the short wait only when nothing of the repository closes what is merged into
-   * the base (not the default branch, no closing automation); unreadable counts as closing.
-   */
+  /** Who closes what is merged into the base of the tree. */
+  function closer(): ReturnType<typeof closerOf> {
+    return closerOf(tracker, config.deliver?.base ?? 'release/next');
+  }
+
+  /** How long a merged leaf is waited for: the short wait only when nothing else closes it. */
   function closeWait(): number {
-    const base = config.deliver?.base ?? 'release/next';
+    return closer() === 'executor' ? CLOSE_WAIT_S : RETRY_LIMIT_S;
+  }
+
+  /** The Features of the tree (never an Epic), each closed here when that is due (#1260). */
+  function features(leaves: number[]): FeatureState[] {
+    const found = new Map<number, TrackedIssue>();
+    const add = (issue: TrackedIssue | undefined) => {
+      if (issue && same(issue.repo) && isKind(issue, 'feature')) found.set(issue.number, issue);
+    };
+    add(root);
+    if (root && isKind(root, 'epic')) tracker.subIssues(root).forEach(add);
+    for (const leaf of leaves) add(tracker.parent({ repo, number: leaf }));
+    return [...found.values()].map((feature) => ({
+      number: feature.number,
+      title: feature.title,
+      ...closeFeature(feature),
+    }));
+  }
+
+  /**
+   * Closes a Feature whose sub-issues are all closed, only where nothing of the repository closes what is merged into
+   * the base; a closed one is left as it is. A failed read or write is named and never ends the run.
+   */
+  function closeFeature(feature: TrackedIssue): Pick<FeatureState, 'closed' | 'reason'> {
+    const open = (reason: string) => ({ closed: false, reason });
+    if (feature.state === 'closed') return { closed: true, reason: 'closed' };
     try {
-      return base === tracker.defaultBranch() || tracker.closesMergedIssues(base)
-        ? RETRY_LIMIT_S
-        : CLOSE_WAIT_S;
-    } catch {
-      return RETRY_LIMIT_S;
+      const below = tracker.subIssues(feature);
+      if (below.length === 0) return open('open: it has no sub-issue');
+      const left = below.filter((issue) => issue.state !== 'closed');
+      if (left.length > 0) {
+        const names = left.map((i) => (same(i.repo) ? `#${i.number}` : `${i.repo}#${i.number}`));
+        return open(`open sub-issues: ${names.join(', ')}`);
+      }
+      const by = closer();
+      if (by === 'unknown')
+        return open('not closed: whether automation of the repository closes it cannot be read');
+      if (by === 'repository')
+        return open('left to the repository (closing automation or the default branch)');
+      const { number: id, title, url, labels, body } = feature;
+      tracker.closeIssue({ id, title, url, labels, body });
+      return { closed: true, reason: 'closed by the tree flow: all its sub-issues are closed' };
+    } catch (error) {
+      return open(`not closed: ${oneLine(String((error as Error)?.message ?? error))}`);
     }
   }
 

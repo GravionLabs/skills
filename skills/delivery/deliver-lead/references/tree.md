@@ -32,10 +32,14 @@ A `read-result` with `question`: a question about the flow of the work is answer
 
 A leaf lead closes the issue its own merge delivered where nothing else does (`## Closing the issue` of the leaf flow). A merged leaf that is still open is never started; with nothing else to do the script waits for the close, 30 minutes when the repository closes it (closing automation, the default branch, or workflows it cannot read), else 2 minutes, then ends with it under `waiting`: a person closes it.
 
+## Closing a Feature
+
+At the end the script closes each Feature of the tree (the one led, those of an Epic, those above the leaves this run started; never an Epic) once all its sub-issues are closed and nothing else will: the rule of `## Closing the issue` of the leaf flow (a base that is not the default branch and has no closing automation; unreadable workflows close nothing). A held or open sub-issue keeps it open. A failed close is only named in the report; a closed Feature is left as it is. A milestone run does not look for a Feature none of whose leaves it started.
+
 ## Resume
 
 A new lead passes `--resume` on its first call with the run id of the lead before. The leaf leads of that lead are gone: never wait for their handles. The open leaves are read from the tracker again, and a new leaf lead resumes its leaf from the `agent:*` label.
 
 ## End
 
-`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `delivered`, `waiting` (each held leaf with its reason) and, for a milestone whose tree is done, `release`: the word of the gate `release-gate`, run once per run, its `reason`, the `retro` comment or the `retroCommand` still to run (named, not run). A person decides what follows; never work around a gate.
+`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `delivered`, `waiting` (each held leaf with its reason), `features` (each with `closed` and its `reason`: report whether it is closed; one left open is a person's or the automation's to close) and, for a milestone whose tree is done, `release`: the word of the gate `release-gate`, run once per run, its `reason`, the `retro` comment or the `retroCommand` still to run (named, not run). A person decides what follows; never work around a gate.
