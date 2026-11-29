@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { LABEL_PREFIX, labelOf } from '../stage.mts';
+import type { Executor } from '../handover.mts';
 import { type ReviewMark, type Verdict, markBody, parseMark } from '../review.mts';
 import { DEFERRED, HOLD_LABELS, blockReason, isKind, objectiveLeaves } from '../objective.mts';
 import { syncLabels } from '../sync-labels.mts';
@@ -626,8 +627,14 @@ export function create({
       if (!posted) gh('api', '-X', 'POST', route, '-f', `body=${body}`);
     },
 
-    recordVerdict(pull: Pull, review: Verdict, head: string, risk?: string): void {
-      const body = markBody(review, head, risk);
+    recordVerdict(
+      pull: Pull,
+      review: Verdict,
+      head: string,
+      risk?: string,
+      executor?: Executor,
+    ): void {
+      const body = markBody(review, head, risk, executor);
       gh('api', '-X', 'POST', `repos/${repo}/issues/${pull.id}/comments`, '-f', `body=${body}`);
     },
 

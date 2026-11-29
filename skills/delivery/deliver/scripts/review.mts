@@ -1,5 +1,6 @@
 // The review of a delivered issue is its own session (`/deliver-review`, ADR 0009): its settings and the
 // verdict it writes to DELIVER_REVIEW_FILE. The file is written by an agent: it is validated, never trusted.
+import type { Executor } from './handover.mts';
 import { HARNESSES, type Harness } from './harness.mts';
 import { RISK_LEVELS } from './resolve-model.mts';
 
@@ -114,7 +115,12 @@ const VERDICT_LINE_MAX = 60_000;
  * The comment that records a verdict: the mark line, for `changes` the verdict as base64 JSON (agent text could
  * close an HTML comment), then one readable line. The risk token is left out without a level.
  */
-export function markBody(review: Verdict, head: string, risk?: string): string {
+export function markBody(
+  review: Verdict,
+  head: string,
+  risk?: string,
+  executor?: Executor,
+): string {
   const level = risk && RISK_LEVELS.includes(risk) ? ` risk=${risk}` : '';
   const lines = [`<!-- deliver-review: ${review.verdict} ${head}${level} -->`];
   if (review.verdict === 'changes') {
@@ -128,7 +134,8 @@ export function markBody(review: Verdict, head: string, risk?: string): string {
     if (encoded.length <= VERDICT_LINE_MAX)
       lines.push(`<!-- deliver-review-verdict: ${encoded} -->`);
   }
-  lines.push(`The deliver loop recorded the review verdict \`${review.verdict}\` for ${head}.`);
+  const writer = executor ? `${executor.name} run` : 'deliver loop';
+  lines.push(`The ${writer} recorded the review verdict \`${review.verdict}\` for ${head}.`);
   return lines.join('\n');
 }
 

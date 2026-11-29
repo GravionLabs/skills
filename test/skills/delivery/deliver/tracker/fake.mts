@@ -24,6 +24,8 @@ import {
   objectiveLeaves,
   parseObjective,
 } from '../../../../../skills/delivery/deliver/scripts/objective.mts';
+import type { Executor } from '../../../../../skills/delivery/deliver/scripts/handover.mts';
+import { type Verdict, markBody } from '../../../../../skills/delivery/deliver/scripts/review.mts';
 import { reviewMarks } from '../../../../../skills/delivery/deliver/scripts/tracker/github.mts';
 
 /** The login of the loop on the fake tracker. */
@@ -397,7 +399,18 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         path.join(dir, 'comments.jsonl'),
         `${JSON.stringify({ id: item.id, marker, body })}\n`,
       ),
-    recordVerdict: () => {},
+    // the verdict as the loop writes it, read by the tests from verdicts.jsonl; the reads come from the scenario
+    recordVerdict: (
+      pull: Pull,
+      review: Verdict,
+      head: string,
+      risk?: string,
+      executor?: Executor,
+    ) =>
+      appendFileSync(
+        path.join(dir, 'verdicts.jsonl'),
+        `${JSON.stringify({ id: pull.id, head, body: markBody(review, head, risk, executor) })}\n`,
+      ),
     recordedVerdicts: (pull: Pull) =>
       reviewMarks(
         (scenario.pullComments?.[String(pull.id)] ?? []).map(({ login, body, edited }) => ({

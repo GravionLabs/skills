@@ -200,6 +200,7 @@ async function lead(
     merges: lines(path.join(fakeDir, 'merges.jsonl')),
     closes: lines(path.join(fakeDir, 'closes.jsonl')),
     comments: lines(path.join(fakeDir, 'comments.jsonl')),
+    verdicts: lines(path.join(fakeDir, 'verdicts.jsonl')),
     step,
     eventFile,
   };
@@ -419,6 +420,15 @@ describe('leafStep off the pass path', () => {
     ]);
     expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
     expect(out.stages).toEqual(['implementing', 'review', 'changes', 'review', 'approved', null]);
+    // the verdict of each round names deliver-lead; its hidden mark line is the loop's
+    expect(out.verdicts.map((v) => v.head)).toEqual(['abc123', 'fade02']);
+    const [verdict1] = out.verdicts as { body: string }[];
+    expect(verdict1!.body.split('\n')[0]).toMatch(
+      /^<!-- deliver-review: changes abc123( risk=[a-z]+)? -->$/,
+    );
+    expect(verdict1!.body.split('\n').at(-1)).toBe(
+      'The deliver-lead run recorded the review verdict `changes` for abc123.',
+    );
     const fixStep = out.events.find(
       (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'fix-1',
     );
@@ -501,6 +511,8 @@ describe('leafStep off the pass path', () => {
       marker: '<!-- deliver-handover: protected-paths abc123 -->',
     });
     expect(out.comments[0]!.body).toContain('Pull request: https://example.test/pull/112');
+    expect(out.comments[0]!.body).toContain('The deliver-lead run hands this issue to you.');
+    expect(out.comments[0]!.body).toMatch(/resume the run with `\/deliver-lead 12 --run [^`]+`/);
     const [handover] = ofType(out.events, 'deliver.handover');
     expect(handover).toMatchObject({
       reason: 'deliver.protected-paths',

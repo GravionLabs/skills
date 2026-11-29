@@ -183,11 +183,22 @@ async function inMode(mode: Mode, scenario: Scenario, options: Parameters<typeof
   }
 }
 
+/**
+ * The hand-over text of the step flow names deliver-lead and its resume command (#1249); the legacy loop keeps its
+ * wording. Parity is of the content, so the step wording maps back to the legacy one.
+ */
+const legacyWording = (body: string) =>
+  body
+    .replace('The deliver-lead run hands', 'The deliver loop hands')
+    .replace(/resume the run with `\/deliver-lead \d+ --run [^`]+`/, 'start the loop again');
+
 /** What a scenario persists for issue `id`: the stage left, the merges, the hand-over comments, the limit counts. */
 const persisted = (out: Outcome, id: number) => ({
   stage: out.stages.filter((s) => s.id === id).at(-1)?.stage ?? null,
   merges: out.merges,
-  handovers: out.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover')),
+  handovers: out.comments
+    .filter((c) => c.marker.startsWith('<!-- deliver-handover'))
+    .map((c) => ({ ...c, body: legacyWording(c.body) })),
   // a resume and a session after a harness failure are counted by the step script of deliver-lead only: the loop
   // resumes without a new lead and starts its fresh session after a harness failure uncounted
   counts: Object.fromEntries(

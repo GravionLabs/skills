@@ -6,6 +6,7 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Stage } from './stage.mts';
+import type { Executor } from './handover.mts';
 import type { ReviewMark, Verdict } from './review.mts';
 
 /** What a reader of the run sees: a milestone, an issue, a repository. */
@@ -160,7 +161,13 @@ export interface Tracker extends ObjectiveReader {
   /** Comments `body` on the item unless a comment of the login of the loop already starts with `marker`. */
   commentOnce(item: Item, marker: string, body: string): void;
   /** Marks on the pull request the verdict the loop accepted for the commit `head` (`markBody`), with the risk level. */
-  recordVerdict(pull: Pull, review: Verdict, head: string, risk?: string): void;
+  recordVerdict(
+    pull: Pull,
+    review: Verdict,
+    head: string,
+    risk?: string,
+    executor?: Executor,
+  ): void;
   /** The marks the login of the loop recorded on the pull request, oldest first (`parseMark`); anyone else's are ignored. */
   recordedVerdicts(pull: Pull): ReviewMark[];
   /** Why the item cannot start now (a hold label, an open blocker, an author without write access), else nothing. */
