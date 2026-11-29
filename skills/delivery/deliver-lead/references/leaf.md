@@ -22,6 +22,7 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 - `brief` goes to the worker unchanged. `model` is already resolved: pass it as it is.
 - `effort` (absent when none): already resolved, the implementer's from its tier (`models.effort`), the reviewer's from `deliver.review.effort`: pass it as it is. A host that cannot set it ignores it.
 - Implementer: the worktree starts from `base`; the worker works on `branch`. A fix round or the repair of a conflict at the merge (one per issue and run) pushes to the open pull request of `branch`. An open pull request that changes a protected path gets no worker, not even a conflict repair: it is handed over (under the loop, its repair of handed-over pull requests takes the conflict at the end of the run).
+- A fix round or a repair starts although an earlier worktree still holds `branch`: its brief says to work detached and push with `git push origin HEAD:<branch>`.
 - Reviewer: the worktree is detached at `head`, a fresh one, never the implementer's.
 - A host that cannot start a worktree from a branch or commit: append to the brief the commands that fetch and check out what the line above names.
 - `env` names the files the worker writes. Create their folders if missing; set the variables if the host can, else the brief already names the paths.
@@ -43,6 +44,16 @@ Each review round with a verdict comments it on the issue, once per marker, as t
 ## Closing the issue
 
 After a merge the flow performed itself, the script closes the issue as completed (an already closed one is fine) only when nothing else will: the base is not the default branch and no closing automation runs for it. Closing automation is a workflow on the base, read before the merge, that uses `release-branch.yml` or its close action for merged issues (`GravionLabs/ci`) and runs on a push to the base; it closes the issue itself, sets its milestone and closes parents (a trigger the script does not understand counts as running; closing by anything else is not detected). Also only while the tracker says that pull request delivers the issue. A pull request merged by anyone else, or by an attempt the events do not record as the merge of this run, closes nothing. Unreadable workflows or a failed close are named in `reason` (`merged; issue not closed: …`); the outcome stays `merged`: report it, a person checks the issue.
+
+## Cleaning up
+
+After a merge the tracker confirms, the script removes what this run created for the issue:
+
+- the worktrees of the workers its events record, found by the handle (Claude Code: `.claude/worktrees/agent-<handle>`), each only when its worker is known to have ended, it is not locked, it is not the lead's own checkout, it holds no uncommitted change (ignored files go with it) and its commit is in the merged pull request, the base or the default branch. Another host's worktrees are not found and stay;
+- the local branches `worktree-agent-<handle>` of those workers and the branch of the issue, when the merge contains them and no worktree holds them;
+- the branch of the issue on `origin`, when it is still at the merged commit.
+
+The branch of the issue counts as created by the run only when it existed nowhere before the first implementer of this run (`deliver.newBranch`): one of an earlier run, or of the loop, stays. Nothing is forced or unlocked, and the base and default branch are never removed. What cannot be removed is named in `reason` (`not removed: …`); the outcome stays `merged`. Report it: a person removes it. Without a merge nothing is removed.
 
 ## Resume
 

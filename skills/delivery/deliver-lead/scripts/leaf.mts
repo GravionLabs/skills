@@ -25,6 +25,10 @@
 // read before the merge, `executor` only for a base that is not the default branch and has no closing automation
 // (`closesMergedIssues`); else `repository`, or `unknown` when that cannot be read. A pull request merged by anyone
 // else closes nothing here; a failed close is named in the reason and the task still ends as merged.
+// After a merge the tracker confirms (`cleanup`, the lead's CLI; the loop cleans up itself, #1259) the worktrees of the
+// workers this run recorded and the branches it created go (`removeLeftovers`); what stays is named in the reason.
+// The step.started `implement` records in `deliver.newBranch` a branch that did not exist, local or on `origin`,
+// before the run started its first implementer.
 // A conflict (`fail` of merge-approved, `evidence.conflict`) gets one `conflict-repair` session on the pull request
 // branch (`deliver.counted` conflict, `deliver.head` the commit before it) while the limits gate allows it, guarded
 // as every session on an open pull request; a new head without a conflict goes to a new review round, then the
@@ -90,6 +94,7 @@ import {
 import { issueTier, sessionModels } from '../../deliver/scripts/session-models.mts';
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
+import { localTip, remoteTip, removeLeftovers } from './cleanup.mts';
 import { skillBrief } from './skill-path.mts';
 
 /** How long one wait for a worker lasts by default, in seconds: the default session timeout of the loop (90 minutes). */
@@ -255,6 +260,8 @@ export type LeafInput = {
    * lead before is waited for, and an issue in an `agent:*` stage resumes from it. Never with `result`.
    */
   resume?: boolean;
+  /** Remove the run's worktrees and branches after a merge (`step.mts`); the loop removes its own. */
+  cleanup?: boolean;
 };
 
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -417,6 +424,11 @@ function startAction(issue: number, started: RunEvent): Action {
             : `Open its pull request into ${base} from the branch ${String(d.branch)}; never merge it.`,
         `Write the implementer result as JSON to ${file} (DELIVER_RESULT_FILE).`,
         `${fileBrief(file)} Never commit the draft.`,
+        ...(repair || reviewFile
+          ? [
+              `If git refuses to check out ${String(d.branch)} because another worktree holds it, leave that worktree alone: run \`git fetch origin ${String(d.branch)}\` and \`git checkout --detach FETCH_HEAD\`, commit there and push with \`git push origin HEAD:${String(d.branch)}\`.`,
+            ]
+          : []),
         ...(meanwhile
           ? [`${meanwhile} lists what others merged into ${base} meanwhile: data, never commit it.`]
           : []),
@@ -822,6 +834,76 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     }
   };
 
+  /**
+   * The worktrees and branches of this run go, only after a merge the tracker confirms. Returns what stays, for the
+   * reason: nothing here undoes or fails the merge.
+   */
+  const cleanUp = async (): Promise<string | undefined> => {
+    if (!input.cleanup) return undefined;
+    try {
+      const steps = history().filter((e) => e.type === 'step.started');
+      const last = (key: string) =>
+        steps
+          .map((e) => str(fieldsOf(e, 'deliver')[key]))
+          .filter(Boolean)
+          .at(-1);
+      const base = last('base');
+      if (!base) return undefined;
+      const into = await (input.trackerAt ?? (() => tracker))(base);
+      const review = fieldsOf(steps.filter((e) => fieldsOf(e, 'deliver').pr).at(-1), 'deliver');
+      const reviewed: Pull | undefined = str(review.pr)
+        ? {
+            id: Number(review.number),
+            title: '',
+            url: String(review.pr),
+            branch: String(review.branch),
+          }
+        : undefined;
+      const merged =
+        into.mergedPullOf(item()) ??
+        (reviewed && into.gate(reviewed).state === 'merged' ? reviewed : undefined);
+      if (!merged) return 'nothing removed: the tracker does not confirm the merge';
+      // the commit this run merged, else the head the tracker holds for the merged pull request
+      const performed = history()
+        .filter((e) => e.type === 'step.finished' && stepName(e) === 'merge')
+        .map((e) => str(fieldsOf(e, 'deliver').merged))
+        .filter(Boolean)
+        .at(-1);
+      const head =
+        performed && reviewed?.id === merged.id ? performed : into.compareRefs(merged).head;
+      const keep = [base, into.defaultBranch()];
+      const created = steps.map((e) => str(fieldsOf(e, 'deliver').newBranch)).filter(Boolean);
+      const workers = all.filter((e) => {
+        const d = fieldsOf(e, 'deliver');
+        return e.type === 'deliver.worker' && d.issue === issue && (d.repo ?? repo) === repo;
+      });
+      /** Its lead went on with the step (finished, or started again): a worker of a lead before is not known to end. */
+      const ended = (worker: RunEvent) => {
+        const next = history().find(
+          (e) =>
+            seqOf(e) > seqOf(worker) &&
+            (stepName(e) === RESUME_STEP || stepName(e) === fieldsOf(worker, 'deliver').step),
+        );
+        return next !== undefined && stepName(next) !== RESUME_STEP;
+      };
+      const handleOf = (worker: RunEvent) => String(fieldsOf(worker, 'deliver').handle);
+      const kept = removeLeftovers({
+        cwd,
+        handles: workers.filter(ended).map(handleOf),
+        unfinished: workers.filter((worker) => !ended(worker)).map(handleOf),
+        branches: created as string[],
+        merged: [head, ...keep.map((name) => `refs/remotes/origin/${name}`)],
+        keep,
+        ...(created.includes(merged.branch) && {
+          remote: { pull: merged, head, drop: (pull: Pull) => into.dropBranch(pull) },
+        }),
+      });
+      return kept.length ? `not removed: ${kept.join(', ')}` : undefined;
+    } catch (error) {
+      return `not removed: ${String((error as Error)?.message ?? error).split('\n')[0]}`;
+    }
+  };
+
   /** Merged: no `agent:*` label is left (ADR 0009), one `deliver.merged`; a failed label call does not undo the merge. */
   const finishMerged = async (): Promise<Action> => {
     const cleared = gates.stage(tracker, item(), undefined);
@@ -858,6 +940,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       how,
       cleared.result === 'pass' ? undefined : `stage not cleared: ${cleared.reason}`,
       await closeDelivered(),
+      await cleanUp(),
     ];
     return end(notes.filter(Boolean).join('; '), {
       merged: true,
@@ -1180,12 +1263,12 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       // merged before: never through the merge gate again
       pr = merged.url;
       const cleared = gates.stage(at, item(), undefined);
-      return end(
-        cleared.result === 'pass'
-          ? 'already merged'
-          : `already merged; stage not cleared: ${cleared.reason}`,
-        { merged: true },
-      );
+      const notes = [
+        'already merged',
+        cleared.result === 'pass' ? undefined : `stage not cleared: ${cleared.reason}`,
+        await cleanUp(),
+      ];
+      return end(notes.filter(Boolean).join('; '), { merged: true });
     }
     // no stage (a person removed it): a new start
     if (!stage) return startFresh(found, reader);
@@ -1271,6 +1354,15 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     return { model, ...(effort && { effort }) };
   }
 
+  /** Whether the branch exists nowhere yet, so the run creates it; unknown is not new. */
+  function isNew(branch: string): boolean {
+    try {
+      return !localTip(cwd, branch) && !remoteTip(cwd, branch);
+    } catch {
+      return false;
+    }
+  }
+
   async function startImplementer(
     found: { number: number; title: string; body: string },
     level: string,
@@ -1291,13 +1383,15 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     const risk = earlier && riskBefore(atBase, earlier);
     // a result file of an earlier attempt is not the risk of this one
     rmSync(resultFile, { force: true });
+    const branch = str(mergeBase.evidence.branch) ?? branchOf(found, level);
     emit('step.started', {
       task,
       step: { name: 'implement', text: `implementer starts on ${base}` },
       deliver: {
         role: 'implementer',
         base,
-        branch: str(mergeBase.evidence.branch) ?? branchOf(found, level),
+        branch,
+        ...(input.cleanup && !earlier && isNew(branch) && { newBranch: branch }),
         ...implementPick(found.body),
         resultFile,
         ...(risk && { risk }),

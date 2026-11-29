@@ -8,6 +8,8 @@
 // report in `deliver.report`) and per leaf the task `issue-<n>`: task.started; step.started `lead` (`deliver`: role,
 // base, branch, model); deliver.worker (the handle); step.finished `lead` and task.finished (`deliver.stalled`: the
 // leaf lead may still work, so it keeps its place until the tracker says the leaf is delivered).
+// At the end (`cleanup`, #1259) the worktrees and `lead/` branches of the leaf leads that are over and whose leaf the
+// tracker names as merged go (`removeLeftovers`); what stays is listed in `leftover`.
 // Resume (`resume`, the first call of a new lead): the events before it are history. The leaf leads of the lead before
 // are gone and never waited for; the open leaves are read from the tracker again.
 import { nextIssue } from '../../deliver/scripts/gates/next-issue.mts';
@@ -19,6 +21,7 @@ import { isKind } from '../../deliver/scripts/objective.mts';
 import { type ConfigLayer, resolveModel } from '../../deliver/scripts/resolve-model.mts';
 import { issueTier } from '../../deliver/scripts/session-models.mts';
 import type { Leaf, TrackedIssue, Tracker } from '../../deliver/scripts/tracker.mts';
+import { removeLeftovers } from './cleanup.mts';
 import { skillBrief } from './skill-path.mts';
 import {
   BACKOFF_S,
@@ -74,6 +77,8 @@ export type TreeReport = {
   waiting: Held[];
   /** The Feature led, the Features of an Epic, and those above the leaves this run started. */
   features: FeatureState[];
+  /** Worktrees and branches of finished leaf leads that were not removed, each with its reason. */
+  leftover?: string[];
   /** A milestone whose tree is done: the word of `release-gate`. */
   release?: {
     result: string;
@@ -104,6 +109,8 @@ export type TreeInput = {
   now?: () => number;
   /** The first call of a new lead for a run: no leaf lead of the lead before is waited for. Never with `result`. */
   resume?: boolean;
+  /** Remove the worktrees and branches of the finished leaf leads at the end (`step.mts`). */
+  cleanup?: boolean;
 };
 
 export const MILESTONE = /^M\d+(\.\d+)*( [^\u0000-\u001f\u007f`]*)?$/;
@@ -480,6 +487,8 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     waiting,
     features: features(taken),
   };
+  const leftover = input.cleanup ? cleanUp(taken) : [];
+  if (leftover.length) report.leftover = leftover;
   if (number === undefined && waiting.length === 0) report.release = release();
   emit(
     'task.finished',
@@ -503,6 +512,57 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     };
     const found = resolveModel(pick);
     return found.tier === 'fast' ? resolveModel({ ...pick, tier: 'standard' }).model : found.model;
+  }
+
+  /**
+   * Removes what the leaf leads of this run left, for each leaf the tracker names as merged: only of a lead that is
+   * over (`task.finished`, not `stalled`). A leaf lead removes what its own workers left. Returns what stays.
+   */
+  function cleanUp(leaves: number[]): string[] {
+    return leaves.flatMap((issue) => {
+      try {
+        const of = all.filter((event) => fieldsOf(event, 'deliver').issue === issue);
+        const task = all.filter((event) => event.task === `issue-${issue}`);
+        const handles: string[] = [];
+        const branches: string[] = [];
+        const bases: string[] = [];
+        for (const started of of.filter(
+          (event) => event.type === 'step.started' && stepName(event) === 'lead',
+        )) {
+          const later = (event: RunEvent) => seqOf(event) > seqOf(started);
+          const next = seqOf(
+            of.find(
+              (event) =>
+                event.type === 'step.started' && stepName(event) === 'lead' && later(event),
+            ),
+          );
+          const own = (event: RunEvent) => later(event) && (!next || seqOf(event) < next);
+          const finished = task.find((event) => event.type === 'task.finished' && own(event));
+          const worker = of.find((event) => event.type === 'deliver.worker' && own(event));
+          if (!worker || !finished || fieldsOf(finished, 'deliver').stalled === true) continue;
+          handles.push(String(fieldsOf(worker, 'deliver').handle));
+          branches.push(String(fieldsOf(started, 'deliver').branch));
+          bases.push(String(fieldsOf(started, 'deliver').base));
+        }
+        if (!handles.length) return [];
+        const item = { id: issue, title: '', url: '', labels: [], body: '' };
+        const pull = tracker.mergedPullOf(item);
+        if (!pull) return [];
+        const keep = [...new Set([...bases, tracker.defaultBranch()])];
+        return removeLeftovers({
+          cwd,
+          handles,
+          branches,
+          merged: [
+            tracker.compareRefs(pull).head,
+            ...keep.map((name) => `refs/remotes/origin/${name}`),
+          ],
+          keep,
+        });
+      } catch (error) {
+        return [`#${issue}: not removed: ${oneLine(String((error as Error)?.message ?? error))}`];
+      }
+    });
   }
 
   /** Who closes what is merged into the base of the tree. */
