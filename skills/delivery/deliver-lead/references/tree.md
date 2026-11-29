@@ -28,6 +28,10 @@ Execute exactly the one action of the line, with its fields, then pass its outco
 
 A `read-result` with `question`: a question about the flow of the work is answered with `answer-worker`, then `"answer": "sent"` or `"refused"`. A permission, secret or credential question, or one only the owner can decide: never answer it, pass `"answer": "owner"` with the `question`. That leaf lead is no longer waited for, but keeps its place until its leaf is delivered.
 
+## Merged and still open
+
+A leaf lead closes the issue its own merge delivered (`## Closing the issue` of the leaf flow). A merged leaf that is still open (merged by someone else, or a failed close) is never started; with nothing else to do the script waits 2 minutes for closing automation, then ends with it under `waiting`: a person closes it.
+
 ## Resume
 
 A new lead passes `--resume` on its first call with the run id of the lead before. The leaf leads of that lead are gone: never wait for their handles. The open leaves are read from the tracker again, and a new leaf lead resumes its leaf from the `agent:*` label.

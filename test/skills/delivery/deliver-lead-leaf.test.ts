@@ -195,6 +195,7 @@ async function lead(
     calls: lines(path.join(fakeDir, 'calls.jsonl')),
     stages: lines(path.join(fakeDir, 'stages.jsonl')).map((line) => line.stage),
     merges: lines(path.join(fakeDir, 'merges.jsonl')),
+    closes: lines(path.join(fakeDir, 'closes.jsonl')),
     comments: lines(path.join(fakeDir, 'comments.jsonl')),
     step,
     eventFile,
@@ -932,6 +933,43 @@ describe('leafStep repairs a merge conflict once (#1224)', () => {
     ]);
     expect(out.stages).toEqual(['implementing', 'handover']);
     expect(out.merges).toEqual([]);
+    profile.expectRun(out.events);
+  });
+});
+
+describe('leafStep closes the issue its merge delivered (#1245)', () => {
+  const closes = () => lines(path.join(fakeDir, 'closes.jsonl')).map((line) => line.id);
+
+  it('closes it after its own merge into a base that is not the default branch', async () => {
+    const out = await lead(12);
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: 'merged' });
+    expect(out.closes).toEqual([{ id: 12 }]);
+    // a lead that died before the task ended closes again (a closed issue is fine) and never merges again
+    cutFrom(out.eventFile, 'deliver.merged');
+    rmSync(path.join(fakeDir, 'closes.jsonl'));
+    expect(await out.step(undefined)).toMatchObject({ report: { reason: 'merged' } });
+    expect(closes()).toEqual([12]);
+    expect(lines(path.join(fakeDir, 'merges.jsonl'))).toHaveLength(1);
+  });
+
+  it('leaves a merge into the default branch to the repository', async () => {
+    const out = await lead(13, { tracker: { pullBases: ['main'] } });
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: 'merged' });
+    expect(out.closes).toEqual([]);
+  });
+
+  it.each([
+    ['merged by someone else', { gates: [{ state: 'merged' }] }, 'merged', 0],
+    ['that does not close the issue', { refsOnly: true }, 'merged; issue not closed: ', 1],
+    ['and fails to close', { closeFails: true }, 'merged; issue not closed: HTTP 403', 1],
+  ])('closes nothing for a pull request %s', async (_, tracker, reason, merges) => {
+    const out = await lead(12, { tracker });
+    expect(out.report.outcome).toBe('merged');
+    expect(out.report.reason.startsWith(reason)).toBe(true);
+    expect(out.closes).toEqual([]);
+    expect(out.merges).toHaveLength(merges);
+    // the task is over: a repeated call repeats neither the merge nor the close
+    expect(await out.step(undefined)).toEqual({ do: 'end', report: out.report });
     profile.expectRun(out.events);
   });
 });

@@ -18,6 +18,9 @@
 // or limits hands over as the loop does (`deliver.handover` or `deliver.aside`, the `agent:handover` label, one
 // `deliver-handover` comment). Another word ends the task
 // (task.finished `skipped`, `deliver.gate` and `deliver.result` name the gate).
+// A merge the flow performed itself (`deliver.merged` of its step.finished `merge`: the commit) into a base that is
+// not the default branch closes the issue, when that pull request delivers it (#1245). A pull request merged by anyone
+// else closes nothing here; a failed close is named in the reason and the task still ends as merged.
 // A conflict (`fail` of merge-approved, `evidence.conflict`) gets one `conflict-repair` session on the pull request
 // branch (`deliver.counted` conflict, `deliver.head` the commit before it) while the limits gate allows it, guarded
 // as every session on an open pull request; a new head without a conflict goes to a new review round, then the
@@ -714,8 +717,35 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     return end(`${name}: ${gate.reason}`, { gate: name, word: gate.result });
   };
 
+  /**
+   * Closes the issue after the merge of this run (its step.finished `merge` records the commit) into a base that is not
+   * the default branch, where nothing else may close it; only while the tracker says this pull request delivers the
+   * issue. Returns why it stays open, for the reason: a failed close never undoes the merge.
+   */
+  const closeDelivered = async (): Promise<string | undefined> => {
+    const merge = history()
+      .filter((e) => e.type === 'step.finished' && stepName(e) === 'merge')
+      .find((e) => str(fieldsOf(e, 'deliver').merged));
+    if (!merge) return undefined;
+    const reviewed = history()
+      .filter((e) => e.type === 'step.started' && fieldsOf(e, 'deliver').role === 'reviewer')
+      .filter((e) => seqOf(e) < seqOf(merge))
+      .at(-1);
+    const { base, number } = fieldsOf(reviewed, 'deliver');
+    try {
+      const into = await (input.trackerAt ?? (() => tracker))(String(base));
+      if (base === into.defaultBranch()) return undefined;
+      if (into.mergedPullOf(item())?.id !== Number(number))
+        return `issue not closed: the tracker does not say that pull request #${Number(number)} closes it`;
+      into.closeIssue(item());
+      return undefined;
+    } catch (error) {
+      return `issue not closed: ${String((error as Error)?.message ?? error).split('\n')[0]}`;
+    }
+  };
+
   /** Merged: no `agent:*` label is left (ADR 0009), one `deliver.merged`; a failed label call does not undo the merge. */
-  const finishMerged = (): Action => {
+  const finishMerged = async (): Promise<Action> => {
     const cleared = gates.stage(tracker, item(), undefined);
     if (about('deliver.merged').length === 0) {
       const risk = riskOf(resultFile);
@@ -737,10 +767,12 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       }
       emit('deliver.merged', { deliver: { repo, issue, pr, ...(risk && { risk }) } }, 'success');
     }
-    return end(
-      cleared.result === 'pass' ? 'merged' : `merged; stage not cleared: ${cleared.reason}`,
-      { merged: true },
-    );
+    const notes = [
+      'merged',
+      cleared.result === 'pass' ? undefined : `stage not cleared: ${cleared.reason}`,
+      await closeDelivered(),
+    ];
+    return end(notes.filter(Boolean).join('; '), { merged: true });
   };
 
   /** The same step once more (a timeout, a worker gone, a missing verdict): counted by the limits gate. */
@@ -1632,6 +1664,16 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   if (merge.result === 'fail' && merge.evidence.conflict === true) return repairConflict(merge);
   const notMerged = decide('merge-approved', merge);
   if (notMerged) return notMerged;
-  emit('step.finished', { task, step: { name: 'merge', text: merge.reason } }, 'success');
+  // the gate names the commit only when this call merged it, not for an `already merged` pull request
+  const performed = merge.evidence.sha === head;
+  emit(
+    'step.finished',
+    {
+      task,
+      step: { name: 'merge', text: merge.reason },
+      ...(performed && { deliver: { merged: head } }),
+    },
+    'success',
+  );
   return finishMerged();
 }

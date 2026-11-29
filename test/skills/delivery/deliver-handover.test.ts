@@ -146,3 +146,29 @@ describe('deliver skill: feature pull requests are transport', () => {
     expect(text).toContain('pass no `add_reviewer`');
   });
 });
+
+describe('GitHub tracker: closeIssue (fake gh)', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'deliver-close-'));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['open', [['api', '-X', 'PATCH', 'repos/o/r/issues/7', '-f', 'state=closed']]],
+    ['closed', []],
+  ])('writes only to an open issue (%s)', (state, writes) => {
+    const fake = createFakeGh(
+      dir,
+      `(call) => call.args[0] === 'repo' ? { rest: 'o/r' } : { rest: { state: '${state}' } }`,
+    );
+    for (const [k, v] of Object.entries(fake.env())) if (v !== undefined) vi.stubEnv(k, v);
+    const context = { cwd: dir, base: 'release/next', selection: {}, trustAuthors: false };
+    create(context).closeIssue({ id: 7, title: '', url: '', labels: [], body: '' });
+    const written = fake.calls().filter((call) => call.args.includes('PATCH'));
+    expect(written.map((call) => call.args.slice(0, 6))).toEqual(writes);
+  });
+});

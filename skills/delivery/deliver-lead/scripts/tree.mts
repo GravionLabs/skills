@@ -22,13 +22,17 @@ import type { Leaf, Tracker } from '../../deliver/scripts/tracker.mts';
 import {
   BACKOFF_S,
   type ProjectConfig,
-  RETRY_LIMIT_S,
   SESSION_BUDGET_S,
   STAGE_TIMEOUT_S,
   type StepResult,
   eventWriter,
 } from './leaf.mts';
 
+/**
+ * How long the lead waits for a merged leaf to be closed. Its leaf lead closes what it merged before it ends (#1245),
+ * so this covers only closing automation of another merge.
+ */
+export const CLOSE_WAIT_S = 2 * 60;
 /** The budget of one leaf lead, which runs several worker sessions: past it the lead no longer waits for it. */
 export const LEAD_BUDGET_S = 8 * STAGE_TIMEOUT_S;
 
@@ -324,7 +328,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       fieldsOf(lead.finished, 'deliver').stalled === true && states.get(lead.issue) === 'open',
   );
 
-  /** Merged and still open: the tracker closes it a moment after the merge. */
+  /** Merged and still open: closing automation may close it a moment after the merge. */
   const merged: Held[] = [];
   const skip = new Set<number>(states.keys());
   const same = (other: string | undefined) => (other ?? repo).toLowerCase() === repo.toLowerCase();
@@ -434,9 +438,9 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       merged.push({ ...leaf, reason: 'merged, the issue is still open' });
   }
   if (merged.length > 0) {
-    // blocked leaves follow once the tracker has closed what is merged
+    // blocked leaves follow once what is merged is closed
     const waited = elapsed(all.at(-1)!);
-    if (waited < RETRY_LIMIT_S)
+    if (waited < CLOSE_WAIT_S)
       return {
         do: 'wait-any',
         handles: [],

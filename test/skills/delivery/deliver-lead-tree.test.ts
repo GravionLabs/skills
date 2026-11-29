@@ -7,11 +7,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  RETRY_LIMIT_S,
   SESSION_BUDGET_S,
   type StepResult,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
 import {
+  CLOSE_WAIT_S,
   LEAD_BUDGET_S,
   type TreeAction,
   type TreeInput,
@@ -396,7 +396,7 @@ describe('treeStep', () => {
     });
   });
 
-  it('waits for the tracker to close a merged leaf before what it blocks starts', async () => {
+  it('waits a moment for a merged leaf to be closed before what it blocks starts', async () => {
     const lead = treeLead('4');
     const first = (await lead.step()) as Start;
     await lead.step({ handle: 'a', name: first.name });
@@ -415,7 +415,9 @@ describe('treeStep', () => {
     expect(starts(out.actions)).toEqual([]);
     expect(held(out.report)).toContainEqual([13, 'merged, the issue is still open']);
     const waited = out.actions.reduce((sum, a) => sum + (a.do === 'wait-any' ? a.timeout : 0), 0);
-    expect(waited).toBeGreaterThanOrEqual(RETRY_LIMIT_S);
+    expect(waited).toBeGreaterThanOrEqual(CLOSE_WAIT_S);
+    // nothing but the executor closes it in a repository without closing automation: no long wait (#1245)
+    expect(waited).toBeLessThan(2 * CLOSE_WAIT_S);
   });
 
   it('goes on after a refused start, once, and ends a start that is never answered', async () => {

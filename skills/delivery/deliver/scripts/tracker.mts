@@ -180,6 +180,11 @@ export interface Tracker extends ObjectiveReader {
   gate(pull: Pull): Gate;
   /** Merges exactly the commit `head`: a merge commit into the default branch, a squash into every other base. Throws an Error whose message is the reason when the tracker refuses. */
   merge(pull: Pull, head: string): void;
+  /**
+   * Closes the issue as completed; a closed one keeps its reason. For the issue a merge of the executor delivered into
+   * a base that is not the default branch (`deliver-lead`). A failed read or write throws.
+   */
+  closeIssue(item: Item): void;
   /** Removes the branch of a merged pull request on the remote. */
   dropBranch(pull: Pull): void;
   /** The checks the base branch requires before a merge. None: the tracker does not guard the merge. */

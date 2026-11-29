@@ -38,6 +38,10 @@ A `read-result` with `question` says so. A question about the flow of the work (
 
 Each review round with a verdict comments it on the issue, once per marker, as the loop does (`<!-- deliver-review-summary: <round> <verdict> <sha> -->`). A round replayed on resume writes no second note.
 
+## Closing the issue
+
+After a merge the flow performed itself into a base that is not the default branch, the script closes the issue as completed (an already closed one is fine): only while the tracker says that pull request delivers it. A pull request merged by anyone else, or by an attempt the events do not record as the merge of this run, closes nothing. A failed close is named in `reason` (`merged; issue not closed: …`); the outcome stays `merged`: report it, a person closes the issue.
+
 ## Resume
 
 A new lead (new session, the workers of the lead before gone) passes `--resume` on its first call, never with `--result`; every later call is as usual. With the run id of the lead before, the script goes on from its events: a pending start is returned again, a worker the lead before started is never waited for, and what that worker left counts (an open pull request goes to review, a verdict file to its verdict, else the step starts once more). With a new run id, or after a task that ended without a merge, the `agent:*` label decides: `implementing` with an open pull request goes to review, without one the implementer starts again; `review`, `approved` and `changes` take the verdict bound to the head of the pull request (the newest review round of the run, if its file is unchanged since the round, or a `changes` mark of the loop's login), else review: an `approve` mark is no verdict, and a mark only raises the risk level: without a result file only a level above `medium` counts (ADR 0013); `handover`, or a hand-over of the run, stays with the person; a merged pull request ends without a merge.

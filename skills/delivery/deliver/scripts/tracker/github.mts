@@ -769,6 +769,13 @@ export function create({
       }
     },
 
+    closeIssue(item: Item): void {
+      const route = `repos/${repo}/issues/${item.id}`;
+      // closing automation may have been faster
+      if (api<Issue>(route).state === 'closed') return;
+      gh('api', '-X', 'PATCH', route, '-f', 'state=closed', '-f', 'state_reason=completed');
+    },
+
     dropBranch(pull: Pull): void {
       try {
         gh('api', '-X', 'DELETE', `repos/${repo}/git/refs/heads/${pull.branch}`);
