@@ -244,6 +244,22 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     expect(js).not.toEqual([]);
     expect(js).toEqual(await steps('ts'));
   });
+  it.each([
+    ['format', [], 'one'],
+    ['check', ['-Check'], 'two'],
+  ])('js takes the %s command of the ts entry', async (_mode, flags, tool) => {
+    conf({ config: { format: { ts: { extensions: ['.ts'], format: 'one', check: 'two' } } } });
+    const r = await go(repo.cfg, ['-Language', 'js', ...flags]);
+    expect(r.status).toBe(0);
+    expect(callLines()).toEqual([`${tool} a.ts`]);
+  });
+  it('a js format entry wins over the ts entry', async () => {
+    const entry = (format: string) => ({ extensions: ['.ts'], format });
+    conf({ config: { format: { ts: entry('one'), js: entry('two') } } });
+    const r = await go(repo.cfg, ['-Language', 'js']);
+    expect(r.status).toBe(0);
+    expect(callLines()).toEqual(['two a.ts']);
+  });
   it('without -Language a Biome project formats a changed Markdown/YAML file alone', async () => {
     const f = await go(repo.mdbiome, []);
     expect(f).toMatchObject({ status: 0, stdout: 'formatted: 3 files\n' });

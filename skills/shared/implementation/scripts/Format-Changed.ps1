@@ -9,6 +9,7 @@
   dotnet: dotnet format; rust: cargo fmt; go: gofmt).
 .PARAMETER Language
   Key into `format` of `<repo>/.agents/config.json`; an entry there replaces -Extensions, -Command and -Requires (a configured tool that is missing is an error).
+  js without an entry of its own uses the `ts` entry (same for `lint`).
   Without -Extensions and -Command it also selects the built-in defaults (ts, js, ng, py, dotnet, rust, go); -Check uses their read-only variants.
 .PARAMETER Extensions
   Extensions to keep, e.g. '.ts','.tsx' (one comma-separated string works too; the leading dot is optional).
@@ -168,15 +169,21 @@ if ($Language) {
 }
 if ($haveFormat -and $formatCfg -is [bool] -and -not $formatCfg) { $disabled = $true }
 elseif ($haveFormat) {
-  $entry = if ($formatCfg -is [pscustomobject]) { $formatCfg.PSObject.Properties[$Language] } else { $null }
+  $entryName = $Language
+  $entry = if ($formatCfg -is [pscustomobject]) { $formatCfg.PSObject.Properties[$entryName] } else { $null }
+  # js without an entry of its own takes the ts one: Set-ProjectSetup.ps1 stores a JavaScript project under ts
+  if (-not $entry -and $Language -eq 'js' -and $formatCfg -is [pscustomobject]) {
+    $entryName = 'ts'
+    $entry = $formatCfg.PSObject.Properties[$entryName]
+  }
   if ($entry) {
     $override = $true
     $key = if ($Lint) { 'command' } elseif ($Check) { 'check' } else { 'format' }
     $entryVal = $entry.Value
     $cmdProp = if ($entryVal -is [pscustomobject]) { $entryVal.PSObject.Properties[$key] } else { $null }
-    if (-not $cmdProp) { Stop-Fail "${srcName}: entry '$Language' has no '$key' command" }
+    if (-not $cmdProp) { Stop-Fail "${srcName}: entry '$entryName' has no '$key' command" }
     $commands = @($cmdProp.Value | Where-Object { $_ -is [string] -and $_.Trim() })
-    if ($commands.Count -eq 0) { Stop-Fail "${srcName}: entry '$Language' has an empty '$key' command" }
+    if ($commands.Count -eq 0) { Stop-Fail "${srcName}: entry '$entryName' has an empty '$key' command" }
     $extProp = $entryVal.PSObject.Properties['extensions']
     if ($extProp) { $Extensions = @($extProp.Value) }
     # commands come from a repo-controlled file: say so (no gate)

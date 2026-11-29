@@ -117,6 +117,28 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
     expect(callLines()).toEqual([]);
   });
 
+  it.each([
+    ['the ts entry when it has none of its own', { ts: { command: 'one {files}' } }, 'one a.ts'],
+    [
+      'its own entry before the ts one',
+      { ts: { command: 'one {files}' }, js: { command: 'two {files}' } },
+      'two a.ts',
+    ],
+  ])('js lints with %s', async (_name, entries, cmd) => {
+    lint(entries);
+    const r = await go(repo.cfg, ['-Lint', '-Language', 'js']);
+    expect(r).toMatchObject({ status: 0, stdout: 'linted: 1 files\n' });
+    expect(callLines()).toEqual([cmd]);
+  });
+
+  it('js names the ts entry in the error of an entry without a command', async () => {
+    lint({ ts: false });
+    const r = await go(repo.cfg, ['-Lint', '-Language', 'js']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("entry 'ts' has no 'command' command");
+    expect(callLines()).toEqual([]);
+  });
+
   // ADR 0008: stylelint.config.* adds Stylelint on .css/.scss
   it('lints changed .css and .scss with Stylelint once stylelint.config.* exists', async () => {
     const r = await go(repo.style, ['-Lint', '-Language', 'ng']);

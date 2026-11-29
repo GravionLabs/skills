@@ -1,6 +1,6 @@
 # Format changed files
 
-`scripts/Format-Changed.ps1` formats (or checks) the changed files of a change. For `ts`, `js`, `ng`, `py`, `dotnet`, `rust` and `go` it knows the default commands (`js`, plain JavaScript, uses those of `ts`; its config entry is `format.js`); a `-Language` call needs no further parameters. The `## Format` section of each `<lang>-implementation` skill names the extensions and commands.
+`scripts/Format-Changed.ps1` formats (or checks) the changed files of a change. For `ts`, `js`, `ng`, `py`, `dotnet`, `rust` and `go` it knows the default commands (`js`, plain JavaScript, uses those of `ts`; its config entry is `format.js`, without one `format.ts` applies); a `-Language` call needs no further parameters. The `## Format` section of each `<lang>-implementation` skill names the extensions and commands.
 
 Without `-Language`, `-Extensions` and `-Command` the script detects the formatter: the changed files are grouped by extension (`.ts .tsx .js .jsx .mjs .cjs .json .css .html` ts, plus `.md .yml .yaml` in a Biome or oxfmt project, `.py` py, `.cs .csproj .sln .slnx` dotnet, `.rs` rust, `.go` go), each detected language runs its defaults (a `format.<lang>` entry still replaces them), other extensions are ignored. `-WhatIf` lists the steps of every detected language.
 
@@ -67,6 +67,7 @@ With `-Language <lang>` the script reads `<git toplevel>/.agents/config.json`, k
 - The override ignores `-Command`/`-Requires`, so every call with the same `-Language` and mode runs the same override commands again. A skill with several calls (e.g. prettier + eslint) therefore repeats them; make the override commands idempotent, or call the script once per mode with `-Language` only.
 - The script prints `notice: running commands from .agents/config.json` on stderr: the file is repo-controlled, review it like code.
 - A tool configured there that is missing is an error, never a skip, even when no file changed. A missing mode key is an error too (no fallback to `-Command`).
+- `-Language js` without a `js` entry uses the `ts` entry (`project-setup` stores a JavaScript project under `ts`); a `js` entry wins. The same holds for `lint`.
 - No entry for `<lang>`, other entries, or no `-Language`: the file is ignored and `-Extensions`/`-Command` apply (both then required).
 
 ## From a `## Format` section
