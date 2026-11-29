@@ -40,6 +40,14 @@ describe('vault skills (#924)', () => {
     }
   });
 
+  it('vault-clip keeps clippings verbatim: own page text, image links, gap check (#1295)', () => {
+    const s = read('vault-clip');
+    expect(s).toContain('uvx trafilatura --markdown --with-metadata --images -u');
+    expect(s).toContain('one request per page');
+    expect(s).toContain('Never build a clipping from a fetch tool that answers through a model');
+    expect(s).toContain('**Check for gaps**');
+  });
+
   it('vault-inbox files into own roles by description and never into a folder without a role', () => {
     const s = read('vault-inbox');
     expect(s).toContain('description');
