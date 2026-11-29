@@ -30,6 +30,11 @@ import {
   eventWriter,
 } from './leaf.mts';
 
+/**
+ * How long the lead waits for a merged leaf that nobody else will close: its leaf lead closes what it merged before it
+ * ends (#1245). Where the repository closes it, the lead waits `RETRY_LIMIT_S`.
+ */
+export const CLOSE_WAIT_S = 2 * 60;
 /** The budget of one leaf lead, which runs several worker sessions: past it the lead no longer waits for it. */
 export const LEAD_BUDGET_S = 8 * STAGE_TIMEOUT_S;
 
@@ -326,7 +331,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       fieldsOf(lead.finished, 'deliver').stalled === true && states.get(lead.issue) === 'open',
   );
 
-  /** Merged and still open: the tracker closes it a moment after the merge. */
+  /** Merged and still open: closing automation may close it a moment after the merge. */
   const merged: Held[] = [];
   const skip = new Set<number>(states.keys());
   const same = (other: string | undefined) => (other ?? repo).toLowerCase() === repo.toLowerCase();
@@ -436,9 +441,9 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       merged.push({ ...leaf, reason: 'merged, the issue is still open' });
   }
   if (merged.length > 0) {
-    // blocked leaves follow once the tracker has closed what is merged
+    // blocked leaves follow once what is merged is closed
     const waited = elapsed(all.at(-1)!);
-    if (waited < RETRY_LIMIT_S)
+    if (waited < closeWait())
       return {
         do: 'wait-any',
         handles: [],
@@ -481,6 +486,21 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     waiting.length ? 'warning' : 'success',
   );
   return { do: 'end', report };
+
+  /**
+   * How long a merged leaf is waited for: the short wait only when nothing of the repository closes what is merged into
+   * the base (not the default branch, no closing automation); unreadable counts as closing.
+   */
+  function closeWait(): number {
+    const base = config.deliver?.base ?? 'release/next';
+    try {
+      return base === tracker.defaultBranch() || tracker.closesMergedIssues(base)
+        ? RETRY_LIMIT_S
+        : CLOSE_WAIT_S;
+    } catch {
+      return RETRY_LIMIT_S;
+    }
+  }
 
   /** `release-gate`, once per run: a later call or lead takes the result recorded in the events. */
   function release(): NonNullable<TreeReport['release']> {
