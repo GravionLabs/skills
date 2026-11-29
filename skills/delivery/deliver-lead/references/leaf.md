@@ -51,7 +51,7 @@ After a merge the flow performed itself, the script closes the issue as complete
 After a merge the tracker confirms, the script removes what this run created for the issue:
 
 - the worktrees of the workers its events record, found by the handle (Claude Code: `.claude/worktrees/agent-<handle>`), each only when its worker is known to have ended, it is not locked, it is not the lead's own checkout, it holds no uncommitted change (ignored files go with it) and its commit is in the merged pull request, the base or the default branch. Another host's worktrees are not found and stay;
-- the local branches `worktree-agent-<handle>` of those workers and the branch of the issue, when the merge contains them and no worktree holds them;
+- the local branches `worktree-agent-<handle>` of the workers known to have ended (also where the worktree stays) and the branch of the issue, when the merge contains them and no worktree holds them;
 - the branch of the issue on `origin`, when it is still at the merged commit.
 
 The branch of the issue counts as created by the run only when it existed nowhere before the first implementer of this run (`deliver.newBranch`): one of an earlier run, or of the loop, stays. Nothing is forced or unlocked, and the base and default branch are never removed. What cannot be removed is named in `reason` (`not removed: …`); the outcome stays `merged`. Report it: a person removes it. Without a merge nothing is removed.

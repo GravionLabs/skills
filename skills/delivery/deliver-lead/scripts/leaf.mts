@@ -466,7 +466,7 @@ function startAction(issue: number, started: RunEvent): Action {
       ...skillBrief(
         'deliver-review',
         `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)}${feature} --no-comment`,
-        ['code-review', 'lessons'],
+        ['code-review', 'implementation', 'lessons'],
       ),
       `Write the verdict as JSON to ${file} (DELIVER_REVIEW_FILE), with \`head\` the commit you reviewed.`,
       'Post no comment: put the review text into the `comment` field of that same JSON; the step script posts it.',

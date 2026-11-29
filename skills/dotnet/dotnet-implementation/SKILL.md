@@ -25,7 +25,7 @@ The official `dotnet` plugin skills (dependency `dotnet/skills`) cover general C
 - Extensions: `.cs`
 - Format: `dotnet format --include {files}`
 - Check (read-only): `dotnet format --verify-no-changes --include {files}`
-- Run after green tests, before the commit: `pwsh <implementation dir>/scripts/Format-Changed.ps1 -Language dotnet` (`-Check` for the check commands; not-configured, override: references/format.md of `implementation`)
+- Run after green tests, before the commit: `pwsh <implementation dir>/scripts/Format-Changed.ps1 -Language dotnet` (`-Check` for the check commands; not-configured, override: references/format.md of `implementation`); `<implementation dir>` is the folder of the shared skill `implementation`, not of this skill: `../implementation` from this skill's folder, `../../shared/implementation` in a checkout of the skills repository
 
 ## EF Core
 
@@ -43,7 +43,7 @@ Run `just check-changed` once when the work is done (the gate of this stack; `im
 
 ## Review rules
 
-- 🔴 Lint run (`Format-Changed.ps1 -Lint -Language dotnet`, analyzer) exits non-zero: error-level findings; 🟡 warning-level findings
+- 🔴 Lint run (`Format-Changed.ps1 -Lint -Language dotnet` of the shared skill `implementation`, see `## Format`; analyzer) exits non-zero: error-level findings; 🟡 warning-level findings
 - No `.Result`, `.Wait()`, or `async void` (except event handlers)
 - `CancellationToken` propagated through async call chains
 - Nullable reference types respected; no swallowed exceptions
