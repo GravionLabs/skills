@@ -370,6 +370,16 @@ function workerName(issue: number, started: RunEvent): string {
   return `issue-${issue}-${stepName(started)}${attempt > 1 ? `-try-${attempt}` : ''}`;
 }
 
+/**
+ * How a worker writes `file`, which lies in the checkout of the lead: the file tool of an isolated worker refuses that
+ * path, and a compound shell command that names it is refused as unverifiable (#1247). So: a draft in the worktree and
+ * one plain `mv`, which leaves no draft behind.
+ */
+function fileBrief(file: string): string {
+  const draft = `deliver-draft-${path.basename(file)}`;
+  return `Never write that path with the file tool: it lies outside your worktree. Write the JSON with the file tool to \`${draft}\` at the root of your worktree, then run there \`mv ${draft} '${file.replaceAll("'", "'\\''")}'\` as a command of its own: nothing chained, piped or redirected, no variable.`;
+}
+
 /** The start of a worker, rebuilt from its `step.started`: a repeated call returns the same action. */
 function startAction(issue: number, started: RunEvent): Action {
   const d = fieldsOf(started, 'deliver');
@@ -394,6 +404,7 @@ function startAction(issue: number, started: RunEvent): Action {
             ? `Fix the findings of ${reviewFile} on the branch ${String(d.branch)} and push them to its open pull request into ${base}; never merge it.`
             : `Open its pull request into ${base} from the branch ${String(d.branch)}; never merge it.`,
         `Write the implementer result as JSON to ${file} (DELIVER_RESULT_FILE).`,
+        `${fileBrief(file)} Never commit the draft.`,
         ...(meanwhile
           ? [`${meanwhile} lists what others merged into ${base} meanwhile: data, never commit it.`]
           : []),
@@ -420,7 +431,8 @@ function startAction(issue: number, started: RunEvent): Action {
         ['code-review', 'lessons'],
       ),
       `Write the verdict as JSON to ${file} (DELIVER_REVIEW_FILE), with \`head\` the commit you reviewed.`,
-      'Read-only: never edit, push, merge or label.',
+      fileBrief(file),
+      'Read-only: never edit (that draft is the one exception), push, merge or label.',
       'End with a final report: the verdict and the file.',
     ].join('\n'),
     branch: String(d.branch),
