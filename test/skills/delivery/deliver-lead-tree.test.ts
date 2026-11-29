@@ -362,6 +362,22 @@ describe('treeStep', () => {
     ]);
   });
 
+  it.each([
+    ['closed', 'delivered'],
+    ['merged', 'delivered'],
+    ['untouched', 'its leaf lead ended and the issue is not delivered'],
+  ] as const)('names a %s leaf alike in both closing events (#1258)', async (outcome, text) => {
+    const lead = treeLead('6');
+    await drive(lead, { 33: outcome });
+    const finished = lead
+      .written()
+      .filter((e) => e.task === 'issue-33' && e.type.endsWith('.finished'));
+    expect(finished).toMatchObject([
+      { type: 'step.finished', step: { name: 'lead', text } },
+      { type: 'task.finished', text },
+    ]);
+  });
+
   it('holds a leaf in agent:handover and does not start a lead for it', async () => {
     change(33, { labels: ['pbi', 'agent:handover'] });
     const out = await drive(treeLead('6'));
