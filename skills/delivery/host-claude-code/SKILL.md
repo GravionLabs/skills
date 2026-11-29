@@ -31,6 +31,7 @@ The session has the Agent tool and runs in a Git repository. Wake semantics: `no
 ## Notes and host gaps
 
 - `run_in_background`: a version whose Agent tool lacks the parameter runs agents in the background itself.
+- Permission mode auto can deny a background agent's `gh pr comment`. A reviewer's brief under a lead asks for none: the step script posts the review text.
 - `effort` of a start action: pass it as the Agent tool's `effort` when the tool has that parameter; else ignore it (the agent runs at its default effort).
 - `model` takes an alias (`sonnet`, `opus`, `haiku`), the resolver's default. A full model id in the config may be refused: report it, never start without a model.
 - The Agent tool takes no branch or issue: the worktree starts from the default branch, so the brief names the base and the branch the worker creates.
