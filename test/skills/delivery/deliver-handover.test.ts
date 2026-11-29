@@ -8,6 +8,7 @@ import {
   leadExecutor,
   reasonKind,
 } from '../../../skills/delivery/deliver/scripts/handover.mts';
+import { type Verdict, markBody } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { create } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
 import { fixture, loop, skill } from './deliver/run-loop';
@@ -76,6 +77,27 @@ describe('handoverNote: the writer named', () => {
       executor: leadExecutor(1, 'r'),
     });
     expect(marker).toBe('<!-- deliver-handover: changes-remain abc -->');
+  });
+});
+
+describe('markBody: the writer named', () => {
+  const approve: Verdict = { verdict: 'approve', findings: [], unmet: [] };
+
+  it('keeps the loop wording and the mark without an executor', () => {
+    const body = markBody(approve, 'abc', 'low');
+    expect(body.split('\n')).toEqual([
+      '<!-- deliver-review: approve abc risk=low -->',
+      'The deliver loop recorded the review verdict `approve` for abc.',
+    ]);
+  });
+
+  it('names deliver-lead and keeps the mark line byte-identical', () => {
+    const legacy = markBody(approve, 'abc', 'low');
+    const lead = markBody(approve, 'abc', 'low', leadExecutor(1249, 'r'));
+    expect(lead.split('\n')[0]).toBe(legacy.split('\n')[0]);
+    expect(lead.split('\n').at(-1)).toBe(
+      'The deliver-lead run recorded the review verdict `approve` for abc.',
+    );
   });
 });
 

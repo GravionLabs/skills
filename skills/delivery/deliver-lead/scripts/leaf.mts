@@ -1263,7 +1263,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       branch: String(cd.branch),
     };
     try {
-      at.recordVerdict(pull, review, head, riskOf(resultFile));
+      at.recordVerdict(pull, review, head, riskOf(resultFile), leadExecutor(issue, run));
     } catch {
       // unreadable or not written: the next run reviews again
     }
