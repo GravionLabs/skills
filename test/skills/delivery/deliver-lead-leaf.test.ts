@@ -205,6 +205,9 @@ async function lead(
 const starts = (actions: Action[]) =>
   actions.filter((a): a is Extract<Action, { do: 'start-worker' }> => a.do === 'start-worker');
 
+/** The reason of a merge the step script performed (#1248). */
+const BY_SCRIPT = 'merged by the step script (gate merge-approved: pass)';
+
 describe('leafStep on the pass path', () => {
   it('delivers a PBI: implementing, review, approved, merged through every gate', async () => {
     const out = await lead(12);
@@ -255,8 +258,10 @@ describe('leafStep on the pass path', () => {
     expect(out.report).toEqual({
       issue: 12,
       outcome: 'merged',
-      reason: 'merged',
+      reason: BY_SCRIPT,
       pr: 'https://example.test/pull/112',
+      gate: 'merge-approved',
+      result: 'pass',
     });
     // merged: no agent:* label is left
     expect(out.stages).toEqual(['implementing', 'review', 'approved', null]);
@@ -380,7 +385,7 @@ describe('leafStep off the pass path', () => {
     expect(out.merges).toEqual([
       { pull: 112, head: 'fade02', base: 'release/next', title: 'fake #112' },
     ]);
-    expect(out.report).toMatchObject({ outcome: 'merged', reason: 'merged' });
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
     expect(out.stages).toEqual(['implementing', 'review', 'changes', 'review', 'approved', null]);
     const fixStep = out.events.find(
       (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'fix-1',
@@ -762,6 +767,20 @@ describe('leafStep repairs a merge conflict once (#1224)', () => {
     };
   };
 
+  it('names no merge of its own for a pull request merge-approved found already merged (#1248)', async () => {
+    const out = await lead(12, {
+      override: {
+        mergeApproved: async () => ({ result: 'pass', reason: 'already merged', evidence: {} }),
+      },
+    });
+    expect(out.report).toEqual({
+      issue: 12,
+      outcome: 'merged',
+      reason: 'merged',
+      pr: 'https://example.test/pull/112',
+    });
+  });
+
   it('a conflict: one repair session, a review of the new head, merged exactly once', async () => {
     const out = await lead(12, { tracker: { ...SHARED, conflictHeads: ['abc123'] } });
     const [, review1, repair, review2] = starts(out.actions);
@@ -779,7 +798,7 @@ describe('leafStep repairs a merge conflict once (#1224)', () => {
     expect(out.merges).toEqual([
       { pull: 112, head: 'fade02', base: 'release/next', title: 'fake #112' },
     ]);
-    expect(out.report).toMatchObject({ outcome: 'merged', reason: 'merged' });
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
     expect(repairs(out.events)).toMatchObject([
       { deliver: { counted: 'conflict', head: 'abc123', risk: 'low' } },
     ]);
@@ -979,6 +998,7 @@ describe('leafStep resumes from its events', () => {
     rmSync(starts(out.actions)[1]!.env.DELIVER_REVIEW_FILE!);
     rmSync(path.join(fakeDir, 'calls.jsonl'));
     const action = await out.step(undefined);
+    // who merged is not known then: the report claims no merge of its own (#1248)
     expect(action).toMatchObject({ do: 'end', report: { outcome: 'merged', reason: 'merged' } });
     // the merge gate only, no verify or guard; it refuses without the verdict, and the pull request is merged
     expect(gateOrder(lines(path.join(fakeDir, 'calls.jsonl')))).toEqual(['mergeApproved', 'stage']);

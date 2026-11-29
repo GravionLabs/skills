@@ -17,7 +17,7 @@ Execute exactly the one action of the line, with its fields, then pass its outco
 
 ## Starting a leaf lead
 
-- `brief` goes to the worker unchanged. `model` is resolved from the `Tier:` of the leaf: pass it as it is.
+- `brief` goes to the worker unchanged. `model` is resolved from the `Tier:` of the leaf, at least that of `standard`: pass it as it is.
 - The worktree is a fresh one on `branch`, starting from `base`. A host that cannot start it from there: append to the brief the commands that fetch and check out that.
 - A leaf lead starts workers of its own, so it needs a host session that can: one that cannot says so in its report, and the leaf stays open.
 - Up to `deliver.parallel` leaf leads run at once (default 1). The script names the next start; never start one yourself.

@@ -48,4 +48,4 @@ Always start a new worker: never pass a handle of the lead before.
 
 ## End
 
-`report` holds `issue`, `outcome` (`merged`, or `ended` without a merge), `reason` and, when known, `pr`, `gate` with its word `result`, and `backmerge`. After `ended`, a person decides the next step; never work around the gate.
+`report` holds `issue`, `outcome` (`merged`, or `ended` without a merge), `reason` and, when known, `pr`, `gate` with its word `result`, and `backmerge`. A merge the script performed reads `merged by the step script (gate merge-approved: pass)`; `merged` alone says nothing about who merged. After `ended`, a person decides the next step; never work around the gate.

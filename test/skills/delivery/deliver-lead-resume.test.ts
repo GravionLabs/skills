@@ -242,6 +242,9 @@ const mark = (verdict: 'approve' | 'changes', head: string, login = FAKE_LOGIN, 
   ),
 });
 
+/** The reason of a merge the step script performed (#1248). */
+const BY_SCRIPT = 'merged by the step script (gate merge-approved: pass)';
+
 describe('a new lead resumes a run from its events', () => {
   // the pass path: start, wait, read of the implementer, then of the reviewer
   const stages = [
@@ -254,7 +257,7 @@ describe('a new lead resumes a run from its events', () => {
   ] as const;
   it.each(stages)('lead ends after action %i (%s): merged exactly once', async (stopAfter) => {
     const out = await leads([{ stopAfter }, {}]);
-    expect(out.report).toMatchObject({ outcome: 'merged', reason: 'merged' });
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
     expect(out.merges).toEqual([
       { pull: 112, head: 'abc123', base: 'release/next', title: 'fake #112' },
     ]);
@@ -425,7 +428,7 @@ describe('a new lead resumes an issue from its agent:* label', () => {
       tracker: { pullComments: { 112: [mark('approve', 'abc123')] } },
     });
     expect(startsOf(out.perPhase[1]!).map((a) => a.role)).toEqual(['reviewer']);
-    expect(out.report).toMatchObject({ outcome: 'merged', reason: 'merged' });
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
     expect(out.merges).toEqual([
       { pull: 112, head: 'abc123', base: 'release/next', title: 'fake #112' },
     ]);

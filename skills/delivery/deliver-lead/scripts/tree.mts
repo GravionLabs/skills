@@ -373,12 +373,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       const attempt = before > 0 ? `-try-${before + 1}` : '';
       const name = `issue-${issue}-lead${attempt}`;
       const base = config.deliver?.base ?? 'release/next';
-      const model = resolveModel({
-        role: 'implement',
-        issueTier: issueTier(`Tier: ${tier}`).tier,
-        harness: config.deliver?.harness,
-        layers: input.layers ?? [],
-      }).model;
+      const model = leadModel(tier);
       emit('task.started', {
         task,
         subject: tracker.itemSubject({ id: issue, title, url: '', labels: [], body: '' }),
@@ -481,6 +476,18 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     waiting.length ? 'warning' : 'success',
   );
   return { do: 'end', report };
+
+  /** The model of a leaf lead: that of the leaf's tier, at least `standard` (#1248). */
+  function leadModel(tier: string): string {
+    const pick = {
+      role: 'implement',
+      issueTier: issueTier(`Tier: ${tier}`).tier,
+      harness: config.deliver?.harness,
+      layers: input.layers ?? [],
+    };
+    const found = resolveModel(pick);
+    return found.tier === 'fast' ? resolveModel({ ...pick, tier: 'standard' }).model : found.model;
+  }
 
   /** `release-gate`, once per run: a later call or lead takes the result recorded in the events. */
   function release(): NonNullable<TreeReport['release']> {

@@ -134,7 +134,7 @@ export type Report = {
   outcome: 'merged' | 'ended';
   reason: string;
   pr?: string;
-  /** The gate whose word ended the flow, and that word. */
+  /** The gate whose word ended the flow, and that word; `merge-approved` `pass` when the step script merged. */
   gate?: string;
   result?: string;
   /** A hotfix: the back-merge the lead runs next (named, not run). */
@@ -744,10 +744,18 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       }
       emit('deliver.merged', { deliver: { repo, issue, pr, ...(risk && { risk }) } }, 'success');
     }
-    return end(
-      cleared.result === 'pass' ? 'merged' : `merged; stage not cleared: ${cleared.reason}`,
-      { merged: true },
+    // only the step.finished of a merge this script performed names the commit: the report says who merged (#1248)
+    const performed = history().some(
+      (event) =>
+        event.type === 'step.finished' &&
+        stepName(event) === 'merge' &&
+        str(fieldsOf(event, 'deliver').merged),
     );
+    const how = performed ? 'merged by the step script (gate merge-approved: pass)' : 'merged';
+    return end(cleared.result === 'pass' ? how : `${how}; stage not cleared: ${cleared.reason}`, {
+      merged: true,
+      ...(performed && { gate: 'merge-approved', word: 'pass' }),
+    });
   };
 
   /** The same step once more (a timeout, a worker gone, a missing verdict): counted by the limits gate. */
@@ -1639,6 +1647,16 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   if (merge.result === 'fail' && merge.evidence.conflict === true) return repairConflict(merge);
   const notMerged = decide('merge-approved', merge);
   if (notMerged) return notMerged;
-  emit('step.finished', { task, step: { name: 'merge', text: merge.reason } }, 'success');
+  // the gate names the commit only when this call merged it, not for an `already merged` pull request
+  const performed = merge.evidence.sha === head;
+  emit(
+    'step.finished',
+    {
+      task,
+      step: { name: 'merge', text: merge.reason },
+      ...(performed && { deliver: { merged: head } }),
+    },
+    'success',
+  );
   return finishMerged();
 }
