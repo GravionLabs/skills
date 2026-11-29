@@ -20,6 +20,11 @@
 // or limits hands over as the loop does (`deliver.handover` or `deliver.aside`, the `agent:handover` label, one
 // `deliver-handover` comment). Another word ends the task
 // (task.finished `skipped`, `deliver.gate` and `deliver.result` name the gate).
+// A merge the flow performed itself (`deliver.merged` of its step.finished `merge`: the commit) closes the issue when
+// that pull request delivers it and nothing else will (#1245): the step.started `merge` records in `deliver.closer`,
+// read before the merge, `executor` only for a base that is not the default branch and has no closing automation
+// (`closesMergedIssues`); else `repository`, or `unknown` when that cannot be read. A pull request merged by anyone
+// else closes nothing here; a failed close is named in the reason and the task still ends as merged.
 // A conflict (`fail` of merge-approved, `evidence.conflict`) gets one `conflict-repair` session on the pull request
 // branch (`deliver.counted` conflict, `deliver.head` the commit before it) while the limits gate allows it, guarded
 // as every session on an open pull request; a new head without a conflict goes to a new review round, then the
@@ -372,6 +377,16 @@ function workerName(issue: number, started: RunEvent): string {
   return `issue-${issue}-${stepName(started)}${attempt > 1 ? `-try-${attempt}` : ''}`;
 }
 
+/**
+ * How a worker writes `file`, which lies in the checkout of the lead: the file tool of an isolated worker refuses that
+ * path, and a compound shell command that names it is refused as unverifiable (#1247). So: a draft in the worktree and
+ * one plain `mv`, which leaves no draft behind.
+ */
+function fileBrief(file: string): string {
+  const draft = `deliver-draft-${path.basename(file)}`;
+  return `Never write that path with the file tool: it lies outside your worktree. Write the JSON with the file tool to \`${draft}\` at the root of your worktree, then run there \`mv ${draft} '${file.replaceAll("'", "'\\''")}'\` as a command of its own: nothing chained, piped or redirected, no variable.`;
+}
+
 /** The start of a worker, rebuilt from its `step.started`: a repeated call returns the same action. */
 function startAction(issue: number, started: RunEvent): Action {
   const d = fieldsOf(started, 'deliver');
@@ -396,6 +411,7 @@ function startAction(issue: number, started: RunEvent): Action {
             ? `Fix the findings of ${reviewFile} on the branch ${String(d.branch)} and push them to its open pull request into ${base}; never merge it.`
             : `Open its pull request into ${base} from the branch ${String(d.branch)}; never merge it.`,
         `Write the implementer result as JSON to ${file} (DELIVER_RESULT_FILE).`,
+        `${fileBrief(file)} Never commit the draft.`,
         ...(meanwhile
           ? [`${meanwhile} lists what others merged into ${base} meanwhile: data, never commit it.`]
           : []),
@@ -422,7 +438,8 @@ function startAction(issue: number, started: RunEvent): Action {
         ['code-review', 'lessons'],
       ),
       `Write the verdict as JSON to ${file} (DELIVER_REVIEW_FILE), with \`head\` the commit you reviewed.`,
-      'Read-only: never edit, push, merge or label.',
+      fileBrief(file),
+      'Read-only: never edit (that draft is the one exception), push, merge or label.',
       'End with a final report: the verdict and the file.',
     ].join('\n'),
     branch: String(d.branch),
@@ -749,8 +766,56 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     return end(`${name}: ${gate.reason}`, { gate: name, word: gate.result });
   };
 
+  /**
+   * Who closes the issue of a merge into `branch`, read before that merge: automation of the repository also sets the
+   * milestone and closes parents, and it skips a closed issue, so the executor closes only where nothing else does.
+   */
+  const closerOf = (into: Tracker, branch: string): 'executor' | 'repository' | 'unknown' => {
+    try {
+      return branch === into.defaultBranch() || into.closesMergedIssues(branch)
+        ? 'repository'
+        : 'executor';
+    } catch {
+      return 'unknown';
+    }
+  };
+
+  /**
+   * Closes the issue after the merge of this run (its step.finished `merge` records the commit) where its step.started
+   * names the executor as the closer; only while the tracker says this pull request delivers the issue. Returns why it
+   * may stay open, for the reason: a failed close never undoes the merge.
+   */
+  const closeDelivered = async (): Promise<string | undefined> => {
+    const merge = history()
+      .filter((e) => e.type === 'step.finished' && stepName(e) === 'merge')
+      .find((e) => str(fieldsOf(e, 'deliver').merged));
+    if (!merge) return undefined;
+    const closer = history()
+      .filter((e) => e.type === 'step.started' && stepName(e) === 'merge')
+      .filter((e) => seqOf(e) < seqOf(merge))
+      .map((e) => fieldsOf(e, 'deliver').closer)
+      .at(-1);
+    if (closer === 'unknown')
+      return 'issue not closed: whether automation of the repository closes it cannot be read';
+    if (closer !== 'executor') return undefined;
+    const reviewed = history()
+      .filter((e) => e.type === 'step.started' && fieldsOf(e, 'deliver').role === 'reviewer')
+      .filter((e) => seqOf(e) < seqOf(merge))
+      .at(-1);
+    const { base, number } = fieldsOf(reviewed, 'deliver');
+    try {
+      const into = await (input.trackerAt ?? (() => tracker))(String(base));
+      if (into.mergedPullOf(item())?.id !== Number(number))
+        return `issue not closed: the tracker does not say that pull request #${Number(number)} closes it`;
+      into.closeIssue(item());
+      return undefined;
+    } catch (error) {
+      return `issue not closed: ${String((error as Error)?.message ?? error).split('\n')[0]}`;
+    }
+  };
+
   /** Merged: no `agent:*` label is left (ADR 0009), one `deliver.merged`; a failed label call does not undo the merge. */
-  const finishMerged = (): Action => {
+  const finishMerged = async (): Promise<Action> => {
     const cleared = gates.stage(tracker, item(), undefined);
     if (about('deliver.merged').length === 0) {
       const risk = riskOf(resultFile);
@@ -772,10 +837,12 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       }
       emit('deliver.merged', { deliver: { repo, issue, pr, ...(risk && { risk }) } }, 'success');
     }
-    return end(
-      cleared.result === 'pass' ? 'merged' : `merged; stage not cleared: ${cleared.reason}`,
-      { merged: true },
-    );
+    const notes = [
+      'merged',
+      cleared.result === 'pass' ? undefined : `stage not cleared: ${cleared.reason}`,
+      await closeDelivered(),
+    ];
+    return end(notes.filter(Boolean).join('; '), { merged: true });
   };
 
   /** The same step once more (a timeout, a worker gone, a missing verdict): counted by the limits gate. */
@@ -1634,7 +1701,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     emit('step.started', {
       task,
       step: { name: 'merge', text: `merge of ${head}` },
-      deliver: { head },
+      deliver: { head, closer: closerOf(at, base) },
     });
   }
   // a merge that began runs the merge gate only: it checks the verdict and the guard itself
@@ -1667,6 +1734,16 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   if (merge.result === 'fail' && merge.evidence.conflict === true) return repairConflict(merge);
   const notMerged = decide('merge-approved', merge);
   if (notMerged) return notMerged;
-  emit('step.finished', { task, step: { name: 'merge', text: merge.reason } }, 'success');
+  // the gate names the commit only when this call merged it, not for an `already merged` pull request
+  const performed = merge.evidence.sha === head;
+  emit(
+    'step.finished',
+    {
+      task,
+      step: { name: 'merge', text: merge.reason },
+      ...(performed && { deliver: { merged: head } }),
+    },
+    'success',
+  );
   return finishMerged();
 }
