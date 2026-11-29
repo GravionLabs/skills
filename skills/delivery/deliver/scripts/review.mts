@@ -37,6 +37,16 @@ export function parseVerdict(content: string): Verdict | undefined {
   return { verdict, findings, unmet } as Verdict;
 }
 
+/** The `comment` of the file content: the review text of a reviewer that posts none itself (`--no-comment`). */
+export function reviewerText(content: string): string | undefined {
+  try {
+    const value: unknown = JSON.parse(content);
+    return object(value) && text(value.comment) ? value.comment : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The findings and unmet criteria as one line of the report, without control characters. */
 export function findingsLine(verdict: Verdict): string {
   const parts = [

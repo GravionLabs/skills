@@ -81,6 +81,23 @@ describe('run-metrics.mts --milestone: escaped findings', () => {
   };
   afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
+  // under the step script the review comment is the loop's own: its mark takes no other comment out (#1246)
+  it('counts a foreign review before a round whose comment the step script posted', () => {
+    const data = review({
+      views: {
+        21: {
+          comments: [
+            comment('## Review of #21: changes', 1),
+            comment('<!-- deliver-review-text: 1 abc 0123456789ab -->\n```text\nx\n```', 2),
+            comment('<!-- deliver-review: changes abc -->\nrecorded', 3),
+          ],
+          reviews: [],
+        },
+      },
+    });
+    expect(data).toMatchObject({ changesRequested: 1, escaped: 1 });
+  });
+
   describe('none escaped', () => {
     let result: ReturnType<typeof run>;
     beforeAll(() => {

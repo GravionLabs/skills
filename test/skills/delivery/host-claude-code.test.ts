@@ -17,6 +17,10 @@ describe('host-claude-code', () => {
     expect(skill).toContain('](../deliver/references/host-verbs.md)');
   });
 
+  it('says how an isolated worker writes into the checkout of the lead', () => {
+    expect(skill).toMatch(/isolated agent cannot write into the lead's checkout.*one plain `mv`/);
+  });
+
   it('passes the model of the resolver to every start', () => {
     expect(skill).toContain('resolve-model.mts <role>');
   });

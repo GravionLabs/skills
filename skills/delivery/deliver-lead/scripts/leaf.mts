@@ -11,6 +11,8 @@
 //   `deliver`: the reviewed commit `head`, the pull request, the verdict file of that round); deliver.worker;
 //   step.finished `review-<n>` (`review round <n>: <verdict>`, as the loop writes it); step.started (`deliver.head`)
 //   and step.finished `merge`; deliver.merged; task.finished `succeeded`.
+// Between them, each result of the gates merge-base, guard and merge-approved is a `deliver.gate` event without a task
+// (`deliver.gate`, `deliver.result`), once per word until the next event of the task. No decision reads it.
 // Off it: a `changes` verdict starts `fix-<n>` (`deliver.counted` fix, `deliver.reviewFile`), then the next review
 // round; a missing verdict, a timeout, `error` or `gone` start the same step again (`deliver.counted` review or
 // timeout, `deliver.attempt`; `harness` for an `error` whose `failure` is `harness`), each allowed by the limits
@@ -66,6 +68,7 @@ import { type GateResult, UsageError } from '../../deliver/scripts/gates/result.
 import { getStageGate, setStageGate } from '../../deliver/scripts/gates/stage.mts';
 import { verifyVerdict } from '../../deliver/scripts/gates/verify-verdict.mts';
 import { handoverNote, leadExecutor, reviewNote } from '../../deliver/scripts/handover.mts';
+import { handoverNote, reviewComment, reviewNote } from '../../deliver/scripts/handover.mts';
 import {
   type ConfigLayer,
   type HarnessName,
@@ -139,7 +142,7 @@ export type Report = {
   outcome: 'merged' | 'ended';
   reason: string;
   pr?: string;
-  /** The gate whose word ended the flow, and that word. */
+  /** The gate whose word ended the flow, and that word; `merge-approved` `pass` when the step script merged. */
   gate?: string;
   result?: string;
   /** A hotfix: the back-merge the lead runs next (named, not run). */
@@ -375,6 +378,16 @@ function workerName(issue: number, started: RunEvent): string {
   return `issue-${issue}-${stepName(started)}${attempt > 1 ? `-try-${attempt}` : ''}`;
 }
 
+/**
+ * How a worker writes `file`, which lies in the checkout of the lead: the file tool of an isolated worker refuses that
+ * path, and a compound shell command that names it is refused as unverifiable (#1247). So: a draft in the worktree and
+ * one plain `mv`, which leaves no draft behind.
+ */
+function fileBrief(file: string): string {
+  const draft = `deliver-draft-${path.basename(file)}`;
+  return `Never write that path with the file tool: it lies outside your worktree. Write the JSON with the file tool to \`${draft}\` at the root of your worktree, then run there \`mv ${draft} '${file.replaceAll("'", "'\\''")}'\` as a command of its own: nothing chained, piped or redirected, no variable.`;
+}
+
 /** The start of a worker, rebuilt from its `step.started`: a repeated call returns the same action. */
 function startAction(issue: number, started: RunEvent): Action {
   const d = fieldsOf(started, 'deliver');
@@ -399,6 +412,7 @@ function startAction(issue: number, started: RunEvent): Action {
             ? `Fix the findings of ${reviewFile} on the branch ${String(d.branch)} and push them to its open pull request into ${base}; never merge it.`
             : `Open its pull request into ${base} from the branch ${String(d.branch)}; never merge it.`,
         `Write the implementer result as JSON to ${file} (DELIVER_RESULT_FILE).`,
+        `${fileBrief(file)} Never commit the draft.`,
         ...(meanwhile
           ? [`${meanwhile} lists what others merged into ${base} meanwhile: data, never commit it.`]
           : []),
@@ -421,11 +435,13 @@ function startAction(issue: number, started: RunEvent): Action {
       `Review the pull request of issue #${issue} in a worktree detached at ${head}.`,
       ...skillBrief(
         'deliver-review',
-        `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)}`,
+        `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)} --no-comment`,
         ['code-review', 'lessons'],
       ),
       `Write the verdict as JSON to ${file} (DELIVER_REVIEW_FILE), with \`head\` the commit you reviewed.`,
-      'Read-only: never edit, push, merge or label.',
+      'Post no comment: put the review text into the `comment` field of that same JSON; the step script posts it.',
+      fileBrief(file),
+      'Read-only: never edit (that draft is the one exception), push, merge, comment or label.',
       'End with a final report: the verdict and the file.',
     ].join('\n'),
     branch: String(d.branch),
@@ -470,7 +486,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   if (!RUN.test(run)) throw new UsageError(`no run id: ${run}`);
   if (!input.events)
     throw new UsageError('no events directory: set AGENT_EVENTS_DIR (the events are the state)');
-  const gates = { ...GATES, ...input.gates };
+  const given = { ...GATES, ...input.gates };
   const now = input.now ?? Date.now;
   const budget = input.sessionSeconds ?? SESSION_BUDGET_S;
   const cwd = input.cwd ?? process.cwd();
@@ -484,6 +500,32 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   const emit = eventWriter(input.events, run, all, now);
   /** Every event of the task, before a restart too. */
   const history = () => all.filter((event) => event.task === task);
+  /**
+   * The `deliver.gate` event of a result, passing ones too (#1244). It names no task, so no count, resume decision or
+   * wait reads it; the same word again before the next event of the task (a repeated call, a retry) is not written.
+   */
+  const record = (gate: string, found: GateResult): GateResult => {
+    const since = seqOf(history().at(-1));
+    const known = all.some((event) => {
+      const d = fieldsOf(event, 'deliver');
+      return (
+        event.type === 'deliver.gate' &&
+        seqOf(event) > since &&
+        d.repo === repo &&
+        d.issue === issue &&
+        d.gate === gate &&
+        d.result === found.result
+      );
+    });
+    if (!known) emit('deliver.gate', { deliver: { repo, issue, gate, result: found.result } });
+    return found;
+  };
+  const gates: LeafGates = {
+    ...given,
+    mergeBase: (...args) => record('merge-base', given.mergeBase(...args)),
+    guard: async (args) => record('guard', await given.guard(args)),
+    mergeApproved: async (args) => record('merge-approved', await given.mergeApproved(args)),
+  };
   const resumes = () =>
     history().filter((event) => event.type === 'step.started' && stepName(event) === RESUME_STEP);
   /** The restart the task's state begins with: the events before it are history (limits still count them). */
@@ -799,12 +841,23 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       }
       emit('deliver.merged', { deliver: { repo, issue, pr, ...(risk && { risk }) } }, 'success');
     }
+    // only the step.finished of a merge this script performed names the commit: the report says who merged (#1248)
+    const performed = history().some(
+      (event) =>
+        event.type === 'step.finished' &&
+        stepName(event) === 'merge' &&
+        str(fieldsOf(event, 'deliver').merged),
+    );
+    const how = performed ? 'merged by the step script (gate merge-approved: pass)' : 'merged';
     const notes = [
-      'merged',
+      how,
       cleared.result === 'pass' ? undefined : `stage not cleared: ${cleared.reason}`,
       await closeDelivered(),
     ];
-    return end(notes.filter(Boolean).join('; '), { merged: true });
+    return end(notes.filter(Boolean).join('; '), {
+      merged: true,
+      ...(performed && { gate: 'merge-approved', word: 'pass' }),
+    });
   };
 
   /** The same step once more (a timeout, a worker gone, a missing verdict): counted by the limits gate. */
@@ -1269,6 +1322,16 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     }
   }
 
+  /** The review text on the pull request: the reviewer only writes it into the verdict file (#1246). */
+  function postReview(round: number, review: Verdict, head: string, content: string): void {
+    const { marker, body } = reviewComment(round, review, head, content);
+    try {
+      at.commentOnce({ ...item(), id: Number(cd.number) }, marker, body);
+    } catch {
+      // a failing comment never stops the flow
+    }
+  }
+
   /** The note of a review round on the issue, as the loop writes it; `commentOnce` posts its marker once. */
   function noteRound(round: number, review: Verdict, head: string, url: string): void {
     const { marker, body } = reviewNote(round, review, head, url);
@@ -1532,6 +1595,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         findings: Array.isArray(findings) ? (findings as Verdict['findings']) : [],
         unmet: Array.isArray(unmet) ? (unmet as string[]) : [],
       };
+      // before the mark: the retro takes the comment before a `changes` mark as the review of the round
+      postReview(Number(round), review, head, content!);
       recordMark(head, review);
       // before the event, as the mark: a lead that dies in between writes the same marker again
       noteRound(Number(round), review, head, String(cd.pr));
