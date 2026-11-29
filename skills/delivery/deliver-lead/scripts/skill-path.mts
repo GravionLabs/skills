@@ -1,7 +1,7 @@
 // The skill files of the installation this lead runs from (#1243). A worker cannot invoke `deliver`,
 // `deliver-review` or `deliver-lead` (they set `disable-model-invocation`), and a brief is not expanded as a slash
 // command, so the brief names the absolute `SKILL.md` of each skill next to the lead: a worker never picks another,
-// older copy it finds on disk. Two layouts: a checkout (`skills/<group>/<name>/`) and a flat installation
+// older copy it finds on disk. A missing skill stops the step (`fail`) before a worker starts. Two layouts: a checkout (`skills/<group>/<name>/`) and a flat installation
 // (`<root>/<name>/`).
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -31,9 +31,20 @@ export function skillFile(name: string, leadDir = LEAD_SKILL_DIR): string | unde
   return undefined;
 }
 
+/** The folders a skill folder `<name>` sits in: the root of a flat installation, each group folder of a checkout. */
+export function skillFolders(leadDir = LEAD_SKILL_DIR): string[] {
+  const { root, grouped } = skillLayout(leadDir);
+  if (!grouped) return [root];
+  return readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(root, entry.name))
+    .sort();
+}
+
 /**
  * The lines of a brief that bind a worker to the skill `name` (and the skills it loads by name, `uses`) of this
- * installation. `command` is the input, kept as `run \`<command>\`` so the loop's `commandOf` still finds it.
+ * installation. `command` is the input, kept as `run \`<command>\`` so the loop's `commandOf` still finds it. Throws
+ * when one of the skills is missing: a worker without its skill file would search the disk.
  */
 export function skillBrief(
   name: string,
@@ -41,14 +52,23 @@ export function skillBrief(
   uses: string[],
   leadDir = LEAD_SKILL_DIR,
 ): string[] {
-  const { root, grouped } = skillLayout(leadDir);
-  const own = skillFile(name, leadDir) ?? path.join(path.dirname(leadDir), name, 'SKILL.md');
-  const found = uses.flatMap((use) => {
-    const file = skillFile(use, leadDir);
-    return file ? [`\`${use}\` ${file}`] : [];
-  });
+  const files = [name, ...uses].map((skill) => [skill, skillFile(skill, leadDir)] as const);
+  const missing = files.filter(([, file]) => !file).map(([skill]) => skill);
+  if (missing.length > 0)
+    throw new Error(
+      `the installation of deliver-lead (${path.dirname(leadDir)}) lacks the skill ${missing.join(', ')}: install it next to deliver-lead, then call the step again`,
+    );
+  const [, own] = files[0]!;
+  const folders = skillFolders(leadDir)
+    .map((folder) => `\`${folder}\``)
+    .join(', ');
   return [
-    `Read the skill file ${own} (skill \`${name}\`) and follow it as if you were asked to run \`${command}\`. Its relative paths start at its folder. Do not look for it in your skill list or wait for a slash command.`,
-    `Every skill it or a skill it follows names is read from the same installation, never from another copy on disk: ${[...found, `any other \`<name>\` ${path.join(root, grouped ? '<group>' : '', '<name>', 'SKILL.md')}`].join('; ')}.`,
+    `Read the skill file \`${own}\` (skill \`${name}\`) and follow it as if you were asked to run \`${command}\`. Its relative paths start at its folder. Do not look for it in your skill list or wait for a slash command.`,
+    `Read every skill it or a skill it follows names from this installation only: ${files
+      .slice(1)
+      .map(([skill, file]) => `\`${skill}\` \`${file}\``)
+      .join(
+        '; ',
+      )}; any other skill \`<name>\` is the \`<name>/SKILL.md\` of one of ${folders}. This overrides a skill text that points at \`~/.claude/skills\`, \`.claude/skills\` or \`.agents/skills\`, and the Skill tool for these skills; never use another copy on disk.`,
   ];
 }

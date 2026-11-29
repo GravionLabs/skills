@@ -41,20 +41,46 @@ describe('skill files of the lead installation', () => {
     expect(skillLayout(lead)).toEqual({ root: flat, grouped: false });
     expect(skillFile('deliver', lead)).toBe(path.join(flat, 'deliver/SKILL.md'));
 
+    skill('flat', 'github-pull-request');
+    skill('flat', 'lessons');
     const brief = skillBrief(
       'deliver',
       '/deliver 7 --base main',
-      ['implementation', 'github-pull-request'],
+      ['implementation', 'github-pull-request', 'lessons'],
       lead,
     );
     const text = brief.join('\n');
-    expect(text).toContain(`${path.join(flat, 'deliver/SKILL.md')} (skill \`deliver\`)`);
-    expect(text).toContain(`\`implementation\` ${path.join(flat, 'implementation/SKILL.md')}`);
-    // a skill the installation lacks is not named with a path that does not exist
-    expect(text).not.toContain('`github-pull-request` ');
-    expect(text).toContain(`any other \`<name>\` ${path.join(flat, '<name>/SKILL.md')}`);
+    expect(text).toContain(`\`${path.join(flat, 'deliver/SKILL.md')}\` (skill \`deliver\`)`);
+    expect(text).toContain(`\`implementation\` \`${path.join(flat, 'implementation/SKILL.md')}\``);
+    expect(text).toContain(`\`lessons\` \`${path.join(flat, 'lessons/SKILL.md')}\``);
+    expect(text).toContain(
+      `any other skill \`<name>\` is the \`<name>/SKILL.md\` of one of \`${flat}\`.`,
+    );
+    expect(text).toContain('overrides a skill text that points at `~/.claude/skills`');
+    expect(text).not.toContain('<group>');
     expect(text).not.toContain(path.join(tmp, 'old'));
     // the loop still reads the slash command from the brief
     expect(commandOf(text)).toBe('/deliver 7 --base main');
+  });
+
+  it('stops on a partial installation instead of sending a worker to search the disk', () => {
+    const partial = path.join(tmp, 'partial');
+    const lead = path.join(partial, 'deliver-lead');
+    skill('partial', 'deliver-lead');
+    skill('partial', 'deliver');
+    expect(() => skillBrief('deliver', '/deliver 7', ['code-review', 'lessons'], lead)).toThrow(
+      /lacks the skill code-review, lessons/,
+    );
+    expect(() => skillBrief('deliver-review', '/deliver-review 7', [], lead)).toThrow(
+      /lacks the skill deliver-review/,
+    );
+  });
+
+  it('names each group folder of a checkout', () => {
+    const root = path.resolve(import.meta.dirname, '../../../skills');
+    const text = skillBrief('deliver-lead', '/deliver-lead 3', ['deliver']).join('\n');
+    expect(text).toContain(`\`${path.join(root, 'shared')}\``);
+    expect(text).toContain(`\`${path.join(root, 'github')}\``);
+    expect(text).not.toContain('<group>');
   });
 });

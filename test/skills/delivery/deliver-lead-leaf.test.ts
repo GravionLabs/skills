@@ -239,11 +239,11 @@ describe('leafStep on the pass path', () => {
     // the worker reads the skill files next to the lead, never another installation (#1243)
     const skills = path.resolve(import.meta.dirname, '../../../skills');
     expect(implementer!.brief).toContain(
-      `${path.join(skills, 'delivery/deliver/SKILL.md')} (skill \`deliver\`)`,
+      `\`${path.join(skills, 'delivery/deliver/SKILL.md')}\` (skill \`deliver\`)`,
     );
     expect(implementer!.brief).toContain(path.join(skills, 'shared/implementation/SKILL.md'));
     expect(reviewer!.brief).toContain(
-      `${path.join(skills, 'delivery/deliver-review/SKILL.md')} (skill \`deliver-review\`)`,
+      `\`${path.join(skills, 'delivery/deliver-review/SKILL.md')}\` (skill \`deliver-review\`)`,
     );
     expect(reviewer!.brief).toContain(path.join(skills, 'shared/code-review/SKILL.md'));
     expect(commandOf(implementer!.brief)).toBe('/deliver 12 --base release/next');
