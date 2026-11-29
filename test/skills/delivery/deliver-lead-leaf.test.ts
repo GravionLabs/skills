@@ -284,16 +284,27 @@ describe('leafStep on the pass path', () => {
     expect(out.events.map((e) => e.type)).toEqual([
       'run.started',
       'task.started',
+      'deliver.gate',
       'step.started',
       'deliver.worker',
       'step.finished',
+      'deliver.gate',
       'step.started',
       'deliver.worker',
       'step.finished',
+      'deliver.gate',
       'step.started',
+      'deliver.gate',
       'step.finished',
       'deliver.merged',
       'task.finished',
+    ]);
+    // every result of the three gates, passing ones too (#1244)
+    expect(gateResults(out.events)).toEqual([
+      'merge-base pass',
+      'guard pass',
+      'guard pass',
+      'merge-approved pass',
     ]);
     expect(out.events.find((e) => e.type === 'deliver.merged')).toMatchObject({
       deliver: { repo: 'fake/repo', issue: 12, pr: 'https://example.test/pull/112', risk: 'low' },
@@ -358,6 +369,11 @@ function cutFrom(file: string, ...types: string[]) {
 const gateOrder = (calls: Record<string, unknown>[]) =>
   calls.filter((c) => c.call === 'gate').map((c) => c.gate);
 const ofType = (events: ProfileEvent[], type: string) => events.filter((e) => e.type === type);
+const gateResults = (events: ProfileEvent[]) =>
+  ofType(events, 'deliver.gate').map((e) => {
+    const { gate, result } = e.deliver as Record<string, string>;
+    return `${gate} ${result}`;
+  });
 const SHARED = { shared: true };
 
 describe('leafStep off the pass path', () => {
@@ -419,6 +435,11 @@ describe('leafStep off the pass path', () => {
       'mergeApproved',
       'stage',
     ]);
+    // the same word again (the second pending read) is written once
+    expect(gateResults(out.events).slice(-2)).toEqual([
+      'merge-approved retry',
+      'merge-approved pass',
+    ]);
     profile.expectRun(out.events);
   });
 
@@ -465,6 +486,7 @@ describe('leafStep off the pass path', () => {
       text: 'changes protected paths (.github/workflows/ci.yml)',
       deliver: { issue: 12, pr: 'https://example.test/pull/112', head: 'abc123', gate: 'guard' },
     });
+    expect(gateResults(out.events)).toEqual(['merge-base pass', 'guard owner']);
     expect(out.events.slice(-3).map((e) => e.type)).toEqual([
       'deliver.handover',
       'task.finished',
