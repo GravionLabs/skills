@@ -16,7 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { STAGE_TIMEOUT_S } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
 import { processHost } from '../../../skills/delivery/deliver/scripts/process-host.mts';
 import {
@@ -146,7 +146,7 @@ describe('the sessions of the loop', () => {
     const out = await loop({
       items: [item],
       leaves: true,
-      plan: [{ exit: 1, noPull: true }],
+      plan: [{ exit: 1, noPull: true, silent: true }],
     });
     const dirs = left(out.dir).map((line) => line.tmp);
     // the failed implementer, its repeat and the review
@@ -171,6 +171,11 @@ describe('the sessions of the loop', () => {
   });
 
   it('lose the one a killed run left behind at the start of the next run', async () => {
+    // a temp dir of this case alone: the loops of other test files sweep the shared one at their start. Short, so that
+    // the scratch root stays below it
+    const own = mkdtempSync(path.join(process.platform === 'win32' ? tmpdir() : '/tmp', 'dlv-t-'));
+    onTestFinished(() => rmSync(own, { recursive: true, force: true }));
+    const env = { TMPDIR: own, TEMP: own, TMP: own };
     // a run that is killed with its session directory in place
     const killed = spawn(
       process.execPath,
@@ -181,7 +186,7 @@ describe('the sessions of the loop', () => {
 console.log(createScratch().dir);
 setInterval(() => {}, 1000);`,
       ],
-      { stdio: ['ignore', 'pipe', 'inherit'] },
+      { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...env } },
     );
     const dir = await new Promise<string>((done) =>
       killed.stdout.once('data', (chunk) => done(String(chunk).trim())),
@@ -190,7 +195,7 @@ setInterval(() => {}, 1000);`,
     killed.kill('SIGKILL');
     await ended;
     expect(existsSync(dir)).toBe(true);
-    const out = await loop({ items: [item] });
+    const out = await loop({ items: [item] }, { env });
     expect(gone(dir)).toBe(true);
     expect(out.stdout).toContain('removed scratch directories of ended runs');
   });

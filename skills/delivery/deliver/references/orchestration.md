@@ -66,7 +66,7 @@ Start deliver-loop without --model and --review-model unless you mean to overrid
 
 ## Leaf driver
 
-With `deliver.leafFlow: "step"` in `.agents/config.json` the loop delivers each PBI or Bug through the step script of [deliver-lead](../../deliver-lead/SKILL.md) (`leafStep`, imported in-process) instead of its own flow. The default is `"legacy"`; another value ends the run with exit 64 (`usage`) before a session starts, and so do `--model`, `--review-model` and `--merge-risk` with `"step"`: the step script takes the models from the config layers and its gates read `deliver.mergeRisk` at the merge base. An Objective run keeps `"legacy"`.
+The loop delivers each PBI or Bug through the step script of [deliver-lead](../../deliver-lead/SKILL.md) (`leafStep`, imported in-process), in an Objective run too. `deliver.leafFlow: "legacy"` selects the old flow of the loop for one more release, with a warning; another value than `"legacy"` or `"step"` ends the run with exit 64 (`usage`) before a session starts. So do `--model`, `--review-model` and `--merge-risk` without `"legacy"`: the step script takes the models from the config layers and its gates read `deliver.mergeRisk` at the merge base. The differences of the two flows: [loop.md](loop.md#leaf-flow-and-legacy). In an Objective run the driver gives the step script a view of the shared events (its repository only, task ids unqualified), names the repository to the tracker and the gates, and reads the model layers of the checkout of the run.
 
 The driver (`scripts/leaf-driver.mts`) only asks for the next action and executes it:
 

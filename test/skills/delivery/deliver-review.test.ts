@@ -24,7 +24,9 @@ describe('deliver loop: review session (#1013)', () => {
     out.events
       .map((e) => (e as { step?: { name: string; text: string } }).step)
       .filter((step) => step?.name.startsWith('review'))
-      .map((step) => step?.text);
+      .map((step) => step?.text)
+      // what a round ended with; the leaf flow also writes its start
+      .filter((text) => text?.includes(': '));
 
   it('merges after an approve of the first review, in a worktree of its own', async () => {
     const out = await run(301, ['approve']);
@@ -32,7 +34,7 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.sessions).toHaveLength(1);
     expect(out.reviews).toHaveLength(1);
     expect(out.reviews[0]?.prompt).toMatch(
-      /^\/deliver-review 301 --base main --pr https:\/\/example\.test\/pull\/401 --issue-file \S+301\.issue\.md$/,
+      /^\/deliver-review 301 --base main --pr https:\/\/example\.test\/pull\/401 --no-comment --issue-file \S+301\.issue\.md$/,
     );
     expect(path.basename(out.reviews[0]?.cwd ?? '')).toBe('repo-wt-301-review');
     expect(existsSync(path.join(root, 'repo-wt-301-review'))).toBe(false);
@@ -47,7 +49,7 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.sessions).toHaveLength(2);
     expect(out.sessions[0]?.prompt).not.toContain('--review-file');
     expect(out.sessions[1]?.prompt).toMatch(
-      /^\/deliver 302 --base main --review-file \S+302\.review-1-1\.json --issue-file /,
+      /^\/deliver 302 --base main --review-file \S+302\.review-1\.json --issue-file /,
     );
     expect(out.merges).toHaveLength(1);
     expect(steps(out)).toEqual(['review round 1: changes', 'review round 2: approve']);
@@ -118,7 +120,11 @@ describe('deliver loop: review session (#1013)', () => {
   });
 
   it('reviews the repair of a red check again', async () => {
-    const out = await run(308, [], { gates: [RED, READY] });
+    // only the old flow repairs a red check
+    const out = await loop(
+      { items: [{ id: 308, title: '[PBI] feat: red once' }], gates: [RED, READY] },
+      { legacy: true },
+    );
     expect(out.status).toBe(0);
     expect(out.reviews).toHaveLength(2);
   });
@@ -146,7 +152,8 @@ describe('deliver loop: review session (#1013)', () => {
       try {
         return await loop(
           { items: [{ id: 310, title: '[PBI] feat: dry' }] },
-          { args: ['--dry-run', ...args] },
+          // `--model` and `--review-model` are read by the old flow only
+          { args: ['--dry-run', ...args], legacy: args.some((arg) => arg.endsWith('model')) },
         );
       } finally {
         rmSync(path.dirname(config), { recursive: true, force: true });

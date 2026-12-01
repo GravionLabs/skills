@@ -258,7 +258,11 @@ describe('deliver loop: a conflict at the merge gate', () => {
   it('goes through one repair session, reviews the new head and merges it', async () => {
     const conflict = { state: 'conflict', detail: 'conflicts with main' };
     const ready = { state: 'ready', reported: true, head: 'abc123' };
-    const out = await loop({ items: [item(97)], gates: [conflict, conflict, ready] });
+    // the old flow repairs the conflict in a session of its own (the leaf flow gives it a fix round)
+    const out = await loop(
+      { items: [item(97)], gates: [conflict, conflict, ready] },
+      { legacy: true },
+    );
     expect(out.status).toBe(0);
     expect(out.log).toContain('#97 conflicts with main, one repair session');
     expect(out.log).toContain('#97 conflict repaired');

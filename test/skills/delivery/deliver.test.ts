@@ -127,20 +127,24 @@ describe('deliver loop', () => {
       /^\/deliver 11 --base main --issue-file \S+11\.issue\.md$/,
     );
     // the running sessions are counted in deliver.sessions events of their own (parallel cases)
-    expect(out.events.map((e) => e.type).filter((type) => type !== 'deliver.sessions')).toEqual([
+    // beside them the steps, workers and gates of the leaf flow
+    const steps = ['step.started', 'deliver.worker', 'deliver.gate', 'deliver.sessions'];
+    expect(out.events.map((e) => e.type).filter((type) => !steps.includes(type))).toEqual([
       'run.started',
       'progress',
       'task.started',
       'step.finished',
       'step.finished',
-      'task.finished',
+      'step.finished',
       'deliver.merged',
+      'task.finished',
       'progress',
       'task.started',
       'step.finished',
       'step.finished',
-      'task.finished',
+      'step.finished',
       'deliver.merged',
+      'task.finished',
       'progress',
       'run.finished',
     ]);
@@ -170,7 +174,11 @@ describe('deliver loop', () => {
   });
 
   it('does not merge the open pull request of a failed session', async () => {
-    const out = await loop({ items: [{ id: 21, title: '[PBI] feat: fails' }], exits: [3] });
+    // the leaf flow takes a session with a result line as done, whatever its exit code
+    const out = await loop(
+      { items: [{ id: 21, title: '[PBI] feat: fails' }], exits: [3] },
+      { legacy: true },
+    );
     expect(out.status).toBe(2);
     expect(out.merges).toEqual([]);
     expect(out.results[0]).toMatchObject({ outcome: 'aside', reason: 'session failed (exit 3)' });
@@ -190,17 +198,20 @@ describe('deliver loop', () => {
   });
 
   it('starts one repair session for a red check and merges when it is green', async () => {
-    const out = await loop({
-      items: [{ id: 31, title: '[PBI] feat: red once' }],
-      gates: [RED, READY],
-    });
+    const out = await loop(
+      { items: [{ id: 31, title: '[PBI] feat: red once' }], gates: [RED, READY] },
+      { legacy: true },
+    );
     expect(out.status).toBe(0);
     expect(out.sessions).toHaveLength(2);
     expect(out.merges).toHaveLength(1);
   });
 
   it('sets an issue aside when the check is red after the repair session', async () => {
-    const out = await loop({ items: [{ id: 41, title: '[PBI] feat: red twice' }], gates: [RED] });
+    const out = await loop(
+      { items: [{ id: 41, title: '[PBI] feat: red twice' }], gates: [RED] },
+      { legacy: true },
+    );
     expect(out.status).toBe(2);
     expect(out.sessions).toHaveLength(2);
     expect(out.merges).toEqual([]);
@@ -229,7 +240,8 @@ describe('deliver loop', () => {
         items: [{ id: 51, title: '[PBI] feat: stopped' }],
         gates: [{ state: 'pending', reported: true }],
       },
-      { whenStdout: (stdout, stop) => stdout.includes('waits for checks') && stop() },
+      // the line the stop waits for is the old flow's
+      { whenStdout: (stdout, stop) => stdout.includes('waits for checks') && stop(), legacy: true },
     );
     expect(out.status).toBe(130);
     expect(out.merges).toEqual([]);
@@ -247,10 +259,11 @@ describe('deliver loop', () => {
     ],
   ] as const)('does not merge when the stop request arrives during %s', async (_name, stop) => {
     // the fake tracker sends the stop request inside the call: no timing window in the test
-    const out = await loop({
-      items: [{ id: 52, title: '[PBI] feat: stopped late' }],
-      ...stop,
-    });
+    // the leaf flow hands a protected path over before any session, stop request or not
+    const out = await loop(
+      { items: [{ id: 52, title: '[PBI] feat: stopped late' }], ...stop },
+      { legacy: 'files' in stop },
+    );
     expect(out.status).toBe(130);
     expect(out.merges).toEqual([]);
     expect(out.results[0]).toMatchObject({ outcome: 'stopped' });
@@ -302,7 +315,7 @@ describe('deliver loop', () => {
     });
     expect(out.status).toBe(2);
     expect(out.sessions).toHaveLength(1);
-    expect(out.results[0]?.reason).toBe('pull request closed');
+    expect(out.results[0]?.reason).toContain('pull request closed');
   });
 
   it('refuses a test hook that points into the repository', () => {
@@ -896,12 +909,16 @@ describe('deliver loop', () => {
     const repairs = (out: Outcome) => out.sessions.length;
 
     it('runs one repair session for an earlier protected pull request, then hands it over', async () => {
-      const out = await loop({
-        items: [{ id: 91, title: '[PBI] feat: conflicting pull' }],
-        files: ['Cargo.toml'],
-        earlierPull: true,
-        gates: [CONFLICT, READY],
-      });
+      // the leaf flow: deliver-step-protected.test.ts
+      const out = await loop(
+        {
+          items: [{ id: 91, title: '[PBI] feat: conflicting pull' }],
+          files: ['Cargo.toml'],
+          earlierPull: true,
+          gates: [CONFLICT, READY],
+        },
+        { legacy: true },
+      );
       expect(repairs(out)).toBe(1);
       expect(out.sessions[0]?.prompt).toContain('/deliver 91');
       expect(out.merges).toEqual([]);
@@ -997,11 +1014,14 @@ describe('deliver loop', () => {
   });
 
   it('keeps the reason of a blocked session next to the reason of the guard', async () => {
-    const out = await loop({
-      items: [{ id: 75, title: '[PBI] feat: blocked' }],
-      files: ['Cargo.toml'],
-      blocked: 'Dependency review fails',
-    });
+    const out = await loop(
+      {
+        items: [{ id: 75, title: '[PBI] feat: blocked' }],
+        files: ['Cargo.toml'],
+        blocked: 'Dependency review fails',
+      },
+      { legacy: true },
+    );
     const reason =
       'changes protected paths (Cargo.toml) (session: blocked Dependency review fails)';
     expect(out.results[0]?.reason).toBe(`${reason}, merge it yourself`);
@@ -1157,25 +1177,23 @@ describe('deliver loop', () => {
       needsYou: true,
     });
     expect(handed.events.at(-1)).toMatchObject({ outcome: 'failed', reason: 'deliver.incomplete' });
-    const failed = await loop({ items: [{ id: 63, title: '[PBI] feat: fails' }], exits: [3] });
+    const failed = await loop({ items: [{ id: 63, title: '[PBI] feat: fails' }], noPull: true });
     expect(failed.status).toBe(2);
-    expect(failed.stdout).toMatch(/set aside \(1\):\n {2}#63 session failed/);
+    expect(failed.stdout).toMatch(/set aside \(1\):\n {2}#63 session /);
     expect(failed.stdout).toMatch(/needs you \(0\):/);
     expect(failed.stdout).not.toContain('next step: merge');
   });
 
   it('writes the risk level of the pull request into results.jsonl and the report', async () => {
-    const out = await loop(
-      {
-        items: [
-          { id: 91, title: '[PBI] feat: medium' },
-          { id: 92, title: '[PBI] feat: high' },
-          { id: 93, title: '[PBI] feat: low' },
-        ],
-        risks: { 91: 'medium', 92: 'high' },
-      },
-      { args: ['--merge-risk', 'high'] },
-    );
+    const out = await loop({
+      items: [
+        { id: 91, title: '[PBI] feat: medium' },
+        { id: 92, title: '[PBI] feat: high' },
+        { id: 93, title: '[PBI] feat: low' },
+      ],
+      risks: { 91: 'medium', 92: 'high' },
+      projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' },
+    });
     expect(out.status).toBe(0);
     expect(out.results.map((r) => r.risk)).toEqual(['medium', 'high', 'low']);
     expect(out.stdout).toMatch(/#91 \S+ \(risk medium\)/);
@@ -1211,7 +1229,8 @@ describe('deliver loop', () => {
   it('ends a session that printed its final result and stays alive, and goes on to the merge', async () => {
     const out = await loop(
       { items: [{ id: 717, title: '[PBI] feat: lingers' }], lingers: true },
-      { env: { DELIVER_RESULT_GRACE_MS: '300' } },
+      // the old flow says in the log that it ended the session
+      { env: { DELIVER_RESULT_GRACE_MS: '300' }, legacy: true },
     );
     expect(out.stdout).toContain('ended by the loop');
     expect(out.stdout).toMatch(/#717.*merged/s);
@@ -1238,13 +1257,10 @@ describe('deliver loop', () => {
   });
 
   it('retries a harness failure with a fresh session and merges', async () => {
-    const out = await loop(
-      {
-        items: [{ id: 92, title: '[PBI] feat: flaky' }],
-        plan: [{ exit: 1, noPull: true }],
-      },
-      { env: { DELIVER_TICK_MS: '0.01' } },
-    );
+    const out = await loop({
+      items: [{ id: 92, title: '[PBI] feat: flaky' }],
+      plan: [{ exit: 1, noPull: true, silent: true }],
+    });
     expect(out.status).toBe(0);
     expect(out.sessions).toHaveLength(2);
     expect(out.merges).toHaveLength(1);
@@ -1261,7 +1277,8 @@ describe('deliver loop', () => {
         ],
         plan: [fail, { exit: 0 }, fail, fail, fail, fail],
       },
-      { env: { DELIVER_TICK_MS: '0.01' } },
+      // the count of failures across a success, as the old flow orders its sessions
+      { env: { DELIVER_TICK_MS: '0.01' }, legacy: true },
     );
     expect(out.status).toBe(5);
     expect(out.sessions).toHaveLength(6);
@@ -1317,16 +1334,19 @@ describe('deliver loop', () => {
     });
     expect(out.status).toBe(0);
     expect(out.sessions).toHaveLength(0);
-    expect(out.log).toMatch(/#92 merged by someone else/);
+    expect(out.log).toMatch(/#92 merged: /);
     expect(out.results[0]?.outcome).toBe('merged');
   });
 
   it('counts a pull request merged during the session as merged, not set aside', async () => {
-    const out = await loop({
-      items: [{ id: 93, title: '[PBI] feat: by hand' }],
-      noPull: true,
-      mergedDuring: [93],
-    });
+    const out = await loop(
+      {
+        items: [{ id: 93, title: '[PBI] feat: by hand' }],
+        noPull: true,
+        mergedDuring: [93],
+      },
+      { legacy: true },
+    );
     expect(out.status).toBe(0);
     expect(out.sessions).toHaveLength(1);
     expect(out.results[0]).toMatchObject({ issue: 93, outcome: 'merged' });
@@ -1489,7 +1509,7 @@ describe('deliver loop', () => {
       );
       expect(out.sessions).toHaveLength(0);
       expect(out.status).toBe(2);
-      expect(out.stdout).toMatch(/#221 set aside: error: cannot sign with the app key file/);
+      expect(out.stdout).toMatch(/#221 set aside: .*cannot sign with the app key file/);
     });
 
     it('refuses half-set app settings', async () => {
@@ -1690,7 +1710,7 @@ describe('deliver loop', () => {
 
     it('does none of this with an issue set aside or waiting', async () => {
       const aside = await loop(
-        { items: [{ id: 41, title: '[PBI] feat: fails' }], exits: [3], releaseTests: [49] },
+        { items: [{ id: 41, title: '[PBI] feat: fails' }], noPull: true, releaseTests: [49] },
         { milestone: true },
       );
       expect(aside.releasePulls).toBe(0);

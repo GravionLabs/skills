@@ -151,10 +151,13 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
   const repo = named ?? 'fake/repo';
   if (named)
     appendFileSync(path.join(dir, 'units.jsonl'), `${JSON.stringify({ repo, selection })}\n`);
-  else writeFileSync(path.join(dir, 'selection.json'), JSON.stringify(selection));
+  // a gate loads a tracker without a selection: it names none
+  else if (Object.values(selection).some((value) => value !== undefined))
+    writeFileSync(path.join(dir, 'selection.json'), JSON.stringify(selection));
   // like the GitHub tracker: the Bug of a red base is one of the items from its filing until it is merged
   let baseBug: Item | undefined;
   const scenario: Scenario = JSON.parse(readFileSync(path.join(dir, 'scenario.json'), 'utf8'));
+  if (base) writeFileSync(path.join(dir, 'pull-base'), base);
   const record = (call: Record<string, unknown>) =>
     appendFileSync(path.join(dir, 'calls.jsonl'), `${JSON.stringify(call)}\n`);
   const merged = new Set<number>();
@@ -195,13 +198,15 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
   const mergedElsewhere = (pull: Pull) =>
     Boolean(scenario.shared) &&
     readLines(path.join(dir, 'merges.jsonl')).some((line) => line.pull === pull.id);
-  const countGate = (): number => {
-    if (!scenario.shared) return gateCalls++;
-    const file = path.join(dir, 'gate-calls');
+  /** The calls before this one, counted over every tracker of $FAKE_DIR when `shared`. */
+  const countCall = (name: string, own: () => number): number => {
+    if (!scenario.shared) return own();
+    const file = path.join(dir, name);
     const calls = existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0;
     writeFileSync(file, String(calls + 1));
     return calls;
   };
+  const countGate = () => countCall('gate-calls', () => gateCalls++);
 
   const repository = (name: string) => scenario.repositories?.[name];
   const readLines = (file: string): Record<string, unknown>[] =>
@@ -224,9 +229,25 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
       url: `https://example.test/${repo}/issues/${issue.number}`,
     };
   };
+  /** An item of a run of one repository without `repositories`: the step script reads it as an issue. */
+  const ofItems = (ref: { repo: string; number: number }): FakeIssue | undefined => {
+    if (ref.repo !== 'fake/repo' || repository(ref.repo)) return undefined;
+    const item =
+      scenario.items.find((i) => i.id === ref.number) ??
+      (baseBug?.id === ref.number ? baseBug : undefined);
+    return (
+      item && {
+        number: item.id,
+        title: item.title,
+        body: item.body ?? 'body of the issue',
+        labels: ['pbi', ...(item.labels ?? [])],
+      }
+    );
+  };
   const reader: ObjectiveReader = {
     issue(ref) {
-      const issue = repository(ref.repo)?.issues?.find((i) => i.number === ref.number);
+      const issue =
+        repository(ref.repo)?.issues?.find((i) => i.number === ref.number) ?? ofItems(ref);
       return issue && tracked(ref.repo, issue);
     },
     parent(ref) {
@@ -477,7 +498,11 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
     },
     pullRequest(id: number): { pull: Pull; base: string } {
       const reads = (pullReads += 1);
-      const bases = scenario.pullBases ?? ['release/next'];
+      // the base the run opened it into: a gate CLI loads its tracker without one
+      const into = path.join(dir, 'pull-base');
+      const bases = scenario.pullBases ?? [
+        existsSync(into) ? readFileSync(into, 'utf8') : 'release/next',
+      ];
       return {
         pull: {
           id,
@@ -570,7 +595,7 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         process.kill(process.pid, 'SIGINT');
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
       }
-      fileReads += 1;
+      fileReads = countCall('file-reads', () => fileReads) + 1;
       if (fileReads <= (scenario.filesFailures ?? 0)) throw new Error('HTTP 500');
       const reads = fileReads - (scenario.filesFailures ?? 0);
       const files = reads > 1 ? (scenario.filesLater ?? scenario.files) : scenario.files;

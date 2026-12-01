@@ -172,7 +172,7 @@ function pbi(id: number, more: Partial<Scenario> = {}, labels: string[] = []): S
 async function inMode(mode: Mode, scenario: Scenario, options: Parameters<typeof loop>[1] = {}) {
   const config = path.join(repo, '.agents', 'config.json');
   mkdirSync(path.dirname(config), { recursive: true });
-  if (mode === 'step') writeFileSync(config, JSON.stringify({ deliver: { leafFlow: 'step' } }));
+  writeFileSync(config, JSON.stringify({ deliver: { leafFlow: mode } }));
   try {
     return await loop(scenario, {
       ...options,
@@ -227,6 +227,26 @@ const approvedMark = (id: number) => ({
 });
 
 describe('deliver.leafFlow step (#1194)', () => {
+  it('is the default: a run without leafFlow drives the step script and warns of nothing', async () => {
+    const out = await loop(pbi(227), { args: ['--base', 'release/next'] });
+    expect(out.status, out.stdout + out.stderr).toBe(0);
+    expect(out.events.flatMap((e) => (e.type === 'deliver.worker' ? [e.type] : []))).toHaveLength(
+      2,
+    );
+    expect(out.stdout).not.toContain('deprecated');
+    expect(out.results[0]).toMatchObject({
+      reviews: [{ round: 1, verdict: 'approve' }],
+      sessions: [{ tier: 'standard' }, { role: 'review' }],
+    });
+  });
+
+  it('runs the old flow with leafFlow legacy and warns of its removal once', async () => {
+    const out = await inMode('legacy', pbi(228));
+    expect(out.status).toBe(0);
+    expect(out.events.filter((e) => e.type === 'deliver.worker')).toEqual([]);
+    expect(out.stdout.match(/deliver\.leafFlow legacy is deprecated and removed/g)).toHaveLength(1);
+  });
+
   it.each<[string, number, (id: number) => Scenario]>([
     ['the pass path', 201, (id) => pbi(id)],
     ['a fix round', 202, (id) => pbi(id, { verdicts: ['changes', 'approve'] })],
@@ -424,12 +444,15 @@ describe('deliver.leafFlow step (#1194)', () => {
     ['--merge-risk', 'high'],
     ['--model', 'opus'],
     ['--review-model', 'opus'],
-  ])('refuses %s with deliver.leafFlow step before any session (exit 64)', async (flag, value) => {
-    const out = await inMode('step', pbi(222), { args: [flag, value] });
-    expect(out.status).toBe(64);
-    expect(out.stderr).toContain(`${flag} is not read with deliver.leafFlow step`);
-    expect(out.sessions).toEqual([]);
-  });
+  ])(
+    'refuses %s without deliver.leafFlow legacy before any session (exit 64)',
+    async (flag, value) => {
+      const out = await inMode('step', pbi(222), { args: [flag, value] });
+      expect(out.status).toBe(64);
+      expect(out.stderr).toContain(`${flag} is not read: set models`);
+      expect(out.sessions).toEqual([]);
+    },
+  );
 
   it('a leaf the step loop left in review is finished by deliver-lead, merged once', async () => {
     const id = 211;

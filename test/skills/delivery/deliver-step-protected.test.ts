@@ -36,7 +36,7 @@ const scenario = (): Scenario => {
 async function inMode(mode: 'legacy' | 'step'): Promise<Outcome> {
   const config = path.join(repo, '.agents', 'config.json');
   mkdirSync(path.dirname(config), { recursive: true });
-  if (mode === 'step') writeFileSync(config, JSON.stringify({ deliver: { leafFlow: 'step' } }));
+  writeFileSync(config, JSON.stringify({ deliver: { leafFlow: mode } }));
   try {
     return await loop(scenario(), { args: ['--base', 'release/next'] });
   } finally {

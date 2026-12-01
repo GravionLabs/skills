@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, beforeAll, expect } from 'vitest';
 
 export const skill = path.resolve(__dirname, '../../../../skills/delivery/deliver');
 export const loopScript = path.join(skill, 'scripts/deliver-loop.mts');
@@ -47,6 +47,8 @@ export type Scenario = {
   /** The diff the review model is picked from (`diffOf`). */
   diff?: { path: string; previousPath?: string; lines: number; characters?: number }[] | 'throw';
   required?: string[];
+  /** `.agents/config.json` at the merge base, as the guard gate of the leaf flow reads it. */
+  projectConfig?: { base?: string; head?: string };
   needsDecision?: boolean;
   gateBlockMs?: number;
   stopInGate?: boolean;
@@ -173,12 +175,17 @@ export function loop(
     /** The case directory of an earlier run: this run finds its pull requests, stages and merges. */
     resume?: string;
     whenStdout?: (out: string, stop: () => void) => void;
+    /** `deliver.leafFlow: "legacy"`: the case asserts behavior only the old flow has. */
+    legacy?: boolean;
   } = {},
 ): Promise<Outcome> {
   count += 1;
   const dir = options.resume ?? path.join(root, `case-${count}`);
   if (!options.resume) mkdirSync(dir);
-  writeFileSync(path.join(dir, 'scenario.json'), JSON.stringify(scenario));
+  // as a real tracker: the gates of the leaf flow load their own and see the calls and merges of the loop
+  writeFileSync(path.join(dir, 'scenario.json'), JSON.stringify({ shared: true, ...scenario }));
+  // a further run of the case counts its calls from the start, as one tracker per run did
+  for (const name of ['gate-calls', 'file-reads']) rmSync(path.join(dir, name), { force: true });
   if (scenario.earlierPull)
     for (const item of scenario.items) writeFileSync(path.join(dir, `pr-${item.id}`), '');
   const env: NodeJS.ProcessEnv = {
@@ -198,6 +205,7 @@ export function loop(
   if (!options.env?.['DELIVER_SESSION_TOKEN']) delete env['DELIVER_SESSION_TOKEN'];
   // the user's own (old or new) variables must not leak into the loop under test
   delete env['DELIVER_MIN_SESSION_TOKEN'];
+  const restore = options.legacy ? legacyFlow() : () => {};
   const issues = scenario.items.map((item) => item.id).join(',');
   return new Promise((done) => {
     const child = spawn(
@@ -242,6 +250,7 @@ export function loop(
       stderr += chunk;
     });
     child.on('close', (status) => {
+      restore();
       const results = /results: (\S+)/.exec(stdout)?.[1];
       const events = path.join(dir, 'events');
       // an Objective run also has its run folder (a directory) there
@@ -250,6 +259,19 @@ export function loop(
         (existsSync(events) ? readdirSync(events) : []).find((name) => name.endsWith('.jsonl')) ??
           'none.jsonl',
       );
+      if (process.env.DBG)
+        writeFileSync(
+          process.env.DBG,
+          `### ${expect.getState().currentTestName} args=${options.args} status=${status}\n${stderr}${stdout
+            .split('\n')
+            .filter(
+              (l) =>
+                !/^ {2}/.test(l) &&
+                !/events:|parallel:|session token|your own login|\[=*>? *\]/.test(l),
+            )
+            .join('\n')}\n`,
+          { flag: 'a' },
+        );
       done({
         dir,
         status,
@@ -285,6 +307,22 @@ export function loop(
       });
     });
   });
+}
+
+/** Adds `leafFlow: "legacy"` to the project config of the fixture; the returned function puts the file back. */
+function legacyFlow(): () => void {
+  const file = path.join(repo, '.agents', 'config.json');
+  const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+  const config = before === undefined ? {} : JSON.parse(before);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(
+    file,
+    JSON.stringify({ ...config, deliver: { ...config.deliver, leafFlow: 'legacy' } }),
+  );
+  return () => {
+    if (before === undefined) rmSync(file, { force: true });
+    else writeFileSync(file, before);
+  };
 }
 
 /** The sessions of a case with their end, by start time. */

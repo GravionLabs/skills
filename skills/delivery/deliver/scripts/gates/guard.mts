@@ -309,12 +309,13 @@ export function guardArgs(args: string[]) {
       'merge-risk': { type: 'string' },
       'paths-only': { type: 'boolean' },
       tracker: { type: 'string' },
+      repo: { type: 'string' },
     },
   });
   const [pr, ...rest] = positionals;
   if (!pr || rest.length > 0 || !/^[1-9]\d*$/.test(pr))
     throw new UsageError(
-      'usage: guard <pr> [--head <sha>] [--merge-risk <level>] [--paths-only] [--tracker <name>]',
+      'usage: guard <pr> [--head <sha>] [--merge-risk <level>] [--paths-only] [--tracker <name>] [--repo <owner/name>]',
     );
   if (values['paths-only'] && values['merge-risk'] !== undefined)
     throw new UsageError('--paths-only judges no risk: no --merge-risk');
@@ -340,6 +341,7 @@ export async function guardCli(args: string[]): Promise<GateResult> {
       base: '',
       selection: {},
       trustAuthors: false,
+      ...(values.repo && { repo: values.repo }),
     });
   } catch (error) {
     return { result: 'fail', reason: `tracker: ${firstLine(error)}`, evidence: {} };

@@ -55,7 +55,15 @@ describe('deliver loop: merge risk', () => {
     ['the flag over the config', { mergeRisk: 'low' }, ['--merge-risk', 'high']],
   ])('merges a high pull request when %s allows it', async (_name, deliver, args) => {
     config(deliver);
-    const out = await loop({ items: items(904), risks: { 904: 'high' } }, { args });
+    // the leaf flow reads the config at the merge base; only the old flow has the flag
+    const out = await loop(
+      {
+        items: items(904),
+        risks: { 904: 'high' },
+        projectConfig: { base: JSON.stringify({ deliver }) },
+      },
+      { args, legacy: args.length > 0 },
+    );
     expect(out.status).toBe(0);
     expect(out.merges).toHaveLength(1);
     expect(out.stdout).toMatch(/needs you \(1\):\n {2}#904 risk high/);
@@ -71,10 +79,11 @@ describe('deliver loop: merge risk', () => {
     ['no ## Risk section', 'none'],
     ['an unknown word', 'tiny'],
   ])('hands a pull request with %s over, whatever the merge risk', async (_name, level) => {
-    const out = await loop(
-      { items: items(907), risks: { 907: level } },
-      { args: ['--merge-risk', 'high'] },
-    );
+    const out = await loop({
+      items: items(907),
+      risks: { 907: level },
+      projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' },
+    });
     expect(out.status).toBe(3);
     expect(out.merges).toEqual([]);
     expect(out.results[0]?.reason).toBe(

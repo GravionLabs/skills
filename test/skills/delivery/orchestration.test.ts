@@ -42,8 +42,7 @@ describe('references/orchestration.md ## Leaf driver (#1194)', () => {
     expect(section).toMatch(
       /never decides, retries, skips or reorders an action and never calls a gate/,
     );
-    expect(section).toContain('`deliver.leafFlow: "step"`');
-    expect(section).toContain('The default is `"legacy"`');
+    expect(section).toContain('`deliver.leafFlow: "legacy"` selects the old flow');
     expect(section).toContain('What stays in the loop around the driver');
   });
 });

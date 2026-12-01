@@ -55,7 +55,12 @@ describe('deliver-loop --objective', () => {
   });
   const run = (
     scenario: Scenario,
-    extra: { parallel?: number; args?: string[]; env?: Record<string, string> } = {},
+    extra: {
+      parallel?: number;
+      args?: string[];
+      env?: Record<string, string>;
+      legacy?: boolean;
+    } = {},
   ) =>
     loop(
       { sessionMs: 0, ...scenario },
@@ -63,6 +68,7 @@ describe('deliver-loop --objective', () => {
         args: ['--objective', 'x/app#1', '--no-retro', ...(extra.args ?? [])],
         parallel: extra.parallel ?? 2,
         env: { DELIVER_REPOS_DIR: reposDir, ...extra.env },
+        legacy: extra.legacy,
       },
     );
 
@@ -275,7 +281,6 @@ describe('deliver-loop --objective', () => {
     );
     expect(second.status, second.stdout + second.stderr).toBe(0);
     expect(second.merges.map((m) => m.pull).sort()).toEqual([141, 142, 143]);
-    expect(second.stdout).toContain('#41 resumes at the review');
     // both runs together: #41 was built once, #43 is not touched again, #42 got one new implementer session
     const started = (review: boolean) =>
       second.spans
@@ -286,6 +291,19 @@ describe('deliver-loop --objective', () => {
     expect(started(true)).toEqual([41, 41, 42, 43]);
     // every repository syncs its labels in both runs
     expect(second.calls.filter((c) => c === 'syncStageLabels')).toHaveLength(6);
+  });
+
+  it('runs the leaf flow in every repository, and warns once of leafFlow legacy', async () => {
+    const repositories = () => objective({ 'x/app': [{ work: [18] }], 'x/lib': [{ work: [28] }] });
+    const workers = (events: unknown[]) =>
+      (events as Event[]).flatMap((e) => (e.type === 'deliver.worker' ? [e.deliver['repo']] : []));
+    const leaf = await run(repositories());
+    expect(leaf.status, leaf.stdout + leaf.stderr).toBe(0);
+    expect(workers(leaf.events).sort()).toEqual(['x/app', 'x/app', 'x/lib', 'x/lib']);
+    const old = await run(repositories(), { legacy: true });
+    expect(old.status, old.stdout + old.stderr).toBe(0);
+    expect(workers(old.events)).toEqual([]);
+    expect(old.stdout.match(/leafFlow legacy is deprecated/g)).toHaveLength(1);
   });
 
   it('writes one run folder and one events run for two repositories', async () => {

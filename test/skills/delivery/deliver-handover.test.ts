@@ -105,11 +105,13 @@ describe('deliver loop: issue comments', () => {
 
   it('summarizes every review round without the findings', async () => {
     const out = await run(701, { verdicts: ['changes', 'approve'] });
-    expect(out.comments.map((c) => c.marker)).toEqual([
+    // beside them the text of each review, which the leaf flow posts for the reviewer
+    const notes = out.comments.filter((c) => c.marker.includes('deliver-review-summary'));
+    expect(notes.map((c) => c.marker)).toEqual([
       '<!-- deliver-review-summary: 1 changes abc123 -->',
       '<!-- deliver-review-summary: 2 approve abc123 -->',
     ]);
-    const first = out.comments[0]?.body;
+    const first = notes[0]?.body;
     expect(first).toContain('- Blocking findings: 1');
     expect(first).toContain('https://example.test/pull/801');
     expect(first).not.toContain('broken');
@@ -132,10 +134,11 @@ describe('deliver loop: issue comments', () => {
   });
 
   it('points a person at a merged pull request of high risk', async () => {
-    const out = await loop(
-      { items: [{ id: 704, title: '[PBI] feat: told' }], risks: { 704: 'high' } },
-      { args: ['--merge-risk', 'high'] },
-    );
+    const out = await loop({
+      items: [{ id: 704, title: '[PBI] feat: told' }],
+      risks: { 704: 'high' },
+      projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' },
+    });
     expect(out.comments.at(-1)?.marker).toBe('<!-- deliver-handover: high-risk abc123 -->');
   });
 });

@@ -53,6 +53,17 @@ export function objectiveStream(sink: EventSink, objective: string): ObjectiveSt
   };
 }
 
+/** The events of one repository in the file of an Objective run, with the task ids its own run would have. */
+export function unitEvents<E extends Record<string, unknown>>(events: E[], repo: string): E[] {
+  return events
+    .filter((event) => (event.deliver as { repo?: unknown } | undefined)?.repo === repo)
+    .map((event) =>
+      typeof event.task === 'string' && event.task.startsWith(`${repo}:`)
+        ? { ...event, task: event.task.slice(repo.length + 1) }
+        : event,
+    );
+}
+
 export type Counts = { running: number; waiting: number };
 const countsText = ({ running, waiting }: Counts) =>
   `repositories: ${running} running, ${waiting} waiting`;
