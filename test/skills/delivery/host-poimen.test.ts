@@ -9,7 +9,7 @@ const skill = readFileSync(path.join(delivery, 'host-poimen/SKILL.md'), 'utf8').
 );
 
 describe('host-poimen', () => {
-  it.each(['start_agent', 'worktree', 'wait_any', 'read_agent', 'report_done', 'prompt_agent'])(
+  it.each(['start_agent', 'worktree', 'wait_any', 'read_agent', 'report_done'])(
     'names %s',
     (name) => {
       expect(skill).toContain(name);

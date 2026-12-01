@@ -6,14 +6,11 @@ One PBI or Bug: implemented, reviewed, guarded and merged. `scripts/step.mts` ru
 
 `do` is a verb of the contract, or `end`. Execute exactly the one action of the line, with its fields, then pass its outcome back.
 
-| `do`            | Execute                                                                                                                | Outcome (`--result` file)                                                                                                                                   |
-| :-------------- | :--------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `start-worker`  | start one worker with `name`, `brief`, `model`, `effort` and a worktree of its own (below)                             | `{ "handle": "…", "name": "<its name>" }`; refused or failed: `{ "error": "<reason>" }`                                                                     |
-| `wait-any`      | wait for the first of `handles`, at most `timeout` seconds; no `handles`: wait `timeout` seconds (`why` says for what) | `{ "handle": "…", "state": "done" }`; `state` also `blocked` (add `question`), `error`, `gone` or `timeout`; no `handles`: `{ "state": "timeout" }`         |
-| `read-result`   | read the final report of `handle`; with `question` the worker is blocked (below)                                       | `{ "handle": "…", "report": "<text or path>" }`; none: `"report": ""`; with `question`: `{ "handle": "…", "answer": "sent" }`, `refused` or `owner` (below) |
-| `answer-worker` | send the action's text to its worker                                                                                   | `{ "handle": "…" }`; refused: add `error`                                                                                                                   |
-| `ask-owner`     | ask the owner the action's question with its options                                                                   | the answer in `report`; no answer: `error` `deferred`                                                                                                       |
-| `end`           | nothing: the run is over                                                                                               | none; report `report`                                                                                                                                       |
+| `do`           | Execute                                                                                                                | Outcome (`--result` file)                                                                                                                                                                                         |
+| :------------- | :--------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start-worker` | start one worker with `name`, `brief`, `model`, `effort` and a worktree of its own (below)                             | `{ "handle": "…", "name": "<its name>" }`; refused or failed: `{ "error": "<reason>" }`                                                                                                                           |
+| `wait-any`     | wait for the first of `handles`, at most `timeout` seconds; no `handles`: wait `timeout` seconds (`why` says for what) | `{ "handle": "…", "state": "done", "report": "<text or path>" }`; no report: `"report": ""`; `state` also `blocked` (add `question`, below), `error`, `gone` or `timeout`; no `handles`: `{ "state": "timeout" }` |
+| `end`          | nothing: the run is over                                                                                               | none; report `report`                                                                                                                                                                                             |
 
 Every outcome of a verb that concerns a worker names its `handle`: an outcome without it is not read.
 
@@ -35,7 +32,9 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 
 An `error` is a worker that ended without a result: the step starts once more within the timeout limit (one per issue and run). A host that knows the harness itself failed (an expired login, a rate limit) and has already waited for it adds `"failure": "harness"`: the step then starts again within the limit `harness` (three per issue and run), and the timeout limit stays unused.
 
-A `read-result` with `question` says so. A question about the flow of the work (which option of the issue, where a file goes): send the answer with `answer-worker`, then pass `"answer": "sent"`, or `"refused"` when the host refused it. A permission, secret or credential question, or one only the owner can decide: never answer it, pass `"answer": "owner"` with the `question`; the script hands the issue over. Each question waits within the worker's session budget; past it the script hands over.
+`done` carries the worker's report, so one call per finished worker is enough. A `done` without a report ends the issue: `the <role> left no report: the work is not done`.
+
+A `blocked` worker (its own question, or a permission dialog of the harness) ends the leaf: the script hands the issue over with `needs-decision: the <role> asks: "<question>"`. Send the worker no text and answer nothing.
 
 ## Review notes
 

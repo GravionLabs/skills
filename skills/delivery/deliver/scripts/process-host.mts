@@ -1,8 +1,8 @@
-// The child-process host of the leaf driver (#1194): the five verbs of references/host-verbs.md, implemented in-process
+// The child-process host of the leaf driver (#1194): the two verbs of references/host-verbs.md, implemented in-process
 // for headless harness sessions, wake kind `block`. A worker is one harness process in a worktree of its own; its
 // handle is the session id of the run folder (`<runDir>/<handle>.jsonl` holds its output). The host decides nothing:
-// it starts, waits, reads and reports. A session that ends without a `result:` line is `error`; `blocked` never occurs
-// (a headless session cannot be answered), `answer-worker` is refused and `ask-owner` is deferred.
+// it starts and waits. The wait carries the report; a session that ends without a `result:` line is `error`, and
+// `blocked` never occurs (a headless session asks nothing).
 import { execFileSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -35,12 +35,10 @@ export type VerbResult = {
   handle?: string;
   name?: string;
   state?: 'done' | 'blocked' | 'error' | 'gone' | 'timeout';
+  /** `wait-any` `done`: the report file of the worker. */
   report?: string;
-  question?: string;
   /** `wait-any` with `error`: the host ended the worker at the session limit. */
   timedOut?: boolean;
-  /** `ask-owner` gives `deferred`: nobody answers a child process. */
-  answer?: 'sent' | 'refused' | 'owner' | 'deferred';
   error?: string;
   /** Never set by the host: the loop around the driver names a harness failure of a `wait-any` `error`. */
   failure?: 'harness';
@@ -176,6 +174,13 @@ export function processHost(options: ProcessHostOptions) {
     return dir;
   }
 
+  /** The report file of a worker that is done: its result line, exit and log. */
+  function reportOf(worker: Worker): string {
+    const report = path.join(runDir, `${worker.handle}.report.md`);
+    writeFileSync(report, `outcome: ${worker.result}\nexit: ${worker.exit}\nlog: ${worker.log}\n`);
+    return report;
+  }
+
   /** A handle the run folder has no session of yet. */
   function handleOf(name: string): string {
     for (let n = 1; ; n++) {
@@ -300,7 +305,7 @@ export function processHost(options: ProcessHostOptions) {
       return { handle, name: start.name };
     },
 
-    /** `wait-any`: the first worker that ended, `timeout` after `timeout` seconds; no handles: a wait of that length. */
+    /** `wait-any`: the first worker that ended, with its report when done; `timeout` after `timeout` seconds; no handles: a wait of that length. */
     async waitAny(handles: string[], timeout: number): Promise<VerbResult> {
       if (handles.length === 0) {
         for (let second = 0; second < timeout && !options.stopped(); second++) await sleep(1);
@@ -312,6 +317,7 @@ export function processHost(options: ProcessHostOptions) {
       const state = (worker: Worker): VerbResult => ({
         handle: worker.handle,
         state: worker.result ? 'done' : 'error',
+        ...(worker.result && { report: reportOf(worker) }),
         ...(!worker.result && worker.timedOut && { timedOut: true }),
       });
       const ended = known.find((worker) => worker!.closed);
@@ -333,28 +339,6 @@ export function processHost(options: ProcessHostOptions) {
       } finally {
         clearTimeout(timer);
       }
-    },
-
-    /** `read-result`: the report file of the worker (its result line, exit and log); empty without a result line. */
-    readResult(handle: string): VerbResult {
-      const worker = workers.get(handle);
-      if (!worker?.result) return { handle, report: '' };
-      const report = path.join(runDir, `${handle}.report.md`);
-      writeFileSync(
-        report,
-        `outcome: ${worker.result}\nexit: ${worker.exit}\nlog: ${worker.log}\n`,
-      );
-      return { handle, report };
-    },
-
-    /** `answer-worker`: a headless session cannot be answered. */
-    answerWorker(handle: string, question?: string): VerbResult {
-      return { handle, answer: 'refused', ...(question !== undefined && { question }) };
-    },
-
-    /** `ask-owner`: nobody answers a child process; the lead hands over. */
-    askOwner(): { answer: 'deferred' } {
-      return { answer: 'deferred' };
     },
 
     /** Ends every worker that still runs (after the end of the flow or on a stop) and waits for them. */

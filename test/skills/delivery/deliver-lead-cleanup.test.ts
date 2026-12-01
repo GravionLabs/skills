@@ -295,7 +295,7 @@ async function leaf({
   const work = async (result: StepResult | undefined) => {
     // the host starts the worker: its worktree exists when the step learns the handle
     const handle = result?.state === undefined ? result?.handle : undefined;
-    if (handle && !result?.report && !result?.answer && !existsSync(tree(handle))) {
+    if (handle && !existsSync(tree(handle))) {
       const last = briefs.at(-1)!;
       if (handle.endsWith('reviewer'))
         git(agent(handle), 'checkout', '-q', '--detach', remoteHead());

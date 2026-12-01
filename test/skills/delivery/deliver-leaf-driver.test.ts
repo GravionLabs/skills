@@ -40,17 +40,13 @@ describe('the leaf driver', () => {
     const actions: Action[] = [
       start,
       wait(['h1'], STAGE_TIMEOUT_S),
-      { do: 'read-result', handle: 'h1', question: 'which one?' },
       wait([], BACKOFF_S.min),
-      { do: 'read-result', handle: 'h1' },
       { do: 'end', report: { issue: 7, outcome: 'merged', reason: 'merged' } },
     ];
     const outcomes: StepResult[] = [
       { handle: 'h1', name: 'issue-7-implement' },
-      { handle: 'h1', state: 'done' },
-      { handle: 'h1', answer: 'refused' },
+      { handle: 'h1', state: 'done', report: '/r.md' },
       { state: 'timeout' },
-      { handle: 'h1', report: '/r.md' },
     ];
     const verbs: string[] = [];
     const seen: (StepResult | undefined)[] = [];
@@ -58,11 +54,8 @@ describe('the leaf driver', () => {
       startWorker: async () => (verbs.push('start-worker'), outcomes[0]!),
       waitAny: async (handles: string[]) => (
         verbs.push(`wait-any ${handles.length}`),
-        outcomes[handles.length ? 1 : 3]!
+        outcomes[handles.length ? 1 : 2]!
       ),
-      readResult: () => (verbs.push('read-result'), outcomes[4]!),
-      answerWorker: () => (verbs.push('answer-worker'), outcomes[2]!),
-      askOwner: () => (verbs.push('ask-owner'), { answer: 'deferred' as never }),
     };
     const out = await driveLeaf({
       step: async (result) => {
@@ -73,13 +66,7 @@ describe('the leaf driver', () => {
       stopped: () => false,
     });
     expect(out).toEqual({ report: { issue: 7, outcome: 'merged', reason: 'merged' } });
-    expect(verbs).toEqual([
-      'start-worker',
-      'wait-any 1',
-      'answer-worker',
-      'wait-any 0',
-      'read-result',
-    ]);
+    expect(verbs).toEqual(['start-worker', 'wait-any 1', 'wait-any 0']);
     // the very objects the host returned, in order
     expect(seen).toEqual([undefined, ...outcomes]);
     seen.slice(1).forEach((result, i) => expect(result).toBe(outcomes[i]));
@@ -171,14 +158,11 @@ describe('the child-process host', () => {
     );
     const started = await host.startWorker(start('issue-5-implement'));
     expect(started).toEqual({ handle: 'issue-5-implement.1', name: 'issue-5-implement' });
-    expect(await host.waitAny([started.handle!], STAGE_TIMEOUT_S)).toEqual({
-      handle: started.handle,
-      state: 'done',
-    });
+    const waited = await host.waitAny([started.handle!], STAGE_TIMEOUT_S);
+    expect(waited).toEqual({ handle: started.handle, state: 'done', report: expect.any(String) });
     // the prompt is the command of the brief; the session gets only the file of its start
     expect(readFileSync(path.join(dir, 'result.json'), 'utf8')).toBe('/deliver 5 --base main');
-    const read = host.readResult(started.handle!);
-    expect(readFileSync(read.report!, 'utf8')).toContain('outcome: result: pr https://x/pull/1');
+    expect(readFileSync(waited.report!, 'utf8')).toContain('outcome: result: pr https://x/pull/1');
     expect(host.sessions()).toMatchObject([{ role: 'implementer', exit: 0 }]);
     // a second start of the same step gets a new handle
     expect((await host.startWorker(start('issue-5-implement'))).handle).toBe('issue-5-implement.2');
@@ -188,10 +172,10 @@ describe('the child-process host', () => {
   it('reports error for a session without a result line, timeout for one that runs on', async () => {
     const quiet = hostOf("console.log('done, no result')");
     const ended = await quiet.startWorker(start('issue-5-fix-1'));
-    expect(await quiet.waitAny([ended.handle!], STAGE_TIMEOUT_S)).toMatchObject({
+    expect(await quiet.waitAny([ended.handle!], STAGE_TIMEOUT_S)).toEqual({
+      handle: ended.handle,
       state: 'error',
     });
-    expect(quiet.readResult(ended.handle!)).toEqual({ handle: ended.handle, report: '' });
     const long = hostOf('setInterval(() => {}, 1000)');
     const running = await long.startWorker(start('issue-5-review-1'));
     expect(await long.waitAny([running.handle!], 20)).toEqual({
@@ -210,14 +194,8 @@ describe('the child-process host', () => {
     await host.stop();
   });
 
-  it('refuses an answer, defers the owner, and names an unknown handle an error', async () => {
+  it('names an unknown handle an error and waits without handles', async () => {
     const host = hostOf('');
-    expect(host.answerWorker('h', 'q?')).toEqual({
-      handle: 'h',
-      answer: 'refused',
-      question: 'q?',
-    });
-    expect(host.askOwner()).toEqual({ answer: 'deferred' });
     expect(await host.waitAny(['nope'], 1)).toEqual({ handle: 'nope', state: 'error' });
     expect(await host.waitAny([], 2)).toEqual({ state: 'timeout' });
     expect(host.wake).toBe('block');

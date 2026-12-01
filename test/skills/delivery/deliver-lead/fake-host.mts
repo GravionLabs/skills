@@ -16,14 +16,14 @@ export type WorkerScript = {
   state?: StepResult['state'];
   /** `error`: the loop around the driver names a harness failure. */
   failure?: StepResult['failure'];
-  /** Blocked first: the lead's answer to its question; after `sent` the worker finishes as `state` says. */
-  blocked?: 'sent' | 'owner';
+  /** Blocked at a question: it never finishes on its own. */
+  blocked?: boolean;
   /** Blocked: its question (default `which option?`). */
   question?: string;
+  /** `done` without a report. */
+  noReport?: boolean;
   /** Implementer: writes no result file. */
   noResult?: boolean;
-  /** Blocked: it asks again after every answer, each time after this many seconds. */
-  asksAgainAfter?: number;
   /** Implementer: no pull request is opened. */
   noPull?: boolean;
   /** A later implementer: pushes nothing to the pull request. */
@@ -74,7 +74,7 @@ export async function runLead(
   /** Called after each action with the call that returns it again (a repeated call); a test checks it. */
   onRepeat?: (action: Action, again: () => Promise<Action>) => Promise<void>,
 ): Promise<{ actions: Action[]; report: Report }> {
-  const workers = new Map<string, { start: Start; script: WorkerScript; blocked: boolean }>();
+  const workers = new Map<string, { start: Start; script: WorkerScript }>();
   /** The starts of each role, per issue: the host reads the issue from the worker name `issue-<n>-<step>`. */
   const starts = new Map<number, { implementer: number; reviewer: number }>();
   const issueOf = (start: Start) => Number(/^issue-(\d+)-/.exec(start.name)![1]);
@@ -95,9 +95,9 @@ export async function runLead(
       const scripts = [of(issue)[action.role] ?? {}].flat();
       const script = scripts[Math.min(count[action.role], scripts.length - 1)]!;
       count[action.role] += 1;
-      workers.set(handle, { start: action, script, blocked: script.blocked !== undefined });
+      workers.set(handle, { start: action, script });
       result = { handle, name: action.name };
-    } else if (action.do === 'wait-any') {
+    } else {
       if (action.handles.length === 0) {
         onWait?.(action.timeout);
         result = { state: 'timeout' };
@@ -106,8 +106,7 @@ export async function runLead(
       const handle = pick(action.handles);
       const worker = workers.get(handle);
       if (!worker) throw new Error(`wait-any for ${handle}, a worker this host never started`);
-      if (worker.blocked) {
-        if (worker.script.asksAgainAfter) onWait?.(worker.script.asksAgainAfter);
+      if (worker.script.blocked) {
         result = { handle, state: 'blocked', question: worker.script.question ?? 'which option?' };
         continue;
       }
@@ -122,21 +121,18 @@ export async function runLead(
       const issue = issueOf(worker.start);
       if (state === 'done')
         work(worker.start, worker.script, fakeDir, issue, starts.get(issue)!.implementer);
+      let report: string | undefined;
+      if (state === 'done' && !worker.script.noReport) {
+        report = path.join(fakeDir, `${handle}.report.md`);
+        writeFileSync(report, of(issue).report ?? `outcome: succeeded\n`);
+      }
       result = {
         handle,
         state,
+        ...(report && { report }),
         ...(worker.script.failure && { failure: worker.script.failure }),
         ...(worker.script.timedOut && { timedOut: true }),
       };
-    } else if (action.question !== undefined) {
-      const worker = workers.get(action.handle)!;
-      worker.blocked = worker.script.asksAgainAfter !== undefined;
-      result = { handle: action.handle, answer: worker.script.blocked, question: action.question };
-    } else {
-      const report = path.join(fakeDir, `${action.handle}.report.md`);
-      const claim = of(issueOf(workers.get(action.handle)!.start)).report;
-      writeFileSync(report, claim ?? `outcome: succeeded\n`);
-      result = { handle: action.handle, report };
     }
   }
   throw new Error(`no end after ${max} actions`);

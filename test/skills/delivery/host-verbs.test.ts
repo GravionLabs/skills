@@ -6,7 +6,7 @@ const delivery = path.resolve(import.meta.dirname, '../../../skills/delivery');
 const read = (file: string) =>
   readFileSync(path.join(delivery, file), 'utf8').replaceAll('\r\n', '\n');
 
-const VERBS = ['start-worker', 'wait-any', 'read-result', 'answer-worker', 'ask-owner'];
+const VERBS = ['start-worker', 'wait-any'];
 
 const section = (text: string, heading: string) =>
   text.split(/^## /m).find((s) => s.startsWith(`${heading}\n`)) ?? '';
@@ -21,7 +21,7 @@ const adapters = readdirSync(delivery, { withFileTypes: true })
 describe('deliver references/host-verbs.md', () => {
   const reference = read('deliver/references/host-verbs.md');
 
-  it('names the five verbs in the verb table, in this order', () => {
+  it('names the two verbs in the verb table, in this order', () => {
     expect(rowIds(section(reference, 'Verbs'))).toEqual(VERBS);
   });
 
@@ -33,7 +33,7 @@ describe('deliver references/host-verbs.md', () => {
   it('has a mapping row per verb id and a Check section in every host adapter', () => {
     for (const adapter of adapters) {
       const skill = read(`${adapter}/SKILL.md`);
-      expect(rowIds(skill), adapter).toEqual(expect.arrayContaining(VERBS));
+      expect(rowIds(skill), adapter).toEqual(VERBS);
       expect(skill, adapter).toMatch(/^## Check$/m);
     }
   });

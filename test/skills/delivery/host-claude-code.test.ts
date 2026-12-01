@@ -9,7 +9,7 @@ const skill = readFileSync(path.join(delivery, 'host-claude-code/SKILL.md'), 'ut
 );
 
 describe('host-claude-code', () => {
-  it.each(['isolation', 'worktree', 'run_in_background', 'SendMessage'])('names %s', (name) => {
+  it.each(['isolation', 'worktree', 'run_in_background'])('names %s', (name) => {
     expect(skill).toContain(name);
   });
 

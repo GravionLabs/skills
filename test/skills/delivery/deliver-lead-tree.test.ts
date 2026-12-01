@@ -425,11 +425,9 @@ describe('treeStep', () => {
     it('ends no leaf past its time on the result of another', async () => {
       const { lead } = await bothRunning();
       lead.clock.now += SESSION_BUDGET_S * 1000;
-      expect(await lead.step({ handle: 'b', state: 'done' })).toEqual({
-        do: 'read-result',
-        handle: 'b',
-      });
-      expect(lead.written().filter((e) => e.type === 'task.finished')).toEqual([]);
+      await lead.step({ handle: 'b', state: 'done', report: 'done' });
+      const finished = lead.written().filter((e) => e.type === 'task.finished');
+      expect(finished.map((e) => e.task)).toEqual(['issue-14']);
     });
 
     it('starts no merge while the merge of another leaf has not ended', async () => {
@@ -551,8 +549,8 @@ describe('treeStep', () => {
     });
   });
 
-  // 2: the implementer of #15 runs; 3: its review is next
-  it.each([7, 8, 9])(
+  // 5: the implementer of #15 starts; 6: it runs; 7: its review starts
+  it.each([5, 6, 7])(
     'resumes mid-tree after %i actions: the leaf in flight goes on, no leaf merges twice',
     async (max) => {
       const before = treeLead('4');
@@ -609,7 +607,7 @@ describe('treeStep', () => {
   it('waits for a merged leaf to be closed before what it blocks starts', async () => {
     scenario({ closingAutomation: true });
     const lead = treeLead('4');
-    const out = await drive(lead, {}, { max: 7 });
+    const out = await drive(lead, {}, { max: 5 });
     const wait = out.actions.at(-1)!;
     expect(wait).toMatchObject({ do: 'wait-any', handles: [], why: 'merged, still open: #13' });
     close(13);
