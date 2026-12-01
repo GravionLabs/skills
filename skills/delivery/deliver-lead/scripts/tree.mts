@@ -27,23 +27,15 @@ import {
   type LeafGates,
   type LeafInput,
   type ProjectConfig,
-  RETRY_LIMIT_S,
   SESSION_BUDGET_S,
   type StepResult,
-  closerOf,
   eventWriter,
   isMerging,
   leafStep,
   openWorker,
 } from './leaf.mts';
 
-/**
- * How long the lead waits for a merged leaf that nobody else will close: the leaf flow closes what it merged before it
- * ends (#1245). Where the repository closes it, the lead waits `RETRY_LIMIT_S`.
- */
-export const CLOSE_WAIT_S = 2 * 60;
-
-/** What the lead executes next: an action of a leaf in flight, a wait for them or for a close, or `end`. */
+/** What the lead executes next: an action of a leaf in flight, a wait for them, or `end`. */
 export type TreeAction = Exclude<Action, { do: 'end' }> | { do: 'end'; report: TreeReport };
 
 /** A leaf of the tree, as the report names it. */
@@ -239,7 +231,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   /** No call of the leaf flow since the take. */
   const isFirst = ({ issue, started }: Taken) =>
     !all.some((event) => event.task === `issue-${issue}` && seqOf(event) > seqOf(started));
-  /** Merged and still open: closing automation may close it a moment after the merge. */
+  /** Merged and still open (merged by someone else, or a failed close): never started, held in the report. */
   const merged: Held[] = [];
   /** The leaves this run took: none is taken a second time. */
   const skip = new Set<number>(takes().map((taken) => taken.issue));
@@ -397,19 +389,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     else if (state !== 'dropped')
       waiting.push({ ...leaf, ...(d.class ? { class: d.class as EndClass } : {}), reason });
   }
-  if (merged.length > 0) {
-    // blocked leaves follow once what is merged is closed
-    const at = Date.parse(String(all.at(-1)?.ts ?? '')) || now();
-    const waited = Math.max(0, (now() - at) / 1000);
-    if (waited < closeWait())
-      return {
-        do: 'wait-any',
-        handles: [],
-        timeout: Math.min(BACKOFF_S.max, Math.max(BACKOFF_S.min, Math.round(waited / 2))),
-        why: `merged, still open: ${merged.map((leaf) => `#${leaf.number}`).join(', ')}`,
-      };
-    waiting.push(...merged);
-  }
+  waiting.push(...merged);
 
   const refusal = refused();
   const report: TreeReport = {
@@ -449,16 +429,6 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     };
   }
 
-  /** Who closes what is merged into the base of the tree. */
-  function closer(): ReturnType<typeof closerOf> {
-    return closerOf(tracker, config.deliver?.base ?? 'release/next');
-  }
-
-  /** How long a merged leaf is waited for: the short wait only when nothing else closes it. */
-  function closeWait(): number {
-    return closer() === 'executor' ? CLOSE_WAIT_S : RETRY_LIMIT_S;
-  }
-
   /** The Features of the tree (never an Epic), each closed here when that is due (#1260). */
   function features(leaves: number[]): FeatureState[] {
     const found = new Map<number, TrackedIssue>();
@@ -476,8 +446,8 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   }
 
   /**
-   * Closes a Feature whose sub-issues are all closed, only where nothing of the repository closes what is merged into
-   * the base; a closed one is left as it is. A failed read or write is named and never ends the run.
+   * Closes a Feature whose sub-issues are all closed; a closed one is left as it is. A failed read or write is named
+   * and never ends the run.
    */
   function closeFeature(feature: TrackedIssue): Pick<FeatureState, 'closed' | 'reason'> {
     const open = (reason: string) => ({ closed: false, reason });
@@ -490,11 +460,6 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
         const names = left.map((i) => (same(i.repo) ? `#${i.number}` : `${i.repo}#${i.number}`));
         return open(`open sub-issues: ${names.join(', ')}`);
       }
-      const by = closer();
-      if (by === 'unknown')
-        return open('not closed: whether automation of the repository closes it cannot be read');
-      if (by === 'repository')
-        return open('left to the repository (closing automation or the default branch)');
       const { number: id, title, url, labels, body } = feature;
       tracker.closeIssue({ id, title, url, labels, body });
       return { closed: true, reason: 'closed by the tree flow: all its sub-issues are closed' };

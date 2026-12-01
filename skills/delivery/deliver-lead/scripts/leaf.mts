@@ -22,11 +22,10 @@
 // (`deliver.handover` or `deliver.aside`, the `agent:handover` label, one `deliver-handover` comment); only a start the
 // host refused leaves the issue as it is. Each end without a merge has a class (`deliver.class`, `report.class`).
 // Labels: the flow writes `agent:handover` only; a start and a merge remove every `agent:*` label (ADR 0017).
-// A merge the flow performed itself (`deliver.merged` of its step.finished `merge`: the commit) closes the issue when
-// that pull request delivers it and nothing else will (#1245): the step.started `merge` records in `deliver.closer`,
-// read before the merge, `executor` only for a base that is not the default branch and has no closing automation
-// (`closesMergedIssues`); else `repository`, or `unknown` when that cannot be read. A pull request merged by anyone
-// else closes nothing here; a failed close is named in the reason and the task still ends as merged.
+// A merge the flow performed itself (`deliver.merged` of its step.finished `merge`: the commit) closes the issue at
+// once, while the tracker says that pull request delivers it (#1245, #1321). A pull request merged by anyone else
+// closes nothing here; a failed close is named in the reason and the task still ends as merged. The milestone and the
+// comment on the closed issue stay the work of automation of the repository.
 // After a merge the tracker confirms (`cleanup`, the lead's CLI; the loop cleans up itself, #1259) the worktrees of the
 // workers this run recorded and the branches it created go (`removeLeftovers`); what stays is named in the reason.
 // The step.started `implement` records in `deliver.newBranch` a branch that did not exist, local or on `origin`,
@@ -547,21 +546,6 @@ function reportOf(issue: number, finished: RunEvent): Report {
 }
 
 /**
- * Who closes the issue of a merge into `branch`: automation of the repository also sets the milestone and closes
- * parents, and it skips a closed issue, so the executor closes only where nothing else does; `unknown`, when that
- * cannot be read, closes nothing. The leaf flow reads it before the merge, the tree flow for a Feature too.
- */
-export function closerOf(into: Tracker, branch: string): 'executor' | 'repository' | 'unknown' {
-  try {
-    return branch === into.defaultBranch() || into.closesMergedIssues(branch)
-      ? 'repository'
-      : 'executor';
-  } catch {
-    return 'unknown';
-  }
-}
-
-/**
  * One step of the leaf flow: the next action for `issue` in `run`. Throws for wrong input (the CLI reports `usage`).
  */
 export async function leafStep(input: LeafInput): Promise<Action> {
@@ -808,23 +792,15 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   };
 
   /**
-   * Closes the issue after the merge of this run (its step.finished `merge` records the commit) where its step.started
-   * names the executor as the closer; only while the tracker says this pull request delivers the issue. Returns why it
-   * may stay open, for the reason: a failed close never undoes the merge.
+   * Closes the issue after the merge of this run (its step.finished `merge` records the commit), only while the tracker
+   * says this pull request delivers the issue. Returns why it may stay open, for the reason: a failed close never undoes
+   * the merge.
    */
   const closeDelivered = async (): Promise<string | undefined> => {
     const merge = history()
       .filter((e) => e.type === 'step.finished' && stepName(e) === 'merge')
       .find((e) => str(fieldsOf(e, 'deliver').merged));
     if (!merge) return undefined;
-    const closer = history()
-      .filter((e) => e.type === 'step.started' && stepName(e) === 'merge')
-      .filter((e) => seqOf(e) < seqOf(merge))
-      .map((e) => fieldsOf(e, 'deliver').closer)
-      .at(-1);
-    if (closer === 'unknown')
-      return 'issue not closed: whether automation of the repository closes it cannot be read';
-    if (closer !== 'executor') return undefined;
     const reviewed = history()
       .filter((e) => e.type === 'step.started' && fieldsOf(e, 'deliver').role === 'reviewer')
       .filter((e) => seqOf(e) < seqOf(merge))
@@ -1633,7 +1609,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     emit('step.started', {
       task,
       step: { name: 'merge', text: `merge of ${head}` },
-      deliver: { head, closer: closerOf(at, base) },
+      deliver: { head },
     });
   }
   // a merge that began runs the merge gate only: it checks the verdict and the guard itself
