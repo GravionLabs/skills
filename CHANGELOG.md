@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.4.0] — 2026-12-01
+
+### Features
+- **host-poimen**: Workers of a deliver-lead run open in the lead's space (#1304) (#1305)
+
+
 ## [6.3.1] — 2026-11-29
 
 ### Bug Fixes
