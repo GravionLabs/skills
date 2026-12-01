@@ -60,7 +60,8 @@ describe('deliver-lead skill', () => {
   });
 
   const flows = [
-    ['leaf.md', leaf, []],
+    // the classes of the ends, with the gate and the label their table names
+    ['leaf.md', leaf, ['owner-merges', 'owner-decides', 'merge-approved', 'needs-decision']],
     // the gates the tree flow names
     ['tree.md', tree, ['next-issue', 'release-gate']],
   ] as const;

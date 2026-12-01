@@ -242,6 +242,8 @@ type Step =
 
 /** What one session is for: the implementer of the issue, the review of its pull request, or the retro of the run. */
 type Task = {
+  /** The name of the step the session runs: the limits gate counts its second try. */
+  step?: string;
   /** The slash command; the loop appends the issue file. */
   prompt: string;
   harness: Harness;
@@ -447,9 +449,9 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   const journal: RunEvent[] = [];
   let limitSource: { dir: string | undefined; run: string } | undefined;
   /** The limits gate (gates/limits.mts) over the events of this run: whether one more counted session may start. */
-  const allowed = (item: Item, kind: LimitKind) => {
+  const allowed = (item: Item, kind: LimitKind, step?: string) => {
     const gate = (events: RunEvent[]) =>
-      limits({ events, issue: item.id, kind, repo: tracker.repo });
+      limits({ events, issue: item.id, kind, repo: tracker.repo, step });
     const own = gate(journal);
     const written = limitSource?.dir && readRunEvents(limitSource.dir, limitSource.run);
     // the stricter one: a count that misses an event never allows an extra session
@@ -549,10 +551,10 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   }
 
   /**
-   * Where the label of an earlier run lets the loop go on with an open pull request. A recorded `approve` mark never
-   * merges: workers share the login of the loop and can write one (ADR 0013), so `approved` is reviewed again. The
-   * marks of the earlier run also give back the findings of the last review for `changes`, and they only raise the
-   * risk level (`markRisks`).
+   * Where the loop goes on with an open pull request of an earlier run: to a review at its head. A recorded `approve`
+   * mark never merges: workers share the login of the loop and can write one (ADR 0013). A `changes` mark of the head
+   * gives its findings back to the implementer, and the marks only raise the risk level (`markRisks`). A pull request
+   * handed over (`agent:handover`) goes to the implementer, or, handed over for its risk, to the merge gate.
    */
   function resumeAt(item: Item, pull: Pull): Step {
     const stage = stageOf(item.labels);
@@ -576,23 +578,22 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         log(`#${item.id} review verdict unreadable: ${firstLine(error)}`, 'warn');
       }
     }
-    if (stage === 'approved') {
-      log(
-        `#${item.id} agent:approved: a recorded verdict is no review of this run, reviews it`,
-        'warn',
-      );
-      return { step: 'review' };
-    }
-    if (stage === 'review') return { step: 'review' };
+    if (stage === 'handover') return { step: 'implement' };
     const last = marks?.at(-1);
-    if (stage === 'changes' && last?.review) {
-      const reviewFile = path.join(runDir, `${item.id}.review-recorded.json`);
-      writeFileSync(reviewFile, `${JSON.stringify(last.review, null, 2)}\n`);
-      return { step: 'implement', reviewFile };
+    if (last?.verdict === 'changes' && last.review) {
+      let head: string | undefined;
+      try {
+        ({ head } = tracker.compareRefs(pull));
+      } catch (error) {
+        log(`#${item.id} head unreadable: ${firstLine(error)}`, 'warn');
+      }
+      if (last.head === head) {
+        const reviewFile = path.join(runDir, `${item.id}.review-recorded.json`);
+        writeFileSync(reviewFile, `${JSON.stringify(last.review, null, 2)}\n`);
+        return { step: 'implement', reviewFile };
+      }
     }
-    if (stage === 'changes')
-      log(`#${item.id} no recorded findings: the implementer starts without them`, 'warn');
-    return { step: 'implement' };
+    return { step: 'review' };
   }
 
   const risks = new Map<number, string>();
@@ -830,7 +831,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
 
   let harnessFailures = 0;
   let harnessDead: { count: number; exit: number | null } | undefined;
-  // a session timeout gets one more session per PBI and run (limits gate, `timeout`), the second sets the PBI aside
+  // a session timeout gets one more session per step (limits gate, `retry`), the second sets the PBI aside
 
   /** Starts sessions for the item until one ends normally. Returns a reason when the item is to be set aside. */
   async function runSession(
@@ -849,10 +850,11 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       sessions.push(session);
       if (signal.stopped) return { session };
       if (session.timedOut) {
-        const gate = allowed(item, 'timeout');
+        const step = task.step ?? 'implement';
+        const gate = allowed(item, 'retry', step);
         if (gate.result !== 'pass') return { session, reason: 'session timeout' };
         log(`#${item.id} session timeout (${SESSION_MINUTES} min), one more session`, 'warn');
-        counted(item, 'timeout', 'session-retry', 'one more session after a session timeout');
+        counted(item, 'retry', step, 'one more session after a session timeout');
         continue;
       }
       if (session.exit === 0) {
@@ -888,7 +890,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     const worktree = path.join(path.dirname(root), `${path.basename(root)}-wt-${item.id}-review`);
     const drop = () => attempt('git', ['worktree', 'remove', '--force', worktree], root);
     let problem = 'no valid verdict';
-    // a missing or invalid verdict gets another attempt while the limits gate (`review`) allows one
+    // a missing or invalid verdict gets another attempt while the limits gate (`retry`) allows one
     for (let tries = 1; ; tries++) {
       const file = path.join(runDir, `${item.id}.review-${round}-${tries}.json`);
       try {
@@ -926,6 +928,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           output: { name: 'DELIVER_REVIEW_FILE', file },
           delivered: () => existsSync(file),
           role: 'review',
+          step: `review-${round}`,
         });
         if (signal.stopped) return { reason: 'stopped' };
         if (ran.reason) return { reason: ran.reason };
@@ -943,12 +946,12 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         drop();
       }
       if (signal.stopped) return { reason: 'stopped' };
-      if (allowed(item, 'review').result !== 'pass') break;
+      if (allowed(item, 'retry', `review-${round}`).result !== 'pass') break;
       log(`#${item.id} review: ${problem}, one retry`, 'warn');
       counted(
         item,
-        'review',
-        `retry-review-${round}`,
+        'retry',
+        `review-${round}`,
         `review round ${round}: ${problem}, one retry`,
         round,
       );
@@ -956,8 +959,10 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     return { reason: `review failed: ${problem}` };
   }
 
-  // a handed-over pull request with a conflict gets one repair session per run (limits gate, `conflict`), never a
-  // merge by the loop
+  /** The items whose conflict got its repair session: one per item and run. */
+  const repairTried = new Set<number>();
+  // a pull request that conflicts gets one repair session per run, a fix round (limits gate, `fix`), never a merge of
+  // a handed-over one by the loop
   /**
    * Returns nothing when the gate of the pull request is no conflict (or it was tried in this run), else one line:
    * `conflict repaired` or `conflict not repaired: <why>` after one session (`/deliver <nr>` merges the base in).
@@ -968,7 +973,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     worktree: string,
     sessions: Session[],
   ): Promise<string | undefined> {
-    if (signal.stopped || allowed(item, 'conflict').result !== 'pass') return undefined;
+    const gate = allowed(item, 'fix');
+    if (signal.stopped || repairTried.has(item.id) || gate.result !== 'pass') return undefined;
     const read = (): Gate | undefined => {
       try {
         return tracker.gate(pull);
@@ -979,9 +985,12 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     };
     if (read()?.state !== 'conflict') return undefined;
     log(`#${item.id} ${pull.url} has a conflict, one repair session`, 'warn');
-    counted(item, 'conflict', 'conflict-repair', `${pull.url} has a conflict, one repair session`);
-    mark(item, 'session-started');
-    const ran = await runSession(item, worktree, sessions);
+    repairTried.add(item.id);
+    const fix = Number(gate.evidence.count) + 1;
+    counted(item, 'fix', `fix-${fix}`, `${pull.url} has a conflict, one repair session`, fix);
+    mark(item, 'goes-on');
+    const task = { ...implementer(item), step: `fix-${fix}` };
+    const ran = await runSession(item, worktree, sessions, task);
     if (signal.stopped) return undefined;
     if (ran.reason) return `conflict not repaired: ${ran.reason}`;
     if (ran.session.exit !== 0)
@@ -1163,6 +1172,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     }
     const reviews: Review[] = [];
     let reviewFile: string | undefined;
+    /** The name of the fix round the next implementer session runs. */
+    let fixStep: string | undefined;
     let repaired = false;
     let announced = false;
     // a pull request of an earlier run: the label says whether it is built, reviewed or merged next
@@ -1181,8 +1192,12 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       };
       reason = undefined;
       if (from.step === 'implement') {
-        mark(item, 'session-started');
-        const ran = await runSession(item, worktree, sessions, implementer(item, reviewFile));
+        mark(item, 'goes-on');
+        const ran = await runSession(item, worktree, sessions, {
+          ...implementer(item, reviewFile),
+          step: fixStep ?? (repaired ? 'repair' : 'implement'),
+        });
+        fixStep = undefined;
         reviewFile = undefined;
         // read after every implementer session: the next one (a fix round) starts without this file
         noteRisk(item.id, riskOf(resultFile(item)));
@@ -1237,7 +1252,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       else {
         const round = reviews.length + 1;
         log(`#${item.id} pr: ${pull.url}, review round ${round}`, 'info');
-        mark(item, 'pull-opened');
+        mark(item, 'goes-on');
         const reviewed = await review(item, pull, round, sessions);
         if ('reason' in reviewed) {
           reason = reviewed.reason;
@@ -1261,7 +1276,6 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         } catch (error) {
           log(`#${item.id} review verdict not recorded: ${firstLine(error)}`, 'warn');
         }
-        mark(item, `verdict-${reviewed.verdict.verdict}`);
         note(item, reviewNote(round, reviewed.verdict, reviewed.head, pull.url));
         if (reviewed.verdict.verdict === 'changes') {
           const gate = allowed(item, 'fix');
@@ -1272,7 +1286,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
             break;
           }
           const fix = Number(gate.evidence.count) + 1;
-          counted(item, 'fix', `fix-${fix}`, `fix round ${fix} of ${FIX_ROUNDS}`, fix);
+          fixStep = `fix-${fix}`;
+          counted(item, 'fix', fixStep, `fix round ${fix} of ${FIX_ROUNDS}`, fix);
           reviewFile = reviewed.file;
           continue;
         }
@@ -2033,8 +2048,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         }),
       );
     // The harness failures of the loop (exit ≠ 0 without a result line, no timeout): the loop around the driver waits
-    // 5, 15 and 60 minutes before the step script sees the failure, named `failure: 'harness'` (the step starts again
-    // without the timeout limit), and the fourth in a row ends the run. The driver passes the outcome on unchanged.
+    // 5, 15 and 60 minutes before the step script sees the failure, named `failure: 'harness'` (the step gets its one
+    // second try), and the fourth in a row ends the run. The driver passes the outcome on unchanged.
     // A session that left its work behind (the implementer's pull request, the reviewer's verdict file) is no harness
     // failure, as in `runSession`: its outcome goes on without a wait.
     const startedWorkers = new Map<string, WorkerStart>();

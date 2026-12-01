@@ -87,15 +87,16 @@ describe('deliver loop: review session (#1013)', () => {
   });
 
   it.each([
-    ['an invalid verdict', 'invalid', 304],
-    ['a missing verdict', 'none', 305],
-  ] as const)('retries %s once and merges', async (_name, first, id) => {
+    ['an invalid verdict', 'invalid', 304, 'invalid verdict'],
+    ['a missing verdict', 'none', 305, 'no verdict'],
+  ] as const)('retries %s once and merges', async (_name, first, id, why) => {
     const out = await run(id, [first, 'approve']);
     expect(out.status).toBe(0);
     expect(out.sessions).toHaveLength(1);
     expect(out.reviews).toHaveLength(2);
     expect(out.merges).toHaveLength(1);
-    expect(steps(out)).toEqual(['review round 1: approve']);
+    // the second try is a counted step of the round
+    expect(steps(out)).toEqual([`review round 1: ${why}, one retry`, 'review round 1: approve']);
   });
 
   it('sets the issue aside with review failed after the retry', async () => {

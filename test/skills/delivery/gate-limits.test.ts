@@ -4,8 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  HARNESS_RETRIES,
-  HARNESS_WAITS_MINUTES,
   LIMITS,
   type RunEvent,
   limits,
@@ -18,77 +16,61 @@ import { fixture, loop } from './deliver/run-loop.ts';
 const GATE = path.resolve(__dirname, '../../../skills/delivery/deliver/scripts/gates/limits.mts');
 const RUN = '019ac000-0000-7000-8000-000000000001';
 
-const counted = (task: string, kind: string, n?: number, repo?: string): RunEvent => ({
+const counted = (task: string, kind: string, name: string, repo?: string): RunEvent => ({
   type: 'step.started',
   task,
-  step: { name: `${kind}-x`, ...(n !== undefined && { n }) },
+  step: { name },
   deliver: { counted: kind, ...(repo && { repo }) },
 });
-const reviewed = (task: string, round: number): RunEvent => ({
-  type: 'step.finished',
-  task,
-  step: { name: `review-${round}`, text: `review round ${round}: changes` },
-});
 
-// issue 7: two fix rounds, one timeout retry, one conflict repair; round 1 used its review retry, round 2 runs
+// issue 7: two fix rounds and the second try of its implement step
 // issue 8: nothing counted yet, only events of other kinds
 const FIXTURE: RunEvent[] = [
   { type: 'run.started', profiles: ['deliver@2'] },
   { type: 'task.started', task: 'issue-7' },
-  counted('issue-7', 'timeout'),
-  counted('issue-7', 'review', 1),
-  reviewed('issue-7', 1),
-  counted('issue-7', 'fix', 1),
-  reviewed('issue-7', 2),
-  counted('issue-7', 'fix', 2),
-  counted('issue-7', 'conflict'),
+  counted('issue-7', 'retry', 'implement'),
+  counted('issue-7', 'fix', 'fix-1'),
+  counted('issue-7', 'fix', 'fix-2'),
   { type: 'step.started', task: 'issue-8', step: { name: 'other' } },
   { type: 'deliver.sessions', deliver: { running: 1 } },
 ];
 
 describe('limits', () => {
-  it('passes every kind while the count is below the limit', () => {
-    for (const kind of Object.keys(LIMITS))
-      expect(limits({ events: FIXTURE, issue: 8, kind })).toMatchObject({
-        result: 'pass',
-        evidence: {
-          kind,
-          issue: 8,
-          count: 0,
-          limit: LIMITS[kind as keyof typeof LIMITS],
-          resumes: 0,
-        },
-      });
+  it('knows two kinds and passes both while the count is below the limit', () => {
+    expect(LIMITS).toEqual({ fix: 2, retry: 1 });
+    expect(limits({ events: FIXTURE, issue: 8, kind: 'fix' })).toMatchObject({
+      result: 'pass',
+      evidence: { kind: 'fix', issue: 8, count: 0, limit: 2 },
+    });
+    expect(limits({ events: FIXTURE, issue: 8, kind: 'retry', step: 'implement' })).toMatchObject({
+      result: 'pass',
+      evidence: { kind: 'retry', issue: 8, step: 'implement', count: 0, limit: 1 },
+    });
   });
 
-  it('hands fix rounds to the owner with the needs-decision reason of the loop', () => {
+  it('hands a third fix round to the owner with the needs-decision reason of the loop', () => {
     expect(limits({ events: FIXTURE, issue: 7, kind: 'fix' })).toEqual({
       result: 'owner',
       reason: 'needs-decision: review still asks for changes after 2 fix rounds',
-      evidence: { kind: 'fix', issue: 7, count: 2, limit: 2, resumes: 0 },
+      evidence: { kind: 'fix', issue: 7, count: 2, limit: 2 },
     });
-    const one = FIXTURE.filter(
-      (e) => !(e.type === 'step.started' && (e.step as { n?: number }).n === 2),
-    );
-    expect(limits({ events: one, issue: 7, kind: 'fix' })).toMatchObject({
+    expect(limits({ events: FIXTURE.slice(0, 4), issue: 7, kind: 'fix' })).toMatchObject({
       result: 'pass',
       reason: 'fix 2 of 2 allowed',
     });
   });
 
-  it('counts timeouts and conflict repairs per issue and run', () => {
-    expect(limits({ events: FIXTURE, issue: 7, kind: 'timeout' })).toMatchObject({
+  it('counts the second try per step: a third try goes to the owner', () => {
+    expect(limits({ events: FIXTURE, issue: 7, kind: 'retry', step: 'implement' })).toEqual({
       result: 'owner',
-      reason: 'session timeout',
-      evidence: { count: 1, limit: 1 },
+      reason: 'no second try left: the step ran 2 times',
+      evidence: { kind: 'retry', issue: 7, step: 'implement', count: 1, limit: 1 },
     });
-    expect(limits({ events: FIXTURE, issue: 7, kind: 'conflict' }).result).toBe('owner');
+    for (const step of ['review-1', 'fix-1'])
+      expect(limits({ events: FIXTURE, issue: 7, kind: 'retry', step }).result).toBe('pass');
   });
 
-  it('allows one session after a harness failure per wait of the loop (#1227)', () => {
-    expect(HARNESS_RETRIES).toBe(HARNESS_WAITS_MINUTES.length);
-    expect(LIMITS.harness).toBe(HARNESS_WAITS_MINUTES.length);
-    // the loop reads the waits from the limits gate and keeps no copy of its own
+  it('keeps no copy of the harness waits in the loop (#1227)', () => {
     const loop = readFileSync(
       path.resolve(__dirname, '../../../skills/delivery/deliver/scripts/run-repository.mts'),
       'utf8',
@@ -97,88 +79,25 @@ describe('limits', () => {
     expect(loop).toMatch(/HARNESS_WAITS_MINUTES,\n[\s\S]*?from '\.\/gates\/limits\.mts'/);
   });
 
-  it('counts the sessions after a harness failure apart from timeouts (#1227)', () => {
-    const failed = [1, 2, 3].map((n) => counted('issue-9', 'harness', n));
-    expect(limits({ events: failed.slice(0, 2), issue: 9, kind: 'harness' })).toMatchObject({
-      result: 'pass',
-      reason: 'harness 3 of 3 allowed',
-    });
-    expect(limits({ events: failed, issue: 9, kind: 'harness' })).toMatchObject({
-      result: 'owner',
-      reason: 'session failed: the harness failed 4 times',
-      evidence: { count: 3, limit: 3 },
-    });
-    expect(limits({ events: failed, issue: 9, kind: 'timeout' }).result).toBe('pass');
-  });
-
-  it('counts review retries per review round', () => {
-    // round 3 runs: the retry of round 1 does not count
-    expect(limits({ events: FIXTURE, issue: 7, kind: 'review' })).toMatchObject({
-      result: 'pass',
-      evidence: { round: 3, count: 0 },
-    });
-    const inRound = [...FIXTURE, counted('issue-7', 'review', 3)];
-    expect(limits({ events: inRound, issue: 7, kind: 'review' })).toMatchObject({
-      result: 'owner',
-      evidence: { round: 3, count: 1, limit: 1 },
-    });
-  });
-
-  it('counts the resumes of a new lead per issue and run, and names them in every evidence', () => {
-    const resumed = (n: number) =>
-      Array.from({ length: n }, () => ({
-        type: 'step.started',
-        task: 'issue-9',
-        step: { name: 'resume' },
-        deliver: { counted: 'resume' },
-      }));
-    // a resume past the limit is written without `counted`: it never counts
-    const uncounted = { type: 'step.started', task: 'issue-9', step: { name: 'resume' } };
-    expect(limits({ events: [...resumed(2), uncounted], issue: 9, kind: 'resume' })).toEqual({
-      result: 'pass',
-      reason: 'resume 3 of 3 allowed',
-      evidence: { kind: 'resume', issue: 9, count: 2, limit: 3, resumes: 2 },
-    });
-    expect(limits({ events: resumed(3), issue: 9, kind: 'resume' })).toEqual({
-      result: 'owner',
-      reason: 'resume limit: 3 resumes per issue and run',
-      evidence: { kind: 'resume', issue: 9, count: 3, limit: 3, resumes: 3 },
-    });
-    expect(limits({ events: resumed(2), issue: 9, kind: 'timeout' }).evidence).toMatchObject({
-      count: 0,
-      resumes: 2,
-    });
-    expect(limits({ events: resumed(3), issue: 8, kind: 'resume' }).result).toBe('pass');
-  });
-
-  it('counts the review retries of the round an executor names', () => {
-    // round 3 runs by the finished rounds, but the open step says round 1: its retry counts
-    expect(limits({ events: FIXTURE, issue: 7, kind: 'review', round: 1 })).toMatchObject({
-      result: 'owner',
-      evidence: { round: 1, count: 1, limit: 1 },
-    });
-  });
-
-  it('is usage for an unknown kind or issue', () => {
-    expect(limits({ events: FIXTURE, issue: 7, kind: 'merge' })).toMatchObject({
-      result: 'usage',
-      reason: expect.stringContaining('fix, review, conflict, timeout, harness, resume'),
-    });
+  it('is usage for an unknown kind or issue, and for a retry without its step', () => {
+    for (const kind of ['merge', 'review', 'conflict', 'timeout', 'harness', 'resume'])
+      expect(limits({ events: FIXTURE, issue: 7, kind })).toMatchObject({
+        result: 'usage',
+        reason: expect.stringContaining('one of fix, retry'),
+      });
     expect(limits({ events: FIXTURE, issue: 0, kind: 'fix' }).result).toBe('usage');
+    expect(limits({ events: FIXTURE, issue: 7, kind: 'retry' }).result).toBe('usage');
   });
 
   it('scopes an Objective run to the repository of the task', () => {
     const objective = [
-      counted('a/one:issue-7', 'conflict', undefined, 'a/one'),
-      counted('a/two:issue-7', 'timeout', undefined, 'a/two'),
+      counted('a/one:issue-7', 'retry', 'implement', 'a/one'),
+      counted('a/two:issue-7', 'fix', 'fix-1', 'a/two'),
     ];
-    expect(limits({ events: objective, issue: 7, kind: 'conflict', repo: 'a/one' }).result).toBe(
-      'owner',
-    );
-    expect(limits({ events: objective, issue: 7, kind: 'conflict', repo: 'a/two' }).result).toBe(
-      'pass',
-    );
-    expect(limits({ events: objective, issue: 7, kind: 'timeout' }).result).toBe('owner');
+    const retry = { events: objective, issue: 7, kind: 'retry', step: 'implement' };
+    expect(limits({ ...retry, repo: 'a/one' }).result).toBe('owner');
+    expect(limits({ ...retry, repo: 'a/two' }).result).toBe('pass');
+    expect(limits(retry).result).toBe('owner');
   });
 });
 
@@ -209,10 +128,14 @@ describe('limits CLI', () => {
       result: 'owner',
       reason: 'needs-decision: review still asks for changes after 2 fix rounds',
     });
-    await expect(runGate(GATE, [RUN, '7', 'resume'], { env: env() })).resolves.toMatchObject({
-      result: 'pass',
-      evidence: { kind: 'resume', count: 0, resumes: 0 },
-    });
+    await expect(
+      runGate(GATE, [RUN, '7', 'retry', 'implement'], { env: env() }),
+    ).resolves.toMatchObject({ result: 'owner', evidence: { step: 'implement', count: 1 } });
+    for (const args of [
+      [RUN, '7', 'retry'],
+      [RUN, '7', 'fix', 'fix-1'],
+    ])
+      await expect(runGate(GATE, args, { env: env() })).resolves.toMatchObject({ result: 'usage' });
     await expect(runGate(GATE, [RUN, '7', 'merge'], { env: env() })).resolves.toMatchObject({
       result: 'usage',
     });

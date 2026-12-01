@@ -6,11 +6,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  LIMIT_KINDS,
-  type RunEvent,
-  limits,
-} from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
+import { type RunEvent, limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
 import { profileValidator } from '../../helpers/agent-events-profile';
 import { type Outcome, type Scenario, fixture, loop, repo } from './deliver/run-loop';
 
@@ -53,13 +49,8 @@ const persisted = (out: Outcome) => ({
   stage: out.stages.filter((s) => s.id === ID).at(-1)?.stage ?? null,
   merges: out.merges,
   handovers: out.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover')),
-  counts: Object.fromEntries(
-    LIMIT_KINDS.filter((kind) => kind !== 'resume' && kind !== 'harness').map((kind) => [
-      kind,
-      limits({ events: out.events as RunEvent[], issue: ID, kind, repo: 'fake/repo' }).evidence
-        .count,
-    ]),
-  ),
+  fixRounds: limits({ events: out.events as RunEvent[], issue: ID, kind: 'fix', repo: 'fake/repo' })
+    .evidence.count,
 });
 
 describe('an earlier pull request in conflict that changes a protected path (#1229)', () => {
@@ -84,7 +75,7 @@ describe('an earlier pull request in conflict that changes a protected path (#12
     expect(now).toMatchObject({
       stage: 'handover',
       merges: [],
-      counts: { conflict: 1 },
+      fixRounds: 1,
     });
     for (const out of [legacy, step]) {
       // the one repair session; no review or implementer session starts on the protected paths

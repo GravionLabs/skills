@@ -19,10 +19,7 @@ fixture();
 
 describe('stageAfter', () => {
   it.each([
-    ['session-started', 'implementing'],
-    ['pull-opened', 'review'],
-    ['verdict-changes', 'changes'],
-    ['verdict-approve', 'approved'],
+    ['goes-on', undefined],
     ['set-aside', 'handover'],
     ['handed-over', 'handover'],
     ['merged', undefined],
@@ -30,9 +27,12 @@ describe('stageAfter', () => {
     expect(stageAfter(event)).toBe(stage);
   });
 
-  it('reads the least advanced of several labels', () => {
-    expect(stageOf(['pbi', 'agent:approved', 'Agent:Review'])).toBe('review');
-    expect(stageOf(['pbi', 'agent:other'])).toBeUndefined();
+  it('knows one stage label, and none of the four of an earlier version', () => {
+    expect(STAGES).toEqual(['handover']);
+    expect(stageOf(['pbi', 'agent:review', 'Agent:Handover'])).toBe('handover');
+    expect(
+      stageOf(['pbi', 'agent:implementing', 'agent:changes', 'agent:approved']),
+    ).toBeUndefined();
   });
 });
 
@@ -42,28 +42,17 @@ describe('deliver loop: stage transitions', () => {
     return out.stages.map((s) => s.stage);
   };
 
-  it('goes from implementing over changes to approved and removes the label after the merge', async () => {
-    expect(await stages(501, { verdicts: ['changes', 'approve'] })).toEqual([
-      'implementing',
-      'review',
-      'changes',
-      'implementing',
-      'review',
-      'approved',
-      null,
-    ]);
+  it('writes no label over a fix round to the merge, and removes the others', async () => {
+    const out = await stages(501, { verdicts: ['changes', 'approve'] });
+    expect(out.length).toBeGreaterThan(0);
+    expect(out.filter((stage) => stage !== null)).toEqual([]);
   });
 
   it.each([
-    ['an issue set aside', 502, { noPull: true }, ['implementing', 'handover']],
-    [
-      'a pull request handed over',
-      503,
-      { files: ['.claude/settings.json'] },
-      ['implementing', 'handover'],
-    ],
-  ])('marks %s with handover', async (_name, id, extra, expected) => {
-    expect(await stages(id, extra)).toEqual(expected);
+    ['an issue set aside', 502, { noPull: true }],
+    ['a pull request handed over', 503, { files: ['.claude/settings.json'] }],
+  ])('marks %s with handover', async (_name, id, extra) => {
+    expect(await stages(id, extra)).toEqual([null, 'handover']);
   });
 });
 
@@ -165,7 +154,7 @@ describe('deliver loop: resume by label (fake gh)', () => {
     expect(out.status).toBe(0);
     expect(out.sessions).toEqual([]);
     expect(out.reviews).toHaveLength(1);
-    expect(added).toContain('agent:review');
+    expect(added).toEqual([]);
     // the merge comes after the new review's own mark
     const review = calls.findIndex((c) => c.includes('<!-- deliver-review: approve abc123'));
     const merge = calls.findIndex((c) => c.includes('-X PUT') && c.includes('sha=abc123'));
@@ -175,6 +164,8 @@ describe('deliver loop: resume by label (fake gh)', () => {
     // the mark was the only source of a level: none known
     expect(out.results[0]?.risk).toBeUndefined();
     expect(calls.filter((c) => c.startsWith('label create'))).toHaveLength(STAGES.length);
+    // the label of the earlier version is removed
+    expect(calls.some((c) => c.includes('DELETE') && c.includes('agent%3Aapproved'))).toBe(true);
   });
 
   it('a mark is never the only source of the risk level: a low mark does not let the merge through', async () => {
@@ -241,32 +232,40 @@ describe('deliver loop: resume by label (fake gh)', () => {
     const { out, merged, added } = await resume('agent:approved', comments);
     expect(out.sessions).toEqual([]);
     expect(out.reviews).toHaveLength(1);
-    expect(added).toContain('agent:review');
+    expect(added).toEqual([]);
     expect(merged).toBe(true);
   });
 
-  it('agent:review starts a review', async () => {
-    const { out, calls } = await resume('agent:review');
-    expect(out.sessions).toEqual([]);
-    expect(out.reviews).toHaveLength(1);
-    expect(calls.some((c) => c.includes('<!-- deliver-review: approve abc123 -->'))).toBe(true);
-  });
+  it.each(['pbi', 'agent:implementing', 'agent:review', 'agent:changes'])(
+    'an open pull request with label %s and no mark is reviewed',
+    async (label) => {
+      const { out, calls } = await resume(label);
+      expect(out.sessions).toEqual([]);
+      expect(out.reviews).toHaveLength(1);
+      expect(calls.some((c) => c.includes('<!-- deliver-review: approve abc123 -->'))).toBe(true);
+    },
+  );
 
-  it.each(['agent:implementing', 'agent:changes'])('%s starts the implementer', async (label) => {
-    const { out, added } = await resume(label);
+  it('agent:handover not held for its risk starts the implementer', async () => {
+    const { out } = await resume('agent:handover');
     expect(out.sessions).toHaveLength(1);
     expect(out.sessions[0]?.prompt).not.toContain('--review-file');
     expect(out.reviews).toHaveLength(1);
-    expect(added.slice(-2)).toEqual(['agent:review', 'agent:approved']);
   });
 
-  it('agent:changes hands the recorded findings to the implementer', async () => {
-    const { out, calls } = await resume('agent:changes', [comment(markBody(changes, 'abc123'))]);
+  it('a changes mark of the head hands the recorded findings to the implementer', async () => {
+    const { out, calls } = await resume('pbi', [comment(markBody(changes, 'abc123'))]);
     const file = /--review-file (\S+)/.exec(out.sessions[0]?.prompt ?? '')?.[1];
     expect(file).toBeDefined();
     expect(JSON.parse(readFileSync(file as string, 'utf8'))).toEqual(changes);
     // the new approval is recorded without a risk: the fake session wrote none
     expect(calls.some((c) => c.includes('<!-- deliver-review: approve abc123 -->'))).toBe(true);
+  });
+
+  it('a changes mark of another commit is reviewed', async () => {
+    const { out } = await resume('pbi', [comment(markBody(changes, 'old000'))]);
+    expect(out.sessions).toEqual([]);
+    expect(out.reviews).toHaveLength(1);
   });
 });
 
@@ -351,17 +350,18 @@ describe('GitHub tracker: labels', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('removes the other agent labels, tolerates a gone one and keeps the label already set', () => {
+  it('removes every agent label and tolerates a gone one', () => {
     const tracker = create({
       cwd: dir,
       base: 'main',
       selection: { issues: [] },
       trustAuthors: false,
     });
-    tracker.setStage({ id: 7, title: '', url: '', labels: [], body: '' }, 'approved');
+    tracker.setStage({ id: 7, title: '', url: '', labels: [], body: '' }, undefined);
     const writes = fake.calls().filter((c) => c.args.includes('-X'));
     expect(writes.map((c) => c.args.slice(2, 4).join(' '))).toEqual([
       'DELETE repos/o/r/issues/7/labels/agent%3Areview',
+      'DELETE repos/o/r/issues/7/labels/agent%3Aapproved',
     ]);
   });
 
@@ -387,7 +387,7 @@ describe('GitHub tracker: labels', () => {
     ]);
   });
 
-  it('syncLabels creates only the missing labels, with color and description', () => {
+  it('syncLabels creates the handover label once, with color and description, and no other', () => {
     const calls: string[][] = [];
     const existing = [{ name: 'agent:review' }];
     const gh = (...args: string[]) => {
@@ -396,21 +396,19 @@ describe('GitHub tracker: labels', () => {
       existing.push({ name: args[2] as string });
       return '';
     };
-    expect(syncLabels(gh, 'o/r')).toEqual(
-      STAGES.filter((s) => s !== 'review').map((s) => `agent:${s}`),
-    );
+    expect(syncLabels(gh, 'o/r')).toEqual(['agent:handover']);
     expect(calls[1]).toEqual(expect.arrayContaining(['--color', '--description']));
     expect(syncLabels(gh, 'o/r')).toEqual([]);
   });
 
-  it('syncLabels treats empty label list output as no labels and creates all five (#1242)', () => {
+  it('syncLabels treats empty label list output as no labels (#1242)', () => {
     const calls: string[][] = [];
     const gh = (...args: string[]) => {
       calls.push(args);
       return '';
     };
-    expect(syncLabels(gh, 'o/r')).toEqual(STAGES.map((s) => `agent:${s}`));
-    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(STAGES.length);
+    expect(syncLabels(gh, 'o/r')).toEqual(['agent:handover']);
+    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(1);
   });
 });
 

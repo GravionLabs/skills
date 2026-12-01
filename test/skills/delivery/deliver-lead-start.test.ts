@@ -217,8 +217,8 @@ describe('a start follows the tracker, whatever the agent:* label (#1312)', () =
     const out = await start(label);
     expect(roles(out.actions)).toEqual(['implementer', 'reviewer']);
     expect(out.actions[0]).toMatchObject({ role: 'implementer', name: 'issue-12-implement' });
-    // the label is replaced when the first worker starts
-    expect(out.stages[0]).toBe('implementing');
+    // every `agent:*` label is removed at the start and after the merge (ADR 0017)
+    expect(out.stages).toEqual([null, null]);
     expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
     expect(out.events.filter((e) => (e.step as { name?: string })?.name === 'resume')).toEqual([]);
     profile.expectRun(out.events);
@@ -235,8 +235,8 @@ describe('a start follows the tracker, whatever the agent:* label (#1312)', () =
       head: 'abc123',
     });
     expect(roles(out.actions)).toEqual(['reviewer']);
-    // agent:handover too: the start is the person's decision, the label is replaced
-    expect(out.stages[0]).toBe('review');
+    // agent:handover too: the start is the person's decision, the label is removed
+    expect(out.stages).toEqual([null, null]);
     const implement = out.events.find(
       (e) => e.type === 'step.started' && (e.step as { name?: string }).name === 'implement',
     );

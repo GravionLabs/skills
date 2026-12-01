@@ -963,12 +963,13 @@ describe('deliver loop', () => {
     });
   });
 
-  it('starts a session for an open pull request without a protected path', async () => {
+  it('reviews an open pull request without a protected path, with no implementer first', async () => {
     const out = await loop({
       items: [{ id: 74, title: '[PBI] feat: earlier clean pull' }],
       earlierPull: true,
     });
-    expect(out.sessions).toHaveLength(1);
+    expect(out.sessions).toHaveLength(0);
+    expect(out.reviews).toHaveLength(1);
     expect(out.merges).toHaveLength(1);
   });
 

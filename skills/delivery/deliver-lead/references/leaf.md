@@ -16,13 +16,13 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 
 ## Starting a worker
 
-- A start the host refused or that failed (`error`, no handle) ends the run with `the <role> did not start: <error>`. Nothing happens to the issue: no `agent:handover`, comment or attention, the `agent:*` label stays. The next start goes on from the tracker.
+- A start the host refused or that failed (`error`, no handle) ends the run with `the <role> did not start: <error>`. The report has class `refused`; no `agent:handover`, comment or attention. The next start goes on from the tracker.
 - `brief` goes to the worker unchanged. `model` is already resolved: pass it as it is.
 - `effort` (absent when none): already resolved, the implementer's from its tier (`models.effort`), the reviewer's from `deliver.review.effort`: pass it as it is. A host that cannot set it ignores it.
-- Implementer: the worktree starts from `base`; the worker works on `branch`. A fix round or the repair of a conflict at the merge (one per issue and run) pushes to the open pull request of `branch`. An open pull request that changes a protected path gets no worker, not even a conflict repair: it is handed over (under the loop, its repair of handed-over pull requests takes the conflict at the end of the run).
-- A fix round or a repair starts although an earlier worktree still holds `branch`: its brief says to work detached and push with `git push origin HEAD:<branch>`.
+- Implementer: the worktree starts from `base`; the worker works on `branch`. A fix round pushes to the open pull request of `branch`; a pull request that conflicts with the base at the merge gets a fix round whose brief says to merge the base. An open pull request that changes a protected path gets no worker, not even for a conflict: it is handed over (under the loop, its repair of handed-over pull requests takes the conflict at the end of the run).
+- A fix round starts although an earlier worktree still holds `branch`: its brief says to work detached and push with `git push origin HEAD:<branch>`.
 - Reviewer: the worktree is detached at `head`, a fresh one, never the implementer's.
-- An issue with a parent Feature gets it as context of its review. The brief passes `--feature-file <run folder>/<nr>.feature.md`, the text and the author rule of the loop ([loop.md](../../deliver/references/loop.md), Review), written anew for each review attempt. A failed read of the Feature is a failed review attempt: it is read once more within the review retry of the round, then the issue is handed over (`review failed: …`).
+- An issue with a parent Feature gets it as context of its review. The brief passes `--feature-file <run folder>/<nr>.feature.md`, the text and the author rule of the loop ([loop.md](../../deliver/references/loop.md), Review), written anew for each review attempt. A failed read of the Feature is a failed review attempt: it is read once more as the second try of the review step, then the issue is handed over (`review failed: …`).
 - A host that cannot start a worktree from a branch or commit: append to the brief the commands that fetch and check out what the line above names.
 - `env` names the files the worker writes. Create their folders if missing; set the variables if the host can, else the brief already names the paths.
 
@@ -30,7 +30,7 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 
 `timeout` covers the whole wait. When the host's wait returns earlier without a state, wait again; send `timeout` only once that time has passed. Pass `blocked` back with the question: never answer a worker unless an action says so.
 
-An `error` is a worker that ended without a result: the step starts once more within the timeout limit (one per issue and run). A host that knows the harness itself failed (an expired login, a rate limit) and has already waited for it adds `"failure": "harness"`: the step then starts again within the limit `harness` (three per issue and run), and the timeout limit stays unused.
+A worker that ended without a result (`error`, `gone`, `timedOut`, a `failure: "harness"` a host names after it waited for the harness, or a reviewer without a valid verdict) gives its step one second try, whatever the cause; the next time the issue is handed over.
 
 `done` carries the worker's report, so one call per finished worker is enough. A `done` without a report ends the issue: `the <role> left no report: the work is not done`.
 
@@ -58,8 +58,43 @@ The branch of the issue counts as created by the run only when it existed nowher
 
 ## Resume
 
-There is none: every `/deliver-lead <nr>` is a start with a new run id, and a start reads the tracker alone: a merged pull request of the issue ends as delivered, no open pull request starts the implementer, an open one the reviewer at its head, whatever the `agent:*` label (a start on `agent:handover` is the person's decision; the label is replaced when the first worker starts). No verdict, mark or event of an earlier run decides, so an approved pull request that was not merged is reviewed once more; a mark of the loop's login only raises the risk level (ADR 0013). The limits count per run, and a worker of a lead before is never waited for: always start a new worker.
+There is none: every `/deliver-lead <nr>` is a start with a new run id, and a start reads the tracker alone: a merged pull request of the issue ends as delivered, no open pull request starts the implementer, an open one the reviewer at its head, whatever the `agent:*` label (a start on `agent:handover` is the person's decision; the start removes every `agent:*` label). No verdict, mark or event of an earlier run decides, so an approved pull request that was not merged is reviewed once more; a mark of the loop's login only raises the risk level (ADR 0013). The limits count per run, and a worker of a lead before is never waited for: always start a new worker.
+
+## Flow
+
+The states of one leaf of the Feature. The flow writes one label, `agent:handover`, when it hands over; a start and a merge remove every `agent:*` label (ADR 0017). It counts two things: at most two fix rounds per run, and one second try per worker step.
+
+```mermaid
+stateDiagram-v2
+  [*] --> implement: start, no open pull request
+  [*] --> review: start, open pull request
+  [*] --> merged: start, merged pull request
+  implement --> review: pull request open
+  review --> fix: changes (fix round left)
+  fix --> review: pull request pushed
+  review --> merge: approve, guard pass
+  merge --> fix: conflict (fix round left)
+  merge --> merged: merge-approved pass
+  implement --> implement: no result (second try)
+  fix --> fix: no result (second try)
+  review --> review: no result or verdict (second try)
+  implement --> ended: question, failure, refused start
+  fix --> ended: question, failure, refused start
+  review --> ended: third fix round, failure, guard, refused start
+  merge --> ended: third fix round, failure, guard
+  merged --> [*]
+  ended --> [*]: class
+```
 
 ## End
 
 `report` holds `issue`, `outcome` (`merged`, or `ended` without a merge), `reason` and, when known, `pr`, `gate` with its word `result`, and `backmerge`. A merge the script performed reads `merged by the step script (gate merge-approved: pass)`; `merged` alone says nothing about who merged. After `ended`, a person decides the next step; never work around the gate.
+
+Every `ended` report has one `class`; the hand-over comment starts with it in plain words, and `reason` stays the free sentence.
+
+| `class`         | The comment starts with      | Ends of this class                                                                                                      |
+| :-------------- | :--------------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| `owner-merges`  | `Yours to merge.`            | `guard` or `merge-approved` says a person merges: protected paths, risk, two open pull requests                         |
+| `owner-decides` | `Yours to decide.`           | a worker's question or the label `needs-decision` (an unclear issue), a third fix round (changes remain, or a conflict) |
+| `failed`        | `The run failed.`            | a worker or a gate failed: a third try of a step, no report, no pull request, a wrong base, checks that do not finish   |
+| `refused`       | no comment, nothing is asked | the host started no worker                                                                                              |

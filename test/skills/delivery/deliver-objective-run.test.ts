@@ -262,9 +262,8 @@ describe('deliver-loop --objective', () => {
     expect(first.merges.map((m) => m.pull)).toEqual([143]);
     // no session of the run is alive
     for (const { pid } of first.spans) expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
-    // each stopped item keeps the label of its stage
-    const stageOf = (id: number) => first.stages.filter((s) => s.id === id).at(-1)?.stage;
-    expect([stageOf(41), stageOf(42), stageOf(43)]).toEqual(['review', 'implementing', null]);
+    // a stopped item is handed to nobody: no label is written
+    expect(first.stages.filter((s) => s.stage !== null)).toEqual([]);
 
     const second = await loop(
       { sessionMs: 0, ...scenario },
