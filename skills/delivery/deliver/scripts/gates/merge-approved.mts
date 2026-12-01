@@ -121,7 +121,7 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
 }
 
 const USAGE =
-  'usage: merge-approved <pr> <sha> --verdict <file> [--tracker <name>] [--unreported-ok]';
+  'usage: merge-approved <pr> <sha> --verdict <file> [--tracker <name>] [--repo <owner/name>] [--unreported-ok]';
 
 const readIfThere = (file: string): string | undefined => {
   try {
@@ -148,13 +148,18 @@ const verdictHead = (content: string): unknown => {
  * without one nothing is merged. The verdict file must name `head` equal to `<sha>`: an approval of
  * another commit is no approval of this one.
  */
-export async function mergeApprovedCli(args: string[]): Promise<GateResult> {
+export async function mergeApprovedCli(
+  args: string[],
+  /** Asked before the merge too (the stop request of the loop); what it returns is the result. */
+  stop?: () => GateResult | undefined | Promise<GateResult | undefined>,
+): Promise<GateResult> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
     options: {
       verdict: { type: 'string' },
       tracker: { type: 'string' },
+      repo: { type: 'string' },
       'unreported-ok': { type: 'boolean' },
     },
   });
@@ -164,7 +169,8 @@ export async function mergeApprovedCli(args: string[]): Promise<GateResult> {
   if (!values.verdict) throw new UsageError(`--verdict <file> is required; ${USAGE}`);
   const trackerName = values.tracker ?? 'github';
   const id = Number(pr);
-  const guardArgv = [pr, '--head', sha, '--tracker', trackerName];
+  const repo = values.repo ? ['--repo', values.repo] : [];
+  const guardArgv = [pr, '--head', sha, '--tracker', trackerName, ...repo];
 
   const content = readIfThere(values.verdict);
   const verdict = verifyVerdict({ content, reviewedHead: sha, prHead: sha });
@@ -187,7 +193,12 @@ export async function mergeApprovedCli(args: string[]): Promise<GateResult> {
 
   const root = checkoutRoot();
   trackerDirOutside(root);
-  const context = { cwd: root, selection: {}, trustAuthors: false };
+  const context = {
+    cwd: root,
+    selection: {},
+    trustAuthors: false,
+    ...(values.repo && { repo: values.repo }),
+  };
   let tracker: Tracker;
   let pull: Pull;
   let base: string;
@@ -211,7 +222,9 @@ export async function mergeApprovedCli(args: string[]): Promise<GateResult> {
     guard: () => guardCli(guardArgv),
     unreportedOk: values['unreported-ok'] ?? false,
     // a pull request retargeted after its base was read would merge with the checks and method of another branch
-    checkpoint: () => {
+    checkpoint: async () => {
+      const stopped = await stop?.();
+      if (stopped) return stopped;
       let now: string;
       try {
         now = tracker.pullRequest(pull.id).base;

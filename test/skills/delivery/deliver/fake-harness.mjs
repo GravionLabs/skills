@@ -73,7 +73,8 @@ if (command === 'deliver-review') {
   const head = existsSync(headFile) ? readFileSync(headFile, 'utf8').trim() : 'abc123';
   if (verdict !== 'none')
     writeFileSync(process.env.DELIVER_REVIEW_FILE, JSON.stringify({ ...answers[verdict], head }));
-  console.log(`result: reviewed ${verdict}`);
+  // as a real session: a verdict that is missing or invalid shows in the file only
+  console.log(`result: reviewed ${verdict === 'changes' ? 'changes' : 'approve'}`);
   process.exit(0);
 }
 if (prompt.startsWith('/deliver-triage ')) {

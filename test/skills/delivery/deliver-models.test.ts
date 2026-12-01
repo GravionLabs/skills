@@ -16,7 +16,12 @@ const item = (id: number, tier?: string) => ({
 });
 
 describe('deliver loop: models (fake harness)', () => {
-  const run = async (items: Scenario['items'], args: string[] = [], config?: object) => {
+  const run = async (
+    items: Scenario['items'],
+    args: string[] = [],
+    config?: object,
+    legacy = args.includes('--model'),
+  ) => {
     const dir = path.join(repo, '.agents');
     if (config) {
       mkdirSync(dir, { recursive: true });
@@ -25,14 +30,20 @@ describe('deliver loop: models (fake harness)', () => {
     try {
       // pull requests at the highest level: the review model is the strong one
       const risks = Object.fromEntries(items.map(({ id }) => [id, 'high']));
-      return await loop({ items, risks }, { args: ['--merge-risk', 'high', ...args] });
+      return await loop(
+        { items, risks, projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' } },
+        // `--model` and the warnings of the loop about its models belong to the old flow
+        { args: legacy ? ['--merge-risk', 'high', ...args] : args, legacy },
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   };
 
   it('picks the implementer by the Tier line and another model for the review', async () => {
-    const out = await run([item(401, 'fast'), item(402), item(403, 'strong')]);
+    const items = [item(401, 'fast'), item(402), item(403, 'strong')];
+    // the lines about the models of each issue are the old flow's
+    const out = await run(items, [], undefined, true);
     expect(out.status).toBe(0);
     expect(out.results.map((r) => r.sessions)).toMatchObject([
       [
@@ -79,7 +90,8 @@ describe('deliver loop: models (fake harness)', () => {
   });
 
   it('names a fixed review tier that runs the implementer model', async () => {
-    const out = await run([item(407, 'strong')], [], { models: { roles: { review: 'strong' } } });
+    const config = { models: { roles: { review: 'strong' } } };
+    const out = await run([item(407, 'strong')], [], config, true);
     expect(out.results[0]?.sessions?.[1]).toEqual(
       expect.not.objectContaining({ tierFrom: expect.anything() }),
     );

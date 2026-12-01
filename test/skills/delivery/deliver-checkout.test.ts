@@ -16,6 +16,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type * as Checkout from '../../../skills/delivery/deliver/scripts/checkout.mts';
+import { openEvents } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { git, lines, skill } from './deliver/run-loop';
 
 const load = (name: string) => import(pathToFileURL(path.join(skill, 'scripts', name)).href);
@@ -175,6 +176,9 @@ describe('a run whose root is a cached clone', () => {
     mkdirSync(runDir, { recursive: true });
     const said: string[] = [];
     const say = (line: string) => said.push(line);
+    // the gate CLIs refuse a tracker from inside the checkout of the process: the process is not in this repository
+    const cwd = process.cwd();
+    process.chdir(root);
     const result = await runRepository({
       root,
       options: {
@@ -205,13 +209,13 @@ describe('a run whose root is a cached clone', () => {
       runId: 'run-1',
       runDir,
       events: {
-        open: () => ({ run: 'run-1', dir: undefined, origin: { repo: 'o/app' } }),
-        emit: () => {},
+        open: () => ({ run: 'run-1', dir: path.join(dir, 'events'), origin: { repo: 'o/app' } }),
+        emit: openEvents(path.join(dir, 'events'), 'run-1'),
       },
       status: () => {},
       signal: new StopSignal(),
       out: { say, log: say, toFile: () => {} },
-    });
+    }).finally(() => process.chdir(cwd));
 
     expect(result.merged, said.join('\n')).toHaveLength(1);
     const worktree = `${root}-wt-1`;

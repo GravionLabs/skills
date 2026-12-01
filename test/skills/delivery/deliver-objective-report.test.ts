@@ -5,11 +5,26 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Report } from '../../../skills/delivery/deliver/scripts/program-status.mts';
 
-const { objectiveFolders, objectiveStatus } = (await import(
+const { objectiveFolders, objectiveStatus, unitEvents } = (await import(
   path.resolve(__dirname, '../../../skills/delivery/deliver/scripts/objective-report.mts')
 )) as typeof import('../../../skills/delivery/deliver/scripts/objective-report.mts');
 
 const title = 'objective x/app#1';
+
+describe('unitEvents', () => {
+  it('gives the events of one repository with the task ids of its own run', () => {
+    const events = [
+      { task: 'x/app:issue-16', deliver: { repo: 'x/app' } },
+      { task: 'x/lib:issue-16', deliver: { repo: 'x/lib' } },
+      { type: 'deliver.worker', deliver: { repo: 'x/app', issue: 16 } },
+      { type: 'run.started' },
+    ];
+    expect(unitEvents(events, 'x/app')).toEqual([
+      { task: 'issue-16', deliver: { repo: 'x/app' } },
+      events[2],
+    ]);
+  });
+});
 
 describe('objectiveStatus', () => {
   it('counts running and waiting repositories and stays blocked while a unit needs the owner', () => {

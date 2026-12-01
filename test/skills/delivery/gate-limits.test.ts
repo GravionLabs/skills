@@ -164,12 +164,14 @@ describe('limits in the loop', () => {
     expect(out.status).toBe(2);
     profile.expectRun(out.events as unknown as ProfileEvent[]);
     const events = out.events as unknown as RunEvent[];
-    const fixes = events.filter((e) => e.type === 'step.started');
+    const fixes = events.filter(
+      (e) => e.type === 'step.started' && (e.deliver as { counted?: string })?.counted === 'fix',
+    );
     expect(fixes).toEqual([
       expect.objectContaining({
         task: 'issue-51',
-        step: { name: 'fix-1', n: 1, text: 'fix round 1 of 2' },
-        deliver: { counted: 'fix' },
+        step: expect.objectContaining({ name: 'fix-1', n: 1 }),
+        deliver: expect.objectContaining({ counted: 'fix' }),
       }),
       expect.objectContaining({ step: expect.objectContaining({ name: 'fix-2', n: 2 }) }),
     ]);

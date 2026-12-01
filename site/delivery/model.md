@@ -114,15 +114,15 @@ The loop writes one label, `agent:handover`, on an issue that waits for a person
 
 ## Gates
 
-| Gate            | Holds when                                                                       | Then                                                    |
-| :-------------- | :------------------------------------------------------------------------------- | :------------------------------------------------------ |
-| Green base      | The checks of the base branch head are red after one re-run                      | A Bug is filed and delivered first                      |
-| Review          | The verdict is `changes`                                                         | Fix rounds, then set aside                              |
-| Required checks | A required check is red or missing; a base without required checks is refused    | One repair session, or the run stops                    |
-| Protected paths | The pull request changes CI, agent settings or manifests beyond dependencies     | Hand-over                                               |
-| Risk            | The risk is above `deliver.mergeRisk` (default `medium`, so `high` is held)      | Hand-over                                               |
-| Release         | Always: the release pull request                                                 | A person merges it                                      |
-| Publish run     | After the release merge a workflow run fails, or the tag or GitHub Release lacks | `ci.publish.failed`; `finish` leaves the milestone open |
+| Gate            | Holds when                                                                       | Then                                                                 |
+| :-------------- | :------------------------------------------------------------------------------- | :------------------------------------------------------------------- |
+| Green base      | The checks of the base branch head are red after one re-run                      | A Bug is filed and delivered first                                   |
+| Review          | The verdict is `changes`                                                         | Fix rounds, then set aside                                           |
+| Required checks | A required check is red or missing; a base without required checks is refused    | Set aside (`leafFlow: legacy`: one repair session), or the run stops |
+| Protected paths | The pull request changes CI, agent settings or manifests beyond dependencies     | Hand-over                                                            |
+| Risk            | The risk is above `deliver.mergeRisk` (default `medium`, so `high` is held)      | Hand-over                                                            |
+| Release         | Always: the release pull request                                                 | A person merges it                                                   |
+| Publish run     | After the release merge a workflow run fails, or the tag or GitHub Release lacks | `ci.publish.failed`; `finish` leaves the milestone open              |
 
 The publish run is checked by `github-release finish`, not by the loop. The release job of GravionLabs/ci closes the shipped milestone after the tag; `finish` is the check and the repair ([release](../guides/release.md#publish-gate)).
 

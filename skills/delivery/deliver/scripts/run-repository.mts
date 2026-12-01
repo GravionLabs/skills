@@ -17,7 +17,12 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { type ProjectConfig, type StepResult, leafStep } from '../../deliver-lead/scripts/leaf.mts';
+import {
+  type LeafGates,
+  type ProjectConfig,
+  type StepResult,
+  leafStep,
+} from '../../deliver-lead/scripts/leaf.mts';
 import type { tokenSource as makeSource } from './app-token.mts';
 import type { Origin } from './event-dir.mts';
 import { type Emit, reasonCode } from './events.mts';
@@ -30,13 +35,13 @@ import {
   limits,
   readRunEvents,
 } from './gates/limits.mts';
-import { CLOSED, mergeApproved } from './gates/merge-approved.mts';
+import { CLOSED, mergeApproved, mergeApprovedCli } from './gates/merge-approved.mts';
 import { mergedMeanwhile } from './gates/merged-meanwhile.mts';
 import { verifyVerdict } from './gates/verify-verdict.mts';
 import { type Note, handoverNote, reviewNote } from './handover.mts';
 import { reviewFloor } from './review-floor.mts';
 import { type BlockedReason, type Report, finishReport } from './program-status.mts';
-import { HANDS_OFF, guardCheck, readChangedFiles } from './gates/guard.mts';
+import { HANDS_OFF, guardCheck, guardCli, readChangedFiles } from './gates/guard.mts';
 import { cargoTomlKeys } from './cargo-toml.mts';
 import { directoryPackagesPropsKeys } from './directory-packages-props.mts';
 import { releaseGate, retroMarker } from './gates/release-gate.mts';
@@ -48,6 +53,7 @@ import { inPickOrder } from './gates/next-issue.mts';
 import type { Harness } from './harness.mts';
 import { driveLeaf } from './leaf-driver.mts';
 import { type WorkerStart, commandOf, processHost } from './process-host.mts';
+import { unitEvents } from './objective-report.mts';
 import { MergeLocks, Slots } from './parallel.mts';
 import { killTree, launch, promptPath } from './process.mts';
 import { progressLine } from './progress-bar.mts';
@@ -327,8 +333,13 @@ export type RepositoryOptions = {
   harnessOverride?: string[];
   /** An Objective run: its attention cases go to `deliver-triage`, each once across the units of the run. */
   triage?: TriageRun;
-  /** `deliver.leafFlow`: `step` drives each item through the step script of deliver-lead; default `legacy`. */
+  /** `deliver.leafFlow`: `step` (default) drives each item through the step script of deliver-lead. */
   leafFlow?: 'legacy' | 'step';
+  /**
+   * A unit of an Objective run: `root` is a bare clone of `repo`, so the leaf flow names the repository to its
+   * tracker and gates and reads the model layers of `modelRoot`, the checkout of the run.
+   */
+  unit?: { repo: string; modelRoot: string };
 };
 /** The events of the run: nothing is written before `open` (a dry run writes none). */
 export type EventSink = {
@@ -394,7 +405,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     retro: RETRO,
     protectedPaths: PROTECTED,
     harnessOverride: HARNESS_OVERRIDE,
-    leafFlow: LEAF_FLOW = 'legacy',
+    leafFlow: LEAF_FLOW = 'step',
+    unit: UNIT,
   } = context.options;
   const { source: tokenSource, fixed: FIXED_TOKEN, name: TOKEN_SOURCE } = context.token;
   // what a run starts with: an issue of tier standard; the tier of each issue decides its own sessions
@@ -1957,6 +1969,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         at,
         loadTracker(tracker.name, {
           cwd: root,
+          ...(UNIT && { repo: UNIT.repo }),
           base: at,
           selection: {},
           trustAuthors: false,
@@ -2014,6 +2027,26 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         }
       },
     });
+    const worktree = path.join(path.dirname(root), `${path.basename(root)}-wt-${item.id}`);
+    // what the loop knows and the step script does not: the worktree of the issue, and the repository of a unit
+    // (the gate CLIs read it from the checkout of the process)
+    const inRepo = UNIT ? ['--repo', UNIT.repo] : [];
+    const leafGates: Partial<LeafGates> = {
+      // what was merged since the worktree of the issue was created; a new one has nothing to name
+      mergedMeanwhile: (input) =>
+        existsSync(worktree)
+          ? mergedMeanwhile({ ...input, workspace: worktree })
+          : { result: 'pass', reason: 'new worktree', evidence: { commits: [], files: [] } },
+      guard: (args) => guardCli([...args, ...inRepo]),
+      // a stop request that came in during a read of the gate stops the merge
+      mergeApproved: (args) =>
+        mergeApprovedCli([...args, ...inRepo], async () => {
+          await seeStop();
+          return signal.stopped
+            ? { result: 'retry', reason: 'stopped', evidence: { stopped: true } }
+            : undefined;
+        }),
+    };
     // the first step is the start of the item: it reads the tracker, whatever `agent:*` stage it is in (#1312)
     const step = (result: StepResult | undefined) =>
       // one step at a time in the repository: the run file has one writer at a time, merges are one at a time
@@ -2022,6 +2055,13 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           tracker,
           trackerAt,
           events: eventDir,
+          // the file of an Objective run holds every repository: this one sees its own, and writes through its sink
+          ...(UNIT && {
+            view: {
+              read: () => unitEvents(readRunEvents(eventDir!, eventRun) ?? [], UNIT.repo),
+              emit: events.emit,
+            },
+          }),
           issue: item.id,
           run: eventRun,
           result,
@@ -2030,7 +2070,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           config: leafConfig,
           // the loop builds the command of the reviewer itself
           reviewHarness: REVIEW.harnessName as HarnessName,
-          layers: readLayers(root),
+          layers: readLayers(UNIT?.modelRoot ?? root),
+          gates: leafGates,
           now: leafClock,
           sessionSeconds: SESSION_MINUTES * 60,
         }),
@@ -2139,8 +2180,10 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       // the step script wrote the end (a hand-over: label, comment, events; a refused start: the task only): the run
       // keeps where the item stands
       reason = outcome.report.reason;
-      const planned = reason.includes(HANDS_OFF);
-      const why = planned ? reason.split(HANDS_OFF)[0]! : reason;
+      // the class of the end, never the text: findings of a review can say anything
+      const planned = outcome.report.class === 'owner-merges';
+      const at = planned ? reason.lastIndexOf(HANDS_OFF) : -1;
+      const why = at < 0 ? reason : reason.slice(0, at);
       const pr = outcome.report.pr ?? pull?.url;
       (planned ? handedOver : aside).set(item.id, `${why}${pr ? `, ${pr}` : ''}`);
       if (planned && pull) handedPulls.set(item.id, { item, pull });
@@ -2172,11 +2215,15 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         );
     }
     // not merged: the worktree may hold work that is not pushed
-    if (reason)
-      log(
-        `#${item.id} worktree kept: ${path.join(path.dirname(root), `${path.basename(root)}-wt-${item.id}`)}`,
-        'warn',
-      );
+    if (reason) log(`#${item.id} worktree kept: ${worktree}`, 'warn');
+    // the rounds the step script finished, for the results (retro counts them)
+    const reviews: Review[] = (readRunEvents(eventDir!, eventRun) ?? []).flatMap((event) => {
+      const mine = UNIT ? `${UNIT.repo}:${task}` : task;
+      if (event.type !== 'step.finished' || event.task !== mine) return [];
+      const text = String((event.step as { text?: unknown } | undefined)?.text);
+      const found = /^review round (\d+): (approve|changes|failed)$/.exec(text);
+      return found ? [{ round: Number(found[1]), verdict: found[2] as Review['verdict'] }] : [];
+    });
     appendFileSync(
       path.join(runDir, 'results.jsonl'),
       `${JSON.stringify({
@@ -2187,13 +2234,17 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         reason,
         pr: pull?.url,
         minutes: Math.round((Date.now() - started) / 60_000),
+        reviews,
         sessions: host.sessions().map(({ role, model, effort, tier, tierFrom, exit }) => {
           // the loop passes the review effort itself, the step script the implementer's
           const passed = role === 'reviewer' ? REVIEW.effort : effort;
           return {
             ...(role === 'reviewer' && { role: 'review' }),
             model,
-            ...(tier && { tier }),
+            // the step script names the tier of a review only
+            ...(role === 'reviewer'
+              ? tier && { tier }
+              : { tier: MODELS.implement(item.body).tier }),
             ...(tierFrom && { tierFrom }),
             ...(passed && { effort: passed }),
             exit,

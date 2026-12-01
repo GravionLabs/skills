@@ -42,7 +42,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runOrigin } from '../../deliver/scripts/event-dir.mts';
-import { reasonCode } from '../../deliver/scripts/events.mts';
+import { type Tone, reasonCode } from '../../deliver/scripts/events.mts';
 import { HANDS_OFF, guardCli } from '../../deliver/scripts/gates/guard.mts';
 import {
   FIX_ROUNDS,
@@ -214,6 +214,11 @@ export type ProjectConfig = {
   deliver?: { base?: string; tracker?: string; harness?: string; review?: unknown };
 };
 
+export type EventView = {
+  read(): RunEvent[];
+  emit(type: string, body?: Record<string, unknown>, tone?: Tone): void;
+};
+
 export type LeafInput = {
   /** The tracker of the lead's checkout. */
   tracker: Tracker;
@@ -221,6 +226,11 @@ export type LeafInput = {
   trackerAt?: (base: string) => Tracker | Promise<Tracker>;
   /** The events directory (event-dir.mts); the run file is `<events>/<run>.jsonl`. */
   events: string | undefined;
+  /**
+   * A run whose file holds several repositories (an Objective run of the loop): `read` gives the events of this one
+   * with unqualified task ids, `emit` writes one and qualifies it. Without it the run file is read and written here.
+   */
+  view?: EventView;
   issue: number;
   run: string;
   result?: StepResult;
@@ -407,6 +417,20 @@ export function eventWriter(dir: string, run: string, known: RunEvent[], now: ()
   };
 }
 
+/**
+ * The writer over a view: what it wrote is read back. The run is the caller's, so its `run.*` events are dropped; any
+ * other event that is not there afterwards was not written, which throws as in `eventWriter`.
+ */
+function viewWriter(view: EventView, known: RunEvent[]) {
+  return (type: string, body: Body = {}, tone = 'neutral') => {
+    const before = known.length;
+    view.emit(type, body, tone as Tone);
+    known.splice(0, known.length, ...view.read());
+    if (!type.startsWith('run.') && known.length === before)
+      throw new Error(`event ${type} not written`);
+  };
+}
+
 /** The worker name of a step: `issue-<n>-<step>`, with `-try-<k>` for the k-th start of the same step. */
 function workerName(issue: number, started: RunEvent): string {
   const attempt = Number(fieldsOf(started, 'deliver').attempt) || 1;
@@ -542,8 +566,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   const repo = tracker.repo;
   const task = `issue-${issue}`;
 
-  const all = readRunEvents(input.events, run) ?? [];
-  const emit = eventWriter(input.events, run, all, now);
+  const { view } = input;
+  const all = view ? view.read() : (readRunEvents(input.events, run) ?? []);
+  const emit = view ? viewWriter(view, all) : eventWriter(input.events, run, all, now);
   /** The events of the task since its last `task.started`: an earlier task of the issue in the run is history. */
   const history = () => {
     const mine = all.filter((event) => event.task === task);
