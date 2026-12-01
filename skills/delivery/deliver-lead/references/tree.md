@@ -22,6 +22,8 @@ Execute exactly the one action of the line, with its fields, then pass its outco
 - A leaf lead starts workers of its own, so it needs a host session that can: one that cannot says so in its report, and the leaf stays open.
 - Up to `deliver.parallel` leaf leads run at once (default 1). The script names the next start; never start one yourself.
 
+A refused or failed start (`error`, no handle) starts no further leaf, as the next start would be refused as well: the run waits for the leaf leads that already work, then ends with the reason `the leaf lead did not start: <error>`, that leaf under `waiting`. A new run, or `--resume`, starts it again.
+
 ## Waiting
 
 `timeout` covers the whole wait. When the host's wait returns earlier without a state, wait again. After `done`, `read-result`; what the report says is not used: the script reads from the tracker whether the leaf is delivered. A leaf that is not delivered is not started again in this run.
