@@ -17,7 +17,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   type Action,
   BACKOFF_S,
+  GATES,
   RETRY_LIMIT_S,
+  SESSION_BUDGET_S,
   type StepResult,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
 import {
@@ -207,7 +209,12 @@ function treeLead(ref: string, options: Partial<TreeInput> = {}) {
 async function drive(
   lead: ReturnType<typeof treeLead>,
   hosts: Record<number, HostScenario> = {},
-  { max = 60, resume = false, prefix = '' } = {},
+  {
+    max = 60,
+    resume = false,
+    prefix = '',
+    pick,
+  }: { max?: number; resume?: boolean; prefix?: string; pick?: (handles: string[]) => string } = {},
 ) {
   const actions: TreeAction[] = [];
   let first = resume;
@@ -223,6 +230,7 @@ async function drive(
         scenario: (issue) => hosts[issue] ?? {},
         max,
         prefix,
+        pick,
         onWait: (timeout) => {
           lead.clock.now += timeout * 1000;
         },
@@ -350,11 +358,128 @@ describe('treeStep', () => {
     expect(held(out.report)).toContainEqual([33, 'handed over (agent:handover): a person decides']);
   });
 
-  it('treats deliver.parallel above 1 as 1', async () => {
-    // #14 is ready beside #13, which still runs alone
-    change(14, { blockedBy: [] });
-    const out = await drive(treeLead('4', { config: { deliver: { parallel: 3 } } }));
-    expect(names(out.actions)).toEqual(steps(13, 14, 12, 15));
+  describe('deliver.parallel 2 (#1316)', () => {
+    const TWO = { config: { deliver: { parallel: 2 } } };
+    /** The worker started last answers first. */
+    const last = (handles: string[]) => handles.at(-1)!;
+    // #13 and #14 are ready from the start
+    beforeEach(() => change(14, { blockedBy: [] }));
+
+    /** The lead up to its first wait: both implementers run, #14 `later` seconds after #13. */
+    async function bothRunning(options: Partial<TreeInput> = {}, later = 0) {
+      const lead = treeLead('4', { ...TWO, ...options });
+      const a = (await lead.step()) as Start;
+      const b = (await lead.step({ handle: 'a', name: a.name })) as Start;
+      lead.clock.now += later * 1000;
+      const wait = await lead.step({ handle: 'b', name: b.name });
+      return { lead, a, b, wait };
+    }
+
+    it('starts both implementers before the first wait, which names both handles', async () => {
+      const { a, b, wait } = await bothRunning();
+      expect([a.name, b.name]).toEqual(['issue-13-implement', 'issue-14-implement']);
+      // timeout: the wait of the action, not a test timeout
+      expect(wait).toEqual({ do: 'wait-any', handles: ['a', 'b'], timeout: SESSION_BUDGET_S });
+    });
+
+    it('gives results out of order to their leaves and fills a freed slot', async () => {
+      const lead = treeLead('4', TWO);
+      const out = await drive(lead, {}, { pick: last });
+      expect(out.report).toMatchObject({ outcome: 'done', waiting: [] });
+      expect(merges().slice(0, 1)).toEqual([14]);
+      expect(merges().sort()).toEqual([12, 13, 14, 15]);
+      // #12 waits only for #14: it starts while #13 still runs
+      const events = lead.written();
+      const seq = (type: string, task: string) =>
+        events.find((e) => e.type === type && e.task === task)!.seq as number;
+      expect(seq('task.started', 'issue-12')).toBeLessThan(seq('task.finished', 'issue-13'));
+      expect(seq('task.started', 'issue-12')).toBeGreaterThan(seq('task.finished', 'issue-14'));
+      profile.expectRun(events);
+    });
+
+    it.each([
+      ['a state', { handle: 'x', state: 'done' as const }],
+      ['a report', { handle: 'x', report: 'done' }],
+      ['a timeout', { handle: 'x', state: 'timeout' as const }],
+    ])('throws for %s of an unknown handle', async (_, result) => {
+      const { lead } = await bothRunning();
+      const count = lead.written().length;
+      await expect(lead.step(result)).rejects.toThrow('unknown handle: x');
+      expect(lead.written()).toHaveLength(count);
+    });
+
+    it('ends only the leaf whose own time is over on a timeout', async () => {
+      const { lead, wait } = await bothRunning({}, 1000);
+      // the shortest of both
+      // timeout: the wait of the action, not a test timeout
+      expect(wait).toMatchObject({ handles: ['a', 'b'], timeout: SESSION_BUDGET_S - 1000 });
+      lead.clock.now += (SESSION_BUDGET_S - 1000) * 1000;
+      const after = await lead.step({ state: 'timeout' });
+      const finished = lead.written().filter((e) => e.type === 'task.finished');
+      expect(finished.map((e) => [e.task, e.text])).toEqual([['issue-13', 'session timeout']]);
+      // the free slot is filled: nothing else is ready, as #15 waits for #13
+      // timeout: the wait of the action, not a test timeout
+      expect(after).toEqual({ do: 'wait-any', handles: ['b'], timeout: 1000 });
+    });
+
+    it('ends no leaf past its time on the result of another', async () => {
+      const { lead } = await bothRunning();
+      lead.clock.now += SESSION_BUDGET_S * 1000;
+      expect(await lead.step({ handle: 'b', state: 'done' })).toEqual({
+        do: 'read-result',
+        handle: 'b',
+      });
+      expect(lead.written().filter((e) => e.type === 'task.finished')).toEqual([]);
+    });
+
+    it('starts no merge while the merge of another leaf has not ended', async () => {
+      let checks: 'run' | 'done' = 'run';
+      const options: Partial<TreeInput> = {
+        ...TWO,
+        leafGates: {
+          mergeApproved: async (args) =>
+            checks === 'run'
+              ? { result: 'retry', reason: 'checks run', evidence: {} }
+              : GATES.mergeApproved(args),
+        },
+      };
+      const lead = treeLead('4', options);
+      const held = await drive(lead, {}, { max: 14 });
+      const merge = () => lead.written().filter((e) => (e.step as any)?.name === 'merge');
+      expect(merge()).toHaveLength(1);
+      expect(held.actions.at(-1)).toMatchObject({ do: 'wait-any', handles: [] });
+      expect((held.actions.at(-1) as { why: string }).why).toMatch(/waits for the merge of #1[34]/);
+      checks = 'done';
+      const out = await drive(lead);
+      expect(out.report).toMatchObject({ outcome: 'done', waiting: [] });
+      // every merge step ends before the next one starts
+      expect(merge().map((e) => e.type)).toEqual(
+        Array(4).fill(['step.started', 'step.finished']).flat(),
+      );
+    });
+
+    it('resumes both leaves in flight and merges none twice', async () => {
+      const { lead: before } = await bothRunning();
+      const after = treeLead('4', { ...TWO, run: before.run });
+      const out = await drive(after, {}, { resume: true, prefix: 'new-' });
+      expect(names(out.actions).slice(0, 2)).toEqual([
+        'issue-13-implement-try-2',
+        'issue-14-implement-try-2',
+      ]);
+      expect(merges().sort()).toEqual([12, 13, 14, 15]);
+      expect(out.report).toMatchObject({ outcome: 'done', waiting: [] });
+      profile.expectRun(after.written());
+    });
+
+    it('starts no further leaf after a refused start while the other goes on', async () => {
+      const lead = treeLead('4', TWO);
+      const a = (await lead.step()) as Start;
+      const b = (await lead.step({ handle: 'a', name: a.name })) as Start;
+      const refusal = { name: b.name, error: 'declined' };
+      const wait = await lead.step(refusal);
+      expect(wait).toMatchObject({ do: 'wait-any', handles: ['a'] });
+      expect(await lead.step(refusal)).toEqual(wait);
+    });
   });
 
   it('walks an Epic flat and runs release-gate once when the tree of a milestone is done', async () => {

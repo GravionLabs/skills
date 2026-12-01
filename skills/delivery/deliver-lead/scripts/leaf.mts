@@ -265,6 +265,8 @@ export type LeafInput = {
   resume?: boolean;
   /** Remove the run's worktrees and branches after a merge (`step.mts`); the loop removes its own. */
   cleanup?: boolean;
+  /** Another issue of the run whose merge step has not ended (`isMerging`): no second merge starts beside it. */
+  merging?: () => number | undefined;
 };
 
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -318,6 +320,58 @@ const readIfThere = (file: string): string | undefined => {
     throw error;
   }
 };
+
+/** The worker a leaf flow is at: its start is not answered yet, or it runs since `since` (milliseconds). */
+export type OpenWorker = { name: string; handle?: string; since?: number };
+
+/**
+ * What the events of a run say about the worker of `issue`, as `leafStep` reads them; `undefined` when it is at none (no
+ * step, a finished step or task, a worker of a lead before). A lead of several leaves routes and waits by it.
+ */
+export function openWorker(events: RunEvent[], issue: number): OpenWorker | undefined {
+  const own = events.filter((event) => event.task === `issue-${issue}`);
+  const started = own
+    .filter((event) => event.type === 'step.started' && WORKER_STEP.test(stepName(event)))
+    .at(-1);
+  if (!started) return undefined;
+  const resumed = own
+    .filter((event) => event.type === 'step.started' && stepName(event) === RESUME_STEP)
+    .at(-1);
+  const ended = own.filter((event) => event.type === 'task.finished').at(-1);
+  // a refused start holds only until a lead resumes the run
+  if (seqOf(ended) > Math.max(seqOf(started), seqOf(resumed))) return undefined;
+  const step = stepName(started);
+  const after = (event: RunEvent) => seqOf(event) > seqOf(started);
+  if (own.some((e) => e.type === 'step.finished' && stepName(e) === step && after(e)))
+    return undefined;
+  const name = workerName(issue, started);
+  const worker = events.find((event) => {
+    const d = fieldsOf(event, 'deliver');
+    return event.type === 'deliver.worker' && d.issue === issue && d.step === step && after(event);
+  });
+  if (!worker) return { name };
+  if (seqOf(worker) < seqOf(resumed)) return undefined;
+  const at = (event: RunEvent | undefined) => Date.parse(String(event?.ts ?? '')) || 0;
+  return {
+    name,
+    handle: String(fieldsOf(worker, 'deliver').handle),
+    since: Math.max(at(worker), at(resumed)),
+  };
+}
+
+/** Whether the merge step of `issue` has begun and not ended: no worker step, merge end or task end follows it. */
+export function isMerging(events: RunEvent[], issue: number): boolean {
+  const last = events
+    .filter((event) => event.task === `issue-${issue}`)
+    .filter(
+      (event) =>
+        event.type === 'task.finished' ||
+        stepName(event) === 'merge' ||
+        (event.type === 'step.started' && WORKER_STEP.test(stepName(event))),
+    )
+    .at(-1);
+  return last?.type === 'step.started' && stepName(last) === 'merge';
+}
 
 /** `<type>/<nr>-<slug>` of a PBI or Bug: the Conventional Commit type of its title, else `feat` or `fix`. */
 export function branchOf(issue: { number: number; title: string }, level: string): string {
@@ -1895,6 +1949,14 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       });
       return startAction(issue, all.at(-1)!);
     }
+    const busy = input.merging?.();
+    if (busy !== undefined)
+      return {
+        do: 'wait-any',
+        handles: [],
+        timeout: BACKOFF_S.min,
+        why: `merge: waits for the merge of #${busy}`,
+      };
     const stop =
       decide('verify-verdict', verdict) ??
       decide('stage', gates.stage(at, item(), 'approved')) ??
