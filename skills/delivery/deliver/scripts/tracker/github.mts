@@ -6,7 +6,6 @@ import type { Executor } from '../handover.mts';
 import { type ReviewMark, type Verdict, markBody, parseMark } from '../review.mts';
 import { DEFERRED, HOLD_LABELS, blockReason, isKind, objectiveLeaves } from '../objective.mts';
 import { syncLabels } from '../sync-labels.mts';
-import { closesOnPush } from '../closing-automation.mts';
 import type {
   BaseState,
   DiffFile,
@@ -784,29 +783,9 @@ export function create({
 
     closeIssue(item: Item): void {
       const route = `repos/${repo}/issues/${item.id}`;
-      // closing automation may have been faster
+      // closed already, by GitHub or automation of the repository: its reason stays
       if (api<Issue>(route).state === 'closed') return;
       gh('api', '-X', 'PATCH', route, '-f', 'state=closed', '-f', 'state_reason=completed');
-    },
-
-    closesMergedIssues(branch: string): boolean {
-      // one commit for the folder and its files; a missing branch is no answer
-      const sha = gh('api', `repos/${repo}/git/ref/heads/${branch}`, '--jq', '.object.sha');
-      let files: { path: string; name: string }[];
-      try {
-        files = api(`repos/${repo}/contents/.github/workflows?ref=${sha}`);
-      } catch (error) {
-        // no workflows folder
-        if (/HTTP 404/.test((error as { stderr?: string }).stderr ?? '')) return false;
-        throw error;
-      }
-      return files
-        .filter((file) => /\.ya?ml$/i.test(file.name))
-        .some((file) => {
-          const content = this.fileAt(sha, file.path);
-          if (content === undefined) throw new Error(`${file.path} cannot be read`);
-          return closesOnPush(content, branch);
-        });
     },
 
     dropBranch(pull: Pull): void {

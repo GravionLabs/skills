@@ -1077,11 +1077,8 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
 
 describe('leafStep closes the issue its merge delivered (#1245)', () => {
   const closes = () => lines(path.join(fakeDir, 'closes.jsonl')).map((line) => line.id);
-  /** A repository without closing automation, whose tracker names what the run merged. */
-  const BARE = { closingAutomation: false, recordsMerges: true };
-
-  it('closes it after its own merge where nothing else closes it', async () => {
-    const out = await lead(12, { tracker: BARE });
+  it('closes it after its own merge', async () => {
+    const out = await lead(12);
     expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
     expect(out.closes).toEqual([{ id: 12 }]);
     // a lead that died before the task ended closes again (a closed issue is fine) and never merges again
@@ -1092,24 +1089,19 @@ describe('leafStep closes the issue its merge delivered (#1245)', () => {
     expect(lines(path.join(fakeDir, 'merges.jsonl'))).toHaveLength(1);
   });
 
-  it.each([
-    ['into a base with closing automation', 12, { closingAutomation: true }],
-    ['into the default branch', 13, { pullBases: ['main'] }],
-  ])('leaves a merge %s to the repository', async (_, issue, tracker) => {
-    const out = await lead(issue, { tracker: { ...BARE, ...tracker } });
+  it('closes it after a merge into the default branch too (#1321)', async () => {
+    const out = await lead(13, { tracker: { pullBases: ['main'] } });
     expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
-    expect(out.merges).toHaveLength(1);
-    expect(out.closes).toEqual([]);
+    expect(out.closes).toEqual([{ id: 13 }]);
   });
 
   const open = `${BY_SCRIPT}; issue not closed: `;
   it.each([
     ['merged by someone else', { gates: [{ state: 'merged' }] }, 'merged', 0],
     ['that does not close the issue', { recordsMerges: false }, `${open}the tracker`, 1],
-    ['and unreadable workflows', { closingAutomation: 'throw' }, `${open}whether`, 1],
     ['and fails to close', { closeFails: true }, `${open}HTTP 403`, 1],
   ])('closes nothing for a pull request %s', async (_, extra, reason, merges) => {
-    const out = await lead(12, { tracker: { ...BARE, ...extra } });
+    const out = await lead(12, { tracker: extra });
     expect(out.report.outcome).toBe('merged');
     expect(out.report.reason.slice(0, reason.length)).toBe(reason);
     expect(out.closes).toEqual([]);

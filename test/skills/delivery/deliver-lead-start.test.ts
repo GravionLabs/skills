@@ -1,8 +1,8 @@
 // deliver-lead: a start reads the state from the tracker (#1312). A call of `leafStep` without a result in a run of
 // its own goes on from GitHub alone, whatever `agent:*` label the issue has: a merged pull request ends as delivered,
 // no open pull request starts the implementer, an open one goes to review at its head. No verdict, mark or event of
-// an earlier run decides; a mark only raises the risk level (ADR 0013). `leafStep` runs in-process with a scripted
-// host (fake-host.mts) over the fake tracker of the loop tests.
+// an earlier run decides; the risk level is the one the pull request states (ADR 0018). `leafStep` runs in-process
+// with a scripted host (fake-host.mts) over the fake tracker of the loop tests.
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,

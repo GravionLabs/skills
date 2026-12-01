@@ -18,12 +18,10 @@ import {
   type Action,
   BACKOFF_S,
   GATES,
-  RETRY_LIMIT_S,
   SESSION_BUDGET_S,
   type StepResult,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
 import {
-  CLOSE_WAIT_S,
   type TreeAction,
   type TreeInput,
   type TreeReport,
@@ -126,15 +124,12 @@ beforeEach(() => {
   scenario({});
 });
 
-/** Nothing but the leaf flow closes a merged leaf, unless `extra` says otherwise. */
 function scenario(extra: Partial<Scenario>, issues: FakeIssue[] = ISSUES) {
   const value: Scenario = {
     items: [],
     repositories: {
       'fake/repo': { issues, milestones: [{ title: 'M001', closed: false }] },
     },
-    closingAutomation: false,
-    recordsMerges: true,
     ...extra,
   };
   writeFileSync(path.join(fakeDir, 'scenario.json'), JSON.stringify(value));
@@ -517,22 +512,12 @@ describe('treeStep', () => {
       expect(closes()).toEqual([]);
     });
 
-    it.each([
-      ['automation runs', { closingAutomation: true }, {}, 'left to the repository'],
-      [
-        'the base is the default branch',
-        {},
-        { config: { deliver: { base: 'main' } } },
-        'left to the repository',
-      ],
-      ['the workflows cannot be read', { closingAutomation: 'throw' }, {}, 'cannot be read'],
-      ['the tracker refuses', { closeFails: true }, {}, 'not closed: HTTP 403'],
-    ] as const)('is not closed when %s', async (_, extra, options, reason) => {
-      scenario(extra);
+    it('is not closed when the tracker refuses', async () => {
+      scenario({ closeFails: true });
       [12, 13, 14, 15].forEach(close);
-      const out = await drive(treeLead('4', options));
+      const out = await drive(treeLead('4'));
       expect(out.report).toMatchObject({ outcome: 'done', features: [{ closed: false }] });
-      expect(out.report.features[0]!.reason).toContain(reason);
+      expect(out.report.features[0]!.reason).toContain('not closed: HTTP 403');
       expect(closes()).toEqual([]);
     });
   });
@@ -577,29 +562,20 @@ describe('treeStep', () => {
     expect(await treeLead('4').step()).toMatchObject({ name: 'issue-13-implement' });
   });
 
-  it('waits for a merged leaf to be closed before what it blocks starts', async () => {
-    scenario({ closingAutomation: true });
+  it('closes a merged leaf before what it blocks starts (#1321)', async () => {
     const lead = treeLead('4');
     const out = await drive(lead, {}, { max: 5 });
-    const wait = out.actions.at(-1)!;
-    expect(wait).toMatchObject({ do: 'wait-any', handles: [], why: 'merged, still open: #13' });
-    close(13);
-    expect(await lead.step({ state: 'timeout' })).toMatchObject({ name: 'issue-15-implement' });
+    expect(out.actions.at(-1)).toMatchObject({ name: 'issue-15-implement' });
+    expect(closes()).toEqual([13]);
   });
 
-  it.each([
-    ['nothing else closes it', {}, CLOSE_WAIT_S],
-    ['the repository closes merged issues', { closingAutomation: true }, RETRY_LIMIT_S],
-    ['the workflows cannot be read', { closingAutomation: 'throw' as const }, RETRY_LIMIT_S],
-  ])('ends when a merged leaf stays open and %s', async (_, extra, limit) => {
-    scenario(extra);
+  it('never starts a leaf merged by someone else and ends with it held, without a wait', async () => {
     mergedBefore(13);
     const out = await drive(treeLead('4'));
     expect(starts(out.actions)).toEqual([]);
+    expect(out.actions.map((a) => a.do)).toEqual(['end']);
     expect(held(out.report)).toContainEqual([13, 'merged, the issue is still open']);
-    const waited = out.actions.reduce((sum, a) => sum + (a.do === 'wait-any' ? a.timeout : 0), 0);
-    expect(waited).toBeGreaterThanOrEqual(limit);
-    expect(waited).toBeLessThan(limit + BACKOFF_S.max);
+    expect(closes()).toEqual([]);
   });
 
   it.each([
