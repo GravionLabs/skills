@@ -59,7 +59,6 @@ describe('deliver-loop --objective', () => {
       parallel?: number;
       args?: string[];
       env?: Record<string, string>;
-      legacy?: boolean;
     } = {},
   ) =>
     loop(
@@ -68,7 +67,6 @@ describe('deliver-loop --objective', () => {
         args: ['--objective', 'x/app#1', '--no-retro', ...(extra.args ?? [])],
         parallel: extra.parallel ?? 2,
         env: { DELIVER_REPOS_DIR: reposDir, ...extra.env },
-        legacy: extra.legacy,
       },
     );
 
@@ -293,17 +291,13 @@ describe('deliver-loop --objective', () => {
     expect(second.calls.filter((c) => c === 'syncStageLabels')).toHaveLength(6);
   });
 
-  it('runs the leaf flow in every repository, and warns once of leafFlow legacy', async () => {
+  it('runs the leaf flow in every repository', async () => {
     const repositories = () => objective({ 'x/app': [{ work: [18] }], 'x/lib': [{ work: [28] }] });
     const workers = (events: unknown[]) =>
       (events as Event[]).flatMap((e) => (e.type === 'deliver.worker' ? [e.deliver['repo']] : []));
     const leaf = await run(repositories());
     expect(leaf.status, leaf.stdout + leaf.stderr).toBe(0);
     expect(workers(leaf.events).sort()).toEqual(['x/app', 'x/app', 'x/lib', 'x/lib']);
-    const old = await run(repositories(), { legacy: true });
-    expect(old.status, old.stdout + old.stderr).toBe(0);
-    expect(workers(old.events)).toEqual([]);
-    expect(old.stdout.match(/leafFlow legacy is deprecated/g)).toHaveLength(1);
   });
 
   it('writes one run folder and one events run for two repositories', async () => {

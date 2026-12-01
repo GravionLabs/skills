@@ -33,7 +33,7 @@ flowchart TD
   V -->|changes, at most 2 fix rounds| A
   V -->|approve| C[wait for required checks]
   C -->|green| M[squash merge, merge commit into main]
-  C -->|red| A
+  C -->|red| X[set aside]
   M -->|more issues| S
   C -->|protected paths or risk| H[hand-over, a person merges]
   M -->|milestone done| T[retro session]
@@ -63,32 +63,33 @@ Before that pull request the loop runs the [retro](learn-from-runs.md#after-a-mi
 
 ## The review
 
-After the implementer session the loop starts `/deliver-review` in a fresh worktree at the head of the pull request, by default on the same harness with the model of the role `review`, by default picked [by the risk of the pull request](../usage/project-config.md#models). An issue with a parent Feature gets its title, Scope and Acceptance Criteria as context (`--feature-file`), and a UI change is held to the review rubric of `docs/STYLEGUIDE.md`. The verdict `approve` lets the checks and the guard of the merged commit follow, and the loop merges only the reviewed commit; a later push hands the pull request over (`pushed after the review`). On `changes` the implementer runs again with the verdict file, at most 2 fix rounds; a further `changes` sets the issue aside as `needs-decision: …` with the findings. A missing or invalid verdict, or a failed review session that left a verdict file, is retried once, then the issue is set aside (`review failed: …`); a session that fails without one is a harness failure. A red check gets one repair session, which is reviewed again. A pull request on protected paths is handed over to you without a review session. `results.jsonl` lists the rounds (`reviews`), the agent-events one step per round.
+The loop delivers each issue with the same flow as [deliver-lead](../delivery.md), in every mode, `--objective` included. It starts every open pull request with a review, whatever its label. After the implementer session the loop starts `/deliver-review` in a fresh worktree at the head of the pull request, by default on the same harness with the model of the role `review`, by default picked [by the risk of the pull request](../usage/project-config.md#models). An issue with a parent Feature gets its title, Scope and Acceptance Criteria as context (`--feature-file`), and a UI change is held to the review rubric of `docs/STYLEGUIDE.md`. The verdict `approve` lets the checks and the guard of the merged commit follow, and the loop merges only the reviewed commit; a later push hands the pull request over (`pushed after the review`). On `changes` the implementer runs again with the verdict file, at most 2 fix rounds; a further `changes` sets the issue aside as `needs-decision: …` with the findings. A missing or invalid verdict, or a failed review session that left a verdict file, is retried once, then the issue is set aside (`review failed: …`); a session that fails without one is a harness failure. A merge conflict gets a fix round and a new review; a pull request with a red check is set aside without a repair session. A pull request on protected paths is handed over to you without a review session. `results.jsonl` lists the rounds (`reviews`), the agent-events one step per round.
 
 ## Options
 
-| Option                       | Meaning                                                                                                                        |
-| :--------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| `--milestone <M>`            | The open PBIs and Bugs in a milestone and below its Features. One of these three, exactly.                                     |
-| `--feature <nr>`             | The open PBIs and Bugs below a Feature.                                                                                        |
-| `--issues <nr,…>`            | These issues.                                                                                                                  |
-| `--base <branch>`            | Base branch. Default `deliver.base`, else `release/next` with `--milestone` or `--feature`, else the default branch.           |
-| `--harness <name>`           | `claude` (default) or `copilot`. `--model <name>`: one model for every implementer session ([legacy flow](#legacy-flow) only). |
-| `--review-model <name>`      | Model of the review session. Default: the role `review` of `models`. [Legacy flow](#legacy-flow) only.                         |
-| `--review-harness <name>`    | `claude` or `copilot` for the review. Default: the implementer's harness.                                                      |
-| `--no-retro`                 | No retro session after the milestone.                                                                                          |
-| `--merge-risk <level>`       | Highest risk the loop merges: `low`, `medium` (default) or `high`. [Legacy flow](#legacy-flow) only: set `deliver.mergeRisk`.  |
-| `--max <n>`                  | Stops after `n` issues.                                                                                                        |
-| `--parallel <n>`             | Role sessions at once per repository. Default `deliver.parallel`, else 1.                                                      |
-| `--max-sessions <n>`         | Cap across the repositories of an Objective run. Default `deliver.maxSessions`, else 3.                                        |
-| `--session-minutes <n>`      | Longest session. Default 90.                                                                                                   |
-| `--merge-minutes <n>`        | How long it waits for the checks of the base (legacy flow: also of a pull request). Default 30.                                |
-| `--handover-minutes <n>`     | How long it waits for handed-over pull requests to be merged. Default 120; `0` ends the run at once.                           |
-| `--dry-run`                  | Print the plan, start nothing.                                                                                                 |
-| `--allow-no-required-checks` | Deliver into a base without required checks.                                                                                   |
-| `--trust-authors`            | Also deliver issues of authors without write access.                                                                           |
+| Option                       | Meaning                                                                                                              |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| `--milestone <M>`            | The open PBIs and Bugs in a milestone and below its Features. One of these three, exactly.                           |
+| `--feature <nr>`             | The open PBIs and Bugs below a Feature.                                                                              |
+| `--issues <nr,…>`            | These issues.                                                                                                        |
+| `--base <branch>`            | Base branch. Default `deliver.base`, else `release/next` with `--milestone` or `--feature`, else the default branch. |
+| `--harness <name>`           | `claude` (default) or `copilot`.                                                                                     |
+| `--model <name>`             | Ends the run with exit 64: set `models` instead.                                                                     |
+| `--review-model <name>`      | Ends the run with exit 64: set `deliver.review.model` instead.                                                       |
+| `--review-harness <name>`    | `claude` or `copilot` for the review. Default: the implementer's harness.                                            |
+| `--no-retro`                 | No retro session after the milestone.                                                                                |
+| `--merge-risk <level>`       | Ends the run with exit 64: set `deliver.mergeRisk` instead.                                                          |
+| `--max <n>`                  | Stops after `n` issues.                                                                                              |
+| `--parallel <n>`             | Role sessions at once per repository. Default `deliver.parallel`, else 1.                                            |
+| `--max-sessions <n>`         | Cap across the repositories of an Objective run. Default `deliver.maxSessions`, else 3.                              |
+| `--session-minutes <n>`      | Longest session. Default 90.                                                                                         |
+| `--merge-minutes <n>`        | How long it waits for the checks of the base. Default 30.                                                            |
+| `--handover-minutes <n>`     | How long it waits for handed-over pull requests to be merged. Default 120; `0` ends the run at once.                 |
+| `--dry-run`                  | Print the plan, start nothing.                                                                                       |
+| `--allow-no-required-checks` | Deliver into a base without required checks.                                                                         |
+| `--trust-authors`            | Also deliver issues of authors without write access.                                                                 |
 
-Exit codes: 0 everything done or `--max` reached, 2 open issues remain and none is ready, the base stayed red (see below) or `--merge-risk` is invalid, 3 the base is missing or has no required checks, or only handed-over pull requests remain, 5 the harness failed four times in a row, 64 wrong arguments or settings, 130 stopped with Ctrl+C. Colored progress goes to the terminal (`NO_COLOR` turns it off) and to `<git-common-dir>/deliver/loop.log`; to stop from another terminal create the file `stop` in the run folder `<git-common-dir>/deliver/<run>/`.
+Exit codes: 0 everything done or `--max` reached, 2 open issues remain and none is ready, the base stayed red (see below) or `deliver.mergeRisk` is invalid, 3 the base is missing or has no required checks, or only handed-over pull requests remain, 5 the harness failed four times in a row, 64 wrong arguments or settings, 130 stopped with Ctrl+C. Colored progress goes to the terminal (`NO_COLOR` turns it off) and to `<git-common-dir>/deliver/loop.log`; to stop from another terminal create the file `stop` in the run folder `<git-common-dir>/deliver/<run>/`.
 
 ## Settings
 
@@ -105,16 +106,11 @@ Optional, under `deliver` in `.agents/config.json` ([project config](../usage/pr
 | `parallel`        | `1`: role sessions at once per repository (`--parallel`); merges one at a time |
 | `maxSessions`     | `3`: sessions of an Objective run across repositories (`--max-sessions`)       |
 | `mergeRisk`       | `medium`: an approved pull request above it is handed over                     |
-| `leafFlow`        | `step`; `legacy` selects the [old flow](#legacy-flow) for one release          |
 | `protectedPaths`  | `.github/`, `.agents/`, `.claude/` and the package manifests                   |
 
 The top-level key [`models`](../usage/project-config.md#models) maps roles to models for `scripts/resolve-model.mts`; the loop picks the model of every session with it (the implementer by the `Tier:` line of the issue).
 
 Other keys (`roles`, `loopThreshold`, `sessionTimeoutMinutes`) are ignored with one warning line. `DELIVER_MIN_<X>` variables are read as `DELIVER_<X>` for one more release, with a warning.
-
-## Legacy flow
-
-The loop delivers each issue with the same flow as [deliver-lead](../delivery.md), in every mode, `--objective` included. `"deliver": { "leafFlow": "legacy" }` selects the old flow of the loop for one more release; the run warns that it is removed. Without it `--model`, `--review-model` and `--merge-risk` end the run with exit 64: set `models`, `deliver.review.model` and `deliver.mergeRisk` instead. The default flow gives a merge conflict a fix round and a new review, sets a pull request with a red check aside without a repair session, and starts every open pull request with a review, whatever its label. The full list is in [`references/loop.md`](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/loop.md#leaf-flow-and-legacy) of the skill.
 
 ## What the loop refuses
 

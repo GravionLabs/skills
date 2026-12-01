@@ -66,7 +66,7 @@ Start deliver-loop without --model and --review-model unless you mean to overrid
 
 ## Leaf driver
 
-The loop delivers each PBI or Bug through the step script of [deliver-lead](../../deliver-lead/SKILL.md) (`leafStep`, imported in-process), in an Objective run too. `deliver.leafFlow: "legacy"` selects the old flow of the loop for one more release, with a warning; another value than `"legacy"` or `"step"` ends the run with exit 64 (`usage`) before a session starts. So do `--model`, `--review-model` and `--merge-risk` without `"legacy"`: the step script takes the models from the config layers and its gates read `deliver.mergeRisk` at the merge base. The differences of the two flows: [loop.md](loop.md#leaf-flow-and-legacy). In an Objective run the driver gives the step script a view of the shared events (its repository only, task ids unqualified), names the repository to the tracker and the gates, and reads the model layers of the checkout of the run.
+The loop delivers each PBI or Bug through the step script of [deliver-lead](../../deliver-lead/SKILL.md) (`leafStep`, imported in-process), in an Objective run too. `--model`, `--review-model` and `--merge-risk` end the run with exit 64 (`usage`) before a session starts: the step script takes the models from the config layers and its gates read `deliver.mergeRisk` at the merge base. In an Objective run the driver gives the step script a view of the shared events (its repository only, task ids unqualified), names the repository to the tracker and the gates, and reads the model layers of the checkout of the run.
 
 The driver (`scripts/leaf-driver.mts`) only asks for the next action and executes it:
 
@@ -79,9 +79,9 @@ repeat:
   end           -> return the report as the issue's result
 ```
 
-The loop passes `--session-minutes` to `leafStep` as the session budget of each worker (`sessionSeconds`, default 90 minutes). A session that reaches it counts as a session timeout, as in the legacy loop: one more session of that step, the second one hands the issue over with `session timeout`.
+The loop passes `--session-minutes` to `leafStep` as the session budget of each worker (`sessionSeconds`, default 90 minutes). A session that reaches it counts as a session timeout: one more session of that step, the second one hands the issue over with `session timeout`.
 
-The driver never decides, retries, skips or reorders an action and never calls a gate: it passes every outcome back unchanged as `result`. Stage labels, events, gates, limits, hand-over and merge happen inside `leafStep`, and so does the repair of a conflict at the merge: a fix round on the pull request branch (limits `fix`) whose brief says to merge the base, then a review of the new head before the merge; while fix rounds are left, a conflict that stays gets the next one (`repairConflict()` of the legacy flow runs one per item). A pull request of an earlier run that changes a protected path differs: the legacy flow repairs its conflict before any other session, `leafStep` starts no session on it (a repair checks out its branch, protected paths too) and hands it over at once; the repair of handed-over pull requests at the end of the run then runs its one repair session, so both flows end with the same stage, fix round count and reason (#1229).
+The driver never decides, retries, skips or reorders an action and never calls a gate: it passes every outcome back unchanged as `result`. Stage labels, events, gates, limits, hand-over and merge happen inside `leafStep`, and so does the repair of a conflict at the merge: a fix round on the pull request branch (limits `fix`) whose brief says to merge the base, then a review of the new head before the merge; while fix rounds are left, a conflict that stays gets the next one. A pull request of an earlier run that changes a protected path differs: `leafStep` starts no session on it (a repair checks out its branch, protected paths too) and hands it over at once; the repair of handed-over pull requests at the end of the run then runs its one repair session (#1229).
 
 The two verbs map to child processes in `scripts/process-host.mts` (wake kind `block`):
 

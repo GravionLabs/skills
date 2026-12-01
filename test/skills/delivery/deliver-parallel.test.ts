@@ -253,20 +253,3 @@ describe('deliver loop: parallel sessions', () => {
     expect(peak(out.spans)).toBe(2);
   });
 });
-
-describe('deliver loop: a conflict at the merge gate', () => {
-  it('goes through one repair session, reviews the new head and merges it', async () => {
-    const conflict = { state: 'conflict', detail: 'conflicts with main' };
-    const ready = { state: 'ready', reported: true, head: 'abc123' };
-    // the old flow repairs the conflict in a session of its own (the leaf flow gives it a fix round)
-    const out = await loop(
-      { items: [item(97)], gates: [conflict, conflict, ready] },
-      { legacy: true },
-    );
-    expect(out.status).toBe(0);
-    expect(out.log).toContain('#97 conflicts with main, one repair session');
-    expect(out.log).toContain('#97 conflict repaired');
-    expect(out.spans.map((s) => s.review)).toEqual([false, true, false, true]);
-    expect(out.merges.map((m) => m.pull)).toEqual([197]);
-  });
-});

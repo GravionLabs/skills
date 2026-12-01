@@ -35,14 +35,14 @@ describe('deliver references/orchestration.md', () => {
 describe('references/orchestration.md ## Leaf driver (#1194)', () => {
   const section = reference.split('\n## Leaf driver\n')[1]?.split('\n## ')[0] ?? '';
 
-  it('explains the driver loop, its two verbs, what it never does and the config key', () => {
+  it('explains the driver loop, its two verbs and what it never does', () => {
     expect(section).not.toBe('');
     for (const verb of ['start-worker', 'wait-any']) expect(section).toContain(`\`${verb}\``);
     expect(section).toContain('action = leafStep({tracker, events, issue, run, result})');
     expect(section).toMatch(
       /never decides, retries, skips or reorders an action and never calls a gate/,
     );
-    expect(section).toContain('`deliver.leafFlow: "legacy"` selects the old flow');
+    expect(section).not.toContain('leafFlow');
     expect(section).toContain('What stays in the loop around the driver');
   });
 });

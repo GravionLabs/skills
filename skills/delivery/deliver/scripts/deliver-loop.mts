@@ -131,7 +131,6 @@ const config: {
     mergeRisk?: unknown;
     parallel?: unknown;
     maxSessions?: unknown;
-    leafFlow?: unknown;
     review?: unknown;
     retro?: unknown;
   };
@@ -147,7 +146,8 @@ const config: {
 const HANDOVER_MINUTES = Number(opt['handover-minutes'] ?? config.deliver?.handoverMinutes ?? 120);
 if (!Number.isInteger(HANDOVER_MINUTES) || HANDOVER_MINUTES < 0)
   fail('--handover-minutes (deliver.handoverMinutes) needs a whole number from 0', 64);
-// The highest risk level the loop merges: the flag, then the config, else medium. A level above it is handed over.
+// The highest risk level the loop merges, checked before the run starts; the merge gate reads deliver.mergeRisk at the
+// merge base of each pull request. A level above it is handed over.
 const MERGE_RISK = String(opt['merge-risk'] ?? config.deliver?.mergeRisk ?? 'medium');
 if (!RISK_LEVELS.includes(MERGE_RISK))
   fail(
@@ -164,25 +164,15 @@ if (!Number.isInteger(PARALLEL) || PARALLEL < 1)
 const MAX_SESSIONS = Number(opt['max-sessions'] ?? config.deliver?.maxSessions ?? 3);
 if (opt.objective !== undefined && (!Number.isInteger(MAX_SESSIONS) || MAX_SESSIONS < 1))
   fail('--max-sessions (deliver.maxSessions) needs a whole number from 1', 64);
-// How the loop delivers one PBI or Bug: `step` (default), the leaf flow of deliver-lead (leafStep) driven through
-// child processes; `legacy`, the loop's own flow, stays for one release (#1313).
-const LEAF_FLOW = config.deliver?.leafFlow ?? 'step';
-if (LEAF_FLOW !== 'legacy' && LEAF_FLOW !== 'step')
-  fail(`deliver.leafFlow is legacy or step, not ${JSON.stringify(LEAF_FLOW)}`, 64);
 // the step script takes the models from the config layers and its gates read deliver.mergeRisk at the merge base
 // (no flag raises it): a flag that would change them is refused rather than ignored
 const stepRefused = ['model', 'review-model', 'merge-risk'].filter(
   (name) => opt[name as 'model'] !== undefined,
 );
-if (LEAF_FLOW === 'step' && stepRefused.length)
+if (stepRefused.length)
   fail(
     `--${stepRefused.join(', --')} is not read: set models (and deliver.mergeRisk) in .agents/config.json`,
     64,
-  );
-if (LEAF_FLOW === 'legacy')
-  log(
-    'deliver.leafFlow legacy is deprecated and removed in the next release: remove the key from .agents/config.json',
-    'warn',
   );
 for (const warning of legacyWarnings) log(warning, 'warn');
 const configWarning = unknownConfigKeys(config.deliver);
@@ -362,13 +352,11 @@ if (opt.objective !== undefined && opt['dry-run']) {
 const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issues'> = {
   dryRun: opt['dry-run'],
   allowNoRequiredChecks: opt['allow-no-required-checks'],
-  model: opt.model,
   max: MAX,
   parallel: PARALLEL,
   sessionMinutes: SESSION_MINUTES,
   mergeMinutes: MERGE_MINUTES,
   handoverMinutes: HANDOVER_MINUTES,
-  mergeRisk: MERGE_RISK,
   harnessName,
   harness,
   review: REVIEW,
@@ -376,7 +364,6 @@ const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issue
   retro: RETRO,
   protectedPaths: PROTECTED,
   harnessOverride: HARNESS_OVERRIDE,
-  leafFlow: LEAF_FLOW as 'legacy' | 'step',
 };
 if (opt.objective !== undefined) process.exit(await objectiveRun(opt.objective));
 const tokenSource = app

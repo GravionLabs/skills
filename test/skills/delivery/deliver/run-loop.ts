@@ -175,8 +175,6 @@ export function loop(
     /** The case directory of an earlier run: this run finds its pull requests, stages and merges. */
     resume?: string;
     whenStdout?: (out: string, stop: () => void) => void;
-    /** `deliver.leafFlow: "legacy"`: the case asserts behavior only the old flow has. */
-    legacy?: boolean;
   } = {},
 ): Promise<Outcome> {
   count += 1;
@@ -205,7 +203,6 @@ export function loop(
   if (!options.env?.['DELIVER_SESSION_TOKEN']) delete env['DELIVER_SESSION_TOKEN'];
   // the user's own (old or new) variables must not leak into the loop under test
   delete env['DELIVER_MIN_SESSION_TOKEN'];
-  const restore = options.legacy ? legacyFlow() : () => {};
   const issues = scenario.items.map((item) => item.id).join(',');
   return new Promise((done) => {
     const child = spawn(
@@ -250,7 +247,6 @@ export function loop(
       stderr += chunk;
     });
     child.on('close', (status) => {
-      restore();
       const results = /results: (\S+)/.exec(stdout)?.[1];
       const events = path.join(dir, 'events');
       // an Objective run also has its run folder (a directory) there
@@ -307,22 +303,6 @@ export function loop(
       });
     });
   });
-}
-
-/** Adds `leafFlow: "legacy"` to the project config of the fixture; the returned function puts the file back. */
-function legacyFlow(): () => void {
-  const file = path.join(repo, '.agents', 'config.json');
-  const before = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-  const config = before === undefined ? {} : JSON.parse(before);
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(
-    file,
-    JSON.stringify({ ...config, deliver: { ...config.deliver, leafFlow: 'legacy' } }),
-  );
-  return () => {
-    if (before === undefined) rmSync(file, { force: true });
-    else writeFileSync(file, before);
-  };
 }
 
 /** The sessions of a case with their end, by start time. */

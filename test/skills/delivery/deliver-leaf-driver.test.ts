@@ -1,6 +1,6 @@
-// deliver: the leaf driver (leaf-driver.mts) and the child-process host (process-host.mts) of `deliver.leafFlow`
-// `step` (#1194). The driver executes the verbs the step script returns and passes each outcome back unchanged; the
-// host runs real child processes. The loop in both modes: deliver-run-repository.test.ts.
+// deliver: the leaf driver (leaf-driver.mts) and the child-process host (process-host.mts) of the loop (#1194). The
+// driver executes the verbs the step script returns and passes each outcome back unchanged; the host runs real child
+// processes. The loop around them: deliver-run-repository.test.ts.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
