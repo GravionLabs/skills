@@ -1,6 +1,6 @@
 # /deliver-lead
 
-Leads delivery on a worker host. A PBI or Bug: an implementer worker, a reviewer worker, the gate scripts and the merge. A Feature, Epic or milestone: one leaf lead per open PBI and Bug of its tree, in `blocked-by` order, and for a milestone the release gate at the end. The step script names each action; the lead executes it through the host adapter.
+Leads delivery on a worker host. A PBI or Bug: an implementer worker, a reviewer worker, the gate scripts and the merge. A Feature, Epic or milestone: the leaf flow of each open PBI and Bug of its tree, one at a time in `blocked-by` order, and for a milestone the release gate at the end. The step script names each action; the lead executes it through the host adapter.
 
 ## Usage
 
@@ -28,7 +28,7 @@ Hosts: poimen, Orca, plain Claude Code. On other hosts use the loop of `deliver`
 
 ## Config
 
-`.agents/config.json`: `deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.parallel` (leaf leads at once, default 1), `deliver.protectedPaths`, `deliver.mergeRisk`, `deliver.review.model` and `deliver.review.effort` (both ignored when `deliver.review.harness` differs from `deliver.harness`: the action names no harness), and `models`. `AGENT_EVENTS_DIR` sets where the events of a run are written.
+`.agents/config.json`: `deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.parallel` (one leaf at a time for now), `deliver.protectedPaths`, `deliver.mergeRisk`, `deliver.review.model` and `deliver.review.effort` (both ignored when `deliver.review.harness` differs from `deliver.harness`: the action names no harness), and `models`. `AGENT_EVENTS_DIR` sets where the events of a run are written.
 
 ## See also
 

@@ -536,7 +536,7 @@ async function lead(
           layers: [],
         });
       },
-      { fakeDir: dir, issue: id, max, prefix: 'lead-' },
+      { fakeDir: dir, max, prefix: 'lead-' },
     );
     return out.report;
   } catch (error) {

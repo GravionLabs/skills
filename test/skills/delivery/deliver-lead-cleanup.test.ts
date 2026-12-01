@@ -14,7 +14,6 @@ import {
   type StepResult,
   leafStep,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
-import { type TreeAction, treeStep } from '../../../skills/delivery/deliver-lead/scripts/tree.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import type { Pull, Tracker } from '../../../skills/delivery/deliver/scripts/tracker.mts';
 import { type HostScenario, runLead } from './deliver-lead/fake-host.mts';
@@ -312,7 +311,7 @@ async function leaf({
     if (action.do === 'start-worker') briefs.push(action.brief);
     return action;
   };
-  const out = await runLead(work, { fakeDir, issue: 12, scenario: host });
+  const out = await runLead(work, { fakeDir, scenario: host });
   return { ...out, briefs, step };
 }
 
@@ -359,68 +358,5 @@ describe('leafStep after a merge', () => {
     expect(existsSync(tree('w1-implementer'))).toBe(true);
     expect(branches(repo)).toEqual([BRANCH, 'release/next', 'worktree-agent-w1-implementer']);
     expect(branches(origin)).toContain(BRANCH);
-  });
-});
-
-describe('treeStep at the end', () => {
-  it('removes the finished leaf leads and names the locked one', async () => {
-    const fakeDir = path.join(dir, 'fake');
-    mkdirSync(fakeDir);
-    vi.stubEnv('FAKE_DIR', fakeDir);
-    const file = path.join(fakeDir, 'scenario.json');
-    const work = (number: number): FakeIssue => ({
-      number,
-      title: `[PBI] ${number}`,
-      labels: ['pbi'],
-      state: 'open',
-    });
-    const issues: FakeIssue[] = [
-      { number: 4, title: '[Feature] 4', labels: ['feature'], subIssues: [12, 13] },
-      work(12),
-      work(13),
-    ];
-    const scenario = {
-      items: [],
-      mergedBefore: [] as number[],
-      repositories: { 'fake/repo': { issues } },
-    };
-    writeFileSync(file, JSON.stringify(scenario));
-    const run = uuid7();
-    const step = (result?: StepResult) =>
-      treeStep({
-        tracker: create({ cwd: repo, base: 'release/next', selection: {}, trustAuthors: false }),
-        events: path.join(dir, 'events'),
-        ref: '4',
-        run,
-        result,
-        cwd: repo,
-        layers: [],
-        cleanup: true,
-      });
-
-    let action: TreeAction = await step();
-    const leads: string[] = [];
-    for (let n = 1; action.do !== 'end' && n < 20; n++) {
-      if (action.do !== 'start-worker') throw new Error(`unexpected ${action.do}`);
-      const { branch, name } = action;
-      const handle = `l${leads.push(branch)}`;
-      git(agent(handle), 'checkout', '-q', '--no-track', '-b', branch, 'origin/release/next');
-      if (handle === 'l2') git(repo, 'worktree', 'lock', '--reason', 'held', tree(handle));
-      await step({ handle, name });
-      // the leaf lead merges its leaf, and the issue closes
-      const issue = Number(/issue-(\d+)/.exec(name)![1]);
-      scenario.mergedBefore.push(issue);
-      issues.find((i) => i.number === issue)!.state = 'closed';
-      writeFileSync(file, JSON.stringify(scenario));
-      action = await step({ handle, report: 'done' });
-    }
-
-    expect(action.do === 'end' && action.report.leftover).toEqual([
-      'worktree .claude/worktrees/agent-l2 (locked: held)',
-      `branch ${leads[1]} (checked out in .claude/worktrees/agent-l2)`,
-    ]);
-    expect([existsSync(tree('l1')), existsSync(tree('l2'))]).toEqual([false, true]);
-    expect(branches(repo)).toEqual([leads[1], 'release/next']);
-    expect(await step()).toEqual(action);
   });
 });
