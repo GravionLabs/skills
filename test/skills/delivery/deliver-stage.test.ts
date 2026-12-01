@@ -74,7 +74,8 @@ const handler = `(call, ctx) => {
     html_url: 'https://example.test/issues/' + sc.id, body: 'b', author_association: 'OWNER',
     created_at: '2026-01-01T00:00:00Z', labels: sc.labels.map((name) => ({ name })) };
   const pull = { number: 900, title: 't', html_url: 'https://example.test/pull/900',
-    head: { ref: 'feat/' + sc.id + '-x', sha: 'abc123', repo: { full_name: 'o/r' } }, base: { ref: 'main' } };
+    head: { ref: 'feat/' + sc.id + '-x', sha: 'abc123', repo: { full_name: 'o/r' } }, base: { ref: 'main' },
+    body: sc.body };
   if (route === 'user') return { rest: 'loop-user' };
   if (a.includes('PUT')) { fs.writeFileSync(dir + '/merged', ''); return { rest: {} }; }
   if (a.includes('POST') || a.includes('DELETE')) return { rest: {} };
@@ -114,11 +115,18 @@ describe('deliver loop: resume by label (fake gh)', () => {
     return () => rmSync(dir, { recursive: true, force: true });
   });
 
-  const resume = async (label: string, comments: unknown[] = [], args: string[] = []) => {
+  /** `stated`: the level of `## Risk` of the pull request, `null` without the section. */
+  const resume = async (
+    label: string,
+    comments: unknown[] = [],
+    args: string[] = [],
+    stated: string | null = 'low',
+  ) => {
     const id = 600;
     const fake = createFakeGh(dir, handler);
     const scenario = path.join(dir, 'gh-scenario.json');
-    writeFileSync(scenario, JSON.stringify({ id, labels: ['pbi', label], comments }));
+    const body = stated === null ? 'text' : `## Risk\n\nLevel: ${stated}. x. Backout: revert.`;
+    writeFileSync(scenario, JSON.stringify({ id, labels: ['pbi', label], comments, body }));
     const env = fake.env();
     const out = await loop(
       { items: [{ id, title: '[PBI] feat: resumed' }] },
@@ -134,14 +142,6 @@ describe('deliver loop: resume by label (fake gh)', () => {
       added: calls.flatMap((c) => /labels\[\]=(agent:\w+)/.exec(c)?.[1] ?? []),
       calls,
     };
-  };
-
-  /** The result file an earlier run of the loop left for the issue: the source of a risk level a mark may raise. */
-  const earlierResult = (level: string) => {
-    const earlier = path.join(repo, '.git', 'deliver', `earlier-${level}`);
-    mkdirSync(earlier, { recursive: true });
-    writeFileSync(path.join(earlier, '600.result.json'), JSON.stringify({ risk: { level } }));
-    return () => rmSync(earlier, { recursive: true, force: true });
   };
 
   it('agent:approved with an approve mark for the head is reviewed first, never merged on the mark (#1222)', async () => {
@@ -161,66 +161,48 @@ describe('deliver loop: resume by label (fake gh)', () => {
     expect(review).toBeGreaterThanOrEqual(0);
     expect(merge).toBeGreaterThan(review);
     expect(merged).toBe(true);
-    // the mark was the only source of a level: none known
-    expect(out.results[0]?.risk).toBeUndefined();
+    expect(out.results[0]?.risk).toBe('low');
     expect(calls.filter((c) => c.startsWith('label create'))).toHaveLength(STAGES.length);
     // the label of the earlier version is removed
     expect(calls.some((c) => c.includes('DELETE') && c.includes('agent%3Aapproved'))).toBe(true);
   });
 
-  it('a mark is never the only source of the risk level: a low mark does not let the merge through', async () => {
+  it.each([
+    ['says medium', 'medium', 'risk medium'],
+    ['states no level', null, 'no risk level in ## Risk of the pull request'],
+  ])('a low mark does not let a pull request that %s through', async (_name, stated, why) => {
     const { out, merged } = await resume(
       'agent:approved',
       [comment('<!-- deliver-review: approve abc123 risk=low -->\nrecorded')],
       ['--merge-risk', 'low'],
+      stated,
     );
     expect(out.reviews).toHaveLength(1);
     expect(merged).toBe(false);
-    expect(out.results[0]?.reason).toBe('risk medium, merge it yourself');
+    expect(out.results[0]?.reason).toBe(`${why}, merge it yourself`);
   });
 
-  it('a high mark without a result file is never lost: reviewed, then handed over', async () => {
-    // a resume from another run folder (an Objective run, another clone) finds no result file
+  it('a high mark does not hold a pull request that says low', async () => {
     const { out, merged } = await resume('agent:approved', [
       comment('<!-- deliver-review: approve abc123 risk=high -->\nrecorded'),
     ]);
     expect(out.reviews).toHaveLength(1);
-    expect(merged).toBe(false);
-    expect(out.results[0]?.risk).toBe('high');
-    expect(out.results[0]?.reason).toBe('risk high, merge it yourself');
-  });
-
-  it('a mark raises the level of a result file of an earlier run', async () => {
-    const drop = earlierResult('low');
-    try {
-      const { out, merged } = await resume(
-        'agent:approved',
-        [comment('<!-- deliver-review: approve abc123 risk=high -->\nrecorded')],
-        ['--merge-risk', 'medium'],
-      );
-      expect(out.reviews).toHaveLength(1);
-      expect(merged).toBe(false);
-      expect(out.results[0]?.risk).toBe('high');
-      expect(out.results[0]?.reason).toBe('risk high, merge it yourself');
-    } finally {
-      drop();
-    }
+    expect(merged).toBe(true);
+    expect(out.results[0]?.risk).toBe('low');
   });
 
   it('agent:handover held for its risk is handed over again without a session', async () => {
-    const drop = earlierResult('high');
-    try {
-      const { out, merged } = await resume('agent:handover', [
-        comment('<!-- deliver-review: approve abc123 risk=high -->\nrecorded'),
-      ]);
-      expect(out.status).toBe(3);
-      expect(out.sessions).toEqual([]);
-      expect(out.reviews).toEqual([]);
-      expect(merged).toBe(false);
-      expect(out.results[0]?.reason).toBe('risk high, merge it yourself');
-    } finally {
-      drop();
-    }
+    const { out, merged } = await resume(
+      'agent:handover',
+      [comment('<!-- deliver-review: approve abc123 risk=high -->\nrecorded')],
+      [],
+      'high',
+    );
+    expect(out.status).toBe(3);
+    expect(out.sessions).toEqual([]);
+    expect(out.reviews).toEqual([]);
+    expect(merged).toBe(false);
+    expect(out.results[0]?.reason).toBe('risk high, merge it yourself');
   });
 
   it.each([
@@ -242,7 +224,9 @@ describe('deliver loop: resume by label (fake gh)', () => {
       const { out, calls } = await resume(label);
       expect(out.sessions).toEqual([]);
       expect(out.reviews).toHaveLength(1);
-      expect(calls.some((c) => c.includes('<!-- deliver-review: approve abc123 -->'))).toBe(true);
+      expect(
+        calls.some((c) => c.includes('<!-- deliver-review: approve abc123 risk=low -->')),
+      ).toBe(true);
     },
   );
 
@@ -258,8 +242,10 @@ describe('deliver loop: resume by label (fake gh)', () => {
     const file = /--review-file (\S+)/.exec(out.sessions[0]?.prompt ?? '')?.[1];
     expect(file).toBeDefined();
     expect(JSON.parse(readFileSync(file as string, 'utf8'))).toEqual(changes);
-    // the new approval is recorded without a risk: the fake session wrote none
-    expect(calls.some((c) => c.includes('<!-- deliver-review: approve abc123 -->'))).toBe(true);
+    // the new approval is recorded with the level the pull request states
+    expect(calls.some((c) => c.includes('<!-- deliver-review: approve abc123 risk=low -->'))).toBe(
+      true,
+    );
   });
 
   it('a changes mark of another commit is reviewed', async () => {

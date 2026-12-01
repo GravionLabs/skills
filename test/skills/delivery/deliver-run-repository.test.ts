@@ -269,18 +269,10 @@ describe('deliver.leafFlow step (#1194)', () => {
       },
     ],
     [
-      // the mark is no verdict and no risk source of its own (#1222): reviewed, the level from an earlier result
+      // the mark is no verdict (#1222): reviewed, the level from the pull request
       'a resume from agent:approved',
       207,
-      (id) => {
-        const earlier = path.join(repo, '.git', 'deliver', `earlier-${id}`);
-        mkdirSync(earlier, { recursive: true });
-        writeFileSync(
-          path.join(earlier, `${id}.result.json`),
-          JSON.stringify({ risk: { level: 'low' } }),
-        );
-        return pbi(id, { earlierPull: true, pullComments: approvedMark(id) }, ['agent:approved']);
-      },
+      (id) => pbi(id, { earlierPull: true, pullComments: approvedMark(id) }, ['agent:approved']),
     ],
   ])('%s ends alike in both modes', async (_, id, make) => {
     const legacy = await inMode('legacy', make(id));

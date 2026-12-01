@@ -13,6 +13,7 @@ const KINDS: [RegExp, string][] = [
   [/could not read the changed files/, 'files-unreadable'],
   [/pushed after the review/, 'pushed-after-review'],
   [/(^|, )risk (medium|high)$/, 'merge-risk'],
+  [/(^|, )no risk level /, 'merge-risk'],
   [/^high risk/, 'high-risk'],
   [/^review failed/, 'review-failed'],
   [/^resume limit/, 'resume-limit'],

@@ -29,7 +29,7 @@ node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <fast|standard
 
 A PBI without a `Tier:` line: no `--tier` (`standard`). "Of the role": no `--tier`, the config decides.
 
-"Of the risk": no `--tier`, and `--risk <level>` with the highest `risk.level` of the pull request. Without `--risk` the review runs `strong`. Pass `--risk` only for a diff you read that changes no protected path, at most 400 lines, 15 files and 40,000 characters in added lines, with no binary or unshown file; else omit it (the risk floor of the loop).
+"Of the risk": no `--tier`, and `--risk <level>` with the level of `## Risk` of the pull request. Without `--risk` the review runs `strong`. Pass `--risk` only for a diff you read that changes no protected path, at most 400 lines, 15 files and 40,000 characters in added lines, with no binary or unshown file; else omit it (the risk floor of the loop).
 
 `deliver-loop --objective` uses the same resolver for the sessions it starts.
 

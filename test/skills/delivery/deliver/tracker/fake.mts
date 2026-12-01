@@ -95,6 +95,8 @@ export type Scenario = {
   /** The same for `Directory.Packages.props`. */
   packagesProps?: { base?: string; head?: string };
   required?: string[];
+  /** The risk level of `## Risk` by issue (`none`: no section); a list: the first one before a session wrote the body. */
+  risks?: Record<number, string | string[]>;
   needsDecision?: boolean;
   /** Every gate() call blocks this long, as a slow call of a real tracker does. */
   gateBlockMs?: number;
@@ -418,6 +420,15 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         path.join(dir, 'verdicts.jsonl'),
         `${JSON.stringify({ id: pull.id, head, body: markBody(review, head, risk, executor) })}\n`,
       ),
+    // `## Risk` of the pull request: what a session wrote (`body-<pull>`), else the first level of `risks`, else low
+    pullBody(pull: Pull): string {
+      const file = path.join(dir, `body-${pull.id}`);
+      if (existsSync(file)) return readFileSync(file, 'utf8');
+      const level = [scenario.risks?.[itemOf(pull)]].flat()[0] ?? 'low';
+      return level === 'none'
+        ? '## Summary\n\nchange\n'
+        : `## Risk\n\nLevel: ${level}. x. Backout: revert.\n`;
+    },
     recordedVerdicts: (pull: Pull) =>
       reviewMarks(
         (scenario.pullComments?.[String(pull.id)] ?? []).map(({ login, body, edited }) => ({

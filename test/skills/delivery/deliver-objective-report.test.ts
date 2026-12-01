@@ -1,5 +1,5 @@
 // The terminal state (OSC 7501) and the run folders of an Objective run (objective-report.mts).
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -45,14 +45,11 @@ describe('objectiveStatus', () => {
 });
 
 describe('objectiveFolders', () => {
-  it('has a folder per repository below the events directory and finds those of earlier runs', () => {
+  it('has a folder per repository below the events directory', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'objective-'));
     try {
       const folders = objectiveFolders(dir, 'unused', 'r2');
       expect(folders.repository('x/lib')).toBe(path.join(dir, 'deliver', 'r2', 'x', 'lib'));
-      expect(folders.earlier('x/lib')).toEqual([]);
-      mkdirSync(path.join(dir, 'deliver', 'r1'), { recursive: true });
-      expect(folders.earlier('x/lib')).toEqual([path.join(dir, 'deliver', 'r1', 'x', 'lib')]);
       expect(objectiveFolders(undefined, dir, 'r2').run).toBe(path.join(dir, 'deliver', 'r2'));
     } finally {
       rmSync(dir, { recursive: true, force: true });

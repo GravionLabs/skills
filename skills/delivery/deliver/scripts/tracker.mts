@@ -182,6 +182,8 @@ export interface Tracker extends ObjectiveReader {
    * keyword or a closing reference; a merged pull request that does not, such as an ADR step, is no delivery). The item is delivered.
    */
   mergedPullOf(item: Item): Pull | undefined;
+  /** The description of the pull request as it is now, empty without one. Throws when it cannot be read. */
+  pullBody(pull: Pull): string;
   /** The pull request of number `id` with the name of the branch it goes into. Throws when it cannot be read. */
   pullRequest(id: number): { pull: Pull; base: string };
   gate(pull: Pull): Gate;

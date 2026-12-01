@@ -1,8 +1,8 @@
 // deliver-lead: a start reads the state from the tracker (#1312). A call of `leafStep` without a result in a run of
 // its own goes on from GitHub alone, whatever `agent:*` label the issue has: a merged pull request ends as delivered,
 // no open pull request starts the implementer, an open one goes to review at its head. No verdict, mark or event of
-// an earlier run decides; a mark only raises the risk level (ADR 0013). `leafStep` runs in-process with a scripted
-// host (fake-host.mts) over the fake tracker of the loop tests.
+// an earlier run decides; the risk level is the one the pull request states (ADR 0018). `leafStep` runs in-process
+// with a scripted host (fake-host.mts) over the fake tracker of the loop tests.
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,
@@ -103,21 +103,13 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** The run folders of the lead: an earlier run's result file is a risk level the next run reads. */
-const runFolders = () => path.join(repo, '.git/deliver');
 beforeEach(() => {
   for (const name of readdirSync(fakeDir)) rmSync(path.join(fakeDir, name), { force: true });
-  rmSync(runFolders(), { recursive: true, force: true });
+  rmSync(path.join(repo, '.git/deliver'), { recursive: true, force: true });
 });
 
 /** The open pull request of #12 (`pr-12`, the fake's #112 at `abc123`). */
 const openPull = () => writeFileSync(path.join(fakeDir, 'pr-12'), '');
-/** The result file an earlier run left: a risk level of the pull request. */
-const earlierResult = (level: string) => {
-  const earlier = path.join(runFolders(), 'earlier-run');
-  mkdirSync(earlier, { recursive: true });
-  writeFileSync(path.join(earlier, '12.result.json'), JSON.stringify({ risk: { level } }));
-};
 /** The comment of the loop's mark on #112: `markBody` as the loop writes it. */
 const mark = (verdict: 'approve' | 'changes', risk = 'low') => ({
   login: FAKE_LOGIN,
@@ -226,7 +218,6 @@ describe('a start follows the tracker, whatever the agent:* label (#1312)', () =
 
   it.each(LABELS)('an open pull request, label %s: the reviewer at its head', async (label) => {
     openPull();
-    earlierResult('low');
     const out = await start(label);
     expect(out.actions[0]).toMatchObject({
       do: 'start-worker',
@@ -260,7 +251,7 @@ describe('a start follows the tracker, whatever the agent:* label (#1312)', () =
   });
 });
 
-describe('a start uses no verdict of before, a mark only raises the risk (ADR 0013)', () => {
+describe('a start uses no verdict or risk level of a mark (ADR 0013, ADR 0018)', () => {
   it.each([
     ['approve', 'agent:approved'],
     ['changes', 'agent:changes'],
@@ -268,33 +259,29 @@ describe('a start uses no verdict of before, a mark only raises the risk (ADR 00
     'a %s mark for the head: reviewed once more, never fixed or merged on it',
     async (verdict, label) => {
       openPull();
-      earlierResult('low');
       const out = await start(label, { tracker: { pullComments: { 112: [mark(verdict)] } } });
       expect(roles(out.actions)).toEqual(['reviewer']);
       expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
     },
   );
 
-  it('an approve mark alone is no risk level: reviewed, then handed over', async () => {
-    openPull();
-    const out = await start('agent:approved', {
-      tracker: { pullComments: { 112: [mark('approve')] } },
-    });
-    expect(roles(out.actions)).toEqual(['reviewer']);
-    expect(out.report).toMatchObject({ outcome: 'ended', gate: 'merge-approved', result: 'owner' });
-    expect(out.report!.reason).toMatch(/no risk level/);
-    expect(out.merges).toEqual([]);
-  });
-
-  it('a high mark raises a low result file: reviewed, then handed over', async () => {
-    openPull();
-    earlierResult('low');
-    const out = await start('agent:approved', {
-      tracker: { pullComments: { 112: [mark('approve', 'high')] } },
-    });
-    expect(roles(out.actions)).toEqual(['reviewer']);
-    expect(out.report).toMatchObject({ outcome: 'ended', result: 'owner' });
-    expect(out.report!.reason).toMatch(/risk high/);
-    expect(out.merges).toEqual([]);
-  });
+  it.each([
+    ['low', 'high', 'risk high'],
+    ['none', 'low', 'no risk level'],
+  ])(
+    'the pull request says %s, a mark says %s: the pull request decides',
+    async (stated, marked, why) => {
+      openPull();
+      const out = await start('agent:approved', {
+        tracker: { risks: { 12: stated }, pullComments: { 112: [mark('approve', marked)] } },
+      });
+      expect(roles(out.actions)).toEqual(['reviewer']);
+      if (stated === 'low') expect(out.report).toMatchObject({ outcome: 'merged' });
+      else {
+        expect(out.report).toMatchObject({ outcome: 'ended', class: 'owner-merges' });
+        expect(out.report!.reason).toContain(why);
+        expect(out.merges).toEqual([]);
+      }
+    },
+  );
 });

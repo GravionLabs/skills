@@ -1,4 +1,4 @@
-// #1218: the review tier follows the implementer's risk level, with a floor from the diff. The loop in both leaf flows
+// #1218: the review tier follows the risk level of the pull request, with a floor from the diff. The loop in both leaf flows
 // over the fake harness (the same scenarios as deliver-lead in deliver-lead-leaf.test.ts), and the floor itself.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

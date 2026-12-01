@@ -119,7 +119,7 @@ afterAll(() => {
 });
 beforeEach(() => {
   for (const name of readdirSync(fakeDir)) rmSync(path.join(fakeDir, name), { force: true });
-  // the risk levels of earlier runs count for an issue
+  // the run folders of the cases before
   rmSync(path.join(repo, '.git/deliver'), { recursive: true, force: true });
   scenario({});
 });

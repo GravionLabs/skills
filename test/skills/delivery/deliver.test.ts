@@ -1164,20 +1164,20 @@ describe('deliver loop', () => {
     expect(failed.stdout).not.toContain('next step: merge');
   });
 
-  it('writes the risk level of the implementer result into results.jsonl and the report', async () => {
+  it('writes the risk level of the pull request into results.jsonl and the report', async () => {
     const out = await loop(
       {
         items: [
           { id: 91, title: '[PBI] feat: medium' },
           { id: 92, title: '[PBI] feat: high' },
-          { id: 93, title: '[PBI] feat: no result' },
+          { id: 93, title: '[PBI] feat: low' },
         ],
         risks: { 91: 'medium', 92: 'high' },
       },
       { args: ['--merge-risk', 'high'] },
     );
     expect(out.status).toBe(0);
-    expect(out.results.map((r) => r.risk)).toEqual(['medium', 'high', undefined]);
+    expect(out.results.map((r) => r.risk)).toEqual(['medium', 'high', 'low']);
     expect(out.stdout).toMatch(/#91 \S+ \(risk medium\)/);
     expect(out.stdout).toMatch(/needs you \(1\):\n {2}#92 risk high/);
   });

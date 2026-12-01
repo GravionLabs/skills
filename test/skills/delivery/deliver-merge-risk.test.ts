@@ -61,28 +61,38 @@ describe('deliver loop: merge risk', () => {
     expect(out.stdout).toMatch(/needs you \(1\):\n {2}#904 risk high/);
   });
 
-  it('merges medium and a missing level by default', async () => {
+  it('merges medium and low by default', async () => {
     const out = await loop({ items: items(905, 906), risks: { 905: 'medium' } });
     expect(out.status).toBe(0);
     expect(out.merges).toHaveLength(2);
   });
 
-  it('treats a missing level as medium', async () => {
-    const out = await loop({ items: items(907) }, { args: ['--merge-risk', 'low'] });
+  it.each([
+    ['no ## Risk section', 'none'],
+    ['an unknown word', 'tiny'],
+  ])('hands a pull request with %s over, whatever the merge risk', async (_name, level) => {
+    const out = await loop(
+      { items: items(907), risks: { 907: level } },
+      { args: ['--merge-risk', 'high'] },
+    );
     expect(out.status).toBe(3);
     expect(out.merges).toEqual([]);
-    expect(out.results[0]?.reason).toBe('risk medium, merge it yourself');
+    expect(out.results[0]?.reason).toBe(
+      'no risk level in ## Risk of the pull request, merge it yourself',
+    );
+    expect(out.events).toContainEqual(
+      expect.objectContaining({ type: 'deliver.handover', reason: 'deliver.merge-risk' }),
+    );
   });
 
-  it('keeps the level of an earlier run that ended before the verdict', async () => {
+  it('reads the level the pull request states now, not one of an earlier run', async () => {
     const scenario = { items: items(909), risks: { 909: 'high' } };
-    // the first run ends set aside after the implementer: no review mark holds the level
     const first = await loop({ ...scenario, verdicts: ['invalid', 'invalid'] });
     expect(first.results[0]?.reason).toContain('review failed');
-    // no session of the next run writes a level
-    const out = await loop({ items: items(909), earlierPull: true });
-    expect(out.results[0]?.reason).toBe('risk high, merge it yourself');
-    expect(out.merges).toEqual([]);
+    // the pull request says low by now: nothing of the first run holds it
+    const out = await loop({ items: items(909), earlierPull: true, risks: { 909: 'low' } });
+    expect(out.status).toBe(0);
+    expect(out.merges).toHaveLength(1);
   });
 
   it.each([

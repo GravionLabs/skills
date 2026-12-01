@@ -97,12 +97,7 @@ type Worker = Session & {
 };
 
 /** The variables that name the file of a session: a session gets only its own. */
-const FILE_VARIABLES = [
-  'DELIVER_RESULT_FILE',
-  'DELIVER_REVIEW_FILE',
-  'DELIVER_RETRO_FILE',
-  'DELIVER_TRIAGE_FILE',
-];
+const FILE_VARIABLES = ['DELIVER_REVIEW_FILE', 'DELIVER_RETRO_FILE', 'DELIVER_TRIAGE_FILE'];
 const RESULT_LINE =
   /^result: (pr \S+|needs-decision|reviewed (approve|changes)|retro \S+|blocked\b.*)$/;
 

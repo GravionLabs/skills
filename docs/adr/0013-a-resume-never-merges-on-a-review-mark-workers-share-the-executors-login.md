@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-28
 - Issues: #1222
+- Superseded in part by: [ADR 0018](0018-the-risk-level-is-read-from-the-pull-request.md): `Marks only raise the risk level`
 - Builds on: [ADR 0009](0009-deliver-loop-runs-role-sessions-and-keeps-the-stage-in-labels.md), [ADR 0012](0012-delivery-runs-as-host-neutral-workflow-skills-next-to-the-loop-with-gates-in-scripts.md)
 
 ## Context

@@ -464,7 +464,6 @@ async function objectiveRun(ref: string): Promise<number> {
       runId: `${runId}-${slug}`,
       // the folder of the repository in the run folder: `results.jsonl`, verdicts, a stop file
       runDir: folders!.repository(unit.repo),
-      earlierRunDirs: () => folders!.earlier(unit.repo),
       events: stream.unit(unit.repo, unit.milestone ?? `#${unit.feature}`),
       // the end of one unit is not the end of the run
       status: (own) => status.unit(unitName(unit), own),

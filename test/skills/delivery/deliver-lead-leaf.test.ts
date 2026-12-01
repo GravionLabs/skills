@@ -259,16 +259,17 @@ describe('leafStep on the pass path', () => {
     expect(commandOf(implementer!.brief)).toBe('/deliver 12 --base release/next');
     expect(reviewer!.env.DELIVER_REVIEW_FILE).toMatch(/deliver\/[^/]+\/12\.review-1\.json$/);
     // an isolated worker writes a draft in its worktree and moves it with one plain command (#1247)
-    for (const [start, file, draft] of [
-      [implementer!, implementer!.env.DELIVER_RESULT_FILE, 'deliver-draft-12.result.json'],
-      [reviewer!, reviewer!.env.DELIVER_REVIEW_FILE, 'deliver-draft-12.review-1.json'],
-    ] as const) {
-      expect(start.brief).toContain('Never write that path with the file tool');
-      expect(start.brief).toContain(`to \`${draft}\` at the root of your worktree`);
-      expect(start.brief).toContain(`\`mv ${draft} '${file}'\` as a command of its own`);
-    }
-    expect(implementer!.brief).toContain('Never commit the draft.');
+    const draft = 'deliver-draft-12.review-1.json';
+    expect(reviewer!.brief).toContain('Never write that path with the file tool');
+    expect(reviewer!.brief).toContain(`to \`${draft}\` at the root of your worktree`);
+    expect(reviewer!.brief).toContain(
+      `\`mv ${draft} '${reviewer!.env.DELIVER_REVIEW_FILE}'\` as a command of its own`,
+    );
     expect(reviewer!.brief).toContain('never edit (that draft is the one exception)');
+    // the implementer writes no result file: the pull request states its risk (#1319)
+    expect(implementer!.env).toEqual({});
+    for (const old of ['DELIVER_RESULT_FILE', 'result.json', 'draft', '`mv '])
+      expect(implementer!.brief).not.toContain(old);
     // told up front what the worktree guard refuses (#1262)
     for (const { brief } of [implementer!, reviewer!]) {
       expect(brief).toContain('write the files of your worktree, with your file tool');
@@ -785,18 +786,24 @@ describe('leafStep bounds what a worker or the lead does (#1212 review)', () => 
     });
   });
 
-  it('a fix round without a result file goes to the owner, never with the risk of the round before', async () => {
-    const out = await lead(12, {
-      tracker: {
-        ...SHARED,
-        projectConfig: { base: JSON.stringify({ deliver: { mergeRisk: 'low' } }) },
-      },
-      host: { reviewer: [{ verdict: 'changes' }, {}], implementer: [{}, { noResult: true }] },
-    });
-    expect(out.report).toMatchObject({ gate: 'guard', result: 'owner' });
-    expect(out.report.reason).toMatch(/^risk medium/);
-    expect(out.merges).toEqual([]);
-  });
+  it.each([
+    ['states a higher level', { risk: 'medium' }, /^risk medium/],
+    ['removes the level', { noRisk: true }, /^no risk level in ## Risk/],
+  ])(
+    'a fix round that %s in the pull request goes to the owner to merge',
+    async (_name, fix, why) => {
+      const out = await lead(12, {
+        tracker: {
+          ...SHARED,
+          projectConfig: { base: JSON.stringify({ deliver: { mergeRisk: 'low' } }) },
+        },
+        host: { reviewer: [{ verdict: 'changes' }, {}], implementer: [{}, fix] },
+      });
+      expect(out.report).toMatchObject({ class: 'owner-merges', gate: 'guard', result: 'owner' });
+      expect(out.report.reason).toMatch(why);
+      expect(out.merges).toEqual([]);
+    },
+  );
 
   it('waits out a longer session budget before it hands over (#1228)', async () => {
     let clock = Date.parse('2026-11-28T12:00:00Z');
@@ -954,7 +961,7 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     expect(repairs(out.events)).toMatchObject([
       {
         step: { name: 'fix-1', text: 'fix round 1 of 2: conflict with release/next' },
-        deliver: { counted: 'fix', conflict: true, risk: 'low' },
+        deliver: { counted: 'fix', conflict: true },
       },
     ]);
     expect(fixCount(out.events)).toBe(1);
@@ -1033,14 +1040,13 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     profile.expectRun(out.events);
   });
 
-  it('the risk before the repair is kept when the repair writes a lower one', async () => {
+  it('merges at the level the pull request states after the repair', async () => {
     const out = await lead(12, {
       host: { implementer: [{ risk: 'medium' }, { risk: 'low' }] },
       tracker: { ...SHARED, conflictHeads: ['abc123'] },
     });
-    expect(repairs(out.events)).toMatchObject([{ deliver: { risk: 'medium' } }]);
     expect(out.report).toMatchObject({ outcome: 'merged' });
-    expect(ofType(out.events, 'deliver.merged')).toMatchObject([{ deliver: { risk: 'medium' } }]);
+    expect(ofType(out.events, 'deliver.merged')).toMatchObject([{ deliver: { risk: 'low' } }]);
   });
 
   // #1229: a repair session checks out the branch, its protected paths too: leafStep starts none and hands over
@@ -1497,11 +1503,11 @@ describe('leafStep: the review model by risk', () => {
       out.events.find(
         (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'review-1',
       ),
-    ).toMatchObject({ deliver: { model, tierFrom: 'risk', risk } });
+    ).toMatchObject({ deliver: { model, tierFrom: 'risk' } });
   });
 
-  it('reviews with opus without a result file', async () => {
-    const out = await lead(12, { host: { implementer: { noResult: true } } });
+  it('reviews with opus a pull request without a level', async () => {
+    const out = await lead(12, { host: { implementer: { noRisk: true } } });
     expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
   });
 
@@ -1538,7 +1544,7 @@ describe('leafStep: the review model by risk', () => {
     expect(reviews(out.actions)).toEqual([['opus', 'floor']]);
   });
 
-  it('reviews a fix round that raises the risk with opus, and keeps it after a later low', async () => {
+  it('reviews each round at the level the pull request states then', async () => {
     const out = await lead(12, {
       tracker: SHARED,
       host: {
@@ -1549,7 +1555,7 @@ describe('leafStep: the review model by risk', () => {
     expect(reviews(out.actions)).toEqual([
       ['sonnet', 'risk'],
       ['opus', 'risk'],
-      ['opus', 'risk'],
+      ['sonnet', 'risk'],
     ]);
   });
 

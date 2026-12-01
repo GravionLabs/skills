@@ -51,7 +51,6 @@ if (command === 'deliver-review') {
       cwd: process.cwd(),
       pid: process.pid,
       at,
-      hasResultFileVariable: 'DELIVER_RESULT_FILE' in process.env,
       hasStyleguide: existsSync('docs/STYLEGUIDE.md'),
     })}\n`,
   );
@@ -154,7 +153,7 @@ if (own.hangs ?? scenario.hangs) {
   setInterval(() => {}, 1000);
 } else {
   await working();
-  // the implementer result of the scenario (risk by issue id), written where the loop says
+  // the `## Risk` section of the pull request the session writes (level by issue id, `none`: no section)
   // a list: one level per implementer session of the issue, the last one repeats
   const levels = [scenario.risks?.[id]].flat();
   const nth = readFileSync(log, 'utf8')
@@ -162,10 +161,12 @@ if (own.hangs ?? scenario.hangs) {
     .split('\n')
     .filter((line) => JSON.parse(line).id === Number(id)).length;
   const level = levels[Math.min(nth, levels.length) - 1];
-  if (level && process.env.DELIVER_RESULT_FILE && !(scenario.riskOnce && index > 0))
+  if (level && !(scenario.riskOnce && index > 0))
     writeFileSync(
-      process.env.DELIVER_RESULT_FILE,
-      JSON.stringify({ status: 'done', risk: { level, what: 'x', backout: 'revert' } }),
+      path.join(dir, `body-${100 + Number(id)}`),
+      level === 'none'
+        ? '## Summary\n\nchange\n'
+        : `## Risk\n\nLevel: ${level}. x. Backout: revert.\n`,
     );
   if (!(own.noPull ?? scenario.noPull)) writeFileSync(path.join(dir, `pr-${id}`), '');
   // `push`: the session pushes this head to the pull request (read by a `shared` fake tracker)

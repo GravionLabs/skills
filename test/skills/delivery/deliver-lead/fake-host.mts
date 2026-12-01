@@ -1,6 +1,6 @@
 // A scripted host for the step script of deliver-lead: it answers each action from a scenario, as an adapter of
 // host-verbs.md would, and makes each worker do its part over the fake tracker of the loop tests ($FAKE_DIR): the
-// implementer opens the pull request (`pr-<issue>`) and writes its result file, a later implementer (a fix round or
+// implementer opens the pull request (`pr-<issue>`) and states its risk in it, a later implementer (a fix round or
 // a restart) pushes a new head (`head-<pull>`, read by a `shared` fake tracker), the reviewer writes its verdict file
 // for the commit it was started at.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,8 +22,8 @@ export type WorkerScript = {
   question?: string;
   /** `done` without a report. */
   noReport?: boolean;
-  /** Implementer: writes no result file. */
-  noResult?: boolean;
+  /** Implementer: the pull request has no `## Risk` section. */
+  noRisk?: boolean;
   /** Implementer: no pull request is opened. */
   noPull?: boolean;
   /** A later implementer: pushes nothing to the pull request. */
@@ -32,7 +32,7 @@ export type WorkerScript = {
   clearsConflict?: boolean;
   /** `error`: the host ended the worker at the session limit. */
   timedOut?: boolean;
-  /** Implementer: the risk level of its result file (default `low`). */
+  /** Implementer: the level of `## Risk` of the pull request (default `low`; a later one: unchanged). */
   risk?: string;
   /** Reviewer: the verdict it writes (default `approve`); `none` writes no file. */
   verdict?: 'approve' | 'changes' | 'none';
@@ -152,10 +152,14 @@ function work(
     // a later implementer pushes to the pull request
     if (implementers > 1 && !script.noPush)
       writeFileSync(path.join(fakeDir, `head-${100 + issue}`), `fade0${implementers}`);
-    if (script.noResult) return;
-    const file = worker.env.DELIVER_RESULT_FILE!;
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ risk: { level: script.risk ?? 'low' } }));
+    // `## Risk` of the pull request; a later implementer without a level of its own leaves the body as it is
+    if (script.noRisk)
+      writeFileSync(path.join(fakeDir, `body-${100 + issue}`), '## Summary\n\nchange\n');
+    else if (script.risk !== undefined || implementers === 1)
+      writeFileSync(
+        path.join(fakeDir, `body-${100 + issue}`),
+        `## Risk\n\nLevel: ${script.risk ?? 'low'}. x. Backout: revert.\n`,
+      );
     return;
   }
   const verdict = script.verdict ?? 'approve';
