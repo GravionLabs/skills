@@ -37,6 +37,7 @@ Never poll a list or a read in a loop.
 ## What a host must offer
 
 - One worktree per worker.
+- A worker opens where the host puts it next to the lead (poimen: a tab of the lead's space), never in a space or window of its own per worker; a run across repositories opens at most one space per repository. The lead closes the workers it started once their results are read and the run needs them no more.
 - A model per start.
 - `wait-any` without polling.
 - A final report per worker.

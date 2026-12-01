@@ -28,6 +28,7 @@ describe('host-poimen', () => {
     'Verify a report yourself',
     'Ask the owner before more than a few workers',
     'Never end or take over a worker',
+    'Close your finished workers',
   ])('has the lead rule "%s"', (rule) => {
     const leading = skill.split(/^## /m).find((s) => s.startsWith('Leading workers\n'));
     expect(leading).toContain(rule);
@@ -39,6 +40,12 @@ describe('host-poimen', () => {
     'orchestrate agents in poimen',
   ])('triggers on "%s"', (prompt) => {
     expect(skill.match(/^description: .*$/m)?.[0]).toContain(prompt);
+  });
+
+  it('opens workers in the own space, named after issue and role', () => {
+    expect(skill).toContain('`#<issue> <role>`');
+    expect(skill).toContain('no `new_space`');
+    expect(skill).toContain('mode: close');
   });
 
   it('passes the model of the resolver to every start', () => {
