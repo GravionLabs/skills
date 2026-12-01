@@ -3,7 +3,8 @@
 // `deliver` and returns the one host verb (references/host-verbs.md of `deliver`) the lead executes next, or `end`.
 // The lead passes the outcome of that verb back as `result`. Every event is written before the verb it records is
 // returned, so a lead that ends after any action resumes from the events without repeating a step. Each branch is
-// chosen by a gate word (or the lead's `answer` to a blocked worker), never by a worker's report.
+// chosen by a gate word or the worker's state, never by the text of a report: only whether there is one counts. A
+// `blocked` worker hands the issue over with its question; the lead answers nothing.
 //
 // Events of the task `issue-<n>` (profile deliver@2), in this order on the pass path:
 //   task.started; step.started `implement` (`deliver`: role, base, branch, model, result file, merged-meanwhile file);
@@ -103,9 +104,9 @@ import { skillBrief } from './skill-path.mts';
 /** How long one wait for a worker lasts by default, in seconds: the default session timeout of the loop (90 minutes). */
 export const STAGE_TIMEOUT_S = 90 * 60;
 /**
- * The default session budget of one worker (`sessionSeconds`), from its `deliver.worker` event: a `timeout` or a
- * question waits again within it, then the issue is handed over (the loop's session timeout). A start that gets no
- * usable answer within it ends.
+ * The default session budget of one worker (`sessionSeconds`), from its `deliver.worker` event: a `timeout` waits
+ * again within it, then the issue is handed over (the loop's session timeout). A start that gets no usable answer
+ * within it ends.
  */
 export const SESSION_BUDGET_S = STAGE_TIMEOUT_S;
 /** How long a gate may answer `retry` before the flow ends: the merge wait of the loop (`--merge-minutes` 30). */
@@ -142,11 +143,6 @@ export type Action =
     }
   /** No handles: a gate said `retry`; the lead waits `timeout` seconds and calls the step again. */
   | { do: 'wait-any'; handles: string[]; timeout: number; why?: string }
-  /**
-   * With `question`: the worker is blocked. The lead answers a flow question with `answer-worker` and passes `answer`
-   * `sent` (or `refused`); a permission or secret question it never answers and passes `answer` `owner`.
-   */
-  | { do: 'read-result'; handle: string; question?: string }
   | { do: 'end'; report: Report };
 
 export type Report = {
@@ -162,22 +158,20 @@ export type Report = {
 };
 
 /**
- * The outcome of the previous verb: `start-worker` gives `handle` (or `error`), `wait-any` `handle` and `state` (no
- * handle after a wait without handles), `read-result` `handle` and `report`, `answer-worker` `handle` and `answer`.
+ * The outcome of the previous verb: `start-worker` gives `handle` (or `error`), `wait-any` `handle`, `state` and the
+ * worker's `report` (no handle after a wait without handles), with `blocked` its `question`.
  */
 export type StepResult = {
   handle?: string;
   /** `start-worker`: the name the worker was started with; another name than the one asked for is refused. */
   name?: string;
   state?: 'done' | 'blocked' | 'error' | 'gone' | 'timeout';
-  /** The worker's report: a path or the text. */
+  /** `wait-any` `done`: the worker's report, a path or the text. */
   report?: string;
-  /** A blocked worker's question, or why a start was refused. */
+  /** `wait-any` `blocked`: the worker's question. */
   question?: string;
   /** `wait-any` with `error`: the host ended the worker at the session limit; the step counts a session timeout. */
   timedOut?: boolean;
-  /** What the lead did with a blocked worker's question. */
-  answer?: 'sent' | 'refused' | 'owner';
   error?: string;
   /**
    * `wait-any` `error`: the loop around the driver names a harness failure (it waited already); the same step starts
@@ -1662,14 +1656,13 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       return d.issue === issue && d.step === name && after(event);
     });
     if (!worker) {
-      // a handle is taken only as the answer to this start: no state, report or answer, the name asked for, and no
+      // a handle is taken only as the answer to this start: no state or report, the name asked for, and no
       // handle the run knows already (of this issue or another one)
       const known = new Set(workers.map((event) => fieldsOf(event, 'deliver').handle));
       const startAnswer =
         result?.handle !== undefined &&
         result.state === undefined &&
         result.report === undefined &&
-        result.answer === undefined &&
         (result.name === undefined || result.name === workerName(issue, current));
       if (startAnswer && !known.has(result.handle)) {
         emit('deliver.worker', {
@@ -1725,57 +1718,49 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     if (!stale) {
       const handle = String(fieldsOf(worker, 'deliver').handle);
       const answer = result?.handle === handle ? result : undefined;
-      // the session budget: a timeout or a question waits again within it; the worker may still push, so no second
-      // worker starts on its branch
+      // the session budget: a timeout waits again within it; the worker may still push, so no second worker starts on
+      // its branch
       const left = budget - elapsed(worker);
       const wait = (): Action =>
         left > 0
           ? { do: 'wait-any', handles: [handle], timeout: Math.max(60, Math.ceil(left)) }
           : handOver('session timeout', undefined, { word: 'timeout' });
-      if (answer?.answer === 'owner')
+      // nobody answers a worker: its question goes to the owner with the hand-over
+      if (answer?.state === 'blocked')
         return handOver(
-          `needs-decision: the ${role} asks what only the owner answers: ${quoted(answer.question ?? 'no question given')}`,
+          `needs-decision: the ${role} asks: ${quoted(answer.question || 'no question given')}`,
         );
-      if (answer?.answer) return wait();
-      if (answer?.report === undefined) {
-        if (answer?.state === 'done') return { do: 'read-result', handle };
-        if (answer?.state === 'blocked')
-          return left > 0
-            ? { do: 'read-result', handle, question: answer.question ?? 'no question given' }
-            : wait();
-        if (answer?.state === 'timeout') return wait();
-        if (answer?.state === 'error' || answer?.state === 'gone') {
-          // one repair session per issue and run: neither a harness failure nor a session timeout starts another
-          if (name === REPAIR_STEP)
-            return answer.timedOut
-              ? handOver('session timeout', undefined, { word: 'timeout' })
-              : end(
-                  `conflict not repaired: ${answer.state === 'error' && answer.failure === 'harness' ? 'a harness failure' : `session failed (${answer.state})`}`,
-                );
-          // a harness failure the loop named has its own limit: the timeout limit stays for the sessions that hang
-          const harness = answer.state === 'error' && answer.failure === 'harness';
-          const kind = harness ? 'harness' : 'timeout';
-          const limit = gates.limits({ events: all, issue, kind, repo });
-          const ended = harness
-            ? 'a harness failure'
+      if (answer?.state === 'error' || answer?.state === 'gone') {
+        // one repair session per issue and run: neither a harness failure nor a session timeout starts another
+        if (name === REPAIR_STEP)
+          return answer.timedOut
+            ? handOver('session timeout', undefined, { word: 'timeout' })
+            : end(
+                `conflict not repaired: ${answer.state === 'error' && answer.failure === 'harness' ? 'a harness failure' : `session failed (${answer.state})`}`,
+              );
+        // a harness failure the loop named has its own limit: the timeout limit stays for the sessions that hang
+        const harness = answer.state === 'error' && answer.failure === 'harness';
+        const kind = harness ? 'harness' : 'timeout';
+        const limit = gates.limits({ events: all, issue, kind, repo });
+        const ended = harness
+          ? 'a harness failure'
+          : answer.timedOut
+            ? 'a session timeout'
+            : answer.state;
+        if (limit.result === 'pass') return again(current, kind, `one more session after ${ended}`);
+        if (limit.result !== 'owner') return decide('limits', limit)!;
+        return handOver(
+          harness
+            ? `${limit.reason}: the ${role} ended without a result`
             : answer.timedOut
-              ? 'a session timeout'
-              : answer.state;
-          if (limit.result === 'pass')
-            return again(current, kind, `one more session after ${ended}`);
-          if (limit.result !== 'owner') return decide('limits', limit)!;
-          return handOver(
-            harness
-              ? `${limit.reason}: the ${role} ended without a result`
-              : answer.timedOut
-                ? 'session timeout'
-                : `session failed: the ${role} ended without a result (${answer.state})`,
-            'limits',
-          );
-        }
-        return wait();
+              ? 'session timeout'
+              : `session failed: the ${role} ended without a result (${answer.state})`,
+          'limits',
+        );
       }
-      if (!answer.report.trim()) return end(`the ${role} left no report: the work is not done`);
+      if (answer?.state !== 'done') return wait();
+      if (typeof answer.report !== 'string' || !answer.report.trim())
+        return end(`the ${role} left no report: the work is not done`);
     }
     // the report is a claim: what counts is the pull request and the verdict file the gates read
     let text = `${name === 'implement' ? 'implementer' : name} finished${stale ? ' (its lead is gone, the pull request is open)' : ''}`;

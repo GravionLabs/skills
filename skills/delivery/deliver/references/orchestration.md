@@ -75,10 +75,7 @@ result = none
 repeat:
   action = leafStep({tracker, events, issue, run, result})
   start-worker  -> start a harness session (HARNESSES) in the issue's worktree, keep the handle
-  wait-any      -> await the first session that ends, or the timeout
-  read-result   -> the session's result line and report path
-  answer-worker -> not offered by a child process: result "refused"
-  ask-owner     -> result "deferred"
+  wait-any      -> await the first session that ends (with its result line and report path), or the timeout
   end           -> return the report as the issue's result
 ```
 
@@ -86,11 +83,9 @@ The loop passes `--session-minutes` to `leafStep` as the session budget of each 
 
 The driver never decides, retries, skips or reorders an action and never calls a gate: it passes every outcome back unchanged as `result`. Stage labels, events, gates, limits, hand-over and merge happen inside `leafStep`, and so does the repair of a conflict at the merge: one `conflict-repair` session on the pull request branch (limits `conflict`), then a review of the new head before the merge, as `repairConflict()` of the legacy flow. A pull request of an earlier run that changes a protected path differs: the legacy flow repairs its conflict before any other session, `leafStep` starts no session on it (a repair checks out its branch, protected paths too) and hands it over at once; the repair of handed-over pull requests at the end of the run then runs its one repair session, so both flows end with the same stage, limit count and reason (#1229).
 
-The five verbs map to child processes in `scripts/process-host.mts` (wake kind `block`):
+The two verbs map to child processes in `scripts/process-host.mts` (wake kind `block`):
 
 - `start-worker`: a harness session (`harness.mts`, the review harness for the reviewer) with the command of the brief, the issue file and the file variable of the start; the implementer works in `<repo>-wt-<nr>`, the reviewer in a fresh `<repo>-wt-<nr>-review` detached at the reviewed commit. Each session takes a slot. The handle is the session id of the run folder (`<handle>.jsonl` holds its output).
-- `wait-any`: a call that returns when the first of the sessions ends (`done` with a `result:` line, else `error`), or `timeout`; without handles a plain wait. A session ended at `--session-minutes` is `error` with `timedOut`. `blocked` never occurs.
-- `read-result`: a report file with the result line, the exit code and the log path.
-- `answer-worker`: `refused`; `ask-owner`: `deferred`.
+- `wait-any`: a call that returns when the first of the sessions ends (`done` with a `result:` line, else `error`), or `timeout`; without handles a plain wait. With `done` it carries the `report`: the path of a file with the result line, the exit code and the log path. A session ended at `--session-minutes` is `error` with `timedOut`. `blocked` never occurs.
 
 What stays in the loop around the driver: the frontier (`next-issue`), the stop request (the sessions end, the task finishes `cancelled`), `deliver.parallel` and the slots, the rate-limit waits, the harness failures (a session that exits non-zero without a result line, not ended by the session timeout: a wait of 5, 15, then 60 minutes before its outcome reaches the step script as `error` with `failure: "harness"`, which starts the same step again without the `timeout` limit, counted `harness`; the fourth in a row ends the run with exit 5, the issue keeps its stage), the base check, the progress output, `results.jsonl`, the summary and the wait for handed-over pull requests. Steps of the repository run one at a time under its merge lock, so the run file has one writer at a time and merges stay one at a time. An item in an `agent:*` stage starts with `--resume`, so a leaf left by a lead or by an earlier run goes on from its label.

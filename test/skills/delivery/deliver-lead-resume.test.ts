@@ -212,9 +212,7 @@ async function leads(phases: Phase[], run = uuid7()) {
 const startsOf = (actions: Action[]) =>
   actions.filter((a): a is Extract<Action, { do: 'start-worker' }> => a.do === 'start-worker');
 const handlesOf = (actions: Action[]) =>
-  actions.flatMap((a) =>
-    a.do === 'wait-any' ? a.handles : a.do === 'read-result' ? [a.handle] : [],
-  );
+  actions.flatMap((a) => (a.do === 'wait-any' ? a.handles : []));
 const ofType = (events: ProfileEvent[], type: string) => events.filter((e) => e.type === type);
 const named = (events: ProfileEvent[], type: string, name: string) =>
   events.filter((e) => e.type === type && (e.step as { name?: string })?.name === name);
@@ -245,14 +243,12 @@ const mark = (verdict: 'approve' | 'changes', head: string, login = FAKE_LOGIN, 
 const BY_SCRIPT = 'merged by the step script (gate merge-approved: pass)';
 
 describe('a new lead resumes a run from its events', () => {
-  // the pass path: start, wait, read of the implementer, then of the reviewer
+  // the pass path: start and wait of the implementer, then of the reviewer
   const stages = [
     [1, 'implementing: the start of the implementer'],
     [2, 'implementing: the implementer opened its pull request'],
-    [3, 'implementing: its report was read'],
-    [4, 'review: the start of the reviewer'],
-    [5, 'review: the reviewer wrote its verdict file'],
-    [6, 'review: its report was read'],
+    [3, 'review: the start of the reviewer'],
+    [4, 'review: the reviewer wrote its verdict file'],
   ] as const;
   it.each(stages)('lead ends after action %i (%s): merged exactly once', async (stopAfter) => {
     const out = await leads([{ stopAfter }, {}]);
@@ -264,7 +260,7 @@ describe('a new lead resumes a run from its events', () => {
     // a worker the lead before started and recorded is not started again; its result counts
     const resumed = startsOf(out.perPhase[1]!).map((a) => a.role);
     expect(resumed).toEqual(
-      stopAfter === 1 ? ['implementer', 'reviewer'] : stopAfter <= 4 ? ['reviewer'] : [],
+      stopAfter === 1 ? ['implementer', 'reviewer'] : stopAfter <= 3 ? ['reviewer'] : [],
     );
     expect(ofType(out.events, 'deliver.merged')).toHaveLength(1);
     expect(named(out.events, 'step.started', 'resume')).toMatchObject([
@@ -290,7 +286,7 @@ describe('a new lead resumes a run from its events', () => {
   it('starts the reviewer again when the one before left no verdict', async () => {
     const tracker = { features: { 12: { title: '[Feature] parent', body: '' } } };
     const out = await leads([
-      { stopAfter: 5, tracker, host: { reviewer: { verdict: 'none' } } },
+      { stopAfter: 4, tracker, host: { reviewer: { verdict: 'none' } } },
       { tracker },
     ]);
     expect(out.report).toMatchObject({ outcome: 'merged' });
@@ -305,7 +301,7 @@ describe('a new lead resumes a run from its events', () => {
   it('a fix round the lead before started: the verdict of the changes round is fixed, then merged', async () => {
     const shared = { shared: true };
     const out = await leads([
-      { stopAfter: 7, tracker: shared, host: { reviewer: { verdict: 'changes' } } },
+      { stopAfter: 5, tracker: shared, host: { reviewer: { verdict: 'changes' } } },
       { tracker: shared },
     ]);
     expect(startsOf(out.perPhase[0]!).at(-1)).toMatchObject({ name: 'issue-12-fix-1' });
@@ -332,7 +328,7 @@ describe('a new lead resumes a run from its events', () => {
     const ready = { state: 'ready', reported: true, head: 'abc123' };
     // the lead before waited once after retry, then ended; the checks turn green after the resume
     const out = await leads([
-      { stopAfter: 8, tracker: { shared: true, gates: [pending] } },
+      { stopAfter: 6, tracker: { shared: true, gates: [pending] } },
       // each action is asked twice: the first two reads of the new lead are pending
       { tracker: { shared: true, gates: [pending, pending, ready] } },
     ]);
@@ -471,7 +467,7 @@ describe('a new lead resumes an issue from its agent:* label', () => {
     const run = uuid7();
     // the checks are still pending after the approving round: the lead before ends while it waits for them
     const pending = { state: 'pending', reported: false };
-    const before = await leads([{ stopAfter: 7, tracker: { gates: [pending] } }], run);
+    const before = await leads([{ stopAfter: 5, tracker: { gates: [pending] } }], run);
     expect(startsOf(before.perPhase[0]!).map((a) => a.role)).toEqual(['implementer', 'reviewer']);
     expect(before.merges).toEqual([]);
     // the task ended after its approving round; its verdict file is unchanged
@@ -651,7 +647,7 @@ describe('a resume trusts only what the run or the loop recorded', () => {
     async (_, attack) => {
       const run = uuid7();
       const before = await leads(
-        [{ stopAfter: 7, host: { reviewer: { verdict: 'changes' } } }],
+        [{ stopAfter: 5, host: { reviewer: { verdict: 'changes' } } }],
         run,
       );
       const review = startsOf(before.perPhase[0]!).find((a) => a.role === 'reviewer')!;
@@ -678,7 +674,7 @@ describe('a resume trusts only what the run or the loop recorded', () => {
 
   it('a fix round of the lead before that pushed nothing starts again', async () => {
     const out = await leads([
-      { stopAfter: 8, host: { reviewer: [{ verdict: 'changes' }, {}] } },
+      { stopAfter: 6, host: { reviewer: [{ verdict: 'changes' }, {}] } },
       {},
     ]);
     expect(startsOf(out.perPhase[1]!).map((a) => a.name)).toEqual([
@@ -694,7 +690,7 @@ describe('a resume trusts only what the run or the loop recorded', () => {
   it('a fix round of the lead before that pushed goes to review', async () => {
     const shared = { shared: true };
     const out = await leads([
-      { stopAfter: 8, tracker: shared, host: { reviewer: { verdict: 'changes' } } },
+      { stopAfter: 6, tracker: shared, host: { reviewer: { verdict: 'changes' } } },
       { tracker: shared },
     ]);
     expect(startsOf(out.perPhase[1]!)).toMatchObject([
@@ -735,8 +731,8 @@ describe('a resume trusts only what the run or the loop recorded', () => {
 
 describe('a resume during a conflict repair (#1224)', () => {
   const conflict = { shared: true, conflictHeads: ['abc123'] };
-  // 8: the repair pushed, its lead ended; 9: its report was read
-  it.each([8, 9])(
+  // 6: the repair pushed, its lead ended
+  it.each([6])(
     'lead ends after action %i: no second repair session, merged once after a review of the new head',
     async (stopAfter) => {
       const out = await leads([{ stopAfter, tracker: conflict }, { tracker: conflict }]);
@@ -754,7 +750,7 @@ describe('a resume during a conflict repair (#1224)', () => {
 
   it('a repair start the lead before never recorded is the same start again, counted once', async () => {
     const out = await leads([
-      { stopAfter: 7, tracker: conflict },
+      { stopAfter: 5, tracker: conflict },
       { tracker: conflict, stopAfter: 1 },
     ]);
     expect(startsOf(out.perPhase[1]!).map((a) => a.name)).toEqual(['issue-12-conflict-repair']);
@@ -764,7 +760,7 @@ describe('a resume during a conflict repair (#1224)', () => {
   it('a repair of the lead before that pushed nothing sets the issue aside', async () => {
     // the repair was started and recorded; the worker never ran
     const out = await leads([
-      { stopAfter: 8, tracker: conflict, host: { implementer: [{}, { state: 'timeout' }] } },
+      { stopAfter: 6, tracker: conflict, host: { implementer: [{}, { state: 'timeout' }] } },
       { tracker: conflict },
     ]);
     expect(startsOf(out.perPhase[1]!)).toEqual([]);
@@ -898,7 +894,7 @@ describe('a resumed leaf is bounded by the limits (#1223)', () => {
 
   it('a review round an earlier version numbered from the restart keeps its retry limit', async () => {
     const run = uuid7();
-    const before = await leads([{ stopAfter: 7, host: { reviewer: { verdict: 'changes' } } }], run);
+    const before = await leads([{ stopAfter: 5, host: { reviewer: { verdict: 'changes' } } }], run);
     endTask(before.eventFile);
     // the restart starts the review of round 2 and ends before its handle is passed
     const restarted = await leads(
@@ -943,7 +939,7 @@ describe('a resumed leaf is bounded by the limits (#1223)', () => {
 
   it('numbers review rounds across a restart as the limits gate does: the retry limit applies', async () => {
     const run = uuid7();
-    const before = await leads([{ stopAfter: 7, host: { reviewer: { verdict: 'changes' } } }], run);
+    const before = await leads([{ stopAfter: 5, host: { reviewer: { verdict: 'changes' } } }], run);
     const first = startsOf(before.perPhase[0]!).find((a) => a.role === 'reviewer')!;
     const file = first.env.DELIVER_REVIEW_FILE!;
     const verdict = readFileSync(file, 'utf8');

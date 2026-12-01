@@ -15,7 +15,6 @@ describe('host-orca', () => {
     '--worktree new-child',
     'worker_done',
     'worker-read',
-    'reply',
   ])('names %s', (name) => {
     expect(skill).toContain(name);
   });

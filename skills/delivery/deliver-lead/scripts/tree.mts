@@ -355,7 +355,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       }
       return found;
     }
-    if ([given.state, given.report, given.answer].every((value) => value === undefined)) {
+    if (given.state === undefined && given.report === undefined) {
       const starting = flights.flatMap(({ issue }) => {
         const worker = openWorker(all, issue);
         return worker && !worker.handle ? [{ issue, name: worker.name }] : [];
@@ -406,11 +406,9 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       });
     }
     const actions = inFlight().map((taken) => asked.get(taken.issue)!);
-    // a report to read, else the first open start in the order of the takes (as `route` answers them)
-    const direct =
-      actions.find((action) => action.do === 'read-result') ??
-      actions.find((action) => action.do === 'start-worker');
-    if (direct) return direct;
+    // the first open start in the order of the takes (as `route` answers them), before any wait
+    const start = actions.find((action) => action.do === 'start-worker');
+    if (start) return start;
     if (actions.length < parallel && refused() === undefined) {
       const picked = next();
       if (picked.found) {

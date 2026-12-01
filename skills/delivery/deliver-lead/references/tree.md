@@ -4,16 +4,13 @@ A Feature, an Epic or a milestone (its Features): one lead for all open PBIs and
 
 ## Actions
 
-Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiting, a blocked worker, review notes) and pass its outcome back to `step.mts tree`.
+Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiting, review notes) and pass its outcome back to `step.mts tree`.
 
-| `do`            | Execute, as in the leaf flow                                             |
-| :-------------- | :----------------------------------------------------------------------- |
-| `start-worker`  | start the implementer or reviewer of a leaf in flight                    |
-| `wait-any`      | wait for the workers, or `timeout` seconds without `handles` (see `why`) |
-| `read-result`   | read the report, or answer a blocked worker                              |
-| `answer-worker` | send the text to its worker                                              |
-| `ask-owner`     | ask the owner                                                            |
-| `end`           | nothing: the run is over; report `report`                                |
+| `do`           | Execute, as in the leaf flow                                             |
+| :------------- | :----------------------------------------------------------------------- |
+| `start-worker` | start the implementer or reviewer of a leaf in flight                    |
+| `wait-any`     | wait for the workers, or `timeout` seconds without `handles` (see `why`) |
+| `end`          | nothing: the run is over; report `report`                                |
 
 ## Leaves
 
