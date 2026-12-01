@@ -7,19 +7,18 @@
 // report, then the gate `next-issue` is asked again. `treeStep` is stateless and holds no list of leaves. A milestone
 // whose tree is done runs `release-gate` once per run.
 //
-// Events (profile deliver@2), the task `tree` only: `task.started`; step.started and step.finished `resume`; per leaf
+// Events (profile deliver@2), the task `tree` only: `task.started`; per leaf
 // step.started `leaf` (`deliver`: repo, issue, title) and step.finished `leaf` (the reason as the step text,
 // `deliver`: repo, issue, outcome, pr, refused); step `release-gate`; `task.finished` with the report in
 // `deliver.report`. The task `issue-<n>` and its workers are written by `leafStep` alone.
-// Resume (`resume`, the first call of a new lead): each leaf in flight is taken again unless the tracker closed it
-// without a merge, and `leafStep` resumes it; the leaves that ended before are open to `next-issue` again.
+// A new run starts from the tracker (#1312): the first call of a leaf is its start (`leafStep`), and `next-issue` holds
+// a leaf labelled `agent:handover`.
 import { nextIssue } from '../../deliver/scripts/gates/next-issue.mts';
 import { releaseGate } from '../../deliver/scripts/gates/release-gate.mts';
 import { type RunEvent, readRunEvents } from '../../deliver/scripts/gates/limits.mts';
 import { UsageError } from '../../deliver/scripts/gates/result.mts';
 import { runOrigin } from '../../deliver/scripts/event-dir.mts';
 import { isKind } from '../../deliver/scripts/objective.mts';
-import { stageOf } from '../../deliver/scripts/stage.mts';
 import type { Leaf, TrackedIssue, Tracker } from '../../deliver/scripts/tracker.mts';
 import {
   type Action,
@@ -125,7 +124,6 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   if (!RUN.test(run)) throw new UsageError(`no run id: ${run}`);
   if (!input.events)
     throw new UsageError('no events directory: set AGENT_EVENTS_DIR (the events are the state)');
-  if (input.resume && result) throw new UsageError('--resume starts a new lead: no --result');
   const config = input.config ?? {};
   const parallel = Number(config.deliver?.parallel ?? 1);
   if (!Number.isInteger(parallel) || parallel < 1)
@@ -163,19 +161,8 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     emit('run.started', { profiles: ['deliver@2'], origin: runOrigin(cwd), subject });
   if (!first) emit('task.started', { task: TREE, subject, deliver: { repo, ref } });
 
-  if (input.resume) {
-    const text = 'a new lead resumes the tree from the tracker';
-    emit('step.started', { task: TREE, step: { name: 'resume', text } });
-    emit('step.finished', { task: TREE, step: { name: 'resume', text } });
-  }
-  const epoch = seqOf(
-    ofTask(TREE, 'step.started')
-      .filter((event) => stepName(event) === 'resume')
-      .at(-1),
-  );
   const ended = ofTask(TREE, 'task.finished').at(-1);
-  if (ended && seqOf(ended) > epoch)
-    return { do: 'end', report: fieldsOf(ended, 'deliver').report as TreeReport };
+  if (ended) return { do: 'end', report: fieldsOf(ended, 'deliver').report as TreeReport };
 
   /** The leaves this run took, the newest take of each, in the order of their first one. */
   const takes = (): Taken[] => {
@@ -230,30 +217,16 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
 
   /**
    * The next call of the leaf flow of a leaf in flight. The first call after its take gets no result (that one
-   * belongs to another leaf) and resumes an issue the run or an `agent:*` stage knows already.
+   * belongs to another leaf): it is the start of the leaf, which reads the tracker.
    */
   const drive = async (taken: Taken, given: StepResult | undefined): Promise<Action> => {
     const { issue } = taken;
-    const own = all.filter((event) => event.task === `issue-${issue}`);
-    const first = isFirst(taken);
-    const resume =
-      first &&
-      (own.length > 0 ||
-        stageOf(tracker.issue({ repo, number: issue })?.labels ?? []) !== undefined);
-    const {
-      ref: _ref,
-      gates: _gates,
-      leafGates,
-      resume: _resume,
-      result: _result,
-      ...shared
-    } = input;
+    const { ref: _ref, gates: _gates, leafGates, result: _result, ...shared } = input;
     const action = await leafStep({
       ...shared,
       issue,
       gates: leafGates,
-      resume,
-      result: first ? undefined : given,
+      result: isFirst(taken) ? undefined : given,
       merging: () =>
         inFlight().find((other) => other.issue !== issue && isMerging(all, other.issue))?.issue,
     });
@@ -265,27 +238,10 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   /** No call of the leaf flow since the take. */
   const isFirst = ({ issue, started }: Taken) =>
     !all.some((event) => event.task === `issue-${issue}` && seqOf(event) > seqOf(started));
-  // a new lead takes each leaf in flight again: the leaf flow resumes it. A closed one without a merge is not run
-  for (const left of input.resume ? inFlight() : []) {
-    const state = stateOf(left.issue);
-    if (state === 'open' || state === 'merged' || mergedPull(left.issue, left.title))
-      take(left.issue, left.title);
-    else
-      record(
-        left.issue,
-        state === 'delivered' ? 'merged' : 'ended',
-        `the issue was closed meanwhile (${state})`,
-      );
-  }
-
   /** Merged and still open: closing automation may close it a moment after the merge. */
   const merged: Held[] = [];
-  /** The leaves taken since the resume: none is taken a second time. */
-  const skip = new Set<number>(
-    takes()
-      .filter((taken) => seqOf(taken.started) > epoch)
-      .map((taken) => taken.issue),
-  );
+  /** The leaves this run took: none is taken a second time. */
+  const skip = new Set<number>(takes().map((taken) => taken.issue));
   const same = (other: string | undefined) => (other ?? repo).toLowerCase() === repo.toLowerCase();
   /** The tracker as `next-issue` reads it, without the leaves this lead has taken already. */
   const view: Parameters<typeof nextIssue>[0]['tracker'] = {
@@ -319,10 +275,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
 
   /** A start the host refused: the next one would be refused as well, so no further leaf starts. */
   const refused = (): string | undefined => {
-    const found = takes().find(
-      (taken) =>
-        seqOf(taken.started) > epoch && fieldsOf(taken.finished, 'deliver').refused === true,
-    );
+    const found = takes().find((taken) => fieldsOf(taken.finished, 'deliver').refused === true);
     return found && String(fieldsOf(found.finished, 'step').text);
   };
 
@@ -437,10 +390,9 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
         merged.push({ ...leaf, reason: 'merged, the issue is still open' });
       continue;
     }
-    // a leaf that ended without a merge before a resume is held only as `next-issue` says now
     const state = stateOf(issue);
     if (state === 'delivered') delivered.push(leaf);
-    else if (state !== 'dropped' && seqOf(finished) > epoch) waiting.push({ ...leaf, reason });
+    else if (state !== 'dropped') waiting.push({ ...leaf, reason });
   }
   if (merged.length > 0) {
     // blocked leaves follow once what is merged is closed

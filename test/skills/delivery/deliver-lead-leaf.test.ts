@@ -293,8 +293,8 @@ describe('leafStep on the pass path', () => {
     expect(out.stages).toEqual(['implementing', 'review', 'approved', null]);
     const order = out.calls.map((c) => (c.call === 'gate' ? c.gate : c.call));
     expect(order).toEqual([
-      'stage',
       'mergeBase',
+      'stage',
       'mergedMeanwhile',
       // the paths of the open pull request before the reviewer checks it out (#1194)
       'guard',
@@ -521,7 +521,7 @@ describe('leafStep off the pass path', () => {
     });
     expect(out.comments[0]!.body).toContain('Pull request: https://example.test/pull/112');
     expect(out.comments[0]!.body).toContain('The deliver-lead run hands this issue to you.');
-    expect(out.comments[0]!.body).toMatch(/resume the run with `\/deliver-lead 12 --run [^`]+`/);
+    expect(out.comments[0]!.body).toContain('start it again with `/deliver-lead 12`');
     const [handover] = ofType(out.events, 'deliver.handover');
     expect(handover).toMatchObject({
       reason: 'deliver.protected-paths',
@@ -811,16 +811,6 @@ describe('leafStep after a refused worker start (#1309)', () => {
   async function refusedRun(role: 'implementer' | 'reviewer') {
     const run = uuid7();
     const step = direct(run);
-    const resume = (id = run) =>
-      leafStep({
-        tracker: create({ cwd: repo, selection: {}, trustAuthors: false, base: 'release/next' }),
-        events: eventsDir,
-        issue: 12,
-        run: id,
-        resume: true,
-        cwd: repo,
-        layers: [],
-      });
     let start = await step(12);
     if (role === 'reviewer') {
       writeFileSync(path.join(fakeDir, 'pr-12'), '');
@@ -830,7 +820,7 @@ describe('leafStep after a refused worker start (#1309)', () => {
     expect(start).toMatchObject({ do: 'start-worker', role });
     const stages = written('stages.jsonl');
     const end = await step(12, { error: ERROR });
-    return { run, step, resume, start, stages, end };
+    return { run, step, start, stages, end };
   }
 
   it.each(['implementer', 'reviewer'] as const)(
@@ -855,24 +845,9 @@ describe('leafStep after a refused worker start (#1309)', () => {
   );
 
   it.each(['implementer', 'reviewer'] as const)(
-    'returns the same %s start on every resume, past the resume limit too',
-    async (role) => {
-      const { run, step, resume, start, end } = await refusedRun(role);
-      for (let i = 0; i < 5; i++) {
-        expect(await resume()).toEqual(start);
-        expect(await step(12, { error: ERROR })).toEqual(end);
-      }
-      // a lead that died after such a resume: the next one goes on too
-      expect(await resume()).toEqual(start);
-      expect(await resume()).toEqual(start);
-      expect(eventsOf(run).filter((e) => e.type === 'deliver.aside')).toEqual([]);
-    },
-  );
-
-  it.each(['implementer', 'reviewer'] as const)(
     'starts the %s again in a new run',
     async (role) => {
-      const { resume, start } = await refusedRun(role);
+      const { start } = await refusedRun(role);
       // the fake keeps its labels in the scenario: the stage the refused run left
       const stage = role === 'reviewer' ? 'agent:review' : 'agent:implementing';
       const issues = [{ ...ISSUES[0]!, labels: ['pbi', stage] }];
@@ -881,7 +856,7 @@ describe('leafStep after a refused worker start (#1309)', () => {
         JSON.stringify({ items: [], repositories: { 'fake/repo': { issues } } }),
       );
       const { name, branch, head } = start as Extract<Action, { do: 'start-worker' }>;
-      expect(await resume(uuid7())).toMatchObject({
+      expect(await direct(uuid7())(12)).toMatchObject({
         do: 'start-worker',
         role,
         name,
@@ -1114,7 +1089,8 @@ describe('leafStep repairs a merge conflict once (#1224)', () => {
     expect(out.comments).toMatchObject([
       { marker: '<!-- deliver-handover: protected-paths abc123 -->' },
     ]);
-    expect(out.stages).toEqual(['implementing', 'handover']);
+    // the open pull request goes to review: no worker starts, so no stage before the hand-over (#1312)
+    expect(out.stages).toEqual(['handover']);
     expect(out.merges).toEqual([]);
     profile.expectRun(out.events);
   });
@@ -1165,7 +1141,7 @@ describe('leafStep closes the issue its merge delivered (#1245)', () => {
   });
 });
 
-describe('leafStep resumes from its events', () => {
+describe('leafStep goes on from the events of its run', () => {
   it('after step.finished merge: clears the stage and ends, never merging or writing merged twice', async () => {
     const out = await lead(12);
     cutFrom(out.eventFile, 'deliver.merged');
@@ -1244,23 +1220,6 @@ describe('leafStep resumes from its events', () => {
       do: 'wait-any',
       handles: ['h1'],
     });
-  });
-
-  it('does not start an issue that is in a stage without events of the run again', async () => {
-    const run = uuid7();
-    const issues = [{ ...ISSUES[0]!, labels: ['pbi', 'agent:review'] }];
-    const step = direct(run, { repositories: { 'fake/repo': { issues } } });
-    expect(await step(12)).toEqual({
-      do: 'end',
-      report: {
-        issue: 12,
-        outcome: 'ended',
-        gate: 'stage',
-        reason: `#12 is in stage review and run ${run} has no events of it: resume it with --resume, or remove the agent:review label to start it again`,
-      },
-    });
-    expect(existsSync(path.join(eventsDir, `${run}.jsonl`))).toBe(false);
-    expect(existsSync(path.join(fakeDir, 'stages.jsonl'))).toBe(false);
   });
 });
 
@@ -1360,6 +1319,13 @@ describe('step.mts', () => {
     ).resolves.toMatchObject({
       result: 'usage',
     });
+    // a start takes a new run id: the events of a run are never taken over (#1312); `--resume` is gone
+    await expect(
+      runGate(stepScript, ['leaf', '12', '--run', run], { cwd: repo, env }),
+    ).resolves.toMatchObject({ result: 'usage', reason: expect.stringMatching(/has events/) });
+    await expect(
+      runGate(stepScript, ['leaf', '12', '--run', uuid7(), '--resume'], { cwd: repo, env }),
+    ).resolves.toMatchObject({ result: 'usage' });
     rmSync(path.join(repo, '.agents'), { recursive: true, force: true });
   });
 });

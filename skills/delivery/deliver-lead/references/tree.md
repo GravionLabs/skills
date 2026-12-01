@@ -15,7 +15,7 @@ Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiti
 ## Leaves
 
 - The `end` of a leaf is not returned: a merged leaf goes under `delivered` (with `pr` and the `reason` of its leaf flow, which names what was not removed or closed), one without a merge under `waiting` with that `reason`. Then `next-issue` is asked again. A leaf that is not delivered is not started again in this run.
-- A start the host refused starts no further leaf, as the next start would be refused as well: the run ends with the reason of that leaf, which is under `waiting`. A new run, or `--resume`, starts it again.
+- A start the host refused starts no further leaf, as the next start would be refused as well: the run ends with the reason of that leaf, which is under `waiting`. A new run starts it again.
 - A leaf in `agent:handover` or of another repository is held.
 
 ## Parallel leaves
@@ -32,7 +32,7 @@ At the end the script closes each Feature of the tree (the one led, those of an 
 
 ## Resume
 
-A new lead passes `--resume` on its first call with the run id of the lead before. The script resumes the leaf in flight (`## Resume` of the leaf flow), unless it was closed without a merge, and reads the other open leaves from the tracker again. Never pass a handle of the lead before.
+There is none: a new lead starts a new run, which reads the open leaves from the tracker, and each leaf it takes starts as `## Resume` of the leaf flow says. A leaf in `agent:handover` is held and listed under `waiting`. Never pass a handle of the lead before.
 
 ## End
 

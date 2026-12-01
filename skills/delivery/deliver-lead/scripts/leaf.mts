@@ -2,7 +2,7 @@
 // stateless: every call reads the run's agent-events (and the tracker), runs the gate scripts of the sibling skill
 // `deliver` and returns the one host verb (references/host-verbs.md of `deliver`) the lead executes next, or `end`.
 // The lead passes the outcome of that verb back as `result`. Every event is written before the verb it records is
-// returned, so a lead that ends after any action resumes from the events without repeating a step. Each branch is
+// returned, so a repeated call with the same result returns the same action without repeating a step. Each branch is
 // chosen by a gate word or the worker's state, never by the text of a report: only whether there is one counts. A
 // `blocked` worker hands the issue over with its question; the lead answers nothing.
 //
@@ -35,16 +35,13 @@
 // branch (`deliver.counted` conflict, `deliver.head` the commit before it) while the limits gate allows it, guarded
 // as every session on an open pull request; a new head without a conflict goes to a new review round, then the
 // merge. A conflict left, no new head, a failed repair session or a second conflict set the issue aside (#1224).
-// Resume (`resume`, the first call of a new lead): the step `resume` (step.started and step.finished, `deliver.restart`)
-// marks where the new lead took over. A worker recorded before it belongs to the lead before and is never waited for:
-// an implementer whose pull request is open goes to review, a reviewer whose verdict file is there to its verdict, any
-// other starts again (`deliver.counted` timeout). A task that ended without a merge, or that has no step of a lead (a
-// run of the loop), restarts (`deliver.restart`): the events before it are history, the `agent:*` label and the pull
-// request decide the next step (`deliver.resumed` on the replayed steps). Times run from the resume, never from before.
-// Each resume that goes on is counted (`deliver.counted` resume on its step); past the limits gate the issue is handed
-// over before any worker starts or wait opens, so a lead that keeps resuming starts a bounded number of sessions.
+// Start (#1312): a call without `result` while no task of the issue runs in the run begins the task anew, and the
+// tracker alone decides the next step: a merged pull request of the issue ends as delivered, no open pull request
+// starts the implementer, an open one goes to review at its head (a finished `implement` step, `deliver.resumed`
+// `pull-request`). The `agent:*` label, an earlier verdict or mark and the events of another run decide nothing; the
+// label is replaced when the first worker starts. The events of an earlier task of the issue in the run are history:
+// only the limits gate still counts them.
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import {
   appendFileSync,
   mkdirSync,
@@ -71,7 +68,7 @@ import {
   mergedMeanwhile,
 } from '../../deliver/scripts/gates/merged-meanwhile.mts';
 import { type GateResult, UsageError } from '../../deliver/scripts/gates/result.mts';
-import { getStageGate, setStageGate } from '../../deliver/scripts/gates/stage.mts';
+import { setStageGate } from '../../deliver/scripts/gates/stage.mts';
 import { verifyVerdict } from '../../deliver/scripts/gates/verify-verdict.mts';
 import {
   handoverNote,
@@ -252,11 +249,6 @@ export type LeafInput = {
   now?: () => number;
   /** The session budget of one worker in seconds (the loop's `--session-minutes`); default `SESSION_BUDGET_S`. */
   sessionSeconds?: number;
-  /**
-   * The first call of a new lead for a run or an issue another lead or the loop left (`--resume`): no handle of the
-   * lead before is waited for, and an issue in an `agent:*` stage resumes from it. Never with `result`.
-   */
-  resume?: boolean;
   /** Remove the run's worktrees and branches after a merge (`step.mts`); the loop removes its own. */
   cleanup?: boolean;
   /** Another issue of the run whose merge step has not ended (`isMerging`): no second merge starts beside it. */
@@ -268,8 +260,6 @@ const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const WORKER_STEP = /^(implement|fix-\d+|review-\d+|conflict-repair)$/;
 /** The one repair session of a merge conflict per issue and run. */
 const REPAIR_STEP = 'conflict-repair';
-/** The step that marks a resume; `deliver.restart` restarts the task from its label. */
-const RESUME_STEP = 'resume';
 /** The gates whose `owner` hands the issue over; `owner` of another gate ends the task. */
 const HANDOVER_GATES = new Set(['guard', 'merge-approved', 'limits']);
 
@@ -303,9 +293,6 @@ const seqOf = (event: RunEvent | undefined): number => Number(event?.seq) || 0;
 const str = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
 
-/** The fingerprint of a verdict file the events keep: a file changed after its round is never trusted on resume. */
-const sha256 = (content: string): string => createHash('sha256').update(content).digest('hex');
-
 const readIfThere = (file: string): string | undefined => {
   try {
     return readFileSync(file, 'utf8');
@@ -320,7 +307,7 @@ export type OpenWorker = { name: string; handle?: string; since?: number };
 
 /**
  * What the events of a run say about the worker of `issue`, as `leafStep` reads them; `undefined` when it is at none (no
- * step, a finished step or task, a worker of a lead before). A lead of several leaves routes and waits by it.
+ * step, a finished step or task). A lead of several leaves routes and waits by it.
  */
 export function openWorker(events: RunEvent[], issue: number): OpenWorker | undefined {
   const own = events.filter((event) => event.task === `issue-${issue}`);
@@ -328,12 +315,8 @@ export function openWorker(events: RunEvent[], issue: number): OpenWorker | unde
     .filter((event) => event.type === 'step.started' && WORKER_STEP.test(stepName(event)))
     .at(-1);
   if (!started) return undefined;
-  const resumed = own
-    .filter((event) => event.type === 'step.started' && stepName(event) === RESUME_STEP)
-    .at(-1);
   const ended = own.filter((event) => event.type === 'task.finished').at(-1);
-  // a refused start holds only until a lead resumes the run
-  if (seqOf(ended) > Math.max(seqOf(started), seqOf(resumed))) return undefined;
+  if (seqOf(ended) > seqOf(started)) return undefined;
   const step = stepName(started);
   const after = (event: RunEvent) => seqOf(event) > seqOf(started);
   if (own.some((e) => e.type === 'step.finished' && stepName(e) === step && after(e)))
@@ -344,12 +327,10 @@ export function openWorker(events: RunEvent[], issue: number): OpenWorker | unde
     return event.type === 'deliver.worker' && d.issue === issue && d.step === step && after(event);
   });
   if (!worker) return { name };
-  if (seqOf(worker) < seqOf(resumed)) return undefined;
-  const at = (event: RunEvent | undefined) => Date.parse(String(event?.ts ?? '')) || 0;
   return {
     name,
     handle: String(fieldsOf(worker, 'deliver').handle),
-    since: Math.max(at(worker), at(resumed)),
+    since: Date.parse(String(worker.ts ?? '')) || 0,
   };
 }
 
@@ -594,14 +575,17 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   const repo = tracker.repo;
   const task = `issue-${issue}`;
 
-  if (input.resume && result) throw new UsageError('--resume starts a new lead: no --result');
   const all = readRunEvents(input.events, run) ?? [];
   const emit = eventWriter(input.events, run, all, now);
-  /** Every event of the task, before a restart too. */
-  const history = () => all.filter((event) => event.task === task);
+  /** The events of the task since its last `task.started`: an earlier task of the issue in the run is history. */
+  const history = () => {
+    const mine = all.filter((event) => event.task === task);
+    const from = seqOf(mine.filter((event) => event.type === 'task.started').at(-1));
+    return mine.filter((event) => seqOf(event) >= from);
+  };
   /**
-   * The `deliver.gate` event of a result, passing ones too (#1244). It names no task, so no count, resume decision or
-   * wait reads it; the same word again before the next event of the task (a repeated call, a retry) is not written.
+   * The `deliver.gate` event of a result, passing ones too (#1244). It names no task, so no count, decision or wait
+   * reads it; the same word again before the next event of the task (a repeated call, a retry) is not written.
    */
   const record = (gate: string, found: GateResult): GateResult => {
     const since = seqOf(history().at(-1));
@@ -625,21 +609,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     guard: async (args) => record('guard', await given.guard(args)),
     mergeApproved: async (args) => record('merge-approved', await given.mergeApproved(args)),
   };
-  const resumes = () =>
-    history().filter((event) => event.type === 'step.started' && stepName(event) === RESUME_STEP);
-  /** The restart the task's state begins with: the events before it are history (limits still count them). */
-  const epoch = () =>
-    seqOf(
-      resumes()
-        .filter((event) => fieldsOf(event, 'deliver').restart === true)
-        .at(-1),
-    );
-  const own = () => {
-    const from = epoch();
-    return history().filter((event) => seqOf(event) >= from);
-  };
-  const ofType = (type: string) => own().filter((event) => event.type === type);
-  /** Events without a task that name the issue under `deliver`, since the restart. */
+  const ofType = (type: string) => history().filter((event) => event.type === type);
+  /** Events without a task that name the issue under `deliver`, since the task started. */
   const about = (type: string) =>
     all.filter((event) => {
       const d = fieldsOf(event, 'deliver');
@@ -647,19 +618,12 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         event.type === type &&
         d.issue === issue &&
         (d.repo ?? repo) === repo &&
-        seqOf(event) > epoch()
+        seqOf(event) > seqOf(history()[0])
       );
     });
   const item = (title = ''): Item => ({ id: issue, title, url: '', labels: [], body: '' });
-  /** A `task.started` after the last `task.finished`: the task runs. */
-  const taskOpen = () => {
-    const ended = seqOf(
-      history()
-        .filter((event) => event.type === 'task.finished')
-        .at(-1),
-    );
-    return history().some((event) => event.type === 'task.started' && seqOf(event) > ended);
-  };
+  /** A `task.started` without its `task.finished`: the task runs. */
+  const taskOpen = () => ofType('task.started').length > 0 && ofType('task.finished').length === 0;
   const startRun = (found: { title: string; url: string }) => {
     if (!all.some((event) => event.type === 'run.started'))
       emit('run.started', {
@@ -674,58 +638,11 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       });
   };
 
-  /** The end of a refused start (`deliver.refused`): nothing happened to the issue, a resume returns that start. */
-  const isRefusal = (event: RunEvent | undefined) => fieldsOf(event, 'deliver').refused === true;
-
-  /** A resume past the limits gate (`resume`): handed over once the hand-over can be written. */
-  let resumeLimit: GateResult | undefined;
-  if (input.resume) {
-    const last = ofType('task.finished').at(-1);
-    // a refused start did not end the work: the run goes on from its events, and the resume uses up no limit
-    const refused = isRefusal(last) && seqOf(last) > seqOf(resumes().at(-1));
-    const done = isRefusal(last) ? undefined : last;
-    if (done?.outcome === 'succeeded') return { do: 'end', report: reportOf(issue, done) };
-    // handed over by this run: it stays with the person whatever the label says (a label write may have failed)
-    if (done && (about('deliver.handover').length || about('deliver.aside').length)) {
-      gates.stage(tracker, item(), 'handover');
-      return { do: 'end', report: reportOf(issue, done) };
-    }
-    // the steps of a lead carry their role; the loop's steps do not
-    const leadSteps = own().some(
-      (event) =>
-        event.type === 'step.started' &&
-        WORKER_STEP.test(stepName(event)) &&
-        fieldsOf(event, 'deliver').role !== undefined,
-    );
-    const restart = done !== undefined || !leadSteps;
-    if (restart || refused) {
-      const found = tracker.issue({ repo, number: issue });
-      if (!found) throw new UsageError(`#${issue} not found in ${repo}`);
-      startRun(found);
-    }
-    // every resume that goes on opens new waits and may start a worker: it is counted, the fourth one hands over
-    const spent = refused ? undefined : gates.limits({ events: all, issue, kind: 'resume', repo });
-    if (spent && spent.result !== 'pass') resumeLimit = spent;
-    const text = restart
-      ? 'a new lead resumes from the stage label'
-      : 'a new lead resumes from the events';
-    emit('step.started', {
-      task,
-      step: { name: RESUME_STEP, text },
-      deliver: { restart, ...(spent && !resumeLimit && { counted: 'resume' }) },
-    });
-    emit('step.finished', { task, step: { name: RESUME_STEP, text } });
-  }
-
   const finished = ofType('task.finished').at(-1);
-  // the end of a refused start holds until a lead resumes the run
-  if (finished && !(isRefusal(finished) && seqOf(resumes().at(-1)) > seqOf(finished)))
-    return { do: 'end', report: reportOf(issue, finished) };
+  if (finished) return { do: 'end', report: reportOf(issue, finished) };
 
   const resultFile = path.join(runDir, `${issue}.result.json`);
-  /** The last resume: a worker recorded before it belongs to a lead that is gone. */
-  const resumed = resumes().at(-1);
-  const steps = own().filter(
+  const steps = history().filter(
     (event) => event.type === 'step.started' && WORKER_STEP.test(stepName(event)),
   );
   const implement = steps.find((event) => stepName(event) === 'implement');
@@ -776,7 +693,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       head: str(d.head) ?? 'none',
       urls: Array.isArray(d.pulls) ? d.pulls.map(String) : pr ? [pr] : [],
       risk: riskOf(resultFile),
-      executor: leadExecutor(issue, run),
+      executor: leadExecutor(issue),
     });
     try {
       tracker.commentOnce(item(), marker, body);
@@ -832,7 +749,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       'warning',
     );
     const event = all.at(-1)!;
-    // written after the hand-over event: a lead that dies in between still completes the hand-over on resume
+    // written after the hand-over event: a repeated call of the run completes the hand-over
     before?.();
     return completeHandover(event);
   };
@@ -849,15 +766,13 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       ? finish(reason, options)
       : handOver(reason, options.gate, { word: options.word ?? '' });
 
-  /** Seconds since an event was written, by the clock of the run; never from before the last resume. */
-  const elapsed = (event: RunEvent): number => {
-    const at = (e: RunEvent | undefined) => Date.parse(String(e?.ts ?? '')) || 0;
-    return Math.max(0, (now() - (Math.max(at(event), at(resumed)) || now())) / 1000);
-  };
+  /** Seconds since an event was written, by the clock of the run. */
+  const elapsed = (event: RunEvent): number =>
+    Math.max(0, (now() - (Date.parse(String(event.ts ?? '')) || now())) / 1000);
 
   /** `retry`: a wait with back-off, then the same gate again; past `RETRY_LIMIT_S` without progress the task ends. */
   const waitOrEnd = (name: string, gate: GateResult): Action => {
-    const since = Date.parse(String(own().at(-1)?.ts ?? '')) || now();
+    const since = Date.parse(String(history().at(-1)?.ts ?? '')) || now();
     const waited = Math.max(0, (now() - since) / 1000);
     if (waited >= RETRY_LIMIT_S)
       return end(
@@ -959,15 +874,14 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         const d = fieldsOf(e, 'deliver');
         return e.type === 'deliver.worker' && d.issue === issue && (d.repo ?? repo) === repo;
       });
-      /** Its lead went on with the step (finished, or started again): a worker of a lead before is not known to end. */
-      const ended = (worker: RunEvent) => {
-        const next = history().find(
+      /** The lead went on with its step (finished, or started again): the worker has ended. */
+      const ended = (worker: RunEvent) =>
+        all.some(
           (e) =>
+            e.task === task &&
             seqOf(e) > seqOf(worker) &&
-            (stepName(e) === RESUME_STEP || stepName(e) === fieldsOf(worker, 'deliver').step),
+            stepName(e) === fieldsOf(worker, 'deliver').step,
         );
-        return next !== undefined && stepName(next) !== RESUME_STEP;
-      };
       const handleOf = (worker: RunEvent) => String(fieldsOf(worker, 'deliver').handle);
       const kept = removeLeftovers({
         cwd,
@@ -1000,7 +914,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
           head,
           urls: pr ? [pr] : [],
           risk,
-          executor: leadExecutor(issue, run),
+          executor: leadExecutor(issue),
         });
         try {
           tracker.commentOnce(item(), marker, body);
@@ -1111,66 +1025,15 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   if (handed.length) return completeHandover(handed.at(-1)!);
   // merged: never again through verify, guard or merge
   if (ofType('step.finished').some((event) => stepName(event) === 'merge')) return finishMerged();
-  // past the resume limit: no worker starts and no wait opens again; a pull request merged meanwhile ends as merged
-  if (resumeLimit) return (await mergedBefore()) ?? decide('limits', resumeLimit)!;
 
   const current = steps.at(-1);
 
   if (!current) {
-    // the start: stage, merge base, what was merged meanwhile, then the implementer
+    // a start reads the tracker alone (#1312); a `retry` of its gates comes back here
     const found = tracker.issue({ repo, number: issue });
     if (!found) throw new UsageError(`#${issue} not found in ${repo}`);
     // the issue was read once: the gates apply their rule to it
-    const reader = { repo, issue: () => found } as unknown as Tracker;
-    const stage = getStageGate(reader, issue).evidence.stage;
-    if (epoch() > 0) return fromStage(found, reader, (stage ?? undefined) as Stage | undefined);
-    if (own().length === 0 && typeof stage === 'string')
-      // an issue an earlier run left in a stage: a start would repeat its work; this call writes nothing
-      return {
-        do: 'end',
-        report: {
-          issue,
-          outcome: 'ended',
-          reason: `#${issue} is in stage ${stage} and run ${run} has no events of it: resume it with --resume, or remove the agent:${stage} label to start it again`,
-          gate: 'stage',
-        },
-      };
-    return startFresh(found, reader);
-  }
-
-  /** A pull request of the issue merged already (by a merge of the run or by a person): it ends as merged. */
-  async function mergedBefore(): Promise<Action | undefined> {
-    const known = history()
-      .filter((event) => event.type === 'step.started' && fieldsOf(event, 'deliver').base)
-      .at(-1);
-    let base = str(fieldsOf(known, 'deliver').base);
-    if (!base) {
-      const gate = gates.mergeBase(tracker, issue, config);
-      if (gate.result !== 'pass') return undefined;
-      base = String(gate.evidence.base);
-    }
-    const at = await (input.trackerAt ?? (() => tracker))(base);
-    const review = fieldsOf(
-      history()
-        .filter((event) => event.type === 'step.started' && fieldsOf(event, 'deliver').pr)
-        .at(-1),
-      'deliver',
-    );
-    let open: Pull | undefined;
-    try {
-      open = at.pullOf(item());
-    } catch {
-      // unreadable: the pull request the run reviewed is checked
-    }
-    const pull =
-      open ??
-      (str(review.pr)
-        ? ({ id: Number(review.number), title: '', url: String(review.pr), branch: '' } as Pull)
-        : undefined);
-    const merged = mergedOf(at, pull);
-    if (!merged) return undefined;
-    pr = merged.url;
-    return finishMerged();
+    return fromTracker(found, { repo, issue: () => found } as unknown as Tracker);
   }
 
   /**
@@ -1202,22 +1065,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     return decide('guard', gate);
   }
 
-  /** Stage, merge base, what was merged meanwhile, then the implementer; `extra` goes into its `step.started`. */
-  async function startFresh(
-    found: { number: number; title: string; url: string; body: string; labels: string[] },
-    reader: Tracker,
-    extra: Body = {},
-  ): Promise<Action> {
-    const level = issueType(found.labels, found.title);
-    startRun(found);
-    const staged = decide('stage', gates.stage(tracker, item(found.title), 'implementing'));
-    if (staged) return staged;
-    const base = gates.mergeBase(reader, issue, config);
-    return (
-      decide('merge-base', base) ?? (await startImplementer(found, level ?? 'pbi', base, extra))
-    );
-  }
-
   /** The pull request of the issue that is merged, by anyone; unknown is not merged. */
   function mergedOf(at: Tracker, pull?: Pull): Pull | undefined {
     try {
@@ -1229,46 +1076,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     }
   }
 
-  /**
-   * The verdict known for `head`: the newest verdict file of a review of this run, bound to its round record, else a
-   * `changes` mark of the loop's login with its findings, written to a verdict file of the run. An `approve` mark is no
-   * verdict: workers share that login and can write one (ADR 0013), so the pull request is reviewed again.
-   */
-  function knownVerdict(
-    marks: ReviewMark[],
-    head: string,
-  ): { file: string; verdict: Verdict['verdict']; source: string } | undefined {
-    // the newest round of the run decides, never an older one; its file counts only as its step.finished recorded it
-    const last = history()
-      .filter((event) => event.type === 'step.finished' && /^review-\d+$/.test(stepName(event)))
-      .at(-1);
-    const d = fieldsOf(last, 'deliver');
-    if (last && d.head === head) {
-      const file = str(d.verdictFile);
-      const content = file && readIfThere(file);
-      if (!file || !content || d.sha256 !== sha256(content)) return undefined;
-      const checked = gates.verifyVerdict({ content, reviewedHead: head, prHead: head });
-      const verdict =
-        checked.result === 'pass'
-          ? 'approve'
-          : Array.isArray(checked.evidence.findings)
-            ? 'changes'
-            : undefined;
-      return verdict && verdict === d.verdict ? { file, verdict, source: 'run' } : undefined;
-    }
-    const mark = [...marks].reverse().find((m) => m.head === head);
-    // a `changes` mark can only hold the pull request back; an `approve` mark never leads to a merge
-    if (mark?.verdict !== 'changes' || !mark.review) return undefined;
-    const verdict: Verdict = mark.review;
-    const file = path.join(runDir, `${issue}.review-recorded.json`);
-    mkdirSync(runDir, { recursive: true });
-    writeFileSync(file, `${JSON.stringify({ ...verdict, head }, null, 2)}\n`);
-    return { file, verdict: mark.verdict, source: 'mark' };
-  }
-
-  /** What the `step.finished` of a review round keeps: the verdict, the commit and the fingerprint of its file. */
-  function roundRecord(verdict: string, head: string, file: string, content: string): Body {
-    return { deliver: { verdict, head, verdictFile: file, sha256: sha256(content) } };
+  /** What the `step.finished` of a review round keeps: the verdict, the commit and its file. */
+  function roundRecord(verdict: string, head: string, file: string): Body {
+    return { deliver: { verdict, head, verdictFile: file } };
   }
 
   /**
@@ -1289,21 +1099,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     if (!level) return;
     mkdirSync(runDir, { recursive: true });
     writeFileSync(resultFile, `${JSON.stringify({ risk: { level } })}\n`);
-  }
-
-  /**
-   * The risk level the pull request holds from before this implementer: the result files and, only raising it
-   * (`markRisks`), the marks.
-   */
-  function riskBefore(at: Tracker, pull: Pull): string | undefined {
-    let marks: ReviewMark[] = [];
-    try {
-      marks = at.recordedVerdicts(pull);
-    } catch {
-      // unreadable marks hold no level
-    }
-    const files = [riskOf(resultFile), ...earlierRisks()];
-    return highestRisk([...files, ...markRisks(marks, files)]);
   }
 
   /**
@@ -1361,20 +1156,16 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   }
 
   /**
-   * A restarted task resumes from its stage label: merged ends, `handover` stays with the person, no pull request
-   * starts the implementer again (counted), an open one is replayed as a finished implementer and, from `review` on,
-   * with the verdict known for its head; the next call goes on from there.
+   * The start (#1312): the tracker decides, never the `agent:*` label, a verdict or mark of before or the events of
+   * another run. A merged pull request of the issue ends as delivered; no open pull request starts the implementer;
+   * an open one is recorded as a finished implementer, so the next call reviews it at its head. A verdict of an earlier
+   * run is never used: an approved pull request that was not merged is reviewed once more.
    */
-  async function fromStage(
+  async function fromTracker(
     found: { number: number; title: string; url: string; body: string; labels: string[] },
     reader: Tracker,
-    stage: Stage | undefined,
   ): Promise<Action> {
-    if (stage === 'handover')
-      return finish(
-        `#${issue} is handed over (agent:handover): a person decides; remove the label to start it again`,
-        { gate: 'stage' },
-      );
+    startRun(found);
     const mergeBase = gates.mergeBase(reader, issue, config);
     const stop = decide('merge-base', mergeBase);
     if (stop) return stop;
@@ -1394,31 +1185,22 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       ];
       return end(notes.filter(Boolean).join('; '), { merged: true });
     }
-    // no stage (a person removed it): a new start
-    if (!stage) return startFresh(found, reader);
     if (!pull) {
-      const limit = gates.limits({ events: all, issue, kind: 'timeout', repo });
-      if (limit.result === 'owner')
-        return handOver(
-          `session failed: resumed from agent:${stage} without a pull request`,
-          'limits',
-        );
+      const staged = decide('stage', gates.stage(tracker, item(found.title), 'implementing'));
       return (
-        decide('limits', limit) ?? startFresh(found, reader, { counted: 'timeout', resumed: stage })
+        staged ??
+        (await startImplementer(found, issueType(found.labels, found.title) ?? 'pbi', mergeBase))
       );
     }
-    const target = at.pullRequest(pull.id).base;
-    if (target !== base) return end(`the pull request goes into ${target}, not into ${base}`);
-    const head = at.compareRefs(pull).head;
-    // the marks of the loop's login only (`recordedVerdicts`): anyone else's comment is ignored
+    // the marks of the loop's login only (`recordedVerdicts`) and only to raise the risk level (ADR 0013)
     let marks: ReviewMark[] = [];
     try {
       marks = at.recordedVerdicts(pull);
     } catch {
-      // unreadable marks: the pull request is reviewed
+      // unreadable marks hold no level
     }
     keepRisk(marks);
-    const text = `resumed from agent:${stage}: the pull request is open`;
+    const text = 'the pull request is open: it is reviewed at its head';
     emit('step.started', {
       task,
       step: { name: 'implement', text },
@@ -1428,43 +1210,13 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         branch: pull.branch,
         ...implementPick(found.body),
         resultFile,
-        resumed: stage,
+        resumed: 'pull-request',
         ...(backmerge && { backmerge }),
       },
     });
     emit('step.finished', { task, step: { name: 'implement', text } }, 'success');
-    // `implementing`: the implementer may have pushed after any verdict, so the pull request is reviewed
-    const known = stage === 'implementing' ? undefined : knownVerdict(marks, head);
-    if (known) {
-      const round = reviewRound(all, issue, repo);
-      const step = { name: `review-${round}`, n: round };
-      emit('step.started', {
-        task,
-        step: { ...step, text: `review round ${round} of ${head}: the ${known.source} verdict` },
-        deliver: {
-          role: 'reviewer',
-          base,
-          branch: pull.branch,
-          pr: pull.url,
-          number: pull.id,
-          head,
-          ...reviewModel(at, pull, head, found.body),
-          verdictFile: known.file,
-          resumed: known.source,
-        },
-      });
-      emit(
-        'step.finished',
-        {
-          task,
-          step: { ...step, text: `review round ${round}: ${known.verdict}` },
-          ...roundRecord(known.verdict, head, known.file, readFileSync(known.file, 'utf8')),
-        },
-        known.verdict === 'changes' ? 'warning' : 'success',
-      );
-    }
-    // the replayed steps are the state now: the flow goes on from them
-    return leafStep({ ...input, resume: false, result: undefined });
+    // the recorded implementer is the state now: the flow goes on from it
+    return leafStep({ ...input, result: undefined });
   }
 
   /** The model and effort of an implementer session, picked as the loop picks them. */
@@ -1491,20 +1243,11 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     found: { number: number; title: string; body: string },
     level: string,
     mergeBase: GateResult,
-    extra: Body = {},
   ): Promise<Action> {
     const base = String(mergeBase.evidence.base);
-    backmerge = str(mergeBase.evidence.backmerge);
-    // a pull request an earlier run left open: checked before a session is paid for
-    const atBase = await (input.trackerAt ?? (() => tracker))(base);
-    const earlier = atBase.pullOf(item());
-    const held = earlier && (await beforeSession(atBase, earlier));
-    if (held) return held;
     const meanwhile = gates.mergedMeanwhile({ workspace: cwd, base, issue, runDir });
     const stop = decide('merged-meanwhile', meanwhile);
     if (stop) return stop;
-    // the level an earlier pull request already holds counts for its review, as in the loop
-    const risk = earlier && riskBefore(atBase, earlier);
     // a result file of an earlier attempt is not the risk of this one
     rmSync(resultFile, { force: true });
     const branch = str(mergeBase.evidence.branch) ?? branchOf(found, level);
@@ -1515,21 +1258,19 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         role: 'implementer',
         base,
         branch,
-        ...(input.cleanup && !earlier && isNew(branch) && { newBranch: branch }),
+        ...(input.cleanup && isNew(branch) && { newBranch: branch }),
         ...implementPick(found.body),
         resultFile,
-        ...(risk && { risk }),
         ...(str(meanwhile.evidence.file) && { mergedMeanwhile: meanwhile.evidence.file }),
         ...(backmerge && { backmerge }),
-        ...extra,
       },
     });
     return startAction(issue, all.at(-1)!);
   }
 
   /**
-   * The mark of the review on the pull request, as the loop records it (`recordVerdict`): a later run of the loop or
-   * a lead resumes `agent:approved` or `agent:changes` from it. A failed write is no verdict: the step goes on.
+   * The mark of the review on the pull request, as the loop records it (`recordVerdict`): a later run of the loop
+   * resumes `agent:approved` or `agent:changes` from it. A failed write is no verdict: the step goes on.
    */
   function recordMark(head: string, review: Verdict): void {
     const pull: Pull = {
@@ -1539,7 +1280,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       branch: String(cd.branch),
     };
     try {
-      at.recordVerdict(pull, review, head, riskOf(resultFile), leadExecutor(issue, run));
+      at.recordVerdict(pull, review, head, riskOf(resultFile), leadExecutor(issue));
     } catch {
       // unreadable or not written: the next run reviews again
     }
@@ -1680,90 +1421,53 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         );
       return startAction(issue, current);
     }
-    // a worker of the lead before the resume: it is gone, its handle is never waited for. What it left counts.
-    const stale = seqOf(worker) < seqOf(resumed);
-    /** The stale worker's step once more, counted as a timeout. */
-    const restartStale = async (): Promise<Action> => {
-      // one repair session per issue and run: a repair without its pull request is not run again
+    const handle = String(fieldsOf(worker, 'deliver').handle);
+    const answer = result?.handle === handle ? result : undefined;
+    // the session budget: a timeout waits again within it; the worker may still push, so no second worker starts on
+    // its branch
+    const left = budget - elapsed(worker);
+    const wait = (): Action =>
+      left > 0
+        ? { do: 'wait-any', handles: [handle], timeout: Math.max(60, Math.ceil(left)) }
+        : handOver('session timeout', undefined, { word: 'timeout' });
+    // nobody answers a worker: its question goes to the owner with the hand-over
+    if (answer?.state === 'blocked')
+      return handOver(
+        `needs-decision: the ${role} asks: ${quoted(answer.question || 'no question given')}`,
+      );
+    if (answer?.state === 'error' || answer?.state === 'gone') {
+      // one repair session per issue and run: neither a harness failure nor a session timeout starts another
       if (name === REPAIR_STEP)
-        return end(
-          `conflict not repaired: the ${REPAIR_STEP} of the lead before left no pull request`,
-        );
-      const limit = gates.limits({ events: all, issue, kind: 'timeout', repo });
-      if (limit.result === 'pass')
-        return again(
-          current,
-          'timeout',
-          `one more session: the ${role} of the lead before is gone`,
-        );
+        return answer.timedOut
+          ? handOver('session timeout', undefined, { word: 'timeout' })
+          : end(
+              `conflict not repaired: ${answer.state === 'error' && answer.failure === 'harness' ? 'a harness failure' : `session failed (${answer.state})`}`,
+            );
+      // a harness failure the loop named has its own limit: the timeout limit stays for the sessions that hang
+      const harness = answer.state === 'error' && answer.failure === 'harness';
+      const kind = harness ? 'harness' : 'timeout';
+      const limit = gates.limits({ events: all, issue, kind, repo });
+      const ended = harness
+        ? 'a harness failure'
+        : answer.timedOut
+          ? 'a session timeout'
+          : answer.state;
+      if (limit.result === 'pass') return again(current, kind, `one more session after ${ended}`);
       if (limit.result !== 'owner') return decide('limits', limit)!;
-      return handOver(`session failed: the ${role} of the lead before left no result`, 'limits');
-    };
-    if (stale) {
-      const open = role === 'implementer' ? at.pullOf(item()) : undefined;
-      const known =
-        open ??
-        (role === 'reviewer' ? ({ id: Number(cd.number), url: String(cd.pr) } as Pull) : undefined);
-      const merged = mergedOf(at, known);
-      if (merged) {
-        pr = merged.url;
-        return finishMerged();
-      }
-      if (role === 'implementer' && !open) return restartStale();
-      // a fix round that pushed nothing: the pull request is still at the commit the review asked changes for
-      const asked = str(fieldsOf(reviews.at(-1), 'deliver').head);
-      if (open && name.startsWith('fix-') && asked === at.compareRefs(open).head)
-        return restartStale();
-    }
-    if (!stale) {
-      const handle = String(fieldsOf(worker, 'deliver').handle);
-      const answer = result?.handle === handle ? result : undefined;
-      // the session budget: a timeout waits again within it; the worker may still push, so no second worker starts on
-      // its branch
-      const left = budget - elapsed(worker);
-      const wait = (): Action =>
-        left > 0
-          ? { do: 'wait-any', handles: [handle], timeout: Math.max(60, Math.ceil(left)) }
-          : handOver('session timeout', undefined, { word: 'timeout' });
-      // nobody answers a worker: its question goes to the owner with the hand-over
-      if (answer?.state === 'blocked')
-        return handOver(
-          `needs-decision: the ${role} asks: ${quoted(answer.question || 'no question given')}`,
-        );
-      if (answer?.state === 'error' || answer?.state === 'gone') {
-        // one repair session per issue and run: neither a harness failure nor a session timeout starts another
-        if (name === REPAIR_STEP)
-          return answer.timedOut
-            ? handOver('session timeout', undefined, { word: 'timeout' })
-            : end(
-                `conflict not repaired: ${answer.state === 'error' && answer.failure === 'harness' ? 'a harness failure' : `session failed (${answer.state})`}`,
-              );
-        // a harness failure the loop named has its own limit: the timeout limit stays for the sessions that hang
-        const harness = answer.state === 'error' && answer.failure === 'harness';
-        const kind = harness ? 'harness' : 'timeout';
-        const limit = gates.limits({ events: all, issue, kind, repo });
-        const ended = harness
-          ? 'a harness failure'
+      return handOver(
+        harness
+          ? `${limit.reason}: the ${role} ended without a result`
           : answer.timedOut
-            ? 'a session timeout'
-            : answer.state;
-        if (limit.result === 'pass') return again(current, kind, `one more session after ${ended}`);
-        if (limit.result !== 'owner') return decide('limits', limit)!;
-        return handOver(
-          harness
-            ? `${limit.reason}: the ${role} ended without a result`
-            : answer.timedOut
-              ? 'session timeout'
-              : `session failed: the ${role} ended without a result (${answer.state})`,
-          'limits',
-        );
-      }
-      if (answer?.state !== 'done') return wait();
-      if (typeof answer.report !== 'string' || !answer.report.trim())
-        return end(`the ${role} left no report: the work is not done`);
+            ? 'session timeout'
+            : `session failed: the ${role} ended without a result (${answer.state})`,
+        'limits',
+      );
     }
+    if (answer?.state !== 'done') return wait();
+    if (typeof answer.report !== 'string' || !answer.report.trim())
+      return end(`the ${role} left no report: the work is not done`);
     // the report is a claim: what counts is the pull request and the verdict file the gates read
-    let text = `${name === 'implement' ? 'implementer' : name} finished${stale ? ' (its lead is gone, the pull request is open)' : ''}`;
+    let text = `${name === 'implement' ? 'implementer' : name} finished`;
     let recorded: Body = {};
     if (role === 'reviewer') {
       // the file of this round for the commit it reviewed; the head of the pull request is checked before the merge
@@ -1778,7 +1482,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
             : undefined;
       const round = String(fieldsOf(current, 'step').n);
       if (!verdict) {
-        if (stale) return restartStale();
         // the retries of this step's own round count, whatever `n` an earlier version gave it
         const limit = gates.limits({
           events: all,
@@ -1797,7 +1500,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         return handOver(`review failed: ${checked.reason}`, 'limits', { before: failed });
       }
       text = `review round ${round}: ${verdict}`;
-      recorded = roundRecord(verdict, head, String(cd.verdictFile), content!);
+      recorded = roundRecord(verdict, head, String(cd.verdictFile));
       // the verdict the gate verified, never the file read again
       const { findings, unmet } = checked.evidence;
       const review: Verdict = {

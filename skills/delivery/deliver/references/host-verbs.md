@@ -45,7 +45,7 @@ A host that lacks one of these is not supported, and its adapter says so.
 
 ## State
 
-The state of a run lives in the `agent:*` labels (ADR 0009) and in agent-events, never only in a store of the host (poimen `record_run`, Orca Runs). A host store may mirror it for display. Any executor on any host resumes from labels and events.
+The state of a run lives in the `agent:*` labels (ADR 0009) and in agent-events, never only in a store of the host (poimen `record_run`, Orca Runs). A host store may mirror it for display. A start of `deliver-lead` reads the tracker, never the events of an earlier run (ADR 0016); the events carry a run from call to call.
 
 ## Adapters
 

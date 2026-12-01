@@ -13,6 +13,7 @@ import {
 import { profileValidator } from '../../helpers/agent-events-profile';
 import { leafStep } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
 import { markBody } from '../../../skills/delivery/deliver/scripts/review.mts';
+import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { runLead } from './deliver-lead/fake-host.mts';
 import {
   type Outcome,
@@ -187,13 +188,13 @@ async function inMode(mode: Mode, scenario: Scenario, options: Parameters<typeof
 }
 
 /**
- * The hand-over text of the step flow names deliver-lead and its resume command (#1249); the legacy loop keeps its
+ * The hand-over text of the step flow names deliver-lead and its start command (#1249, #1312); the legacy loop keeps its
  * wording. Parity is of the content, so the step wording maps back to the legacy one.
  */
 const legacyWording = (body: string) =>
   body
     .replace('The deliver-lead run hands', 'The deliver loop hands')
-    .replace(/resume the run with `\/deliver-lead \d+ --run [^`]+`/, 'start the loop again');
+    .replace(/start it again with `\/deliver-lead \d+`/, 'start the loop again');
 
 /** What a scenario persists for issue `id`: the stage left, the merges, the hand-over comments, the limit counts. */
 const persisted = (out: Outcome, id: number) => ({
@@ -457,8 +458,8 @@ describe('deliver.leafFlow step (#1194)', () => {
       path.join(out.dir, 'scenario.json'),
       JSON.stringify(pbi(id, {}, ['agent:review'])),
     );
-    const run = path.basename(out.eventsFile, '.jsonl');
-    const report = await lead(out.dir, id, { run, events: path.dirname(out.eventsFile) });
+    // a start of its own: it reads the tracker, never the loop's events (#1312)
+    const report = await lead(out.dir, id, { events: path.dirname(out.eventsFile) });
     expect(report).toMatchObject({ outcome: 'merged' });
     expect(
       lines<{ call: string; pull: number }>(path.join(out.dir, 'calls.jsonl')).filter(
@@ -503,13 +504,13 @@ describe('deliver.leafFlow step (#1194)', () => {
 });
 
 /**
- * deliver-lead on the fake host (fake-host.mts) for issue `id` over the case directory `dir`: resumes `run` when
- * given, else starts a run of its own. Ends with the report, or undefined after `max` actions.
+ * deliver-lead on the fake host (fake-host.mts) for issue `id` over the case directory `dir`, a run of its own. Ends
+ * with the report, or undefined after `max` actions.
  */
 async function lead(
   dir: string,
   id: number,
-  { run, events, max = 40 }: { run?: string; events: string; max?: number },
+  { events, max = 40 }: { events: string; max?: number },
 ) {
   const saved = { cwd: process.cwd(), env: { ...process.env } };
   Object.assign(process.env, {
@@ -520,22 +521,9 @@ async function lead(
   process.chdir(repo);
   try {
     const tracker = create({ cwd: repo, selection: {}, trustAuthors: false, base: 'release/next' });
-    let first = run !== undefined;
+    const run = uuid7();
     const out = await runLead(
-      (result) => {
-        const resume = first;
-        first = false;
-        return leafStep({
-          tracker,
-          events,
-          issue: id,
-          run: run ?? `lead-${id}`,
-          result,
-          resume,
-          cwd: repo,
-          layers: [],
-        });
-      },
+      (result) => leafStep({ tracker, events, issue: id, run, result, cwd: repo, layers: [] }),
       { fakeDir: dir, max, prefix: 'lead-' },
     );
     return out.report;

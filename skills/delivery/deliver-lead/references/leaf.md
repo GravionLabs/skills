@@ -16,7 +16,7 @@ Every outcome of a verb that concerns a worker names its `handle`: an outcome wi
 
 ## Starting a worker
 
-- A start the host refused or that failed (`error`, no handle) ends the run with `the <role> did not start: <error>`. Nothing happens to the issue: no `agent:handover`, comment or attention, the `agent:*` label stays. A new run, or `--resume` with the same run id, goes on with that start.
+- A start the host refused or that failed (`error`, no handle) ends the run with `the <role> did not start: <error>`. Nothing happens to the issue: no `agent:handover`, comment or attention, the `agent:*` label stays. The next start goes on from the tracker.
 - `brief` goes to the worker unchanged. `model` is already resolved: pass it as it is.
 - `effort` (absent when none): already resolved, the implementer's from its tier (`models.effort`), the reviewer's from `deliver.review.effort`: pass it as it is. A host that cannot set it ignores it.
 - Implementer: the worktree starts from `base`; the worker works on `branch`. A fix round or the repair of a conflict at the merge (one per issue and run) pushes to the open pull request of `branch`. An open pull request that changes a protected path gets no worker, not even a conflict repair: it is handed over (under the loop, its repair of handed-over pull requests takes the conflict at the end of the run).
@@ -40,7 +40,7 @@ A `blocked` worker (its own question, or a permission dialog of the harness) end
 
 A reviewer posts no comment (`--no-comment` in its brief; permission mode auto can deny a worker's `gh pr comment`): it puts its review text into the `comment` of the verdict file. The script posts it on the pull request as data (a code block, at most 20 000 characters, no HTML comment), without a `comment` the findings and unmet criteria, once per verdict file (`<!-- deliver-review-text: <round> <sha> <digest> -->`).
 
-Each review round with a verdict comments it on the issue, once per marker, as the loop does (`<!-- deliver-review-summary: <round> <verdict> <sha> -->`). A round replayed on resume writes no second note.
+Each review round with a verdict comments it on the issue, once per marker, as the loop does (`<!-- deliver-review-summary: <round> <verdict> <sha> -->`). A repeated call writes no second note.
 
 ## Closing the issue
 
@@ -58,11 +58,7 @@ The branch of the issue counts as created by the run only when it existed nowher
 
 ## Resume
 
-A new lead (new session, the workers of the lead before gone) passes `--resume` on its first call, never with `--result`; every later call is as usual. With the run id of the lead before, the script goes on from its events: a pending start is returned again (a refused one too, and that resume is not counted), a worker the lead before started is never waited for, and what that worker left counts (an open pull request goes to review, a verdict file to its verdict, else the step starts once more). With a new run id, or after a task that ended without a merge, the `agent:*` label decides: `implementing` with an open pull request goes to review, without one the implementer starts again; `review`, `approved` and `changes` take the verdict bound to the head of the pull request (the newest review round of the run, if its file is unchanged since the round, or a `changes` mark of the loop's login), else review: an `approve` mark is no verdict, and a mark only raises the risk level: without a result file only a level above `medium` counts (ADR 0013); `handover`, or a hand-over of the run, stays with the person; a merged pull request ends without a merge.
-
-Each resume that goes on is counted for the issue and run (`deliver.counted` `resume` on its step): the fourth one hands the issue over (`resume limit`) before any worker starts or wait opens; a new run starts with fresh limits. Review rounds are numbered over the whole run, a restart too, so the retry limit of a round applies and an earlier verdict file stays.
-
-Always start a new worker: never pass a handle of the lead before.
+There is none: every `/deliver-lead <nr>` is a start with a new run id, and a start reads the tracker alone: a merged pull request of the issue ends as delivered, no open pull request starts the implementer, an open one the reviewer at its head, whatever the `agent:*` label (a start on `agent:handover` is the person's decision; the label is replaced when the first worker starts). No verdict, mark or event of an earlier run decides, so an approved pull request that was not merged is reviewed once more; a mark of the loop's login only raises the risk level (ADR 0013). The limits count per run, and a worker of a lead before is never waited for: always start a new worker.
 
 ## End
 

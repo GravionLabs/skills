@@ -31,13 +31,13 @@ export const reasonKind = (reason: string): string => {
   return KINDS.find(([pattern]) => pattern.test(own))?.[1] ?? 'other';
 };
 
-/** Who wrote a note when it is not the legacy loop: the name in the text and the command that resumes the run. */
-export type Executor = { name: string; resume: string };
+/** Who wrote a note when it is not the legacy loop: the name in the text and the command that starts it again. */
+export type Executor = { name: string; next: string };
 
-/** The step script of deliver-lead for one issue and run (`leafStep`), the executor of its notes. */
-export const leadExecutor = (issue: number, run: string): Executor => ({
+/** The step script of deliver-lead for one issue (`leafStep`), the executor of its notes: a start reads the tracker. */
+export const leadExecutor = (issue: number): Executor => ({
   name: 'deliver-lead',
-  resume: `/deliver-lead ${issue} --run ${run}`,
+  next: `/deliver-lead ${issue}`,
 });
 
 const NEXT: Record<string, (again: string) => string> = {
@@ -67,7 +67,7 @@ export function handoverNote(input: {
   const kind = reasonKind(input.reason);
   const who = input.executor ? `${input.executor.name} run` : 'deliver loop';
   const again = input.executor
-    ? `resume the run with \`${input.executor.resume}\``
+    ? `start it again with \`${input.executor.next}\``
     : 'start the loop again';
   const marker = `<!-- deliver-handover: ${kind} ${input.head} -->`;
   // the reason may quote an agent or a file name: in a code span it mentions nobody and opens no marker

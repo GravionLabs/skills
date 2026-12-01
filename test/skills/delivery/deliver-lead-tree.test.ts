@@ -168,7 +168,7 @@ function treeLead(ref: string, options: Partial<TreeInput> = {}) {
       selection: ref.startsWith('M') ? { milestone: ref } : {},
       trustAuthors: false,
     });
-  const step = (result?: StepResult, resume = false) => {
+  const step = (result?: StepResult) => {
     // as step.mts: one tracker per call, also for pull requests into the base
     const own = tracker('release/next');
     return treeStep({
@@ -178,7 +178,6 @@ function treeLead(ref: string, options: Partial<TreeInput> = {}) {
       ref,
       run,
       result,
-      resume,
       cwd: repo,
       layers: [],
       now: () => clock.now,
@@ -211,20 +210,14 @@ async function drive(
   hosts: Record<number, HostScenario> = {},
   {
     max = 60,
-    resume = false,
     prefix = '',
     pick,
-  }: { max?: number; resume?: boolean; prefix?: string; pick?: (handles: string[]) => string } = {},
+  }: { max?: number; prefix?: string; pick?: (handles: string[]) => string } = {},
 ) {
   const actions: TreeAction[] = [];
-  let first = resume;
   try {
     const out = await runLead(
-      (result) => {
-        const resumed = first;
-        first = false;
-        return lead.step(result, resumed) as Promise<Action>;
-      },
+      (result) => lead.step(result) as Promise<Action>,
       {
         fakeDir,
         scenario: (issue) => hosts[issue] ?? {},
@@ -317,12 +310,8 @@ describe('treeStep', () => {
     expect(
       written.filter((e) => e.type === 'deliver.worker').map((e) => (e.deliver as any).role),
     ).toEqual(Array(4).fill(['implementer', 'reviewer']).flat());
-    // a repeated call and a new lead of the run give the same report and close nothing twice
+    // a repeated call gives the same report and closes nothing twice
     expect(await lead.step()).toEqual({ do: 'end', report: out.report });
-    expect(await lead.step(undefined, true)).toMatchObject({
-      do: 'end',
-      report: { features: [{ number: 4, closed: true, reason: 'closed' }] },
-    });
     expect(closes()).toEqual([13, 15, 14, 12, 4]);
   });
 
@@ -351,8 +340,9 @@ describe('treeStep', () => {
     expect(featureStates(out.report)).toEqual([[6, false, 'open sub-issues: #31, #32']]);
   });
 
-  it('holds a leaf in agent:handover and starts nothing for it', async () => {
+  it('holds a leaf in agent:handover with an open pull request and starts nothing for it', async () => {
     change(33, { labels: ['pbi', 'agent:handover'] });
+    writeFileSync(path.join(fakeDir, 'pr-33'), '');
     const out = await drive(treeLead('6'));
     expect(starts(out.actions)).toEqual([]);
     expect(held(out.report)).toContainEqual([33, 'handed over (agent:handover): a person decides']);
@@ -456,14 +446,11 @@ describe('treeStep', () => {
       );
     });
 
-    it('resumes both leaves in flight and merges none twice', async () => {
-      const { lead: before } = await bothRunning();
-      const after = treeLead('4', { ...TWO, run: before.run });
-      const out = await drive(after, {}, { resume: true, prefix: 'new-' });
-      expect(names(out.actions).slice(0, 2)).toEqual([
-        'issue-13-implement-try-2',
-        'issue-14-implement-try-2',
-      ]);
+    it('a new run starts both leaves in flight from the tracker and merges none twice', async () => {
+      await bothRunning();
+      const after = treeLead('4', TWO);
+      const out = await drive(after, {}, { prefix: 'new-' });
+      expect(names(out.actions).slice(0, 2)).toEqual(['issue-13-implement', 'issue-14-implement']);
       expect(merges().sort()).toEqual([12, 13, 14, 15]);
       expect(out.report).toMatchObject({ outcome: 'done', waiting: [] });
       profile.expectRun(after.written());
@@ -491,10 +478,8 @@ describe('treeStep', () => {
       reason: 'M001 is ready for its release pull request',
       retroCommand: '/retro --milestone M001 --post',
     });
-    // a repeated call and a new lead of the run take the recorded result
+    // a repeated call takes the recorded result
     expect(await lead.step()).toEqual({ do: 'end', report: out.report });
-    const resumed = await lead.step(undefined, true);
-    expect(resumed).toMatchObject({ do: 'end', report: { release: out.report.release } });
     expect(lead.gateCalls).toEqual(['M001']);
     profile.expectRun(lead.written());
   });
@@ -551,47 +536,32 @@ describe('treeStep', () => {
 
   // 5: the implementer of #15 starts; 6: it runs; 7: its review starts
   it.each([5, 6, 7])(
-    'resumes mid-tree after %i actions: the leaf in flight goes on, no leaf merges twice',
+    'a new run after %i actions of a lead: the leaf in flight goes on from the tracker, no leaf merges twice',
     async (max) => {
       const before = treeLead('4');
       const first = await drive(before, {}, { max });
       expect(names(first.actions).at(-1)).toMatch(/^issue-15-/);
-      const after = treeLead('4', { run: before.run });
-      const out = await drive(after, {}, { resume: true, prefix: 'new-' });
+      const after = treeLead('4');
+      const out = await drive(after, {}, { prefix: 'new-' });
       expect(names(out.actions)[0]).toMatch(/^issue-15-/);
       for (const action of out.actions)
         if (action.do === 'wait-any')
           for (const handle of action.handles) expect(handle).toMatch(/^new-/);
       expect(out.report).toMatchObject({ outcome: 'done', waiting: [] });
-      expect(numbers(out.report)).toEqual([13, 15, 14, 12]);
+      // #13 was delivered by the lead before: closed, it is no leaf of the new run
+      expect(numbers(out.report)).toEqual([15, 14, 12]);
       expect(merges()).toEqual([13, 15, 14, 12]);
       profile.expectRun(after.written());
     },
   );
 
-  it.each([
-    ['not_planned', 'dropped'],
-    ['completed', 'delivered'],
-  ] as const)(
-    'runs no leaf flow for a leaf closed as %s before the resume: %s',
-    async (stateReason, as) => {
-      const before = treeLead('6');
-      await before.step();
-      change(33, { state: 'closed', stateReason });
-      const end = (await before.step(undefined, true)) as { do: string; report: TreeReport };
-      expect(end.do).toBe('end');
-      expect(numbers(end.report)).toEqual(as === 'delivered' ? [33] : []);
-      expect(held(end.report).map(([nr]) => nr)).toEqual([31, 32]);
-    },
-  );
-
-  it('resumes a leaf an earlier run left in an agent:* stage', async () => {
+  it('starts a leaf an earlier run left in an agent:* stage from the tracker', async () => {
     change(33, { labels: ['pbi', 'agent:implementing'] });
     const first = await treeLead('6').step();
     expect(first).toMatchObject({ do: 'start-worker', name: 'issue-33-implement' });
   });
 
-  it('starts no other leaf after a refused start, and starts it again on resume (#1309)', async () => {
+  it('starts no other leaf after a refused start, and a new run starts it again (#1309)', async () => {
     change(14, { blockedBy: [] });
     const lead = treeLead('4');
     const first = (await lead.step()) as Start;
@@ -601,7 +571,7 @@ describe('treeStep', () => {
     expect(end).toMatchObject({ do: 'end', report: { outcome: 'held', reason } });
     expect(held(end.report)).toEqual([[13, reason]]);
     expect(await lead.step(refused)).toEqual(end);
-    expect(await lead.step(undefined, true)).toMatchObject({ name: 'issue-13-implement' });
+    expect(await treeLead('4').step()).toMatchObject({ name: 'issue-13-implement' });
   });
 
   it('waits for a merged leaf to be closed before what it blocks starts', async () => {
