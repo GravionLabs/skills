@@ -223,8 +223,8 @@ describe('deliver loop: parallel sessions', () => {
     expect(out.sessions.map((s) => s.id).sort()).toEqual([91, 92]);
     expect(out.results.map((r) => r.outcome)).toEqual(['stopped', 'stopped']);
     expect(out.merges).toEqual([]);
-    // the label of a stopped item stays at its stage
-    expect(out.stages.filter((s) => s.stage === null)).toEqual([]);
+    // a stopped item is handed to nobody
+    expect(out.stages.filter((s) => s.stage !== null)).toEqual([]);
   });
 
   it('refuses --parallel below 1', async () => {

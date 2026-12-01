@@ -9,7 +9,7 @@
 //
 // Events (profile deliver@2), the task `tree` only: `task.started`; per leaf
 // step.started `leaf` (`deliver`: repo, issue, title) and step.finished `leaf` (the reason as the step text,
-// `deliver`: repo, issue, outcome, pr, refused); step `release-gate`; `task.finished` with the report in
+// `deliver`: repo, issue, outcome, class, pr, refused); step `release-gate`; `task.finished` with the report in
 // `deliver.report`. The task `issue-<n>` and its workers are written by `leafStep` alone.
 // A new run starts from the tracker (#1312): the first call of a leaf is its start (`leafStep`), and `next-issue` holds
 // a leaf labelled `agent:handover`.
@@ -23,6 +23,7 @@ import type { Leaf, TrackedIssue, Tracker } from '../../deliver/scripts/tracker.
 import {
   type Action,
   BACKOFF_S,
+  type EndClass,
   type LeafGates,
   type LeafInput,
   type ProjectConfig,
@@ -48,8 +49,8 @@ export type TreeAction = Exclude<Action, { do: 'end' }> | { do: 'end'; report: T
 /** A leaf of the tree, as the report names it. */
 type Named = { repo: string; number: number; title: string };
 
-/** A leaf that is not delivered, and why. */
-export type Held = Named & { reason: string };
+/** A leaf that is not delivered, and why; `class` when its leaf flow ended in this run. */
+export type Held = Named & { reason: string; class?: EndClass };
 
 /** A delivered leaf: its pull request and the reason of its leaf flow, when this run delivered it. */
 export type Delivered = Named & { pr?: string; reason?: string };
@@ -349,11 +350,12 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
         asked.set(leaf.issue, action);
         continue;
       }
-      const { outcome, reason, pr } = action.report;
+      const { outcome, reason, pr, class: endClass } = action.report;
       const finished = all
         .filter((event) => event.task === `issue-${leaf.issue}` && event.type === 'task.finished')
         .at(-1);
       record(leaf.issue, outcome, reason, {
+        ...(endClass && { class: endClass }),
         ...(pr && { pr }),
         ...(fieldsOf(finished, 'deliver').refused === true && { refused: true }),
       });
@@ -392,7 +394,8 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     }
     const state = stateOf(issue);
     if (state === 'delivered') delivered.push(leaf);
-    else if (state !== 'dropped') waiting.push({ ...leaf, reason });
+    else if (state !== 'dropped')
+      waiting.push({ ...leaf, ...(d.class ? { class: d.class as EndClass } : {}), reason });
   }
   if (merged.length > 0) {
     // blocked leaves follow once what is merged is closed

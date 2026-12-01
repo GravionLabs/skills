@@ -107,7 +107,7 @@ Why the roles are separate: [ADR 0009](https://github.com/GravionLabs/skills/blo
 
 ## Stages, resume, hand-over and set-aside
 
-The loop keeps the stage of each issue in one `agent:*` label (`implementing`, `review`, `changes`, `approved`, `handover`); only the loop writes them. State lives in GitHub, so the same command resumes after a stop: an issue with an open pull request continues at its label. A label alone authorizes nothing ([stage labels](../guides/deliver.md#stage-labels)).
+The loop writes one label, `agent:handover`, on an issue that waits for a person. State lives in GitHub, so the same command resumes after a stop: an issue with an open pull request goes on from it. A label alone authorizes nothing ([stage labels](../guides/deliver.md#stage-labels)).
 
 - **Hand-over:** the pull request is ready but yours to merge (protected paths, risk above the merge risk, a push after the review). The loop waits for your merge and goes on with independent issues.
 - **Set-aside:** the issue cannot continue in this run (an open question, failed review or checks, a session timeout). The reason is written on the issue.

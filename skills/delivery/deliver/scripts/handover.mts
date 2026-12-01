@@ -53,6 +53,17 @@ const FIX = (again: string) => `Remove the cause, then ${again}.`;
 
 export type Note = { marker: string; body: string };
 
+/** Why a delivery ended without a merge, as the report of `leafStep` names it (`class`). */
+export type EndClass = 'owner-merges' | 'owner-decides' | 'failed' | 'refused';
+
+/** The class in plain words: the start of the hand-over comment. */
+export const CLASS_WORDS: Record<EndClass, string> = {
+  'owner-merges': 'Yours to merge.',
+  'owner-decides': 'Yours to decide.',
+  failed: 'The run failed.',
+  refused: 'The host started no worker.',
+};
+
 export function handoverNote(input: {
   reason: string;
   /** Handed over by rule: a person merges the pull request. */
@@ -63,6 +74,8 @@ export function handoverNote(input: {
   risk?: string;
   /** The writer of the note when it is not the legacy loop. */
   executor?: Executor;
+  /** The class of the end, when the writer names one. */
+  endClass?: EndClass;
 }): Note {
   const kind = reasonKind(input.reason);
   const who = input.executor ? `${input.executor.name} run` : 'deliver loop';
@@ -74,7 +87,7 @@ export function handoverNote(input: {
   const reason = input.reason.replace(/[\u0000-\u001f\u007f-\u009f`]+/g, ' ').slice(0, 1000);
   const body = [
     marker,
-    `The ${who} hands this issue to you.`,
+    `${input.endClass ? `${CLASS_WORDS[input.endClass]} ` : ''}The ${who} hands this issue to you.`,
     '',
     `- Reason: \`${reason}\``,
     `- Pull request: ${input.urls.length ? input.urls.join(', ') : 'none'}`,

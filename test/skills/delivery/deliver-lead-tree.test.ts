@@ -323,6 +323,9 @@ describe('treeStep', () => {
     const own = lead.written().find((e) => e.task === 'issue-13' && e.type === 'task.finished')!;
     expect(own.text).toBe('session ended without a pull request');
     expect(held(out.report)).toContainEqual([13, own.text]);
+    // the class of the end per waiting leaf; a blocked leaf had no end
+    expect(out.report.waiting.find((l) => l.number === 13)).toHaveProperty('class', 'failed');
+    expect(out.report.waiting.find((l) => l.number === 15)).not.toHaveProperty('class');
     expect(out.report.outcome).toBe('held');
     // #15 waits for #13, which is not started again
     expect(names(out.actions).filter((name) => name.startsWith('issue-13-'))).toHaveLength(1);

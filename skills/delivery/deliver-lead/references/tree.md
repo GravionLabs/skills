@@ -14,7 +14,7 @@ Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiti
 
 ## Leaves
 
-- The `end` of a leaf is not returned: a merged leaf goes under `delivered` (with `pr` and the `reason` of its leaf flow, which names what was not removed or closed), one without a merge under `waiting` with that `reason`. Then `next-issue` is asked again. A leaf that is not delivered is not started again in this run.
+- The `end` of a leaf is not returned: a merged leaf goes under `delivered` (with `pr` and the `reason` of its leaf flow, which names what was not removed or closed), one without a merge under `waiting` with its `class` ([leaf.md](leaf.md), End) and that `reason`. Then `next-issue` is asked again. A leaf that is not delivered is not started again in this run.
 - A start the host refused starts no further leaf, as the next start would be refused as well: the run ends with the reason of that leaf, which is under `waiting`. A new run starts it again.
 - A leaf in `agent:handover` or of another repository is held.
 
@@ -36,4 +36,4 @@ There is none: a new lead starts a new run, which reads the open leaves from the
 
 ## End
 
-`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `delivered`, `waiting` (each held leaf with its reason), `features` (each with `closed` and its `reason`: report whether it is closed; one left open is a person's or the automation's to close) and, for a milestone whose tree is done, `release`: the word of the gate `release-gate`, run once per run, its `reason`, the `retro` comment or the `retroCommand` still to run (named, not run). A person decides what follows; never work around a gate.
+`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `delivered`, `waiting` (each held leaf with its reason, and its `class` when its leaf flow ended in this run), `features` (each with `closed` and its `reason`: report whether it is closed; one left open is a person's or the automation's to close) and, for a milestone whose tree is done, `release`: the word of the gate `release-gate`, run once per run, its `reason`, the `retro` comment or the `retroCommand` still to run (named, not run). A person decides what follows; never work around a gate.
