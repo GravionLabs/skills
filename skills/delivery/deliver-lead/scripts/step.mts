@@ -88,12 +88,9 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
     // the worktrees and branches of the run go after a merge (#1259)
     cleanup: true,
   };
-  if (flow === 'tree') return treeStep({ ...input, ref });
-  return leafStep({
-    ...input,
-    trackerAt: (at) => (at === base ? tracker : loadTracker(name, context(at))),
-    issue: Number(ref),
-  });
+  const trackerAt = (at: string) => (at === base ? tracker : loadTracker(name, context(at)));
+  if (flow === 'tree') return treeStep({ ...input, trackerAt, ref });
+  return leafStep({ ...input, trackerAt, issue: Number(ref) });
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

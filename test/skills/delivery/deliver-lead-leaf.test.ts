@@ -183,7 +183,7 @@ async function lead(
   };
   const outcome = await runLead(
     step,
-    { fakeDir, issue, scenario: host, onWait },
+    { fakeDir, scenario: host, onWait },
     async (action, again) => {
       const written = lines(eventFile).length;
       // idempotent: the same state and result give the same action and write nothing

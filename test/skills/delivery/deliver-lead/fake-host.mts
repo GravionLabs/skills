@@ -54,15 +54,14 @@ export async function runLead(
   step: (result: StepResult | undefined) => Promise<Action>,
   {
     fakeDir,
-    issue,
     scenario = {},
     max = 40,
     onWait,
     prefix = '',
   }: {
     fakeDir: string;
-    issue: number;
-    scenario?: HostScenario;
+    /** What the workers do; for a run of several issues, by the issue of the worker. */
+    scenario?: HostScenario | ((issue: number) => HostScenario);
     max?: number;
     /** A wait without handles: the host lets `timeout` seconds pass. */
     onWait?: (timeout: number) => void;
@@ -73,7 +72,10 @@ export async function runLead(
   onRepeat?: (action: Action, again: () => Promise<Action>) => Promise<void>,
 ): Promise<{ actions: Action[]; report: Report }> {
   const workers = new Map<string, { start: Start; script: WorkerScript; blocked: boolean }>();
-  const starts = { implementer: 0, reviewer: 0 };
+  /** The starts of each role, per issue: the host reads the issue from the worker name `issue-<n>-<step>`. */
+  const starts = new Map<number, { implementer: number; reviewer: number }>();
+  const issueOf = (start: Start) => Number(/^issue-(\d+)-/.exec(start.name)![1]);
+  const of = (issue: number) => (typeof scenario === 'function' ? scenario(issue) : scenario);
   const actions: Action[] = [];
   let result: StepResult | undefined;
   for (let i = 0; i < max; i++) {
@@ -84,9 +86,12 @@ export async function runLead(
     if (action.do === 'end') return { actions, report: action.report };
     if (action.do === 'start-worker') {
       const handle = `${prefix}w${workers.size + 1}-${action.role}`;
-      const scripts = [scenario[action.role] ?? {}].flat();
-      const script = scripts[Math.min(starts[action.role], scripts.length - 1)]!;
-      starts[action.role] += 1;
+      const issue = issueOf(action);
+      const count = starts.get(issue) ?? { implementer: 0, reviewer: 0 };
+      starts.set(issue, count);
+      const scripts = [of(issue)[action.role] ?? {}].flat();
+      const script = scripts[Math.min(count[action.role], scripts.length - 1)]!;
+      count[action.role] += 1;
       workers.set(handle, { start: action, script, blocked: script.blocked !== undefined });
       result = { handle, name: action.name };
     } else if (action.do === 'wait-any') {
@@ -106,7 +111,9 @@ export async function runLead(
       const state = worker.script.state ?? 'done';
       // a worker that does not finish lets the whole wait pass
       if (state === 'timeout') onWait?.(action.timeout);
-      if (state === 'done') work(worker.start, worker.script, fakeDir, issue, starts.implementer);
+      const issue = issueOf(worker.start);
+      if (state === 'done')
+        work(worker.start, worker.script, fakeDir, issue, starts.get(issue)!.implementer);
       result = {
         handle,
         state,
@@ -119,7 +126,8 @@ export async function runLead(
       result = { handle: action.handle, answer: worker.script.blocked, question: action.question };
     } else {
       const report = path.join(fakeDir, `${action.handle}.report.md`);
-      writeFileSync(report, scenario.report ?? `outcome: succeeded\n`);
+      const claim = of(issueOf(workers.get(action.handle)!.start)).report;
+      writeFileSync(report, claim ?? `outcome: succeeded\n`);
       result = { handle: action.handle, report };
     }
   }

@@ -171,7 +171,6 @@ async function leads(phases: Phase[], run = uuid7()) {
         },
         {
           fakeDir,
-          issue: 12,
           scenario: phase.host ?? {},
           max: phase.stopAfter ?? 40,
           prefix: `lead${index + 1}-`,
