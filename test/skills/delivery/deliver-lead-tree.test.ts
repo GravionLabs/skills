@@ -564,17 +564,46 @@ describe('treeStep', () => {
     expect(waited).toBeLessThan(limit + BACKOFF_S.max);
   });
 
-  it('goes on after a refused start, once, and ends a start that is never answered', async () => {
+  it('starts no other leaf after a refused start, and starts it again on resume (#1309)', async () => {
     change(14, { blockedBy: [] });
     const lead = treeLead('4');
     const first = (await lead.step()) as Start;
     const refused = { name: first.name, error: 'declined' };
-    const second = (await lead.step(refused)) as Start;
-    expect(second.name).toBe('issue-14-lead');
-    expect(await lead.step(refused)).toEqual(second);
+    const end = (await lead.step(refused)) as { do: string; report: TreeReport };
+    const reason = 'the leaf lead did not start: declined';
+    expect(end).toMatchObject({ do: 'end', report: { outcome: 'held', reason } });
+    expect(held(end.report)).toEqual([[13, reason]]);
+    expect(await lead.step(refused)).toEqual(end);
+    expect(await lead.step(undefined, true)).toMatchObject({ name: 'issue-13-lead-try-2' });
+  });
+
+  it('waits for the running leaf leads after a refused start, then ends (#1309)', async () => {
+    change(14, { blockedBy: [] });
+    const lead = treeLead('4', { config: { deliver: { parallel: 3 } } });
+    const first = (await lead.step()) as Start;
+    const second = (await lead.step({ handle: 'a', name: first.name })) as Start;
+    const wait = await lead.step({ name: second.name, error: 'declined' });
+    expect(wait).toMatchObject({ do: 'wait-any', handles: ['a'] });
+    close(13);
+    expect(await lead.step({ handle: 'a', report: '' })).toMatchObject({
+      do: 'end',
+      report: {
+        outcome: 'held',
+        reason: 'the leaf lead did not start: declined',
+        delivered: [13],
+        waiting: [{ number: 14 }],
+      },
+    });
+  });
+
+  it('goes on after a start that is never answered', async () => {
+    change(14, { blockedBy: [] });
+    const lead = treeLead('4');
+    await lead.step();
+    lead.clock.now += SESSION_BUDGET_S * 1000;
+    expect(await lead.step()).toMatchObject({ name: 'issue-14-lead' });
     lead.clock.now += SESSION_BUDGET_S * 1000;
     const end = (await lead.step()) as { report: TreeReport };
-    expect(held(end.report)).toContainEqual([13, 'the leaf lead did not start: declined']);
     expect(held(end.report)).toContainEqual([
       14,
       `the leaf lead did not start: no handle within ${SESSION_BUDGET_S / 60} min`,

@@ -260,8 +260,8 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     return tracker.mergedPullOf(item) ? 'merged' : 'open';
   };
 
-  /** The lead of this leaf is over for this tree lead; `stalled`: it may still work. */
-  const close = (lead: Lead, text: string, stalled = false) => {
+  /** The lead of this leaf is over for this tree lead; `stalled`: it may still work; `refused`: it never started. */
+  const close = (lead: Lead, text: string, { stalled = false, refused = false } = {}) => {
     const task = `issue-${lead.issue}`;
     const state = stateOf(lead.issue);
     const delivered = state === 'delivered' || state === 'merged';
@@ -274,7 +274,12 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
         task,
         outcome: delivered ? 'succeeded' : 'skipped',
         text: said,
-        deliver: { repo, issue: lead.issue, ...(stalled && { stalled }) },
+        deliver: {
+          repo,
+          issue: lead.issue,
+          ...(stalled && { stalled }),
+          ...(refused && !delivered && { refused }),
+        },
       },
       delivered ? 'success' : 'warning',
     );
@@ -302,13 +307,13 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       });
     // a refused start names its worker: a repeated call never refuses the next leaf
     else if (!result?.handle && result?.error && result.name === name)
-      close(pending, `the leaf lead did not start: ${oneLine(result.error)}`);
+      close(pending, `the leaf lead did not start: ${oneLine(result.error)}`, { refused: true });
     else if (elapsed(pending.started) >= SESSION_BUDGET_S)
       close(
         pending,
         `the leaf lead did not start: no handle within ${SESSION_BUDGET_S / 60} min`,
         // an answer that was never understood may have started it
-        result?.handle !== undefined,
+        { stalled: result?.handle !== undefined },
       );
     else return startAction(pending.started);
   } else if (result?.handle !== undefined) {
@@ -321,7 +326,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
         close(
           lead,
           `its leaf lead asks what only the owner answers: ${JSON.stringify(oneLine(result.question ?? 'no question given'))}`,
-          true,
+          { stalled: true },
         );
       else if (result.answer === undefined) {
         // the report is a claim and is not read: the tracker says whether the leaf is delivered
@@ -341,7 +346,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   }
   for (const lead of leads())
     if (lead.worker && !lead.finished && elapsed(lead.worker) >= LEAD_BUDGET_S)
-      close(lead, `its leaf lead did not end within ${LEAD_BUDGET_S / 60} min`, true);
+      close(lead, `its leaf lead did not end within ${LEAD_BUDGET_S / 60} min`, { stalled: true });
 
   const mine = leads();
   const states = new Map(mine.map((lead) => [lead.issue, stateOf(lead.issue)]));
@@ -386,8 +391,12 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     }
   };
 
+  /** A start the host refused: the next one would be refused as well, so no further leaf starts. */
+  const refusal = mine.find((lead) => fieldsOf(lead.finished, 'deliver').refused === true)?.finished
+    ?.text;
+
   let waiting: Held[] = [];
-  if (running.length + stalled.length < parallel) {
+  if (refusal === undefined && running.length + stalled.length < parallel) {
     const picked = next();
     if (picked.found) {
       const { number: issue, title, tier } = picked.found;
@@ -485,9 +494,11 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   const report: TreeReport = {
     ref,
     outcome: waiting.length ? 'held' : 'done',
-    reason: waiting.length
-      ? `nothing below ${ref} is ready: ${waiting.length} held`
-      : `no open PBI or Bug below ${ref}`,
+    reason: refusal
+      ? String(refusal)
+      : waiting.length
+        ? `nothing below ${ref} is ready: ${waiting.length} held`
+        : `no open PBI or Bug below ${ref}`,
     delivered,
     waiting,
     features: features(taken),

@@ -2137,7 +2137,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         }
       }
     } else {
-      // the step script wrote the hand-over (label, comment, events): the run keeps where the item stands
+      // the step script wrote the end (a hand-over: label, comment, events; a refused start: the task only): the run
+      // keeps where the item stands
       reason = outcome.report.reason;
       const planned = reason.includes(HANDS_OFF);
       const why = planned ? reason.split(HANDS_OFF)[0]! : reason;

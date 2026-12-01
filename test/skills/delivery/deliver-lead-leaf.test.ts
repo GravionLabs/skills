@@ -801,6 +801,97 @@ describe('leafStep bounds what a worker or the lead does (#1212 review)', () => 
   });
 });
 
+describe('leafStep after a refused worker start (#1309)', () => {
+  const ERROR = 'refused: the user did not answer in time';
+  const written = (name: string) => lines(path.join(fakeDir, name));
+  const eventsOf = (run: string) => lines(path.join(eventsDir, `${run}.jsonl`)) as ProfileEvent[];
+
+  /** A run up to its refused start of the implementer, or of the reviewer of its open pull request. */
+  async function refusedRun(role: 'implementer' | 'reviewer') {
+    const run = uuid7();
+    const step = direct(run);
+    const resume = (id = run) =>
+      leafStep({
+        tracker: create({ cwd: repo, selection: {}, trustAuthors: false, base: 'release/next' }),
+        events: eventsDir,
+        issue: 12,
+        run: id,
+        resume: true,
+        cwd: repo,
+        layers: [],
+      });
+    let start = await step(12);
+    if (role === 'reviewer') {
+      writeFileSync(path.join(fakeDir, 'pr-12'), '');
+      await step(12, { handle: 'h1' });
+      await step(12, { handle: 'h1', state: 'done' });
+      start = await step(12, { handle: 'h1', report: 'done' });
+    }
+    expect(start).toMatchObject({ do: 'start-worker', role });
+    const stages = written('stages.jsonl');
+    const end = await step(12, { error: ERROR });
+    return { run, step, resume, start, stages, end };
+  }
+
+  it.each(['implementer', 'reviewer'] as const)(
+    'ends the run of a refused %s start and leaves the issue as it was',
+    async (role) => {
+      const { run, step, stages, end } = await refusedRun(role);
+      expect(end).toMatchObject({
+        do: 'end',
+        report: { outcome: 'ended', reason: `the ${role} did not start: ${ERROR}` },
+      });
+      expect(written('stages.jsonl')).toEqual(stages);
+      expect(written('comments.jsonl')).toEqual([]);
+      const events = eventsOf(run);
+      expect(events.filter((e) => /^(deliver\.(aside|handover)|attention)$/.test(e.type))).toEqual(
+        [],
+      );
+      profile.expectRun(events);
+      // the same outcome again changes nothing
+      expect(await step(12, { error: ERROR })).toEqual(end);
+      expect(eventsOf(run)).toHaveLength(events.length);
+    },
+  );
+
+  it.each(['implementer', 'reviewer'] as const)(
+    'returns the same %s start on every resume, past the resume limit too',
+    async (role) => {
+      const { run, step, resume, start, end } = await refusedRun(role);
+      for (let i = 0; i < 5; i++) {
+        expect(await resume()).toEqual(start);
+        expect(await step(12, { error: ERROR })).toEqual(end);
+      }
+      // a lead that died after such a resume: the next one goes on too
+      expect(await resume()).toEqual(start);
+      expect(await resume()).toEqual(start);
+      expect(eventsOf(run).filter((e) => e.type === 'deliver.aside')).toEqual([]);
+    },
+  );
+
+  it.each(['implementer', 'reviewer'] as const)(
+    'starts the %s again in a new run',
+    async (role) => {
+      const { resume, start } = await refusedRun(role);
+      // the fake keeps its labels in the scenario: the stage the refused run left
+      const stage = role === 'reviewer' ? 'agent:review' : 'agent:implementing';
+      const issues = [{ ...ISSUES[0]!, labels: ['pbi', stage] }];
+      writeFileSync(
+        path.join(fakeDir, 'scenario.json'),
+        JSON.stringify({ items: [], repositories: { 'fake/repo': { issues } } }),
+      );
+      const { name, branch, head } = start as Extract<Action, { do: 'start-worker' }>;
+      expect(await resume(uuid7())).toMatchObject({
+        do: 'start-worker',
+        role,
+        name,
+        branch,
+        ...(head && { head }),
+      });
+    },
+  );
+});
+
 describe('leafStep repairs a merge conflict once (#1224)', () => {
   const CONFLICT = {
     result: 'fail',

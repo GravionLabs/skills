@@ -626,10 +626,16 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       });
   };
 
+  /** The end of a refused start (`deliver.refused`): nothing happened to the issue, a resume returns that start. */
+  const isRefusal = (event: RunEvent | undefined) => fieldsOf(event, 'deliver').refused === true;
+
   /** A resume past the limits gate (`resume`): handed over once the hand-over can be written. */
   let resumeLimit: GateResult | undefined;
   if (input.resume) {
-    const done = ofType('task.finished').at(-1);
+    const last = ofType('task.finished').at(-1);
+    // a refused start did not end the work: the run goes on from its events, and the resume uses up no limit
+    const refused = isRefusal(last) && seqOf(last) > seqOf(resumes().at(-1));
+    const done = isRefusal(last) ? undefined : last;
     if (done?.outcome === 'succeeded') return { do: 'end', report: reportOf(issue, done) };
     // handed over by this run: it stays with the person whatever the label says (a label write may have failed)
     if (done && (about('deliver.handover').length || about('deliver.aside').length)) {
@@ -644,27 +650,29 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         fieldsOf(event, 'deliver').role !== undefined,
     );
     const restart = done !== undefined || !leadSteps;
-    if (restart) {
+    if (restart || refused) {
       const found = tracker.issue({ repo, number: issue });
       if (!found) throw new UsageError(`#${issue} not found in ${repo}`);
       startRun(found);
     }
     // every resume that goes on opens new waits and may start a worker: it is counted, the fourth one hands over
-    const spent = gates.limits({ events: all, issue, kind: 'resume', repo });
-    if (spent.result !== 'pass') resumeLimit = spent;
+    const spent = refused ? undefined : gates.limits({ events: all, issue, kind: 'resume', repo });
+    if (spent && spent.result !== 'pass') resumeLimit = spent;
     const text = restart
       ? 'a new lead resumes from the stage label'
       : 'a new lead resumes from the events';
     emit('step.started', {
       task,
       step: { name: RESUME_STEP, text },
-      deliver: { restart, ...(!resumeLimit && { counted: 'resume' }) },
+      deliver: { restart, ...(spent && !resumeLimit && { counted: 'resume' }) },
     });
     emit('step.finished', { task, step: { name: RESUME_STEP, text } });
   }
 
   const finished = ofType('task.finished').at(-1);
-  if (finished) return { do: 'end', report: reportOf(issue, finished) };
+  // the end of a refused start holds until a lead resumes the run
+  if (finished && !(isRefusal(finished) && seqOf(resumes().at(-1)) > seqOf(finished)))
+    return { do: 'end', report: reportOf(issue, finished) };
 
   const resultFile = path.join(runDir, `${issue}.result.json`);
   /** The last resume: a worker recorded before it belongs to a lead that is gone. */
@@ -680,7 +688,12 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   /** Ends the task: written before `end` is returned. */
   const finish = (
     reason: string,
-    { gate, word, merged = false }: { gate?: string; word?: string; merged?: boolean } = {},
+    {
+      gate,
+      word,
+      merged = false,
+      refused = false,
+    }: { gate?: string; word?: string; merged?: boolean; refused?: boolean } = {},
   ): Action => {
     const deliver = {
       repo,
@@ -689,6 +702,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       ...(gate && { gate }),
       ...(word && { result: word }),
       ...(backmerge && { backmerge }),
+      ...(refused && { refused }),
     };
     emit(
       'task.finished',
@@ -776,8 +790,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   };
 
   /**
-   * A task that ends without a merge is set aside as the loop sets it aside (#1194): `deliver.aside`, the
-   * `agent:handover` label, one hand-over comment and an attention, then the end.
+   * A task that ends without a merge, other than by a refused start, is set aside as the loop sets it aside (#1194):
+   * `deliver.aside`, the `agent:handover` label, one hand-over comment and an attention, then the end.
    */
   const end = (
     reason: string,
@@ -1609,8 +1623,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         });
         return { do: 'wait-any', handles: [result.handle!], timeout: budget };
       }
+      // the host refused the start: no hand-over, the issue keeps its stage and the next run starts again
       if (!result?.handle && result?.error)
-        return end(`the ${role} did not start: ${result.error}`);
+        return finish(`the ${role} did not start: ${result.error}`, { refused: true });
       // a handle that is no answer to this start: a repeated call returns the start again, within the budget
       if (result?.handle !== undefined && elapsed(current) >= budget)
         return end(
