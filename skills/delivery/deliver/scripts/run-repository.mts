@@ -2011,21 +2011,17 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         }
       },
     });
-    // an item in an `agent:*` stage was left by an earlier run or a lead: the first step resumes it
-    let first = stageOf(item.labels) !== undefined;
+    // the first step is the start of the item: it reads the tracker, whatever `agent:*` stage it is in (#1312)
     const step = (result: StepResult | undefined) =>
       // one step at a time in the repository: the run file has one writer at a time, merges are one at a time
-      mergeLock.run(() => {
-        const resume = first;
-        first = false;
-        return leafStep({
+      mergeLock.run(() =>
+        leafStep({
           tracker,
           trackerAt,
           events: eventDir,
           issue: item.id,
           run: eventRun,
           result,
-          resume,
           cwd: root,
           runDir,
           config: leafConfig,
@@ -2034,8 +2030,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           layers: readLayers(root),
           now: leafClock,
           sessionSeconds: SESSION_MINUTES * 60,
-        });
-      });
+        }),
+      );
     // The harness failures of the loop (exit ≠ 0 without a result line, no timeout): the loop around the driver waits
     // 5, 15 and 60 minutes before the step script sees the failure, named `failure: 'harness'` (the step starts again
     // without the timeout limit), and the fourth in a row ends the run. The driver passes the outcome on unchanged.

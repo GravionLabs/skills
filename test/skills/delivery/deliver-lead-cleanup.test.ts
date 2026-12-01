@@ -272,14 +272,13 @@ async function leaf({
   };
   const events = path.join(dir, 'events');
   const run = uuid7();
-  const step = (result: StepResult | undefined, resume = false) =>
+  const step = (result: StepResult | undefined) =>
     leafStep({
       tracker,
       events,
       issue: 12,
       run,
       result,
-      resume,
       cwd: repo,
       layers: [],
       cleanup: true,
@@ -330,9 +329,8 @@ describe('leafStep after a merge', () => {
     expect(fix).toContain(`\`git checkout --detach FETCH_HEAD\``);
     expect(fix).toContain(`\`git push origin HEAD:${BRANCH}\``);
     expect(implementer).not.toContain('--detach');
-    // repeated and resumed calls give the same report
+    // a repeated call gives the same report
     expect(await out.step(undefined)).toEqual({ do: 'end', report: out.report });
-    expect(await out.step(undefined, true)).toEqual({ do: 'end', report: out.report });
   });
 
   it('keeps a branch that existed before the run, local and remote', async () => {

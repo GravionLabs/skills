@@ -52,18 +52,16 @@ describe('handoverNote: the writer named', () => {
     expect(body).not.toContain('deliver-lead');
   });
 
-  it('names deliver-lead and the command that resumes the run', () => {
+  it('names deliver-lead and the command that starts it again', () => {
     const { body } = handoverNote({
       reason,
       planned: false,
       head: 'abc',
       urls: [],
-      executor: leadExecutor(1249, '0190aa5e-0000-7000-8000-000000000001'),
+      executor: leadExecutor(1249),
     });
     expect(body).toContain('The deliver-lead run hands this issue to you.');
-    expect(body).toContain(
-      'then resume the run with `/deliver-lead 1249 --run 0190aa5e-0000-7000-8000-000000000001`.',
-    );
+    expect(body).toContain('then start it again with `/deliver-lead 1249`.');
     expect(body).not.toContain('deliver loop');
     expect(body).not.toContain('start the loop again');
   });
@@ -74,7 +72,7 @@ describe('handoverNote: the writer named', () => {
       planned: false,
       head: 'abc',
       urls: [],
-      executor: leadExecutor(1, 'r'),
+      executor: leadExecutor(1),
     });
     expect(marker).toBe('<!-- deliver-handover: changes-remain abc -->');
   });
@@ -93,7 +91,7 @@ describe('markBody: the writer named', () => {
 
   it('names deliver-lead and keeps the mark line byte-identical', () => {
     const legacy = markBody(approve, 'abc', 'low');
-    const lead = markBody(approve, 'abc', 'low', leadExecutor(1249, 'r'));
+    const lead = markBody(approve, 'abc', 'low', leadExecutor(1249));
     expect(lead.split('\n')[0]).toBe(legacy.split('\n')[0]);
     expect(lead.split('\n').at(-1)).toBe(
       'The deliver-lead run recorded the review verdict `approve` for abc.',
