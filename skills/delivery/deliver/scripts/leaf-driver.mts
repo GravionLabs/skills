@@ -1,4 +1,4 @@
-// The leaf driver of deliver-loop (#1194, `deliver.leafFlow` `step`): it asks the step script of deliver-lead
+// The leaf driver of deliver-loop (#1194): it asks the step script of deliver-lead
 // (`leafStep`) for the next action of one PBI or Bug, executes that host verb and hands the outcome back unchanged,
 // until the step script ends. The order of the flow lives in `leafStep` only: the driver never decides, retries,
 // skips or reorders an action and calls no gate (references/orchestration.md, Leaf driver).

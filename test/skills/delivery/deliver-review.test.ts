@@ -6,7 +6,6 @@ import {
   type Outcome,
   type Scenario,
   READY,
-  RED,
   fixture,
   git,
   loop,
@@ -119,16 +118,6 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.merges).toHaveLength(1);
   });
 
-  it('reviews the repair of a red check again', async () => {
-    // only the old flow repairs a red check
-    const out = await loop(
-      { items: [{ id: 308, title: '[PBI] feat: red once' }], gates: [RED, READY] },
-      { legacy: true },
-    );
-    expect(out.status).toBe(0);
-    expect(out.reviews).toHaveLength(2);
-  });
-
   it('starts no review session for a pull request on protected paths', async () => {
     const out = await run(313, [], { files: ['.claude/settings.json'] });
     expect(out.reviews).toEqual([]);
@@ -152,29 +141,19 @@ describe('deliver loop: review session (#1013)', () => {
       try {
         return await loop(
           { items: [{ id: 310, title: '[PBI] feat: dry' }] },
-          // `--model` and `--review-model` are read by the old flow only
-          { args: ['--dry-run', ...args], legacy: args.some((arg) => arg.endsWith('model')) },
+          { args: ['--dry-run', ...args] },
         );
       } finally {
         rmSync(path.dirname(config), { recursive: true, force: true });
       }
     };
     expect((await dry([])).stdout).toMatch(/^review: claude \(claude .*--model opus /m);
-    // an implementer on the strong model: there is no stronger one, the review stays strong
-    expect((await dry(['--model', 'claude-opus-5-5'])).stdout).toMatch(
-      /^review: claude .*--model opus /m,
-    );
     const config = { harness: 'copilot', model: 'gpt-x', effort: 'high', rounds: 3 };
     const fromConfig = await dry([], config);
     expect(fromConfig.stdout).toMatch(
       /^review: copilot \(copilot .*--model gpt-x --reasoning-effort high /m,
     );
     expect(fromConfig.stdout).toContain('deliver.review.rounds ignored');
-    const flags = await dry(['--review-harness', 'claude', '--review-model', 'haiku'], {
-      harness: 'copilot',
-      model: 'gpt-x',
-    });
-    expect(flags.stdout).toMatch(/^review: claude .*--model haiku /m);
     const wrong = await dry(['--review-harness', 'codex']);
     expect(wrong.status).toBe(64);
     expect(wrong.stderr).toContain('unknown review harness "codex"');

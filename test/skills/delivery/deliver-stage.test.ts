@@ -123,8 +123,6 @@ describe('deliver loop: resume by label (fake gh)', () => {
     comments: unknown[] = [],
     args: string[] = [],
     stated: string | null = 'low',
-    /** A case of the old flow: it has `--merge-risk` and reads labels and marks of an earlier run. */
-    legacy = false,
   ) => {
     const id = 600;
     const fake = createFakeGh(dir, handler);
@@ -136,7 +134,6 @@ describe('deliver loop: resume by label (fake gh)', () => {
       { items: [{ id, title: '[PBI] feat: resumed' }] },
       {
         args: ['--tracker', 'github', ...args],
-        legacy,
         env: { PATH: env.PATH as string, SCENARIO: scenario, DELIVER_TRACKER_DIR: '' },
       },
     );
@@ -170,22 +167,6 @@ describe('deliver loop: resume by label (fake gh)', () => {
     expect(calls.some((c) => c.includes('DELETE') && c.includes('agent%3Aapproved'))).toBe(true);
   });
 
-  it.each([
-    ['says medium', 'medium', 'risk medium'],
-    ['states no level', null, 'no risk level in ## Risk of the pull request'],
-  ])('a low mark does not let a pull request that %s through', async (_name, stated, why) => {
-    const { out, merged } = await resume(
-      'agent:approved',
-      [comment('<!-- deliver-review: approve abc123 risk=low -->\nrecorded')],
-      ['--merge-risk', 'low'],
-      stated,
-      true,
-    );
-    expect(out.reviews).toHaveLength(1);
-    expect(merged).toBe(false);
-    expect(out.results[0]?.reason).toBe(`${why}, merge it yourself`);
-  });
-
   it('a high mark does not hold a pull request that says low', async () => {
     const { out, merged } = await resume('agent:approved', [
       comment('<!-- deliver-review: approve abc123 risk=high -->\nrecorded'),
@@ -193,21 +174,6 @@ describe('deliver loop: resume by label (fake gh)', () => {
     expect(out.reviews).toHaveLength(1);
     expect(merged).toBe(true);
     expect(out.results[0]?.risk).toBe('low');
-  });
-
-  it('agent:handover held for its risk is handed over again without a session', async () => {
-    const { out, merged } = await resume(
-      'agent:handover',
-      [comment('<!-- deliver-review: approve abc123 risk=high -->\nrecorded')],
-      [],
-      'high',
-      true,
-    );
-    expect(out.status).toBe(3);
-    expect(out.sessions).toEqual([]);
-    expect(out.reviews).toEqual([]);
-    expect(merged).toBe(false);
-    expect(out.results[0]?.reason).toBe('risk high, merge it yourself');
   });
 
   it.each([
@@ -234,30 +200,6 @@ describe('deliver loop: resume by label (fake gh)', () => {
       ).toBe(true);
     },
   );
-
-  it('agent:handover not held for its risk starts the implementer', async () => {
-    const { out } = await resume('agent:handover', [], [], 'low', true);
-    expect(out.sessions).toHaveLength(1);
-    expect(out.sessions[0]?.prompt).not.toContain('--review-file');
-    expect(out.reviews).toHaveLength(1);
-  });
-
-  it('a changes mark of the head hands the recorded findings to the implementer', async () => {
-    const { out, calls } = await resume(
-      'pbi',
-      [comment(markBody(changes, 'abc123'))],
-      [],
-      'low',
-      true,
-    );
-    const file = /--review-file (\S+)/.exec(out.sessions[0]?.prompt ?? '')?.[1];
-    expect(file).toBeDefined();
-    expect(JSON.parse(readFileSync(file as string, 'utf8'))).toEqual(changes);
-    // the new approval is recorded with the level the pull request states
-    expect(calls.some((c) => c.includes('<!-- deliver-review: approve abc123 risk=low -->'))).toBe(
-      true,
-    );
-  });
 
   it('a changes mark of another commit is reviewed', async () => {
     const { out } = await resume('pbi', [comment(markBody(changes, 'old000'))]);

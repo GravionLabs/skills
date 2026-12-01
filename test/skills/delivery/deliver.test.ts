@@ -173,51 +173,6 @@ describe('deliver loop', () => {
     expect(out.events.at(-1)?.outcome).toBe('succeeded');
   });
 
-  it('does not merge the open pull request of a failed session', async () => {
-    // the leaf flow takes a session with a result line as done, whatever its exit code
-    const out = await loop(
-      { items: [{ id: 21, title: '[PBI] feat: fails' }], exits: [3] },
-      { legacy: true },
-    );
-    expect(out.status).toBe(2);
-    expect(out.merges).toEqual([]);
-    expect(out.results[0]).toMatchObject({ outcome: 'aside', reason: 'session failed (exit 3)' });
-    expect(out.events.find((e) => e.type === 'attention')).toMatchObject({
-      reason: 'deliver.set-aside',
-      needsYou: true,
-    });
-    // an incomplete run does not end as succeeded; the text names the counts
-    expect(out.events.at(-1)).toMatchObject({
-      type: 'run.finished',
-      outcome: 'failed',
-      reason: 'deliver.incomplete',
-      text: 'blocked: merged 0, set aside 1, waiting 0',
-    });
-    // not merged: the worktree may hold work that is not pushed
-    expect(existsSync(path.join(root, 'repo-wt-21'))).toBe(true);
-  });
-
-  it('starts one repair session for a red check and merges when it is green', async () => {
-    const out = await loop(
-      { items: [{ id: 31, title: '[PBI] feat: red once' }], gates: [RED, READY] },
-      { legacy: true },
-    );
-    expect(out.status).toBe(0);
-    expect(out.sessions).toHaveLength(2);
-    expect(out.merges).toHaveLength(1);
-  });
-
-  it('sets an issue aside when the check is red after the repair session', async () => {
-    const out = await loop(
-      { items: [{ id: 41, title: '[PBI] feat: red twice' }], gates: [RED] },
-      { legacy: true },
-    );
-    expect(out.status).toBe(2);
-    expect(out.sessions).toHaveLength(2);
-    expect(out.merges).toEqual([]);
-    expect(out.results[0]).toMatchObject({ outcome: 'aside', reason: 'red: ci' });
-  });
-
   it('ends a loop interrupted with Ctrl+C during a hanging session as stopped', async () => {
     const out = await loop(
       { items: [{ id: 53, title: '[PBI] feat: hangs' }], hangs: true },
@@ -234,36 +189,13 @@ describe('deliver loop', () => {
     expect(JSON.stringify(finished[0])).not.toMatch(/no progress|failed/);
   }, 20_000);
 
-  it('does not merge after a stop request during the check wait', async () => {
-    const out = await loop(
-      {
-        items: [{ id: 51, title: '[PBI] feat: stopped' }],
-        gates: [{ state: 'pending', reported: true }],
-      },
-      // the line the stop waits for is the old flow's
-      { whenStdout: (stdout, stop) => stdout.includes('waits for checks') && stop(), legacy: true },
-    );
-    expect(out.status).toBe(130);
-    expect(out.merges).toEqual([]);
-    expect(out.results[0]).toMatchObject({ outcome: 'stopped' });
-    expect(out.events.at(-1)).toMatchObject({ type: 'run.finished', outcome: 'cancelled' });
-  });
-
   // SIGINT cannot be sent to a process on Windows; there the stop file is only read every 500 ms
   it.skipIf(process.platform === 'win32').each([
     ['gate', { stopInGate: true }],
     ['the read of the changed files', { stopInChangedFiles: true }],
-    [
-      'the read of protected files',
-      { stopInChangedFiles: true, files: ['.github/x.yml'] as string[] },
-    ],
   ] as const)('does not merge when the stop request arrives during %s', async (_name, stop) => {
     // the fake tracker sends the stop request inside the call: no timing window in the test
-    // the leaf flow hands a protected path over before any session, stop request or not
-    const out = await loop(
-      { items: [{ id: 52, title: '[PBI] feat: stopped late' }], ...stop },
-      { legacy: 'files' in stop },
-    );
+    const out = await loop({ items: [{ id: 52, title: '[PBI] feat: stopped late' }], ...stop });
     expect(out.status).toBe(130);
     expect(out.merges).toEqual([]);
     expect(out.results[0]).toMatchObject({ outcome: 'stopped' });
@@ -908,26 +840,6 @@ describe('deliver loop', () => {
     const CONFLICT = { state: 'conflict', detail: 'conflicts with release/next' };
     const repairs = (out: Outcome) => out.sessions.length;
 
-    it('runs one repair session for an earlier protected pull request, then hands it over', async () => {
-      // the leaf flow: deliver-step-protected.test.ts
-      const out = await loop(
-        {
-          items: [{ id: 91, title: '[PBI] feat: conflicting pull' }],
-          files: ['Cargo.toml'],
-          earlierPull: true,
-          gates: [CONFLICT, READY],
-        },
-        { legacy: true },
-      );
-      expect(repairs(out)).toBe(1);
-      expect(out.sessions[0]?.prompt).toContain('/deliver 91');
-      expect(out.merges).toEqual([]);
-      expect(out.results[0]?.reason).toBe(
-        'conflict repaired, changes protected paths (Cargo.toml), merge it yourself',
-      );
-      expect(out.log).toContain('conflict repaired');
-    });
-
     it('runs no session without a conflict', async () => {
       const out = await loop({
         items: [{ id: 92, title: '[PBI] feat: clean protected pull' }],
@@ -1011,21 +923,6 @@ describe('deliver loop', () => {
     expect(out.sessions).toHaveLength(1);
     expect(out.merges).toEqual([]);
     expect(out.results[0]?.reason).toContain('more than one open pull request');
-  });
-
-  it('keeps the reason of a blocked session next to the reason of the guard', async () => {
-    const out = await loop(
-      {
-        items: [{ id: 75, title: '[PBI] feat: blocked' }],
-        files: ['Cargo.toml'],
-        blocked: 'Dependency review fails',
-      },
-      { legacy: true },
-    );
-    const reason =
-      'changes protected paths (Cargo.toml) (session: blocked Dependency review fails)';
-    expect(out.results[0]?.reason).toBe(`${reason}, merge it yourself`);
-    expect(out.log).toContain('Dependency review fails');
   });
 
   it('names the PBIs that wait for a handed-over pull request', async () => {
@@ -1226,16 +1123,6 @@ describe('deliver loop', () => {
     expect(out.sessions[0]?.run).toMatch(/^\d{8}T\d{6}-\d+$/);
   });
 
-  it('ends a session that printed its final result and stays alive, and goes on to the merge', async () => {
-    const out = await loop(
-      { items: [{ id: 717, title: '[PBI] feat: lingers' }], lingers: true },
-      // the old flow says in the log that it ended the session
-      { env: { DELIVER_RESULT_GRACE_MS: '300' }, legacy: true },
-    );
-    expect(out.stdout).toContain('ended by the loop');
-    expect(out.stdout).toMatch(/#717.*merged/s);
-  }, 20_000);
-
   it('keeps the wakeup tools away from the claude session', () => {
     const argv = HARNESSES.claude.command({ prompt: '/deliver 1' });
     expect(argv.slice(argv.indexOf('--disallowedTools'))).toEqual(
@@ -1265,37 +1152,6 @@ describe('deliver loop', () => {
     expect(out.sessions).toHaveLength(2);
     expect(out.merges).toHaveLength(1);
     expect(out.log).toMatch(/harness failed \(exit 1, 1 in a row\): waits 5 min/);
-  });
-
-  it('ends the run failed with exit 5 at the fourth harness failure in a row, after waits of 5, 15 and 60 min', async () => {
-    const fail = { exit: 7, noPull: true };
-    const out = await loop(
-      {
-        items: [
-          { id: 93, title: '[PBI] feat: a' },
-          { id: 94, title: '[PBI] feat: b' },
-        ],
-        plan: [fail, { exit: 0 }, fail, fail, fail, fail],
-      },
-      // the count of failures across a success, as the old flow orders its sessions
-      { env: { DELIVER_TICK_MS: '0.01' }, legacy: true },
-    );
-    expect(out.status).toBe(5);
-    expect(out.sessions).toHaveLength(6);
-    // the success resets the count; then every declared wait is used once and the fourth failure waits no more
-    expect(
-      [...out.stdout.matchAll(/(\d+) in a row\): waits (\d+) min/g)].map((m) => [m[1], m[2]]),
-    ).toEqual([
-      ['1', '5'],
-      ['1', '5'],
-      ['2', '15'],
-      ['3', '60'],
-    ]);
-    expect(out.log.trim().split('\n').at(-1)).toMatch(
-      /failed: the harness failed 4 times in a row, last exit code 7/,
-    );
-    expect(out.events.at(-1)).toMatchObject({ outcome: 'failed', reason: 'deliver.harness' });
-    expect(out.final).toMatchObject({ status: 'failed' });
   });
 
   it('gives a session timeout one more session and sets the PBI aside at the second', async () => {
@@ -1336,21 +1192,6 @@ describe('deliver loop', () => {
     expect(out.sessions).toHaveLength(0);
     expect(out.log).toMatch(/#92 merged: /);
     expect(out.results[0]?.outcome).toBe('merged');
-  });
-
-  it('counts a pull request merged during the session as merged, not set aside', async () => {
-    const out = await loop(
-      {
-        items: [{ id: 93, title: '[PBI] feat: by hand' }],
-        noPull: true,
-        mergedDuring: [93],
-      },
-      { legacy: true },
-    );
-    expect(out.status).toBe(0);
-    expect(out.sessions).toHaveLength(1);
-    expect(out.results[0]).toMatchObject({ issue: 93, outcome: 'merged' });
-    expect(out.merges).toHaveLength(0);
   });
 
   it('gives the session the session token as GH_TOKEN and not the variable itself', async () => {

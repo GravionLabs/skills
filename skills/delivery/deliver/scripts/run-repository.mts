@@ -1,10 +1,10 @@
-// The work of one repository in a deliver run: a fresh agent session per issue, a review session for its pull
-// request, merge. Up to `parallel` issues are worked at once, merges one at a time; the state is read from the tracker
-// whenever an issue ends. The run only remembers what it set aside. `deliver-loop.mts` parses the arguments and calls `runRepository` once.
-// Tracker: tracker.mts. Progress events: events.mts. Review settings and verdict: review.mts. Issue stage: stage.mts, gates/stage.mts.
+// The work of one repository in a deliver run: each issue is driven through the step script of deliver-lead
+// (leaf-driver.mts, process-host.mts). Up to `parallel` issues are worked at once, merges one at a time; the state is
+// read from the tracker whenever an issue ends. The run only remembers what it set aside. `deliver-loop.mts` parses the
+// arguments and calls `runRepository` once.
+// Tracker: tracker.mts. Progress events: events.mts. Review settings: review.mts. Issue stage: stage.mts, gates/stage.mts.
 // Model of each session: session-models.mts. Comments on the issue: handover.mts. Stop request: stop-signal.mts.
-// Parallel sessions and the merge lock: parallel.mts. With `leafFlow` `step` (#1194) each item is driven through the
-// step script of deliver-lead (leaf-driver.mts, process-host.mts) instead of `deliver`.
+// Parallel sessions and the merge lock: parallel.mts.
 import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -28,27 +28,19 @@ import type { Origin } from './event-dir.mts';
 import { type Emit, reasonCode } from './events.mts';
 import {
   BASE_REPAIRS,
-  FIX_ROUNDS,
   HARNESS_WAITS_MINUTES,
   type LimitKind,
   type RunEvent,
   limits,
   readRunEvents,
 } from './gates/limits.mts';
-import { CLOSED, mergeApproved, mergeApprovedCli } from './gates/merge-approved.mts';
+import { CLOSED, mergeApprovedCli } from './gates/merge-approved.mts';
 import { mergedMeanwhile } from './gates/merged-meanwhile.mts';
-import { verifyVerdict } from './gates/verify-verdict.mts';
-import { type Note, handoverNote, reviewNote } from './handover.mts';
-import { reviewFloor } from './review-floor.mts';
+import { type Note, handoverNote } from './handover.mts';
 import { type BlockedReason, type Report, finishReport } from './program-status.mts';
-import { HANDS_OFF, guardCheck, guardCli, readChangedFiles } from './gates/guard.mts';
-import { cargoTomlKeys } from './cargo-toml.mts';
-import { directoryPackagesPropsKeys } from './directory-packages-props.mts';
+import { HANDS_OFF, guardCli } from './gates/guard.mts';
 import { releaseGate, retroMarker } from './gates/release-gate.mts';
 import { setStageGate } from './gates/stage.mts';
-import { goModKeys } from './go-mod.mts';
-import { pyprojectTomlKeys } from './pyproject-toml.mts';
-import { pnpmWorkspaceKeys } from './pnpm-workspace.mts';
 import { inPickOrder } from './gates/next-issue.mts';
 import type { Harness } from './harness.mts';
 import { driveLeaf } from './leaf-driver.mts';
@@ -57,18 +49,10 @@ import { unitEvents } from './objective-report.mts';
 import { MergeLocks, Slots } from './parallel.mts';
 import { killTree, launch, promptPath } from './process.mts';
 import { progressLine } from './progress-bar.mts';
-import {
-  type ReviewMark,
-  type ReviewSettings,
-  type Verdict,
-  findingsLine,
-  riskOfBody,
-  writeFeatureFile,
-  type retroSettings,
-} from './review.mts';
+import { type ReviewSettings, type Verdict, riskOfBody, type retroSettings } from './review.mts';
 import { type HarnessName, type Tier, readLayers } from './resolve-model.mts';
 import type { Pick, sessionModels } from './session-models.mts';
-import { type StageEvent, stageAfter, stageOf } from './stage.mts';
+import { type StageEvent, stageAfter } from './stage.mts';
 import { createScratch, sweepScratch } from './scratch.mts';
 import type { StopSignal } from './stop-signal.mts';
 import {
@@ -100,8 +84,6 @@ type Session = {
   timedOut?: boolean;
   /** The reason of a final `result: blocked <reason>` line of the session. */
   blocked?: string;
-  /** Set for a review session. */
-  role?: 'review';
   model: string;
   tier: Tier;
   /** A review of a role `risk`: whether its tier came from the risk level or from the floor of the diff. */
@@ -184,19 +166,6 @@ const RETRO_DENY = [
   'gh pr close',
 ];
 const MORE_PULLS = 'more than one open pull request';
-/** Two open pull requests of one item: a person closes the stale one, the loop merges neither. */
-function morePulls(pull: Pull | undefined): string | undefined {
-  if (!pull?.others?.length) return undefined;
-  return `${MORE_PULLS} (${[pull.url, ...pull.others].join(', ')})${HANDS_OFF}`;
-}
-/** The reason of a `result: blocked` session is kept next to the reason of the loop. */
-function withBlocked(reason: string, session: Session): string {
-  if (!session.blocked) return reason;
-  const note = `session: blocked ${session.blocked}`;
-  return reason.endsWith(HANDS_OFF)
-    ? `${reason.slice(0, -HANDS_OFF.length)} (${note})${HANDS_OFF}`
-    : `${reason} (${note})`;
-}
 
 /** One line of the stream-json of Claude Code, as far as the loop reads it. */
 type StreamRecord = {
@@ -235,16 +204,7 @@ function finishedResult(line: string): boolean {
   }
 }
 
-/**
- * The next step of an issue; `merge` names the approved commit, `reviewFile` holds the findings the implementer
- * fixes. `held`: a resumed pull request the merge gate only hands over again, it never merges.
- */
-type Step =
-  | { step: 'implement'; reviewFile?: string }
-  | { step: 'review' }
-  | { step: 'merge'; head: string; held?: string };
-
-/** What one session is for: the implementer of the issue, the review of its pull request, or the retro of the run. */
+/** What one session is for: the implementer of the issue (a conflict repair), the retro or a triage of the run. */
 type Task = {
   /** The name of the step the session runs: the limits gate counts its second try. */
   step?: string;
@@ -260,14 +220,13 @@ type Task = {
   deny?: string[];
   /** The file the session writes its answer to, and the variable that names it; an implementer writes none. */
   output?: {
-    name: 'DELIVER_REVIEW_FILE' | 'DELIVER_RETRO_FILE' | 'DELIVER_TRIAGE_FILE';
+    name: 'DELIVER_RETRO_FILE' | 'DELIVER_TRIAGE_FILE';
     file: string;
   };
   /** The name of the session in the log; default the issue, else `retro`. */
   label?: string;
   /** A failed session that left its work behind is no harness failure. */
   delivered(): boolean;
-  role?: 'review';
 };
 
 // Harness failures (exit ≠ 0, no pull request, no timeout kill): the waits of HARNESS_WAITS_MINUTES (gates/limits.mts,
@@ -275,7 +234,6 @@ type Task = {
 const HARNESS_FAILED = 'harness failed';
 
 type Review = { round: number; verdict: Verdict['verdict'] | 'failed' };
-type Reviewed = { verdict: Verdict; file: string; head: string } | { reason: string };
 
 /**
  * Tracker calls block the event loop: a stop request that came in meanwhile is only read in the poll phase.
@@ -313,8 +271,6 @@ export type RepositoryOptions = {
   base: string;
   dryRun: boolean;
   allowNoRequiredChecks: boolean;
-  /** `--model`: the model of every implementer session. */
-  model?: string;
   /** At most this many issues, 0: no limit. */
   max: number;
   /** At most this many role sessions at once in this repository (`deliver.parallel`, `--parallel`); 1 works one issue after the other. */
@@ -322,7 +278,6 @@ export type RepositoryOptions = {
   sessionMinutes: number;
   mergeMinutes: number;
   handoverMinutes: number;
-  mergeRisk: string;
   harnessName: string;
   harness: Harness;
   review: ReviewSettings;
@@ -333,8 +288,6 @@ export type RepositoryOptions = {
   harnessOverride?: string[];
   /** An Objective run: its attention cases go to `deliver-triage`, each once across the units of the run. */
   triage?: TriageRun;
-  /** `deliver.leafFlow`: `step` (default) drives each item through the step script of deliver-lead. */
-  leafFlow?: 'legacy' | 'step';
   /**
    * A unit of an Objective run: `root` is a bare clone of `repo`, so the leaf flow names the repository to its
    * tracker and gates and reads the model layers of `modelRoot`, the checkout of the run.
@@ -391,13 +344,11 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     milestone,
     dryRun,
     allowNoRequiredChecks,
-    model: MODEL_FLAG,
     max: MAX,
     parallel: PARALLEL,
     sessionMinutes: SESSION_MINUTES,
     mergeMinutes: MERGE_MINUTES,
     handoverMinutes: HANDOVER_MINUTES,
-    mergeRisk: MERGE_RISK,
     harnessName,
     harness,
     review: REVIEW,
@@ -405,13 +356,12 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     retro: RETRO,
     protectedPaths: PROTECTED,
     harnessOverride: HARNESS_OVERRIDE,
-    leafFlow: LEAF_FLOW = 'step',
     unit: UNIT,
   } = context.options;
   const { source: tokenSource, fixed: FIXED_TOKEN, name: TOKEN_SOURCE } = context.token;
   // what a run starts with: an issue of tier standard; the tier of each issue decides its own sessions
   const STANDARD = { implement: MODELS.implement(''), review: MODELS.review('') };
-  const MODEL_LINE = `implement ${MODEL_FLAG ?? `by the issue's tier (standard ${STANDARD.implement.model})`}, review ${MODELS.reviewLine()}, retro ${RETRO.enabled ? RETRO.model : 'off'}`;
+  const MODEL_LINE = `implement by the issue's tier (standard ${STANDARD.implement.model}), review ${MODELS.reviewLine()}, retro ${RETRO.enabled ? RETRO.model : 'off'}`;
   /** A run that ends before it started: the message goes to stderr. */
   const ended = (exitCode: number, message?: string): RepositoryResult => {
     if (message) console.error(message);
@@ -425,27 +375,6 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       triaged: [],
     };
   };
-
-  /** Why the loop does not merge the pull request as it is now, else nothing. A person decides then, no repair session. */
-  async function guard(pull: Pull, head?: string): Promise<string | undefined> {
-    // a read that fails once (server load, rate limit) is asked again, as the gate is
-    const files = await readChangedFiles(() => tracker.changedFiles(pull), {
-      pause: async () => {
-        for (let second = 0; second < 5 && !signal.stopped; second++) await sleep(1);
-      },
-      stopped: () => signal.stopped,
-    });
-    // unknown is not safe: a person looks
-    const check = guardCheck({
-      files,
-      compare: {
-        refs: () => tracker.compareRefs(pull, head),
-        fileAt: (sha, file) => tracker.fileAt(sha, file),
-      },
-      protectedList: PROTECTED,
-    });
-    return check.result === 'pass' ? undefined : check.reason;
-  }
 
   let emit: Emit = () => {};
   // the events this run emitted: the limits gate reads them besides the run file, which may be missing (no events
@@ -554,49 +483,6 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     note(item, handoverNote({ reason, planned, head, urls, risk: risks.get(item.id) }));
   }
 
-  /**
-   * Where the loop goes on with an open pull request of an earlier run: to a review at its head. A recorded `approve`
-   * mark never merges: workers share the login of the loop and can write one (ADR 0013). A `changes` mark of the head
-   * gives its findings back to the implementer; the risk level is never read from a mark. A pull request handed over
-   * (`agent:handover`) goes to the implementer, or, handed over for its risk, to the merge gate.
-   */
-  function resumeAt(item: Item, pull: Pull): Step {
-    const stage = stageOf(item.labels);
-    let marks: ReviewMark[] | undefined;
-    try {
-      marks = tracker.recordedVerdicts(pull);
-    } catch (error) {
-      log(`#${item.id} review marks unreadable: ${firstLine(error)}`, 'warn');
-    }
-    // handed over for its risk: the merge gate hands it over again (`held`) and no session is paid for
-    const held = stage === 'handover' ? riskHold(item.id, pull) : undefined;
-    if (held !== undefined && marks) {
-      try {
-        const { head } = tracker.compareRefs(pull);
-        const latest = [...marks].reverse().find((m) => m.head === head);
-        if (latest?.verdict === 'approve') return { step: 'merge', head, held };
-      } catch (error) {
-        log(`#${item.id} review verdict unreadable: ${firstLine(error)}`, 'warn');
-      }
-    }
-    if (stage === 'handover') return { step: 'implement' };
-    const last = marks?.at(-1);
-    if (last?.verdict === 'changes' && last.review) {
-      let head: string | undefined;
-      try {
-        ({ head } = tracker.compareRefs(pull));
-      } catch (error) {
-        log(`#${item.id} head unreadable: ${firstLine(error)}`, 'warn');
-      }
-      if (last.head === head) {
-        const reviewFile = path.join(runDir, `${item.id}.review-recorded.json`);
-        writeFileSync(reviewFile, `${JSON.stringify(last.review, null, 2)}\n`);
-        return { step: 'implement', reviewFile };
-      }
-    }
-    return { step: 'review' };
-  }
-
   /** The risk level each pull request stated when it was last read, by issue: for the report and the notes. */
   const risks = new Map<number, string>();
   /** Reads the level from `## Risk` of the pull request; a read that fails is no level. */
@@ -610,11 +496,6 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     if (level) risks.set(id, level);
     else risks.delete(id);
     return level;
-  }
-  /** Why the loop does not merge the pull request of the issue for its risk; without a level a person merges. */
-  function riskHold(id: number, pull: Pull): string | undefined {
-    const check = guardCheck({ risk: readRisk(id, pull), mergeRisk: MERGE_RISK });
-    return check.result === 'pass' ? undefined : check.reason;
   }
 
   // a note about the model of an issue is logged once per run
@@ -686,7 +567,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           ...(task.tierFrom && { tierFrom: task.tierFrom }),
         };
       // an implementer session; read now, as the base may have moved while it waited for its slot
-      if (item && !task.output && task.role === undefined) prompt += mergedSince(item, cwd);
+      if (item && !task.output) prompt += mergedSince(item, cwd);
       return await launchSession(label, prompt, cwd, file, task);
     } finally {
       free();
@@ -761,7 +642,6 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       turns: 0,
       costUsd: 0,
       peakContext: 0,
-      ...(task.role && { role: task.role }),
       model,
       tier: task.tier,
       ...(task.tierFrom && { tierFrom: task.tierFrom }),
@@ -875,89 +755,6 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     }
   }
 
-  /**
-   * One review round: a session of its own in a fresh worktree at the head of the pull request, which writes its
-   * verdict to a file. `head` is the commit that was reviewed: the only one the loop may merge.
-   */
-  async function review(
-    item: Item,
-    pull: Pull,
-    round: number,
-    sessions: Session[],
-  ): Promise<Reviewed> {
-    const worktree = path.join(path.dirname(root), `${path.basename(root)}-wt-${item.id}-review`);
-    const drop = () => attempt('git', ['worktree', 'remove', '--force', worktree], root);
-    let problem = 'no valid verdict';
-    // a missing or invalid verdict gets another attempt while the limits gate (`retry`) allows one
-    for (let tries = 1; ; tries++) {
-      const file = path.join(runDir, `${item.id}.review-${round}-${tries}.json`);
-      try {
-        const { base, head } = tracker.compareRefs(pull);
-        // a failed fetch shows in the checkout: the commit is then missing
-        attempt('git', ['fetch', '--quiet', 'origin', pull.branch], root);
-        drop();
-        run('git', ['worktree', 'add', '--quiet', '--detach', worktree, head], root);
-        // the parent Feature as context of the review; the session never reads it from the tracker
-        let prompt = `/deliver-review ${item.id} --base ${BASE} --pr ${pull.url}`;
-        const featureFile = writeFeatureFile(tracker, item, runDir);
-        if (featureFile) prompt += ` --feature-file ${promptPath(featureFile)}`;
-        // no level in the pull request: the highest one is assumed
-        const risk = readRisk(item.id, pull) ?? 'high';
-        const chosen = MODELS.review(item.body, {
-          risk,
-          floor: () =>
-            reviewFloor({
-              tracker,
-              refs: () => ({ base, head }),
-              protectedPaths: () => PROTECTED,
-            }),
-        });
-        const from =
-          chosen.tierFrom === 'floor'
-            ? `, from the floor: ${chosen.floor}`
-            : chosen.tierFrom
-              ? `, from risk ${risks.get(item.id) ?? 'unknown, taken as high'}`
-              : '';
-        log(`#${item.id} review model ${chosen.model} (tier ${chosen.tier}${from})`, 'dim');
-        const ran = await runSession(item, worktree, sessions, {
-          prompt,
-          harness: REVIEW.harness,
-          ...picked(item, chosen),
-          effort: REVIEW.effort,
-          output: { name: 'DELIVER_REVIEW_FILE', file },
-          delivered: () => existsSync(file),
-          role: 'review',
-          step: `review-${round}`,
-        });
-        if (signal.stopped) return { reason: 'stopped' };
-        if (ran.reason) return { reason: ran.reason };
-        if (ran.session.exit !== 0) problem = `session failed (exit ${ran.session.exit})`;
-        else {
-          const content = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-          // the session reviewed `head`; the merge gate refuses a later push
-          const { verdict, reason } = verifyVerdict({ content, reviewedHead: head, prHead: head });
-          if (verdict) return { verdict, file, head };
-          problem = reason;
-        }
-      } catch (error) {
-        problem = firstLine(error);
-      } finally {
-        drop();
-      }
-      if (signal.stopped) return { reason: 'stopped' };
-      if (allowed(item, 'retry', `review-${round}`).result !== 'pass') break;
-      log(`#${item.id} review: ${problem}, one retry`, 'warn');
-      counted(
-        item,
-        'retry',
-        `review-${round}`,
-        `review round ${round}: ${problem}, one retry`,
-        round,
-      );
-    }
-    return { reason: `review failed: ${problem}` };
-  }
-
   /** The items whose conflict got its repair session: one per item and run. */
   const repairTried = new Set<number>();
   // a pull request that conflicts gets one repair session per run, a fix round (limits gate, `fix`), never a merge of
@@ -1038,317 +835,11 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     }
   }
 
-  /**
-   * Waits for the gate and merges the reviewed commit. Returns nothing when merged, else the reason; `conflict` when
-   * the gate says so (another merge into the base can cause it). `held`: why a pull request that passes the gate is
-   * handed over instead, asked right before the merge. The gate is read and the merge made under the merge lock of the base branch: one merge at a
-   * time, and the next one reads its gate after the base moved.
-   */
-  async function merge(
-    pull: Pull,
-    reviewed: string,
-    held: () => string | undefined,
-  ): Promise<{ reason?: string; conflict?: true }> {
-    const start = Date.now();
-    let problem = '';
-    while (!signal.stopped) {
-      const done = await mergeLock.run(
-        async (): Promise<{ reason?: string; conflict?: true } | undefined> => {
-          const attempt = await mergeApproved({
-            tracker,
-            pull,
-            sha: reviewed,
-            // the loop reaches the merge only with an approving verdict of `reviewed` from a review it ran; a resume
-            // on a recorded mark comes here only `held`, and the guard hands it over
-            verdict: { result: 'pass', reason: 'approved', evidence: { head: reviewed } },
-            guard: async (head) => {
-              const handsOff = await guard(pull, head);
-              const reason = handsOff ?? held();
-              return reason === undefined
-                ? { result: 'pass', reason: 'guarded', evidence: {} }
-                : { result: 'owner', reason, evidence: {} };
-            },
-            // checks register a moment after the pull request opens: nothing reported is not green yet
-            unreportedOk: Date.now() - start > 90_000,
-            checkpoint: async () => {
-              await seeStop();
-              return signal.stopped
-                ? { result: 'retry', reason: 'stopped', evidence: { stopped: true } }
-                : undefined;
-            },
-          });
-          const { result, reason, evidence } = attempt;
-          if (evidence.stopped) return undefined;
-          if (result === 'pass') return {};
-          if (result === 'retry') {
-            if (evidence.error !== undefined) problem = reason;
-            return undefined;
-          }
-          // a refused merge is tried again until the deadline
-          if (evidence.refused) {
-            problem = reason;
-            return undefined;
-          }
-          return evidence.conflict ? { reason, conflict: true } : { reason };
-        },
-      );
-      if (done) return done;
-      if (signal.stopped) break;
-      if (Date.now() - start > MERGE_MINUTES * 60_000)
-        return { reason: problem || 'checks did not finish' };
-      for (let second = 0; second < 30 && !signal.stopped; second++) await sleep(1);
-    }
-    return { reason: 'stopped' };
-  }
-
   function cleanup(item: Item, pull: Pull): void {
     const worktree = path.join(path.dirname(root), `${path.basename(root)}-wt-${item.id}`);
     attempt('git', ['worktree', 'remove', '--force', worktree], root);
     attempt('git', ['branch', '-D', pull.branch], root);
     tracker.dropBranch(pull);
-  }
-
-  async function deliver(item: Item): Promise<{ reason?: string; pull?: Pull }> {
-    const task = `issue-${item.id}`;
-    // merged by someone else a moment ago, the issue is not closed yet: nothing to start
-    const already = tracker.mergedPullOf(item);
-    if (already) {
-      log(`#${item.id} merged by someone else: ${already.url}, no session`, 'info');
-      cleanup(item, already);
-      appendFileSync(
-        path.join(runDir, 'results.jsonl'),
-        `${JSON.stringify({ issue: item.id, title: item.title, outcome: 'merged', pr: already.url, minutes: 0, sessions: [] })}\n`,
-      );
-      return { pull: already };
-    }
-    const worktree = path.join(path.dirname(root), `${path.basename(root)}-wt-${item.id}`);
-    run('git', ['fetch', '--quiet', 'origin', BASE], root);
-    if (!existsSync(worktree))
-      run('git', ['worktree', 'add', '--detach', worktree, `origin/${BASE}`], root);
-    const sessions: Session[] = [];
-    let pull: Pull | undefined;
-    let reason: string | undefined;
-    const started = Date.now();
-    // a pull request of an earlier run that changes a protected path, or two open pull requests of the item, are
-    // handed over before a session is paid for; a failed read is no verdict here, the guard after the session asks again
-    let earlier = tracker.pullOf(item);
-    if (earlier) {
-      let early = morePulls(earlier) ?? (await guard(earlier));
-      let note: string | undefined;
-      if (early?.startsWith('changes protected paths')) {
-        note = await repairConflict(item, earlier, worktree, sessions);
-        if (note) {
-          // the repair may have changed the pull request: the guard runs again
-          earlier = tracker.pullOf(item) ?? earlier;
-          early = morePulls(earlier) ?? (await guard(earlier));
-          if (early) early = `${note}, ${early}`;
-          else log(`#${item.id} ${note}`, 'info');
-        }
-      }
-      if (
-        early &&
-        (early.includes('changes protected paths') || early.startsWith(MORE_PULLS)) &&
-        !signal.stopped
-      ) {
-        if (note)
-          log(`#${item.id} ${note}`, note.startsWith('conflict repaired') ? 'info' : 'warn');
-        // the hand-over comment names the level the pull request states
-        readRisk(item.id, earlier);
-        appendFileSync(
-          path.join(runDir, 'results.jsonl'),
-          `${JSON.stringify({
-            issue: item.id,
-            title: item.title,
-            outcome: 'aside',
-            reason: early,
-            pr: earlier.url,
-            minutes: 0,
-            sessions,
-          })}\n`,
-        );
-        log(`#${item.id} worktree kept: ${worktree}`, 'warn');
-        return { reason: early, pull: earlier };
-      }
-      if (signal.stopped) return { reason: 'stopped', pull: earlier };
-    }
-    const reviews: Review[] = [];
-    let reviewFile: string | undefined;
-    /** The name of the fix round the next implementer session runs. */
-    let fixStep: string | undefined;
-    let repaired = false;
-    let announced = false;
-    // a pull request of an earlier run: the label says whether it is built, reviewed or merged next
-    let next: Step = earlier ? resumeAt(item, earlier) : { step: 'implement' };
-    if (next.step !== 'implement') log(`#${item.id} resumes at the ${next.step}`, 'info');
-    else if (next.reviewFile) {
-      log(`#${item.id} resumes with the recorded findings`, 'info');
-      reviewFile = next.reviewFile;
-    }
-    for (;;) {
-      const from = next;
-      next = { step: 'implement' };
-      let session: Session | undefined;
-      const settle = () => {
-        if (reason && session) reason = withBlocked(reason, session);
-      };
-      reason = undefined;
-      if (from.step === 'implement') {
-        mark(item, 'goes-on');
-        const ran = await runSession(item, worktree, sessions, {
-          ...implementer(item, reviewFile),
-          step: fixStep ?? (repaired ? 'repair' : 'implement'),
-        });
-        fixStep = undefined;
-        reviewFile = undefined;
-        session = ran.session;
-        pull = tracker.pullOf(item);
-        if (pull) readRisk(item.id, pull);
-        // a stopped or failed session never leads to a merge, also when a pull request is open
-        if (signal.stopped) reason = 'stopped';
-        else if (ran.reason) reason = ran.reason;
-        else if (session.exit !== 0) reason = `session failed (exit ${session.exit})`;
-        // the session asked a question: a pull request of an earlier run is not its answer
-        else if (tracker.needsDecision(item)) reason = 'needs-decision';
-        else if (!pull) {
-          // merged by hand while the session ran: delivered, not set aside
-          const byOther = tracker.mergedPullOf(item);
-          if (byOther) {
-            log(`#${item.id} merged by someone else: ${byOther.url}`, 'info');
-            pull = byOther;
-            break;
-          }
-          reason = 'session ended without a pull request';
-        }
-      } else {
-        pull = tracker.pullOf(item);
-        if (signal.stopped) reason = 'stopped';
-        // closed or merged since the labels were read: the implementer looks at it
-        else if (!pull) continue;
-      }
-      if (reason || !pull) {
-        settle();
-        break;
-      }
-      // before the review: a session never runs on a pull request the guard hands over, because a checkout of
-      // protected paths (agent settings, hooks) would run with the rights of the loop
-      reason = morePulls(pull) ?? (await guard(pull));
-      await seeStop();
-      // a stopped item keeps its label: what the guard said is asked again by the next run
-      if (signal.stopped) reason = 'stopped';
-      if (reason) {
-        settle();
-        break;
-      }
-      if (!announced) {
-        announced = true;
-        emit('step.finished', {
-          task,
-          step: { name: 'pr', text: 'pull request opened' },
-          links: [{ rel: 'pull-request', url: pull.url, title: pull.title }],
-        });
-      }
-      let head: string;
-      if (from.step === 'merge') head = from.head;
-      else {
-        const round = reviews.length + 1;
-        log(`#${item.id} pr: ${pull.url}, review round ${round}`, 'info');
-        mark(item, 'goes-on');
-        const reviewed = await review(item, pull, round, sessions);
-        if ('reason' in reviewed) {
-          reason = reviewed.reason;
-          if (reason === 'stopped') break;
-        }
-        const verdict = 'reason' in reviewed ? 'failed' : reviewed.verdict.verdict;
-        reviews.push({ round, verdict });
-        emit(
-          'step.finished',
-          { task, step: { name: `review-${round}`, text: `review round ${round}: ${verdict}` } },
-          verdict === 'approve' ? 'success' : 'warning',
-        );
-        log(`#${item.id} review round ${round}: ${verdict}`, verdict === 'approve' ? 'ok' : 'warn');
-        if ('reason' in reviewed) {
-          settle();
-          break;
-        }
-        // the mark first: a run that dies in between reviews again
-        try {
-          tracker.recordVerdict(pull, reviewed.verdict, reviewed.head, risks.get(item.id));
-        } catch (error) {
-          log(`#${item.id} review verdict not recorded: ${firstLine(error)}`, 'warn');
-        }
-        note(item, reviewNote(round, reviewed.verdict, reviewed.head, pull.url));
-        if (reviewed.verdict.verdict === 'changes') {
-          const gate = allowed(item, 'fix');
-          if (gate.result !== 'pass') {
-            // the findings are text of an agent: it never ends the reason, whose ending decides about a hand-over
-            reason = `${gate.reason} (${findingsLine(reviewed.verdict)})`;
-            settle();
-            break;
-          }
-          const fix = Number(gate.evidence.count) + 1;
-          fixStep = `fix-${fix}`;
-          counted(item, 'fix', fixStep, `fix round ${fix} of ${FIX_ROUNDS}`, fix);
-          reviewFile = reviewed.file;
-          continue;
-        }
-        head = reviewed.head;
-      }
-      log(`#${item.id} approved, waits for checks`, 'info');
-      // a resumed hold stays a hold, also when the level read now would let the merge through
-      const stated = pull;
-      const gated = await merge(
-        pull,
-        head,
-        () => riskHold(item.id, stated) ?? (from.step === 'merge' ? from.held : undefined),
-      );
-      reason = gated.reason;
-      // a person closed it or has to look at it: no repair session
-      if (!reason || reason === 'stopped' || reason === CLOSED || reason.endsWith(HANDS_OFF)) break;
-      log(`#${item.id} ${reason}${repaired ? '' : ', one repair session'}`, 'warn');
-      if (repaired) break;
-      repaired = true;
-      emit('step.finished', { task, step: { name: 'repair', text: reason } }, 'warning');
-      if (!gated.conflict) continue;
-      // a conflict, also one that another merge into the base caused: the repair session merges the base in
-      const repair = await repairConflict(item, pull, worktree, sessions);
-      if (signal.stopped) {
-        reason = 'stopped';
-        break;
-      }
-      // no conflict any more by now: the same commit goes to the merge gate again
-      if (!repair) next = { step: 'merge', head };
-      else if (repair === 'conflict repaired') {
-        // a new head: it is reviewed before it is merged
-        log(`#${item.id} ${repair}`, 'info');
-        next = { step: 'review' };
-      } else {
-        reason = repair;
-        break;
-      }
-    }
-    if (pull && !reason) {
-      // merged: the worktree and the branches can go
-      cleanup(item, pull);
-    } else {
-      // not merged: the worktree may hold work that is not pushed
-      log(`#${item.id} worktree kept: ${worktree}`, 'warn');
-    }
-    const risk = risks.get(item.id);
-    appendFileSync(
-      path.join(runDir, 'results.jsonl'),
-      `${JSON.stringify({
-        issue: item.id,
-        title: item.title,
-        risk,
-        outcome: !reason ? 'merged' : reason === 'stopped' ? 'stopped' : 'aside',
-        reason,
-        pr: pull?.url,
-        minutes: Math.round((Date.now() - started) / 60_000),
-        reviews,
-        sessions,
-      })}\n`,
-    );
-    return { reason, pull };
   }
 
   /** The tracker closes an issue a moment after its merge; until then it still blocks its dependents. */
@@ -1545,8 +1036,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   const { run: eventRun, dir: eventDir, origin } = events.open();
   limitSource = { dir: eventDir, run: eventRun };
   // the events are the state of the step script: without them it cannot run
-  if (LEAF_FLOW === 'step' && !eventDir)
-    return ended(64, 'deliver.leafFlow step needs an events directory (AGENT_EVENTS_DIR)');
+  if (!eventDir) return ended(64, 'the loop needs an events directory (AGENT_EVENTS_DIR)');
   // OSC 7501 to the controlling terminal (ADR 0007): the events stay the source for displays
   const report = context.status;
   const statusTitle = titleOf(context.options);
@@ -1877,79 +1367,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     return repairBug;
   }
 
-  /** What follows the work of an item: it is merged, stopped, handed over or set aside. */
-  async function settle(item: Item, { reason, pull }: { reason?: string; pull?: Pull }) {
-    if (!reason) {
-      merged.push(
-        `#${item.id} ${pull?.url}${risks.has(item.id) ? ` (risk ${risks.get(item.id)})` : ''}`,
-      );
-      log(`#${item.id} merged: ${pull?.url}`, 'ok');
-      mark(item, 'merged');
-      if (risks.get(item.id) === 'high') tell(item, pull, 'high risk: merged', false);
-      emit(
-        'task.finished',
-        { task: `issue-${item.id}`, outcome: 'succeeded', text: 'merged' },
-        'success',
-      );
-      emitMerged(item.id, pull?.url);
-      emit('progress', { done: merged.length, total, label: 'PBIs' });
-      // its dependents become ready once the tracker closed it
-      await untilClosed(item.id);
-      return;
-    }
-    if (reason === 'stopped') {
-      log(`#${item.id} stopped: not merged${pull ? `, ${pull.url}` : ''}`, 'warn');
-      emit('task.finished', { task: `issue-${item.id}`, outcome: 'cancelled', text: 'stopped' });
-    } else {
-      const planned = reason.endsWith(HANDS_OFF);
-      const why = planned ? reason.slice(0, -HANDS_OFF.length) : reason;
-      (planned ? handedOver : aside).set(item.id, `${why}${pull ? `, ${pull.url}` : ''}`);
-      if (planned && pull) handedPulls.set(item.id, { item, pull });
-      mark(item, planned ? 'handed-over' : 'set-aside');
-      tell(item, pull, why, planned);
-      log(
-        planned
-          ? `#${item.id} handed over: ${why}, merge it yourself`
-          : `#${item.id} set aside: ${reason}`,
-        planned ? 'warn' : 'bad',
-      );
-      emit(
-        'task.finished',
-        { task: `issue-${item.id}`, outcome: 'skipped', text: reason },
-        'warning',
-      );
-      emitSetAside(planned ? 'handover' : 'aside', item.id, pull?.url, why);
-      // after the task: an attention of a finished task would close with it
-      emit(
-        'attention',
-        {
-          id: `aside-${item.id}`,
-          reason: 'deliver.set-aside',
-          text: `#${item.id} set aside: ${reason}`,
-          needsYou: true,
-          links: [{ rel: pull ? 'pull-request' : 'issue', url: pull?.url ?? item.url }],
-        },
-        'warning',
-      );
-      // an Objective run: the triage judges a hand-over or a needs-decision (it counts as a session of the item)
-      if (planned || reasonCode(why) === 'deliver.needs-decision') {
-        await triage(
-          {
-            kind: planned ? 'handover' : 'needs-decision',
-            repo: tracker.repo,
-            issue: item.id,
-            ...(pull && { pr: pull.url }),
-            reason: reasonCode(why),
-            text: why.slice(0, 1000),
-          },
-          item,
-        );
-      }
-    }
-    emit('progress', { done: merged.length, total, label: 'PBIs' });
-  }
-
-  // `deliver.leafFlow` `step` (#1194): the step script of deliver-lead orders the flow of each item, the driver runs
+  // The leaf flow (#1194): the step script of deliver-lead orders the flow of each item, the driver runs
   // its verbs as child processes. Labels, events, gates, limits, hand-over and merge happen in `leafStep`; the loop
   // around the driver keeps the frontier, the stop request, the slots and the output of the run.
   const leafConfig: ProjectConfig = {
@@ -2325,16 +1743,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           emit('task.started', { task: `issue-${item.id}`, subject: tracker.itemSubject(item) });
           started += 1;
           // a failing tracker or git call sets the issue aside, it does not end the run
-          const work = (
-            LEAF_FLOW === 'step'
-              ? driveItem(item)
-              : deliver(item)
-                  .catch((error): { reason?: string; pull?: Pull } => ({
-                    // a call that the stop broke off (Ctrl-C also reaches `git`) sets nothing aside
-                    reason: signal.stopped ? 'stopped' : `error: ${firstLine(error)}`,
-                  }))
-                  .then((result) => settle(item, result))
-          ).finally(() => running.delete(item.id));
+          const work = driveItem(item).finally(() => running.delete(item.id));
           running.set(item.id, work);
         }
         if (running.size === 0) {
