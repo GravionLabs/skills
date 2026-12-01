@@ -58,6 +58,7 @@ export async function runLead(
     max = 40,
     onWait,
     prefix = '',
+    pick = (handles: string[]) => handles[0]!,
   }: {
     fakeDir: string;
     /** What the workers do; for a run of several issues, by the issue of the worker. */
@@ -67,6 +68,8 @@ export async function runLead(
     onWait?: (timeout: number) => void;
     /** The start of every handle: a second host (a resumed lead) names its workers apart from the first. */
     prefix?: string;
+    /** Which of several waited-for workers answers first (default the first one). */
+    pick?: (handles: string[]) => string;
   },
   /** Called after each action with the call that returns it again (a repeated call); a test checks it. */
   onRepeat?: (action: Action, again: () => Promise<Action>) => Promise<void>,
@@ -100,7 +103,7 @@ export async function runLead(
         result = { state: 'timeout' };
         continue;
       }
-      const handle = action.handles[0]!;
+      const handle = pick(action.handles);
       const worker = workers.get(handle);
       if (!worker) throw new Error(`wait-any for ${handle}, a worker this host never started`);
       if (worker.blocked) {
@@ -111,6 +114,11 @@ export async function runLead(
       const state = worker.script.state ?? 'done';
       // a worker that does not finish lets the whole wait pass
       if (state === 'timeout') onWait?.(action.timeout);
+      // the time of a wait for several workers passed: it names none of them
+      if (state === 'timeout' && action.handles.length > 1) {
+        result = { state };
+        continue;
+      }
       const issue = issueOf(worker.start);
       if (state === 'done')
         work(worker.start, worker.script, fakeDir, issue, starts.get(issue)!.implementer);

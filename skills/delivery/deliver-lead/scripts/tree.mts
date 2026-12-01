@@ -1,6 +1,9 @@
 // The tree flow of deliver-lead (ADR 0012): one lead for a Feature, Epic or milestone. It drives the leaf flow
-// (`leafStep`) of one leaf at a time itself, in this process and under the run id of the tree: `treeStep` returns the
-// action of the leaf unchanged and passes each result to the leaf in flight. The `end` of the leaf goes into the tree
+// (`leafStep`) of up to `deliver.parallel` leaves itself, in this process, under the run id of the tree and one call at
+// a time (the run file has one writer). `treeStep` returns the action of a leaf unchanged, or one `wait-any` for all of
+// them. With one leaf in flight at `deliver.parallel` 1 each result goes to it; else a result goes to the leaf that owns
+// its handle (`deliver.worker`), a start answer to the leaf whose start is open, a `timeout` to every waiting leaf; any
+// other unknown handle throws. No merge starts while another leaf is merging. The `end` of a leaf goes into the tree
 // report, then the gate `next-issue` is asked again. `treeStep` is stateless and holds no list of leaves. A milestone
 // whose tree is done runs `release-gate` once per run.
 //
@@ -8,7 +11,7 @@
 // step.started `leaf` (`deliver`: repo, issue, title) and step.finished `leaf` (the reason as the step text,
 // `deliver`: repo, issue, outcome, pr, refused); step `release-gate`; `task.finished` with the report in
 // `deliver.report`. The task `issue-<n>` and its workers are written by `leafStep` alone.
-// Resume (`resume`, the first call of a new lead): the leaf in flight is taken again unless the tracker closed it
+// Resume (`resume`, the first call of a new lead): each leaf in flight is taken again unless the tracker closed it
 // without a merge, and `leafStep` resumes it; the leaves that ended before are open to `next-issue` again.
 import { nextIssue } from '../../deliver/scripts/gates/next-issue.mts';
 import { releaseGate } from '../../deliver/scripts/gates/release-gate.mts';
@@ -25,9 +28,13 @@ import {
   type LeafInput,
   type ProjectConfig,
   RETRY_LIMIT_S,
+  SESSION_BUDGET_S,
+  type StepResult,
   closerOf,
   eventWriter,
+  isMerging,
   leafStep,
+  openWorker,
 } from './leaf.mts';
 
 /**
@@ -36,7 +43,7 @@ import {
  */
 export const CLOSE_WAIT_S = 2 * 60;
 
-/** What the lead executes next: an action of the leaf in flight, a wait for a merged leaf to close, or `end`. */
+/** What the lead executes next: an action of a leaf in flight, a wait for them or for a close, or `end`. */
 export type TreeAction = Exclude<Action, { do: 'end' }> | { do: 'end'; report: TreeReport };
 
 /** A leaf of the tree, as the report names it. */
@@ -80,7 +87,7 @@ export type TreeInput = Omit<LeafInput, 'issue' | 'config' | 'gates'> & {
   tracker: Tracker;
   /** The number of a Feature or Epic, or a milestone `M<nnn>`. */
   ref: string;
-  /** The project config of the lead's checkout; `deliver.parallel` above 1 works as 1. */
+  /** The project config of the lead's checkout; `deliver.parallel`: the most leaves in flight (default 1). */
   config?: ProjectConfig & { deliver?: { parallel?: unknown } };
   gates?: Partial<TreeGates>;
   /** The gates of the leaf flow. */
@@ -222,12 +229,13 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   const reload = () => all.splice(0, all.length, ...(readRunEvents(input.events!, run) ?? []));
 
   /**
-   * The next call of the leaf flow of the leaf in flight. The first call after its take gets no result (that one
-   * belongs to the leaf before) and resumes an issue the run or an `agent:*` stage knows already.
+   * The next call of the leaf flow of a leaf in flight. The first call after its take gets no result (that one
+   * belongs to another leaf) and resumes an issue the run or an `agent:*` stage knows already.
    */
-  const drive = async ({ issue, started }: Taken): Promise<Action> => {
+  const drive = async (taken: Taken, given: StepResult | undefined): Promise<Action> => {
+    const { issue } = taken;
     const own = all.filter((event) => event.task === `issue-${issue}`);
-    const first = !own.some((event) => seqOf(event) > seqOf(started));
+    const first = isFirst(taken);
     const resume =
       first &&
       (own.length > 0 ||
@@ -237,7 +245,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       gates: _gates,
       leafGates,
       resume: _resume,
-      result: given,
+      result: _result,
       ...shared
     } = input;
     const action = await leafStep({
@@ -246,15 +254,19 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       gates: leafGates,
       resume,
       result: first ? undefined : given,
+      merging: () =>
+        inFlight().find((other) => other.issue !== issue && isMerging(all, other.issue))?.issue,
     });
     reload();
     return action;
   };
 
-  const inFlight = () => takes().find((taken) => !taken.finished);
-  // a new lead takes the leaf in flight again: the leaf flow resumes it. A closed one without a merge is not run
-  const left = input.resume ? inFlight() : undefined;
-  if (left) {
+  const inFlight = () => takes().filter((taken) => !taken.finished);
+  /** No call of the leaf flow since the take. */
+  const isFirst = ({ issue, started }: Taken) =>
+    !all.some((event) => event.task === `issue-${issue}` && seqOf(event) > seqOf(started));
+  // a new lead takes each leaf in flight again: the leaf flow resumes it. A closed one without a merge is not run
+  for (const left of input.resume ? inFlight() : []) {
     const state = stateOf(left.issue);
     if (state === 'open' || state === 'merged' || mergedPull(left.issue, left.title))
       take(left.issue, left.title);
@@ -314,30 +326,102 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     return found && String(fieldsOf(found.finished, 'step').text);
   };
 
+  /** One leaf in flight at `deliver.parallel` 1: every result is its own. */
+  const single = () => parallel === 1 && inFlight().length === 1;
+
+  /**
+   * Which leaf in flight gets which result. A `single` leaf: that one, whatever the result says.
+   * Else by the handle; throws for a handle no leaf of the run owns and no open start can take.
+   */
+  const route = (given: StepResult | undefined): Map<number, StepResult> => {
+    const flights = inFlight();
+    const found = new Map<number, StepResult>();
+    if (!given) return found;
+    if (single()) return found.set(flights[0]!.issue, given);
+    const { handle } = given;
+    const owner = all.find(
+      (event) =>
+        event.type === 'deliver.worker' &&
+        handle !== undefined &&
+        fieldsOf(event, 'deliver').handle === handle,
+    );
+    const unknown = () => new Error(`result for an unknown handle: ${oneLine(String(handle))}`);
+    if (given.state === 'timeout') {
+      if (handle !== undefined && !owner) throw unknown();
+      // every leaf decides by its own clock
+      for (const { issue } of flights) {
+        const worker = openWorker(all, issue);
+        if (worker?.handle) found.set(issue, { handle: worker.handle, state: 'timeout' });
+      }
+      return found;
+    }
+    if ([given.state, given.report, given.answer].every((value) => value === undefined)) {
+      const starting = flights.flatMap(({ issue }) => {
+        const worker = openWorker(all, issue);
+        return worker && !worker.handle ? [{ issue, name: worker.name }] : [];
+      });
+      // the name says which start it answers; without one, a known handle is a repeated answer
+      const to =
+        starting.find(({ name }) => name === given.name) ?? (owner ? undefined : starting[0]);
+      if (to) return found.set(to.issue, given);
+    }
+    if (owner) return found.set(Number(fieldsOf(owner, 'deliver').issue), given);
+    // a refusal repeated after its leaf ended names no handle
+    if (handle !== undefined) throw unknown();
+    return found;
+  };
+
+  /** The wait for a running worker no result concerns: from the events, as its leaf flow would end a late one. */
+  const running = (taken: Taken): Action | undefined => {
+    if (single() || isFirst(taken)) return undefined;
+    const worker = openWorker(all, taken.issue);
+    if (!worker?.handle) return undefined;
+    const left = (input.sessionSeconds ?? SESSION_BUDGET_S) - (now() - worker.since!) / 1000;
+    return { do: 'wait-any', handles: [worker.handle], timeout: Math.max(60, Math.ceil(left)) };
+  };
+
+  const results = route(result);
+  /** The action of each leaf this call asked: no leaf is asked twice. */
+  const asked = new Map<number, Exclude<Action, { do: 'end' }>>();
   let waiting: Held[] = [];
   for (;;) {
-    let leaf = inFlight();
-    if (!leaf) {
-      if (refused() !== undefined) break;
-      const picked = next();
-      if (!picked.found) {
-        waiting = picked.waiting;
-        break;
+    // a merging leaf goes first: the end of its merge lets the next one start in this call
+    const due = inFlight()
+      .filter((taken) => !asked.has(taken.issue))
+      .sort((a, b) => Number(isMerging(all, b.issue)) - Number(isMerging(all, a.issue)));
+    for (const leaf of due) {
+      const given = results.get(leaf.issue);
+      const action = (!given && running(leaf)) || (await drive(leaf, given));
+      if (action.do !== 'end') {
+        asked.set(leaf.issue, action);
+        continue;
       }
-      take(picked.found.number, picked.found.title);
-      skip.add(picked.found.number);
-      leaf = inFlight()!;
+      const { outcome, reason, pr } = action.report;
+      const finished = all
+        .filter((event) => event.task === `issue-${leaf.issue}` && event.type === 'task.finished')
+        .at(-1);
+      record(leaf.issue, outcome, reason, {
+        ...(pr && { pr }),
+        ...(fieldsOf(finished, 'deliver').refused === true && { refused: true }),
+      });
     }
-    const action = await drive(leaf);
-    if (action.do !== 'end') return action;
-    const { outcome, reason, pr } = action.report;
-    const finished = all
-      .filter((event) => event.task === `issue-${leaf.issue}` && event.type === 'task.finished')
-      .at(-1);
-    record(leaf.issue, outcome, reason, {
-      ...(pr && { pr }),
-      ...(fieldsOf(finished, 'deliver').refused === true && { refused: true }),
-    });
+    const actions = inFlight().map((taken) => asked.get(taken.issue)!);
+    // a report to read, else the first open start in the order of the takes (as `route` answers them)
+    const direct =
+      actions.find((action) => action.do === 'read-result') ??
+      actions.find((action) => action.do === 'start-worker');
+    if (direct) return direct;
+    if (actions.length < parallel && refused() === undefined) {
+      const picked = next();
+      if (picked.found) {
+        take(picked.found.number, picked.found.title);
+        skip.add(picked.found.number);
+        continue;
+      }
+      waiting = picked.waiting;
+    }
+    if (actions.length > 0) return oneWait(actions.filter((action) => action.do === 'wait-any'));
+    break;
   }
 
   const open = new Set(
@@ -399,6 +483,18 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     waiting.length ? 'warning' : 'success',
   );
   return { do: 'end', report };
+
+  /** One wait for all leaves in flight: every handle, the shortest timeout. */
+  function oneWait(waits: Extract<Action, { do: 'wait-any' }>[]): TreeAction {
+    if (waits.length === 1) return waits[0]!;
+    const why = waits.flatMap((wait) => wait.why ?? []).join('; ');
+    return {
+      do: 'wait-any',
+      handles: waits.flatMap((wait) => wait.handles),
+      timeout: Math.min(...waits.map((wait) => wait.timeout)),
+      ...(why && { why }),
+    };
+  }
 
   /** Who closes what is merged into the base of the tree. */
   function closer(): ReturnType<typeof closerOf> {

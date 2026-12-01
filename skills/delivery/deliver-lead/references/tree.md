@@ -1,26 +1,29 @@
 # Tree flow
 
-A Feature, an Epic or a milestone (its Features): one lead for all open PBIs and Bugs of the tree, one leaf at a time. `scripts/step.mts tree` asks the gate `next-issue`, drives the leaf flow of that leaf itself and returns its actions; the lead keeps no list of leaves. The verbs are the contract of [host-verbs.md](../../deliver/references/host-verbs.md).
+A Feature, an Epic or a milestone (its Features): one lead for all open PBIs and Bugs of the tree, `deliver.parallel` leaves at once (default 1). `scripts/step.mts tree` asks the gate `next-issue`, drives the leaf flow of each leaf itself and returns its actions; the lead keeps no list of leaves. The verbs are the contract of [host-verbs.md](../../deliver/references/host-verbs.md).
 
 ## Actions
 
 Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiting, a blocked worker, review notes) and pass its outcome back to `step.mts tree`.
 
-| `do`            | Execute, as in the leaf flow                                            |
-| :-------------- | :---------------------------------------------------------------------- |
-| `start-worker`  | start the implementer or reviewer of the leaf in flight                 |
-| `wait-any`      | wait for its worker, or `timeout` seconds without `handles` (see `why`) |
-| `read-result`   | read the report, or answer a blocked worker                             |
-| `answer-worker` | send the text to its worker                                             |
-| `ask-owner`     | ask the owner                                                           |
-| `end`           | nothing: the run is over; report `report`                               |
+| `do`            | Execute, as in the leaf flow                                             |
+| :-------------- | :----------------------------------------------------------------------- |
+| `start-worker`  | start the implementer or reviewer of a leaf in flight                    |
+| `wait-any`      | wait for the workers, or `timeout` seconds without `handles` (see `why`) |
+| `read-result`   | read the report, or answer a blocked worker                              |
+| `answer-worker` | send the text to its worker                                              |
+| `ask-owner`     | ask the owner                                                            |
+| `end`           | nothing: the run is over; report `report`                                |
 
 ## Leaves
 
 - The `end` of a leaf is not returned: a merged leaf goes under `delivered` (with `pr` and the `reason` of its leaf flow, which names what was not removed or closed), one without a merge under `waiting` with that `reason`. Then `next-issue` is asked again. A leaf that is not delivered is not started again in this run.
 - A start the host refused starts no further leaf, as the next start would be refused as well: the run ends with the reason of that leaf, which is under `waiting`. A new run, or `--resume`, starts it again.
-- Leaves run one at a time: `deliver.parallel` above 1 counts as 1.
 - A leaf in `agent:handover` or of another repository is held.
+
+## Parallel leaves
+
+With `deliver.parallel` above 1 a new leaf starts while a slot is free and a leaf is ready, and `wait-any` names the handles of all leaves in flight with the shortest of their timeouts: pass the outcome of the first worker with its `handle`, or `{ "state": "timeout" }` without one, which ends only a leaf whose own time is over; pass `name` with the outcome of `start-worker`, a refusal too. A handle no leaf of the run knows is an error of the script (`fail`), never a timeout. One leaf merges at a time: another waits (`why`) until that merge step has ended. A leaf that ends frees its slot while the others go on.
 
 ## Merged and still open
 
