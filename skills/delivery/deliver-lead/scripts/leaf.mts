@@ -7,7 +7,7 @@
 // `blocked` worker hands the issue over with its question; the lead answers nothing.
 //
 // Events of the task `issue-<n>` (profile deliver@2), in this order on the pass path:
-//   task.started; step.started `implement` (`deliver`: role, base, branch, model, result file, merged-meanwhile file);
+//   task.started; step.started `implement` (`deliver`: role, base, branch, model, merged-meanwhile file);
 //   deliver.worker (the handle of the started worker); step.finished `implement`; step.started `review-<n>` (`n`,
 //   `deliver`: the reviewed commit `head`, the pull request, the verdict file of that round and, with a parent
 //   Feature, its file); deliver.worker;
@@ -40,19 +40,11 @@
 // label is removed. The events of an earlier task of the issue in the run are history:
 // only the limits gate still counts them.
 import { execFileSync } from 'node:child_process';
-import {
-  appendFileSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runOrigin } from '../../deliver/scripts/event-dir.mts';
 import { reasonCode } from '../../deliver/scripts/events.mts';
-import { HANDS_OFF, guardCli, riskOf } from '../../deliver/scripts/gates/guard.mts';
+import { HANDS_OFF, guardCli } from '../../deliver/scripts/gates/guard.mts';
 import {
   FIX_ROUNDS,
   limits,
@@ -83,12 +75,10 @@ import {
 } from '../../deliver/scripts/resolve-model.mts';
 import { protectedListAt, reviewFloor } from '../../deliver/scripts/review-floor.mts';
 import {
-  RISK_LEVELS,
-  type ReviewMark,
   type Verdict,
   findingsLine,
-  markRisks,
   reviewSettings,
+  riskOfBody,
   writeFeatureFile,
 } from '../../deliver/scripts/review.mts';
 import { promptPath } from '../../deliver/scripts/process.mts';
@@ -451,7 +441,6 @@ function startAction(issue: number, started: RunEvent): Action {
   const base = String(d.base);
   const name = workerName(issue, started);
   if (d.role === 'implementer') {
-    const file = String(d.resultFile);
     const meanwhile = str(d.mergedMeanwhile);
     const reviewFile = str(d.reviewFile);
     const conflict = d.conflict === true;
@@ -470,8 +459,6 @@ function startAction(issue: number, started: RunEvent): Action {
           : reviewFile
             ? `Fix the findings of ${reviewFile} on the branch ${String(d.branch)} and push them to its open pull request into ${base}; never merge it.`
             : `Open its pull request into ${base} from the branch ${String(d.branch)}; never merge it.`,
-        `Write the implementer result as JSON to ${file} (DELIVER_RESULT_FILE).`,
-        `${fileBrief(file)} Never commit the draft.`,
         ...(conflict || reviewFile
           ? [
               `If git refuses to check out ${String(d.branch)} because another worktree holds it, leave that worktree alone: run \`git fetch origin ${String(d.branch)}\` and \`git checkout --detach FETCH_HEAD\`, commit there and push with \`git push origin HEAD:${String(d.branch)}\`.`,
@@ -486,7 +473,7 @@ function startAction(issue: number, started: RunEvent): Action {
       base,
       model: String(d.model),
       ...(str(d.effort) && { effort: str(d.effort) }),
-      env: { DELIVER_RESULT_FILE: file },
+      env: {},
     };
   }
   const file = String(d.verdictFile);
@@ -522,14 +509,6 @@ function startAction(issue: number, started: RunEvent): Action {
     env: { DELIVER_REVIEW_FILE: file },
   };
 }
-
-/** The highest of the risk levels; `undefined` when none is a level. */
-const highestRisk = (levels: (string | undefined)[]): string | undefined =>
-  levels.reduce<string | undefined>(
-    (max, next) =>
-      next && RISK_LEVELS.indexOf(next) > RISK_LEVELS.indexOf(max ?? '') ? next : max,
-    undefined,
-  );
 
 /** The report of a finished task, from its `task.finished`. */
 function reportOf(issue: number, finished: RunEvent): Report {
@@ -645,7 +624,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   const finished = ofType('task.finished').at(-1);
   if (finished) return { do: 'end', report: reportOf(issue, finished) };
 
-  const resultFile = path.join(runDir, `${issue}.result.json`);
   const steps = history().filter(
     (event) => event.type === 'step.started' && WORKER_STEP.test(stepName(event)),
   );
@@ -653,6 +631,17 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   const reviews = steps.filter((event) => fieldsOf(event, 'deliver').role === 'reviewer');
   let backmerge = str(fieldsOf(implement, 'deliver').backmerge);
   let pr = str(fieldsOf(reviews.at(-1), 'deliver').pr);
+  /** The pull request `pr` names, once known. */
+  let prNumber = Number(fieldsOf(reviews.at(-1), 'deliver').number) || undefined;
+  /** The level `## Risk` of the pull request states now; unknown without one or when unreadable. */
+  const statedRisk = (number = prNumber): string | undefined => {
+    if (!number) return undefined;
+    try {
+      return riskOfBody(tracker.pullBody({ id: Number(number), title: '', url: '', branch: '' }));
+    } catch {
+      return undefined;
+    }
+  };
 
   /** Ends the task: written before `end` is returned. */
   const finish = (
@@ -700,7 +689,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       planned,
       head: str(d.head) ?? 'none',
       urls: Array.isArray(d.pulls) ? d.pulls.map(String) : pr ? [pr] : [],
-      risk: riskOf(resultFile),
+      risk: statedRisk(Number(d.number) || prNumber),
       executor: leadExecutor(issue),
     });
     try {
@@ -749,6 +738,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
           issue,
           class: planned ? 'owner-merges' : (endClass ?? 'failed'),
           ...(pr && { pr }),
+          ...(prNumber && { number: prNumber }),
           ...(code === 'deliver.needs-decision' && { hold: 'needs-decision' }),
           head: head ?? str(fieldsOf(reviews.at(-1), 'deliver').head) ?? 'none',
           ...(pulls && { pulls }),
@@ -914,7 +904,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   const finishMerged = async (): Promise<Action> => {
     const cleared = gates.stage(tracker, item(), undefined);
     if (about('deliver.merged').length === 0) {
-      const risk = riskOf(resultFile);
+      const risk = statedRisk();
       // a merge at risk high is told on the issue once, as the loop tells it (#1194)
       if (risk === 'high') {
         const head = str(fieldsOf(reviews.at(-1), 'deliver').head) ?? 'none';
@@ -1009,8 +999,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         });
       deliver.featureFile = feature.file;
     }
-    // the result of the worker before is not the risk of this one
-    if (d.role === 'implementer') rmSync(resultFile, { force: true });
     if (d.role === 'reviewer') {
       // a new file: the verdict of the attempt before is never read as this one
       deliver.verdictFile = path.join(
@@ -1056,6 +1044,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       head = 'unknown';
     }
     pr = pull.url;
+    prNumber = pull.id;
     const others = pull.others ?? [];
     if (others.length)
       return handOver(`${MORE_PULLS} (${[pull.url, ...others].join(', ')})${HANDS_OFF}`, 'guard', {
@@ -1087,29 +1076,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   }
 
   /**
-   * The risk level of the pull request for guard and merge: the highest of this result file, those of earlier runs
-   * and the marks, as in the loop. A mark only raises (`markRisks`): alone, only a level above `medium` counts. None
-   * known: the merge gate hands over.
-   */
-  function keepRisk(marks: ReviewMark[]): void {
-    const files = [riskOf(resultFile), ...earlierRisks()];
-    const levels = [...files, ...markRisks(marks, files)];
-    const level = levels.reduce<string | undefined>(
-      (max, next) =>
-        next && RISK_LEVELS.indexOf(next) > RISK_LEVELS.indexOf(max ?? '') ? next : max,
-      undefined,
-    );
-    // the result file of a session before is not this pull request's: only the level is kept, the highest one
-    rmSync(resultFile, { force: true });
-    if (!level) return;
-    mkdirSync(runDir, { recursive: true });
-    writeFileSync(resultFile, `${JSON.stringify({ risk: { level } })}\n`);
-  }
-
-  /**
    * The model and effort of the review of `head`, picked as the loop picks them (`reviewSettings`, `sessionModels`):
-   * with the highest risk level the task saw (this result file and the earlier steps) and the floor of the diff. The
-   * fields of its `step.started`.
+   * with the risk level of `## Risk` of the pull request (without one the highest is assumed) and the floor of the
+   * diff. The fields of its `step.started`.
    */
   function reviewModel(at: Tracker, pull: Pull, head: string, body: string): Body {
     const harness = config.deliver?.harness ?? 'claude';
@@ -1118,10 +1087,13 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       config: config.deliver?.review,
       implementer: { harnessName: harness },
     });
-    const risk = highestRisk([
-      riskOf(resultFile),
-      ...history().map((event) => str(fieldsOf(event, 'deliver').risk)),
-    ]);
+    let stated: string | undefined;
+    try {
+      stated = riskOfBody(at.pullBody(pull));
+    } catch {
+      // unreadable is unknown
+    }
+    const risk = stated ?? 'high';
     const reviewHarness = input.reviewHarness ?? (harness as HarnessName);
     // a model or effort set for another harness is none of the reviewer
     const own = settings.harnessName === reviewHarness ? settings : undefined;
@@ -1144,20 +1116,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       tier,
       ...(own?.effort && { effort: own.effort }),
       ...(tierFrom && { tierFrom }),
-      ...(risk && { risk }),
     };
-  }
-
-  /** The risk levels of the result files of the issue in the other run folders beside this one. */
-  function earlierRisks(): (string | undefined)[] {
-    const beside = path.dirname(runDir);
-    let names: string[] = [];
-    try {
-      names = readdirSync(beside).filter((name) => path.join(beside, name) !== runDir);
-    } catch {
-      // no earlier run
-    }
-    return names.map((name) => riskOf(path.join(beside, name, `${issue}.result.json`)));
   }
 
   /**
@@ -1195,14 +1154,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     if (cleared) return cleared;
     if (!pull)
       return startImplementer(found, issueType(found.labels, found.title) ?? 'pbi', mergeBase);
-    // the marks of the loop's login only (`recordedVerdicts`) and only to raise the risk level (ADR 0013)
-    let marks: ReviewMark[] = [];
-    try {
-      marks = at.recordedVerdicts(pull);
-    } catch {
-      // unreadable marks hold no level
-    }
-    keepRisk(marks);
     const text = 'the pull request is open: it is reviewed at its head';
     emit('step.started', {
       task,
@@ -1212,7 +1163,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         base,
         branch: pull.branch,
         ...implementPick(found.body),
-        resultFile,
         resumed: 'pull-request',
         ...(backmerge && { backmerge }),
       },
@@ -1251,8 +1201,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     const meanwhile = gates.mergedMeanwhile({ workspace: cwd, base, issue, runDir });
     const stop = decide('merged-meanwhile', meanwhile);
     if (stop) return stop;
-    // a result file of an earlier attempt is not the risk of this one
-    rmSync(resultFile, { force: true });
     const branch = str(mergeBase.evidence.branch) ?? branchOf(found, level);
     emit('step.started', {
       task,
@@ -1263,7 +1211,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         branch,
         ...(input.cleanup && isNew(branch) && { newBranch: branch }),
         ...implementPick(found.body),
-        resultFile,
         ...(str(meanwhile.evidence.file) && { mergedMeanwhile: meanwhile.evidence.file }),
         ...(backmerge && { backmerge }),
       },
@@ -1273,7 +1220,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
 
   /**
    * The mark of the review on the pull request, as the loop records it (`recordVerdict`): a later run of the loop
-   * takes the findings and the risk level from it. A failed write is no verdict: the step goes on.
+   * takes the findings from it. A failed write is no verdict: the step goes on.
    */
   function recordMark(head: string, review: Verdict): void {
     const pull: Pull = {
@@ -1283,7 +1230,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       branch: String(cd.branch),
     };
     try {
-      at.recordVerdict(pull, review, head, riskOf(resultFile), leadExecutor(issue));
+      const risk = riskOfBody(at.pullBody(pull));
+      at.recordVerdict(pull, review, head, risk, leadExecutor(issue));
     } catch {
       // unreadable or not written: the next run reviews again
     }
@@ -1311,7 +1259,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
 
   /**
    * A conflict at the merge: a fix round whose brief says to merge the base, while the limits gate allows one, guarded
-   * as every session on an open pull request. A repair never lowers the risk of the pull request (`keepRiskOf`).
+   * as every session on an open pull request.
    */
   async function conflictFix(merge: GateResult): Promise<Action> {
     // as the loop: the gate is read first; a conflict gone by now sends the same reviewed head to the merge gate
@@ -1333,11 +1281,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       return handOver(`${merge.reason} (no fix round left: ${FIX_ROUNDS} per run)`, 'limits', {
         endClass: 'owner-decides',
       });
-    // the risk known before: the repair never lowers it
-    const risk = riskOf(resultFile);
     return fixRound(limit, { ...pull, branch: String(cd.branch) }, `conflict with ${base}`, {
       conflict: true,
-      ...(risk && { risk }),
     });
   }
 
@@ -1356,9 +1301,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     if (held) return held;
     const n = Number(limit.evidence.count) + 1;
     const d = fieldsOf(started, 'deliver');
-    // the risk of an earlier round never reaches guard or merge: without a new result the guard hands over; a
-    // conflict repair that writes none keeps the file
-    if (!extra.conflict) rmSync(resultFile, { force: true });
     const of = `fix round ${n} of ${Number(limit.evidence.limit)}`;
     emit('step.started', {
       task,
@@ -1370,21 +1312,12 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         branch: (extra.conflict && open.branch) || d.branch,
         model: d.model,
         ...(str(d.effort) && { effort: d.effort }),
-        resultFile,
         counted: 'fix',
         ...extra,
         ...(backmerge && { backmerge }),
       },
     });
     return startAction(issue, all.at(-1)!);
-  }
-
-  /** The risk level before a conflict repair is kept when it is higher than the one the repair wrote. */
-  function keepRiskOf(before: string | undefined): void {
-    const level = riskOf(resultFile);
-    if (!before || RISK_LEVELS.indexOf(before) <= RISK_LEVELS.indexOf(level ?? '')) return;
-    mkdirSync(runDir, { recursive: true });
-    writeFileSync(resultFile, `${JSON.stringify({ risk: { level: before } })}\n`);
   }
 
   const started = implement ?? current;
@@ -1523,7 +1456,10 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     const pull = at.pullOf(item());
     // the implementer asked a question (the `needs-decision` label): an open pull request is no answer to it
     if (tracker.needsDecision(item())) {
-      if (pull) pr = pull.url;
+      if (pull) {
+        pr = pull.url;
+        prNumber = pull.id;
+      }
       return handOver('needs-decision', undefined, {
         endClass: 'owner-decides',
         word: '',
@@ -1532,9 +1468,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     }
     if (!pull) return end('session ended without a pull request');
     pr = pull.url;
+    prNumber = pull.id;
     const target = at.pullRequest(pull.id).base;
     if (target !== base) return end(`the pull request goes into ${target}, not into ${base}`);
-    if (cd.conflict === true) keepRiskOf(str(cd.risk));
     const held = await beforeSession(at, pull);
     if (held) return held;
     const head = at.compareRefs(pull).head;
@@ -1617,18 +1553,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       };
     const stop =
       decide('verify-verdict', verdict) ??
-      decide(
-        'guard',
-        await gates.guard([
-          String(pull.id),
-          '--head',
-          head,
-          '--tracker',
-          at.name,
-          '--result-file',
-          resultFile,
-        ]),
-      );
+      decide('guard', await gates.guard([String(pull.id), '--head', head, '--tracker', at.name]));
     if (stop) return stop;
     emit('step.started', {
       task,
@@ -1644,8 +1569,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     head,
     '--verdict',
     verdictFile,
-    '--result-file',
-    resultFile,
     '--tracker',
     at.name,
     ...(inMerge > UNREPORTED_OK_S ? ['--unreported-ok'] : []),

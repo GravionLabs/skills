@@ -134,7 +134,7 @@ describe('the child-process host', () => {
       root,
       runDir: path.join(dir, 'run'),
       command: ({ prompt }) => ['node', '-e', script, prompt],
-      env: async () => ({ ...process.env, DELIVER_RESULT_FILE: 'leaked' }),
+      env: async () => ({ ...process.env, DELIVER_REVIEW_FILE: 'leaked' }),
       acquire: async () => () => {},
       stopped: () => false,
       enlist: () => () => {},
@@ -149,12 +149,12 @@ describe('the child-process host', () => {
     branch: 'feat/5-x',
     base: 'main',
     model: 'sonnet',
-    env: { DELIVER_RESULT_FILE: path.join(dir, 'result.json') },
+    env: { DELIVER_REVIEW_FILE: path.join(dir, 'result.json') },
   });
 
   it('starts a session in the worktree of the issue, waits for it and reads its result line', async () => {
     const host = hostOf(
-      "require('fs').writeFileSync(process.env.DELIVER_RESULT_FILE, process.argv[1]); console.log('result: pr https://x/pull/1')",
+      "require('fs').writeFileSync(process.env.DELIVER_REVIEW_FILE, process.argv[1]); console.log('result: pr https://x/pull/1')",
     );
     const started = await host.startWorker(start('issue-5-implement'));
     expect(started).toEqual({ handle: 'issue-5-implement.1', name: 'issue-5-implement' });

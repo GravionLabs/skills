@@ -90,14 +90,15 @@ describe('guardCheck', () => {
     );
   });
 
-  it('hands a pull request above mergeRisk to the owner; a missing level is medium', () => {
+  it('hands a pull request above mergeRisk, or without a level, to the owner', () => {
     expect(guardCheck({ risk: 'high', mergeRisk: 'medium' })).toEqual({
       result: 'owner',
       reason: 'risk high, merge it yourself',
       evidence: { risk: 'high', mergeRisk: 'medium' },
     });
-    expect(guardCheck({ mergeRisk: 'low' }).reason).toBe('risk medium, merge it yourself');
-    expect(guardCheck({ mergeRisk: 'medium' }).result).toBe('pass');
+    expect(guardCheck({ mergeRisk: 'high' }).reason).toBe(
+      'no risk level in ## Risk of the pull request, merge it yourself',
+    );
     expect(guardCheck({ risk: 'high', mergeRisk: 'high' }).result).toBe('pass');
   });
 
@@ -174,8 +175,18 @@ describe('guard CLI', () => {
       scenario = {},
       deliver = {},
       head,
-    }: { scenario?: object; deliver?: object; head?: object } = {},
+      risk = 'low',
+      body = `## Risk\n\nLevel: ${risk}. x. Backout: revert.\n`,
+    }: {
+      scenario?: object;
+      deliver?: object;
+      head?: object;
+      /** The level of `## Risk` of the pull request. */
+      risk?: string;
+      body?: string;
+    } = {},
   ) => {
+    writeFileSync(path.join(fake, 'body-7'), body);
     const config = (value: object | undefined) =>
       value === undefined ? undefined : JSON.stringify({ deliver: value });
     writeFileSync(path.join(repo, '.agents/config.json'), config(head) ?? '{}');
@@ -238,18 +249,19 @@ describe('guard CLI', () => {
 
   it('reads deliver.protectedPaths and deliver.mergeRisk of the config at the merge base', async () => {
     await expect(
-      run(['7', '--risk', 'high'], { deliver: { protectedPaths: ['src/'], mergeRisk: 'high' } }),
+      run(['7'], { risk: 'high', deliver: { protectedPaths: ['src/'], mergeRisk: 'high' } }),
     ).resolves.toMatchObject({
       result: 'owner',
       reason: 'changes protected paths (src/a.ts), merge it yourself',
     });
     await expect(
-      run(['7', '--risk', 'high'], { deliver: { mergeRisk: 'high' } }),
+      run(['7'], { risk: 'high', deliver: { mergeRisk: 'high' } }),
     ).resolves.toMatchObject({ result: 'pass' });
   });
 
   it('ignores a config the pull request and the checkout bring', async () => {
-    const out = await run(['7', '--risk', 'high'], {
+    const out = await run(['7'], {
+      risk: 'high',
       scenario: { files: ['.github/workflows/x.yml'] },
       head: { protectedPaths: [], mergeRisk: 'high', tracker: 'other' },
     });
@@ -277,16 +289,23 @@ describe('guard CLI', () => {
     });
   });
 
-  it('hands a risk above --merge-risk to the owner, from --risk or --result-file', async () => {
-    await expect(run(['7', '--risk', 'high'])).resolves.toMatchObject({
+  it('hands a risk of ## Risk above --merge-risk to the owner', async () => {
+    await expect(run(['7'], { risk: 'high' })).resolves.toMatchObject({
       result: 'owner',
       reason: 'risk high, merge it yourself',
     });
-    const file = path.join(fake, 'result.json');
-    writeFileSync(file, JSON.stringify({ risk: { level: 'medium' } }));
-    await expect(run(['7', '--result-file', file, '--merge-risk', 'low'])).resolves.toMatchObject({
+    await expect(run(['7', '--merge-risk', 'low'], { risk: 'medium' })).resolves.toMatchObject({
       result: 'owner',
       reason: 'risk medium, merge it yourself',
+    });
+  });
+
+  it('hands a pull request without a level to the owner', async () => {
+    await expect(
+      run(['7'], { body: '## Summary\n\nx\n', deliver: { mergeRisk: 'high' } }),
+    ).resolves.toMatchObject({
+      result: 'owner',
+      reason: 'no risk level in ## Risk of the pull request, merge it yourself',
     });
   });
 
@@ -313,10 +332,9 @@ describe('guard CLI', () => {
     ['no pull request', []],
     ['a pull request that is no number', ['abc']],
     ['an unknown flag', ['7', '--nope']],
-    ['a risk that is no level', ['7', '--risk', 'huge']],
+    ['a risk flag', ['7', '--risk', 'low']],
     ['a merge risk that is no level', ['7', '--merge-risk', 'huge']],
-    ['both risk sources', ['7', '--risk', 'low', '--result-file', 'x.json']],
-    ['a risk with --paths-only', ['7', '--paths-only', '--risk', 'low']],
+    ['a result file', ['7', '--result-file', 'x.json']],
     ['a merge risk with --paths-only', ['7', '--paths-only', '--merge-risk', 'low']],
   ])('reports %s as usage', async (_name, args) => {
     await expect(run(args)).resolves.toMatchObject({ result: 'usage' });

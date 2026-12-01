@@ -129,7 +129,6 @@ export type Outcome = {
     id: number;
     prompt: string;
     cwd: string;
-    hasResultFileVariable: boolean;
     hasStyleguide: boolean;
   }[];
   results: Result[];

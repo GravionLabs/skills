@@ -103,19 +103,32 @@ export function writeFeatureFile(
 
 export { RISK_LEVELS };
 
+const RISK_HEADING = /^##\s+risk\s*#*\s*$/i;
+const RISK_LINE = /^\s*Level:\s*(low|medium|high)(?=[\s.,;]|$)/;
+
 /**
- * The risk levels of review marks a resume may use (ADR 0013). A mark is no trusted source, so it may only raise: with
- * a level from a result file every mark level counts (the highest wins), without one only a level above `medium`,
- * the level a pull request without any counts as. A `low` mark is never the only source; a `high` one is never lost.
+ * The risk level of a pull request: the `Level: <level>.` line of the `## Risk` section of its body
+ * (`github-pull-request`). `undefined` without the section, without such a line or with an unknown word; several
+ * levels count as the highest. The body is the claim of an agent: text in a code fence or an HTML comment is no
+ * section.
  */
-export function markRisks(
-  marks: { risk?: string }[],
-  fromResult: (string | undefined)[],
-): string[] {
-  const known = fromResult.some((level) => level !== undefined);
-  return marks.flatMap(({ risk }) =>
-    risk && (known || RISK_LEVELS.indexOf(risk) > RISK_LEVELS.indexOf('medium')) ? [risk] : [],
-  );
+export function riskOfBody(body: string): string | undefined {
+  let inside = false;
+  let fence: string | undefined;
+  let found = -1;
+  for (const line of body.replace(/<!--[\s\S]*?(-->|$)/g, '').split(/\r?\n/)) {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (marker) {
+      if (!fence) fence = marker;
+      else if (marker.startsWith(fence)) fence = undefined;
+    } else if (fence) continue;
+    else if (/^##?\s/.test(line)) inside = RISK_HEADING.test(line);
+    else if (inside) {
+      const level = RISK_LINE.exec(line)?.[1];
+      if (level) found = Math.max(found, RISK_LEVELS.indexOf(level));
+    }
+  }
+  return RISK_LEVELS[found];
 }
 
 /** A verdict the loop recorded on a pull request; `review` is the validated verdict of a `changes` mark. */

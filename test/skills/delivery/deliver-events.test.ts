@@ -48,8 +48,7 @@ describe('deliver loop events', () => {
       },
       tone: 'success',
     });
-    // no result file: the risk is unknown, not invented
-    expect(merged[1]).not.toHaveProperty('deliver.risk');
+    expect(merged[1]).toMatchObject({ deliver: { issue: 12, risk: 'low' } });
     const all = events(out);
     const run = all[0]!.run;
     expect(run).toMatch(UUID7);

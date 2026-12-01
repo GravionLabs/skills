@@ -35,7 +35,6 @@ describe('deliver loop: review session (#1013)', () => {
       /^\/deliver-review 301 --base main --pr https:\/\/example\.test\/pull\/401 --issue-file \S+301\.issue\.md$/,
     );
     expect(path.basename(out.reviews[0]?.cwd ?? '')).toBe('repo-wt-301-review');
-    expect(out.reviews[0]?.hasResultFileVariable).toBe(false);
     expect(existsSync(path.join(root, 'repo-wt-301-review'))).toBe(false);
     expect(out.merges).toHaveLength(1);
     expect(out.results[0]).toMatchObject({ reviews: [{ round: 1, verdict: 'approve' }] });

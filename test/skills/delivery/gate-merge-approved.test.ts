@@ -266,8 +266,20 @@ describe('merge-approved CLI', () => {
       deliver = {},
       head,
       verdict = approve,
-    }: { scenario?: object; deliver?: object; head?: object; verdict?: string | null } = {},
+      risk = 'low',
+      body = `## Risk\n\nLevel: ${risk}. x. Backout: revert.\n`,
+    }: {
+      scenario?: object;
+      deliver?: object;
+      head?: object;
+      verdict?: string | null;
+      /** The level of `## Risk` of the pull request. */
+      risk?: string;
+      /** The whole description of the pull request. */
+      body?: string;
+    } = {},
   ) => {
+    writeFileSync(path.join(fakeDir, 'body-7'), body);
     const config = (value: object | undefined) =>
       value === undefined ? undefined : JSON.stringify({ deliver: value });
     writeFileSync(path.join(repo, '.agents/config.json'), config(head) ?? '{}');
@@ -292,13 +304,8 @@ describe('merge-approved CLI', () => {
       },
     });
   };
-  /** The arguments with the verdict file and, unless they name a risk source, `--risk low`. */
-  const withVerdict = (...args: string[]) => [
-    ...args,
-    '--verdict',
-    verdictFile,
-    ...(args.includes('--risk') || args.includes('--result-file') ? [] : ['--risk', 'low']),
-  ];
+  /** The arguments with the verdict file. */
+  const withVerdict = (...args: string[]) => [...args, '--verdict', verdictFile];
 
   it('merges <sha> into the base of the pull request with its title', async () => {
     await expect(run(withVerdict('7', SHA))).resolves.toEqual({
@@ -344,33 +351,29 @@ describe('merge-approved CLI', () => {
     expect(merges()).toEqual([]);
   });
 
-  it('merges nothing without a risk level: no flag, a missing or a level-less result file', async () => {
-    const file = path.join(fakeDir, 'result.json');
-    rmSync(file, { force: true });
-    const cases = [
-      ['7', SHA, '--verdict', verdictFile],
-      ['7', SHA, '--verdict', verdictFile, '--result-file', file],
-    ];
-    for (const args of cases)
-      await expect(run(args)).resolves.toMatchObject({
-        result: 'owner',
-        reason: 'no risk level (--risk, or risk.level of --result-file), merge it yourself',
-      });
-    writeFileSync(file, JSON.stringify({ risk: {} }));
-    await expect(run(cases[1] as string[])).resolves.toMatchObject({ result: 'owner' });
+  it.each([
+    ['no ## Risk section', '## Summary\n\nLevel: low.\n'],
+    ['an unknown word', '## Risk\n\nLevel: tiny. x.\n'],
+    ['not assessed', '## Risk\n\nRisk: not assessed\n'],
+  ])('merges nothing of a pull request with %s, whatever the merge risk', async (_name, body) => {
+    await expect(
+      run(withVerdict('7', SHA), { body, deliver: { mergeRisk: 'high' } }),
+    ).resolves.toMatchObject({
+      result: 'owner',
+      reason: 'no risk level in ## Risk of the pull request, merge it yourself',
+    });
     expect(merges()).toEqual([]);
-    writeFileSync(file, JSON.stringify({ risk: { level: 'low' } }));
-    await expect(run(cases[1] as string[])).resolves.toMatchObject({ result: 'pass' });
   });
 
   it('has no --merge-risk: the limit of the base config holds', async () => {
     await expect(
-      run(withVerdict('7', SHA, '--risk', 'high', '--merge-risk', 'high'), {
+      run(withVerdict('7', SHA, '--merge-risk', 'high'), {
+        risk: 'high',
         deliver: { mergeRisk: 'low' },
       }),
     ).resolves.toMatchObject({ result: 'usage' });
     await expect(
-      run(withVerdict('7', SHA, '--risk', 'medium'), { deliver: { mergeRisk: 'low' } }),
+      run(withVerdict('7', SHA), { risk: 'medium', deliver: { mergeRisk: 'low' } }),
     ).resolves.toMatchObject({ result: 'owner', reason: 'risk medium, merge it yourself' });
     expect(merges()).toEqual([]);
   });
@@ -400,10 +403,10 @@ describe('merge-approved CLI', () => {
 
   it('hands a risk above the merge risk of the base config to the owner', async () => {
     await expect(
-      run(withVerdict('7', SHA, '--risk', 'high'), { head: { mergeRisk: 'high' } }),
+      run(withVerdict('7', SHA), { risk: 'high', head: { mergeRisk: 'high' } }),
     ).resolves.toMatchObject({ result: 'owner', reason: 'risk high, merge it yourself' });
     await expect(
-      run(withVerdict('7', SHA, '--risk', 'high'), { deliver: { mergeRisk: 'high' } }),
+      run(withVerdict('7', SHA), { risk: 'high', deliver: { mergeRisk: 'high' } }),
     ).resolves.toMatchObject({ result: 'pass' });
   });
 
@@ -459,8 +462,8 @@ describe('merge-approved CLI', () => {
     ['no sha', ['7', '--verdict', 'v.json']],
     ['a sha that is no commit id', ['7', 'HEAD', '--verdict', 'v.json']],
     ['a pull request that is no number', ['x', SHA, '--verdict', 'v.json']],
-    ['a risk that is no level', ['7', SHA, '--verdict', 'v.json', '--risk', 'huge']],
-    ['both risk sources', ['7', SHA, '--verdict', 'v.json', '--risk', 'low', '--result-file', 'r']],
+    ['a risk flag', ['7', SHA, '--verdict', 'v.json', '--risk', 'low']],
+    ['a result file', ['7', SHA, '--verdict', 'v.json', '--result-file', 'r']],
     ['an unknown flag', ['7', SHA, '--verdict', 'v.json', '--nope']],
   ])('reports %s as usage', async (_name, args) => {
     await expect(run(args)).resolves.toMatchObject({ result: 'usage' });

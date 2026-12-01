@@ -57,7 +57,7 @@ flowchart TB
   end
   H -->|shows and wakes| L
   L -->|starts with a bounded input| J
-  J -->|result file, pull request, comment| L
+  J -->|verdict file, pull request, comment| L
   L -->|events and terminal state| H
   H -->|needs you| O((owner))
 ```

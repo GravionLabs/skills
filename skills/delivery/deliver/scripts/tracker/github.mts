@@ -720,6 +720,11 @@ export function create({
       );
     },
 
+    pullBody(pull: Pull): string {
+      const record = JSON.parse(gh('api', `repos/${repo}/pulls/${pull.id}`)) as PullRecord;
+      return record.body ?? '';
+    },
+
     pullRequest(id: number): { pull: Pull; base: string } {
       const record = JSON.parse(gh('api', `repos/${repo}/pulls/${id}`)) as PullRecord & {
         base: { ref: string };

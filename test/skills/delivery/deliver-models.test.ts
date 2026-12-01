@@ -23,7 +23,9 @@ describe('deliver loop: models (fake harness)', () => {
       writeFileSync(path.join(dir, 'config.json'), JSON.stringify(config));
     }
     try {
-      return await loop({ items }, { args });
+      // pull requests at the highest level: the review model is the strong one
+      const risks = Object.fromEntries(items.map(({ id }) => [id, 'high']));
+      return await loop({ items, risks }, { args: ['--merge-risk', 'high', ...args] });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -53,7 +55,7 @@ describe('deliver loop: models (fake harness)', () => {
     expect(out.stdout).not.toContain('#401 no Tier');
     // a review picked by risk may run the implementer's model
     expect(out.stdout).not.toContain("review runs the implementer's model");
-    expect(out.stdout).toContain('#403 review model opus (tier strong, from risk unknown)');
+    expect(out.stdout).toContain('#403 review model opus (tier strong, from risk high)');
   });
 
   it('lets --model and deliver.review.model win', async () => {
