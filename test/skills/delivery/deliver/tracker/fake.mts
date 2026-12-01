@@ -74,9 +74,7 @@ export type Scenario = {
   pullBases?: string[];
   /** Every closeIssue() call throws, as a tracker that refuses the write. */
   closeFails?: boolean;
-  /** Whether closing automation runs for every branch (default true: nothing is the executor's to close). */
-  closingAutomation?: boolean | 'throw';
-  /** `mergedPullOf` also names a pull request merged during the run (`merges.jsonl`), as a real tracker does. */
+  /** false: `mergedPullOf` does not name a pull request merged during the run (`merges.jsonl`); a real tracker does. */
   recordsMerges?: boolean;
   /** Every merge() call throws this message, as a tracker that refuses the merge. */
   mergeRefused?: string;
@@ -452,7 +450,7 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
           .some((line) => line && JSON.parse(line).id === item.id);
       // a merge of any tracker of $FAKE_DIR: the merge gate loads its own
       const byRun =
-        scenario.recordsMerges &&
+        (scenario.recordsMerges ?? true) &&
         readLines(path.join(dir, 'merges.jsonl')).some((line) => line.pull === 100 + item.id);
       const isMerged =
         byRun ||
@@ -531,10 +529,6 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
       const stored: Scenario = JSON.parse(readFileSync(file, 'utf8'));
       stored.repositories![repo]!.issues!.find((i) => i.number === item.id)!.state = 'closed';
       writeFileSync(file, JSON.stringify(stored));
-    },
-    closesMergedIssues(): boolean {
-      if (scenario.closingAutomation === 'throw') throw new Error('HTTP 500');
-      return scenario.closingAutomation ?? true;
     },
     dropBranch: (pull: Pull) => record({ call: 'dropBranch', pull: pull.id }),
     requiredChecks: () => scenario.required ?? ['ci'],
