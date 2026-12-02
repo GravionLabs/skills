@@ -128,7 +128,13 @@ describe('deliver loop', () => {
     );
     // the running sessions are counted in deliver.sessions events of their own (parallel cases)
     // beside them the steps, workers and gates of the leaf flow
-    const steps = ['step.started', 'deliver.worker', 'deliver.gate', 'deliver.sessions'];
+    const steps = [
+      'step.started',
+      'deliver.worker',
+      'deliver.closed',
+      'deliver.gate',
+      'deliver.sessions',
+    ];
     expect(out.events.map((e) => e.type).filter((type) => !steps.includes(type))).toEqual([
       'run.started',
       'progress',

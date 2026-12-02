@@ -341,6 +341,7 @@ describe('leafStep on the pass path', () => {
       'step.finished',
       'deliver.gate',
       'step.started',
+      'deliver.closed',
       'deliver.worker',
       'step.finished',
       'deliver.gate',
@@ -349,6 +350,7 @@ describe('leafStep on the pass path', () => {
       'step.finished',
       'deliver.merged',
       'task.finished',
+      'deliver.closed',
     ]);
     // every result of the three gates, passing ones too (#1244)
     expect(gateResults(out.events)).toEqual([
@@ -436,13 +438,13 @@ describe('leafStep off the pass path', () => {
     const [, review1, fix, review2] = starts(out.actions);
     expect(fix).toMatchObject({
       role: 'implementer',
-      name: 'issue-12-fix-1',
+      name: '#12 fix 1',
       branch: 'feat/12-leaf-step',
     });
     expect(fix!.brief).toContain(`--review-file ${review1!.env.DELIVER_REVIEW_FILE}`);
     // each round a new verdict file and the head the pull request is at then
     expect(review1!.head).toBe('abc123');
-    expect(review2).toMatchObject({ name: 'issue-12-review-2', head: 'fade02' });
+    expect(review2).toMatchObject({ name: '#12 review 2', head: 'fade02' });
     expect(review2!.env.DELIVER_REVIEW_FILE).toMatch(/12\.review-2\.json$/);
     expect(out.merges).toEqual([
       { pull: 112, head: 'fade02', base: 'release/next', title: 'fake #112' },
@@ -578,12 +580,12 @@ describe('leafStep off the pass path', () => {
   it('refuses a third fix round by limits: hand-over with the needs-decision reason', async () => {
     const out = await lead(12, { tracker: SHARED, host: { reviewer: { verdict: 'changes' } } });
     expect(starts(out.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-review-1',
-      'issue-12-fix-1',
-      'issue-12-review-2',
-      'issue-12-fix-2',
-      'issue-12-review-3',
+      '#12 implement',
+      '#12 review 1',
+      '#12 fix 1',
+      '#12 review 2',
+      '#12 fix 2',
+      '#12 review 3',
     ]);
     expect(out.report).toMatchObject({
       outcome: 'ended',
@@ -611,9 +613,9 @@ describe('leafStep off the pass path', () => {
   it('starts a worker that is gone again within limits, and hands over the next time', async () => {
     const again = await lead(12, { host: { implementer: [{ state: 'gone' }, {}] } });
     expect(starts(again.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-implement-try-2',
-      'issue-12-review-1',
+      '#12 implement',
+      '#12 implement try 2',
+      '#12 review 1',
     ]);
     expect(ofType(again.events, 'step.started')[1]).toMatchObject({
       step: { name: 'implement', text: 'one more session after gone' },
@@ -685,10 +687,10 @@ describe('leafStep off the pass path', () => {
       },
     });
     expect(starts(mixed.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-implement-try-2',
-      'issue-12-review-1',
-      'issue-12-review-1-try-2',
+      '#12 implement',
+      '#12 implement try 2',
+      '#12 review 1',
+      '#12 review 1 try 2',
     ]);
     expect(mixed.report).toMatchObject({ class: 'failed', reason: 'review failed: no verdict' });
   });
@@ -696,7 +698,7 @@ describe('leafStep off the pass path', () => {
   it('reviews once more without a verdict, in a new file, and hands over the second time', async () => {
     const again = await lead(12, { host: { reviewer: [{ verdict: 'none' }, {}] } });
     const reviewers = starts(again.actions).filter((a) => a.role === 'reviewer');
-    expect(reviewers.map((a) => a.name)).toEqual(['issue-12-review-1', 'issue-12-review-1-try-2']);
+    expect(reviewers.map((a) => a.name)).toEqual(['#12 review 1', '#12 review 1 try 2']);
     expect(reviewers[1]!.env.DELIVER_REVIEW_FILE).toMatch(/12\.review-1\.2\.json$/);
     expect(again.report).toMatchObject({ outcome: 'merged' });
     profile.expectRun(again.events);
@@ -844,9 +846,9 @@ describe('leafStep bounds what a worker or the lead does (#1212 review)', () => 
     let clock = Date.parse('2026-11-28T12:00:00Z');
     const step = direct(uuid7(), {}, () => clock);
     const start = await step(12);
-    expect(await step(12, { handle: 'hx', name: 'issue-13-implement' })).toEqual(start);
+    expect(await step(12, { handle: 'hx', name: '#13 implement' })).toEqual(start);
     clock += SESSION_BUDGET_S * 1000;
-    expect(await step(12, { handle: 'hx', name: 'issue-13-implement' })).toMatchObject({
+    expect(await step(12, { handle: 'hx', name: '#13 implement' })).toMatchObject({
       do: 'end',
       report: { reason: expect.stringMatching(/^the implementer did not start: no handle/) },
     });
@@ -963,7 +965,7 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     const [, review1, repair, review2] = starts(out.actions);
     expect(repair).toMatchObject({
       role: 'implementer',
-      name: 'issue-12-fix-1',
+      name: '#12 fix 1',
       branch: 'feat/12-fake',
       base: 'release/next',
     });
@@ -972,7 +974,7 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     expect(repair!.brief).not.toContain('--review-file');
     // the merge uses the verdict of the repaired head, never the one before the repair
     expect(review1!.head).toBe('abc123');
-    expect(review2).toMatchObject({ name: 'issue-12-review-2', head: 'fade02' });
+    expect(review2).toMatchObject({ name: '#12 review 2', head: 'fade02' });
     expect(out.merges).toEqual([
       { pull: 112, head: 'fade02', base: 'release/next', title: 'fake #112' },
     ]);
@@ -995,12 +997,12 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
   it('a conflict after two fix rounds hands the issue over', async () => {
     const out = await lead(12, { tracker: SHARED, override: conflictFirst(3) });
     expect(starts(out.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-review-1',
-      'issue-12-fix-1',
-      'issue-12-review-2',
-      'issue-12-fix-2',
-      'issue-12-review-3',
+      '#12 implement',
+      '#12 review 1',
+      '#12 fix 1',
+      '#12 review 2',
+      '#12 fix 2',
+      '#12 review 3',
     ]);
     expect(out.merges).toEqual([]);
     expect(out.report).toMatchObject({
@@ -1023,10 +1025,7 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
       tracker: SHARED, // the first call and its repeat: both answer the conflict
       override: conflictFirst(2, false),
     });
-    expect(starts(out.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-review-1',
-    ]);
+    expect(starts(out.actions).map((a) => a.name)).toEqual(['#12 implement', '#12 review 1']);
     expect(out.actions.filter((a) => a.do === 'wait-any' && a.handles.length === 0)).toMatchObject([
       { why: expect.stringMatching(/^merge-approved: the conflict is gone/) },
     ]);
@@ -1043,10 +1042,10 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
       tracker: { ...SHARED, conflictHeads: ['abc123'] },
     });
     expect(starts(out.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-review-1',
-      'issue-12-fix-1',
-      'issue-12-fix-1-try-2',
+      '#12 implement',
+      '#12 review 1',
+      '#12 fix 1',
+      '#12 fix 1 try 2',
     ]);
     expect(starts(out.actions).at(-1)!.brief).toContain('conflicts with release/next');
     expect(fixCount(out.events)).toBe(1);
@@ -1175,18 +1174,18 @@ describe('leafStep goes on from the events of its run', () => {
   it('takes a handle only as the answer to the start that waits for it', async () => {
     const step = direct(uuid7());
     const start = await step(12);
-    expect(start).toMatchObject({ do: 'start-worker', name: 'issue-12-implement' });
+    expect(start).toMatchObject({ do: 'start-worker', name: '#12 implement' });
     // another issue's worker of the same run
-    expect(await step(13)).toMatchObject({ do: 'start-worker', name: 'issue-13-implement' });
-    expect(await step(13, { handle: 'h13', name: 'issue-13-implement' })).toMatchObject({
+    expect(await step(13)).toMatchObject({ do: 'start-worker', name: '#13 implement' });
+    expect(await step(13, { handle: 'h13', name: '#13 implement' })).toMatchObject({
       do: 'wait-any',
       handles: ['h13'],
     });
     // a wait result, a foreign name and a handle of another step are no answer to this start
     expect(await step(12, { handle: 'h9', state: 'done' })).toEqual(start);
-    expect(await step(12, { handle: 'h9', name: 'issue-13-implement' })).toEqual(start);
+    expect(await step(12, { handle: 'h9', name: '#13 implement' })).toEqual(start);
     expect(await step(12, { handle: 'h13' })).toEqual(start);
-    expect(await step(12, { handle: 'h12', name: 'issue-12-implement' })).toMatchObject({
+    expect(await step(12, { handle: 'h12', name: '#12 implement' })).toMatchObject({
       do: 'wait-any',
       handles: ['h12'],
     });
@@ -1678,5 +1677,71 @@ describe('leafStep passes the parent Feature to the review (#1287)', () => {
       step: { name: 'review-1', text: 'review round 1: failed' },
     });
     profile.expectRun(out.events);
+  });
+});
+
+describe('leafStep closes a worker once its report is read (#1364)', () => {
+  const closes = (actions: Action[]) => actions.map((a) => ('close' in a ? a.close : undefined));
+
+  it('names the succeeded worker in the action that follows its report, and the last one at the merge', async () => {
+    const out = await lead(12);
+    // implementer start, wait, review start (closes the implementer), wait, end (closes the reviewer)
+    expect(out.actions.map((a) => a.do)).toEqual([
+      'start-worker',
+      'wait-any',
+      'start-worker',
+      'wait-any',
+      'end',
+    ]);
+    expect(closes(out.actions)).toEqual([
+      undefined,
+      undefined,
+      ['w1-implementer'],
+      undefined,
+      ['w2-reviewer'],
+    ]);
+    expect(ofType(out.events, 'deliver.closed')).toMatchObject([
+      {
+        deliver: { issue: 12, handle: 'w1-implementer', name: '#12 implement', step: 'implement' },
+      },
+      { deliver: { issue: 12, handle: 'w2-reviewer', name: '#12 review 1', step: 'review-1' } },
+    ]);
+    expect(out.report).not.toHaveProperty('open');
+    profile.expectRun(out.events);
+  });
+
+  it('closes the reviewer of a changes verdict when the fix round starts', async () => {
+    const out = await lead(12, {
+      host: { reviewer: [{ verdict: 'changes' }, { verdict: 'approve' }] },
+    });
+    const fix = out.actions.findIndex((a) => a.do === 'start-worker' && a.name === '#12 fix 1');
+    expect(fix).toBeGreaterThan(0);
+    expect(out.actions[fix]).toMatchObject({ close: ['w2-reviewer'] });
+    expect(out.report).not.toHaveProperty('open');
+  });
+
+  it('keeps a worker that reported but whose leaf is handed over, and names it in the report', async () => {
+    const out = await lead(12, { host: { implementer: { noPull: true } } });
+    expect(out.report.open).toEqual([
+      { issue: 12, name: '#12 implement', handle: 'w1-implementer' },
+    ]);
+    expect(closes(out.actions).filter(Boolean)).toEqual([]);
+    expect(ofType(out.events, 'deliver.closed')).toEqual([]);
+  });
+
+  it.each(['implementer', 'reviewer'] as const)('keeps a blocked %s open', async (role) => {
+    const out = await lead(12, { host: { [role]: { blocked: true } } });
+    const blocked = out.report.open!.at(-1)!;
+    expect(blocked).toMatchObject({
+      issue: 12,
+      handle: `w${role === 'implementer' ? 1 : 2}-${role}`,
+    });
+    expect(out.actions.at(-1)).not.toHaveProperty('close');
+  });
+
+  it('keeps a worker that failed open, and names it in the report', async () => {
+    const out = await lead(12, { host: { implementer: [{ state: 'gone' }, { state: 'gone' }] } });
+    expect(out.report.open!.map((w) => w.name)).toEqual(['#12 implement', '#12 implement try 2']);
+    expect(ofType(out.events, 'deliver.closed')).toEqual([]);
   });
 });

@@ -14,6 +14,8 @@ One PBI or Bug: implemented, reviewed, guarded and merged. `scripts/step.mts` ru
 
 Every outcome of a verb that concerns a worker names its `handle`: an outcome without it is not read.
 
+An action may carry `close`, handles of workers whose report you have read and whose step is over: close each before you execute the action ([host-verbs.md](../../deliver/references/host-verbs.md), `## Closing a worker`; the adapter says how, or that there is nothing to do) and pass nothing back. A worker that failed, is blocked or handed over is not named; the final `report` lists it under `open`.
+
 ## Starting a worker
 
 - A start the host refused or that failed (`error`, no handle) ends the run with `the <role> did not start: <error>`. The report has class `refused`; no `agent:handover`, comment or attention. The next start goes on from the tracker.

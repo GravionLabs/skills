@@ -27,17 +27,21 @@ import {
   type EndClass,
   type LeafGates,
   type LeafInput,
+  type LeftOpen,
   type ProjectConfig,
   SESSION_BUDGET_S,
   type StepResult,
   eventWriter,
   isMerging,
   leafStep,
+  leftOpen,
   openWorker,
 } from './leaf.mts';
 
 /** What the lead executes next: an action of a leaf in flight, a wait for them, or `end`. */
-export type TreeAction = Exclude<Action, { do: 'end' }> | { do: 'end'; report: TreeReport };
+export type TreeAction =
+  | Exclude<Action, { do: 'end' }>
+  | { do: 'end'; report: TreeReport; close?: string[] };
 
 /** A leaf of the tree, as the report names it. */
 type Named = { repo: string; number: number; title: string };
@@ -61,6 +65,8 @@ export type TreeReport = {
   waiting: Held[];
   /** The Feature led, the Features of an Epic, and those above the leaves this run started. */
   features: FeatureState[];
+  /** The workers of this run whose terminal is still open (failed, blocked or handed over); absent when none. */
+  open?: LeftOpen[];
   /** A milestone whose tree is done: the word of `release-gate`. */
   release?: {
     result: string;
@@ -156,7 +162,8 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   if (!first) emit('task.started', { task: TREE, subject, deliver: { repo, ref } });
 
   const ended = ofTask(TREE, 'task.finished').at(-1);
-  if (ended) return { do: 'end', report: fieldsOf(ended, 'deliver').report as TreeReport };
+  if (ended)
+    return withClose({ do: 'end', report: fieldsOf(ended, 'deliver').report as TreeReport });
 
   /** The leaves this run took, the newest take of each, in the order of their first one. */
   const takes = (): Taken[] => {
@@ -373,7 +380,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     const actions = inFlight().map((taken) => asked.get(taken.issue)!);
     // the first open start in the order of the takes (as `route` answers them), before any wait
     const start = actions.find((action) => action.do === 'start-worker');
-    if (start) return start;
+    if (start) return withClose(start);
     if (actions.length < parallel && refused() === undefined) {
       const picked = next();
       if (picked.found) {
@@ -383,7 +390,8 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       }
       waiting = picked.waiting;
     }
-    if (actions.length > 0) return oneWait(actions.filter((action) => action.do === 'wait-any'));
+    if (actions.length > 0)
+      return withClose(oneWait(actions.filter((action) => action.do === 'wait-any')));
     break;
   }
 
@@ -410,6 +418,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   waiting.push(...merged);
 
   const refusal = refused();
+  const stillOpen = leftOpen(all, repo);
   const report: TreeReport = {
     ref,
     outcome: waiting.length ? 'held' : 'done',
@@ -421,6 +430,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     delivered,
     waiting,
     features: features(takes().map((taken) => taken.issue)),
+    ...(stillOpen.length > 0 && { open: stillOpen }),
   };
   if (number === undefined && waiting.length === 0) report.release = release();
   emit(
@@ -433,7 +443,21 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     },
     waiting.length ? 'warning' : 'success',
   );
-  return { do: 'end', report };
+  return withClose({ do: 'end', report });
+
+  /**
+   * The action with the worker whose report this call's result carries, once a leaf flow closed it (`deliver.closed`,
+   * written by `leafStep`): a repeated call of the same result returns the same `close`.
+   */
+  function withClose<T extends TreeAction>(action: T): T {
+    const handle = result?.state === 'done' ? result.handle : undefined;
+    const closed =
+      handle !== undefined &&
+      all.some(
+        (event) => event.type === 'deliver.closed' && fieldsOf(event, 'deliver').handle === handle,
+      );
+    return closed ? { ...action, close: [handle] } : action;
+  }
 
   /** One wait for all leaves in flight: every handle, the shortest timeout. */
   function oneWait(waits: Extract<Action, { do: 'wait-any' }>[]): TreeAction {

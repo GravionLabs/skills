@@ -75,9 +75,9 @@ export async function runLead(
   onRepeat?: (action: Action, again: () => Promise<Action>) => Promise<void>,
 ): Promise<{ actions: Action[]; report: Report }> {
   const workers = new Map<string, { start: Start; script: WorkerScript }>();
-  /** The starts of each role, per issue: the host reads the issue from the worker name `issue-<n>-<step>`. */
+  /** The starts of each role, per issue: the host reads the issue from the worker name `#<n> <step>`. */
   const starts = new Map<number, { implementer: number; reviewer: number }>();
-  const issueOf = (start: Start) => Number(/^issue-(\d+)-/.exec(start.name)![1]);
+  const issueOf = (start: Start) => Number(/^#(\d+) /.exec(start.name)![1]);
   const of = (issue: number) => (typeof scenario === 'function' ? scenario(issue) : scenario);
   const actions: Action[] = [];
   let result: StepResult | undefined;

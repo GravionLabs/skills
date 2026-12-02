@@ -48,6 +48,13 @@ describe('host-poimen', () => {
     expect(skill).toContain('mode: close');
   });
 
+  it('closes the workers an action names in close, and keeps the failed ones (#1364)', () => {
+    expect(skill).toContain('`close` of an action');
+    expect(skill).toContain('`#<issue> review <round>`');
+    expect(skill).toContain('`#<issue> fix <round>`');
+    expect(skill).toContain('stays open');
+  });
+
   it('passes the model of the resolver to every start', () => {
     expect(skill).toContain('resolve-model.mts <role>');
   });
