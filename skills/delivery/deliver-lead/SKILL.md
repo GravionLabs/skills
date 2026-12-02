@@ -38,8 +38,10 @@ You are the lead of one run: the step script decides, you execute its actions th
 4. **Step.** Call the script in the checkout; the first call has no `--result`. A milestone with spaces is quoted:
 
    ```powershell
-   node <skill-dir>/scripts/step.mts <flow> <issue|M<nnn>> --run <run> [--result <file>]
+   node <skill-dir>/scripts/step.mts <flow> <issue|M<nnn>> --run <run> [--result <file>] [--lead <file>]
    ```
+
+   `--lead` names a JSON file with your own session (`harness`, `model`, `session`, `usage`; what you know): the run records it at its end.
 
    It prints one JSON line, the action: `do` and its fields.
 

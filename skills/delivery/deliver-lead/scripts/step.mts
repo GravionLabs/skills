@@ -16,28 +16,32 @@ import { readRunEvents } from '../../deliver/scripts/gates/limits.mts';
 import { readLayers, resolveModel } from '../../deliver/scripts/resolve-model.mts';
 import { loadTracker } from '../../deliver/scripts/tracker.mts';
 import { type Action, type ProjectConfig, type StepResult, leafStep } from './leaf.mts';
+import { sessionOf } from './worker-record.mts';
 import { MILESTONE, type TreeAction, treeStep } from './tree.mts';
 
-const USAGE = 'usage: step.mts leaf <issue>|tree <issue|M<nnn>> --run <run> [--result <file>]';
+const USAGE =
+  'usage: step.mts leaf <issue>|tree <issue|M<nnn>> --run <run> [--result <file>] [--lead <file>]';
 
-function readResultFile(file: string): StepResult {
+function readJsonObject(flag: string, file: string): Record<string, unknown> {
   let value: unknown;
   try {
     value = JSON.parse(readFileSync(file, 'utf8'));
   } catch (error) {
-    throw new UsageError(`--result ${file}: ${(error as Error).message.split('\n')[0]}`);
+    throw new UsageError(`${flag} ${file}: ${(error as Error).message.split('\n')[0]}`);
   }
   if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new UsageError(`--result ${file}: not a JSON object`);
-  return value as StepResult;
+    throw new UsageError(`${flag} ${file}: not a JSON object`);
+  return value as Record<string, unknown>;
 }
+
+const readResultFile = (file: string): StepResult => readJsonObject('--result', file) as StepResult;
 
 /** The action of one step; throws `UsageError` for wrong input. */
 export async function stepCli(args: string[]): Promise<Action | TreeAction> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { run: { type: 'string' }, result: { type: 'string' } },
+    options: { run: { type: 'string' }, result: { type: 'string' }, lead: { type: 'string' } },
   });
   const [flow, ref = '', ...rest] = positionals;
   const issue = /^[1-9]\d*$/.test(ref);
@@ -90,6 +94,8 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
     cwd: root,
     config,
     layers,
+    // the lead's own session and usage, for `run.finished` (#1365)
+    lead: values.lead === undefined ? undefined : sessionOf(readJsonObject('--lead', values.lead)),
   };
   const trackerAt = (at: string) => (at === base ? tracker : loadTracker(name, context(at)));
   if (flow === 'tree') return treeStep({ ...input, trackerAt, ref });

@@ -28,6 +28,7 @@ import {
   type StepResult,
   leafStep,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+import type { SessionInfo } from '../../../skills/delivery/deliver-lead/scripts/worker-record.mts';
 import { REVIEW_TEXT_MAX } from '../../../skills/delivery/deliver/scripts/handover.mts';
 import { commandOf } from '../../../skills/delivery/deliver/scripts/process-host.mts';
 import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resolve-model.mts';
@@ -131,6 +132,7 @@ async function lead(
     config,
     earlier = false,
     progress = false,
+    lead: leadSession,
   }: {
     tracker?: object;
     host?: HostScenario;
@@ -143,6 +145,8 @@ async function lead(
     earlier?: boolean;
     /** A leaf run of its own: the leaf flow writes `progress` (#1363). */
     progress?: boolean;
+    /** The lead's own session, as `step.mts --lead` gives it (#1365). */
+    lead?: SessionInfo;
   } = {},
 ) {
   clearFake();
@@ -181,6 +185,7 @@ async function lead(
       config,
       gates,
       progress,
+      lead: leadSession,
     });
   const eventFile = path.join(eventsDir, `${run}.jsonl`);
   const onWait = (timeout: number) => {
@@ -231,6 +236,92 @@ describe('leafStep on the pass path', () => {
     profile.expectRun(out.events);
     // without the flag (the tree, the loop) the leaf flow writes none
     expect((await lead(12)).events.some((e) => e.type === 'progress')).toBe(false);
+  });
+
+  it('records the session, model, time and usage of every worker step, and the lead on run.finished (#1365)', async () => {
+    const usage = {
+      input: { value: 1200, basis: 'measured' },
+      output: { value: 300, basis: 'measured' },
+      cache: { value: 9000, basis: 'estimated' },
+      cost: { value: 0.42, basis: 'estimated' },
+    } as const;
+    const out = await lead(12, {
+      progress: true,
+      lead: { harness: 'claude', model: 'fable', session: 'lead-1', usage: { input: usage.input } },
+      host: {
+        implementer: { session: 'sess-impl', harness: 'claude', model: 'opus', usage },
+        reviewer: { session: 'sess-rev' },
+      },
+    });
+    const finished = out.events.filter((e) => e.type === 'step.finished');
+    const workers = Object.fromEntries(
+      finished
+        .filter((e) => (e.deliver as { worker?: unknown } | undefined)?.worker)
+        .map((e) => [(e.step as { name: string }).name, (e.deliver as { worker: any }).worker]),
+    );
+    expect(Object.keys(workers)).toEqual(['implement', 'review-1']);
+    expect(workers.implement).toMatchObject({
+      harness: 'claude',
+      model: 'opus',
+      session: 'sess-impl',
+      usage,
+    });
+    expect(Date.parse(workers.implement.ended)).toBeGreaterThanOrEqual(
+      Date.parse(workers.implement.started),
+    );
+    expect(workers.implement.seconds).toBe(
+      Math.round(
+        (Date.parse(workers.implement.ended) - Date.parse(workers.implement.started)) / 1000,
+      ),
+    );
+    // the merge step is no worker step
+    expect(
+      finished.find((e) => (e.step as { name: string }).name === 'merge')?.deliver,
+    ).not.toHaveProperty('worker');
+    const ended = out.events.filter((e) => e.type === 'run.finished');
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({
+      outcome: 'succeeded',
+      deliver: {
+        lead: {
+          harness: 'claude',
+          model: 'fable',
+          session: 'lead-1',
+          usage: { input: usage.input },
+        },
+      },
+    });
+    profile.expectRun(out.events);
+  });
+
+  it('leaves out the usage and the session the host did not give, and every value that is no measurement (#1365)', async () => {
+    const out = await lead(12, {
+      progress: true,
+      host: {
+        implementer: {},
+        reviewer: {
+          usage: {
+            input: { value: Number.NaN, basis: 'measured' },
+            output: { value: 5, basis: 'guessed' },
+            cache: { value: -1, basis: 'measured' },
+          } as never,
+        },
+      },
+    });
+    const workers = out.events.flatMap((e) =>
+      e.type === 'step.finished' && (e.deliver as { worker?: unknown } | undefined)?.worker
+        ? [(e.deliver as { worker: Record<string, unknown> }).worker]
+        : [],
+    );
+    expect(workers).toHaveLength(2);
+    for (const worker of workers) {
+      expect(worker).not.toHaveProperty('usage');
+      expect(worker).not.toHaveProperty('session');
+      expect(worker).toMatchObject({ harness: 'claude' });
+      expect(typeof worker.model).toBe('string');
+    }
+    // no lead given: run.finished names none
+    expect(out.events.find((e) => e.type === 'run.finished')).not.toHaveProperty('deliver');
   });
 
   it('delivers a PBI: implemented, reviewed, merged through every gate', async () => {
