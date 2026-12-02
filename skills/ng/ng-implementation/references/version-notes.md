@@ -24,7 +24,7 @@ Non-obvious or experimental APIs. For anything else, use the Angular MCP server 
 - Signals: `value()`, `hasValue()`, `isLoading()`, `error()`, `status()` (`idle|loading|resolved|error|reloading|local`); `.reload()` re-runs; `value.set()` makes status `local`
 - With `HttpClient` (and interceptors) prefer `httpResource`
 
-## Signal Forms (opt-in, `@angular/forms/signals`)
+## Signal Forms (default for new forms, `@angular/forms/signals`)
 
 - Never import `FormControl`/`FormGroup`/`FormBuilder` alongside it; there is no builder
 - Initial values must not be `null`/`undefined` (`''`, `0`)
