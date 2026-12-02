@@ -261,6 +261,8 @@ export type LeafInput = {
   sessionSeconds?: number;
   /** Another issue of the run whose merge step has not ended (`isMerging`): no second merge starts beside it. */
   merging?: () => number | undefined;
+  /** A leaf run of its own (`step.mts leaf`): `progress` 0/1 at its start and 1/1 at its end (#1363). */
+  progress?: boolean;
 };
 
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -701,11 +703,22 @@ async function stepOnce(input: LeafInput): Promise<Action> {
         origin: runOrigin(cwd),
         subject: tracker.itemSubject({ ...item(found.title), url: found.url }),
       });
-    if (!taskOpen())
+    if (!taskOpen()) {
       emit('task.started', {
         task,
         subject: tracker.itemSubject({ ...item(found.title), url: found.url }),
       });
+      progress(0);
+    }
+  };
+  /** `progress` of a leaf run of its own, never twice with the same count. */
+  const progress = (done: number) => {
+    if (!input.progress) return;
+    const last = all
+      .filter((event) => event.type === 'progress' && event.task === undefined)
+      .at(-1);
+    if (last?.done === done && last?.total === 1) return;
+    emit('progress', { done, total: 1, label: 'PBIs' });
   };
 
   const finished = ofType('task.finished').at(-1);
@@ -755,7 +768,9 @@ async function stepOnce(input: LeafInput): Promise<Action> {
       { task, outcome: merged ? 'succeeded' : 'skipped', text: reason.slice(0, 1000), deliver },
       merged ? 'success' : 'warning',
     );
-    return { do: 'end', report: reportOf(issue, all.at(-1)!) };
+    const report = reportOf(issue, all.at(-1)!);
+    progress(1);
+    return { do: 'end', report };
   };
 
   /** The rest of a hand-over whose event is written: label and comment (both repeat safely), then the end. */

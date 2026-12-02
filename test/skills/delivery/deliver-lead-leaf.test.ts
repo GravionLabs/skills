@@ -130,6 +130,7 @@ async function lead(
     layers = [],
     config,
     earlier = false,
+    progress = false,
   }: {
     tracker?: object;
     host?: HostScenario;
@@ -140,6 +141,8 @@ async function lead(
     config?: ProjectConfig;
     /** The issue has an open pull request of an earlier run. */
     earlier?: boolean;
+    /** A leaf run of its own: the leaf flow writes `progress` (#1363). */
+    progress?: boolean;
   } = {},
 ) {
   clearFake();
@@ -177,6 +180,7 @@ async function lead(
       layers,
       config,
       gates,
+      progress,
     });
   const eventFile = path.join(eventsDir, `${run}.jsonl`);
   const onWait = (timeout: number) => {
@@ -214,6 +218,21 @@ const starts = (actions: Action[]) =>
 const BY_SCRIPT = 'merged by the step script (gate merge-approved: pass)';
 
 describe('leafStep on the pass path', () => {
+  it('writes progress 0/1 at the start and 1/1 at the end of a leaf run of its own (#1363)', async () => {
+    const out = await lead(12, { progress: true });
+    const progress = out.events.filter((e) => e.type === 'progress');
+    expect(progress.map((e) => [e.done, e.total])).toEqual([
+      [0, 1],
+      [1, 1],
+    ]);
+    const types = out.events.map((e) => e.type);
+    expect(types.indexOf('progress')).toBe(types.indexOf('task.started') + 1);
+    expect(types.lastIndexOf('progress')).toBe(types.lastIndexOf('task.finished') + 1);
+    profile.expectRun(out.events);
+    // without the flag (the tree, the loop) the leaf flow writes none
+    expect((await lead(12)).events.some((e) => e.type === 'progress')).toBe(false);
+  });
+
   it('delivers a PBI: implemented, reviewed, merged through every gate', async () => {
     const out = await lead(12);
     expect(out.actions.map((a) => a.do)).toEqual([
