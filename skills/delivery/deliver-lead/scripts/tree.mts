@@ -37,6 +37,7 @@ import {
   leafStep,
   leftOpen,
   openWorker,
+  runFolder,
 } from './leaf.mts';
 
 /** What the lead executes next: an action of a leaf in flight, a wait for them, or `end`. */
@@ -70,6 +71,11 @@ export type TreeReport = {
   open?: LeftOpen[];
   /** `report.md` of the run: the path the lead names in its final message (#1367). */
   runReport?: string;
+  /**
+   * The retro is on for this run (#1368): the lead runs this command as the skill `retro` after the release gate and
+   * names the comment it posted. Absent when the retro is off.
+   */
+  retro?: { command: string };
   /** A milestone whose tree is done: the word of `release-gate`. */
   release?: {
     result: string;
@@ -90,11 +96,29 @@ export type TreeInput = Omit<LeafInput, 'issue' | 'config' | 'gates'> & {
   /** The number of a Feature or Epic, or a milestone `M<nnn>`. */
   ref: string;
   /** The project config of the lead's checkout; `deliver.parallel`: the most leaves in flight (default 1). */
-  config?: ProjectConfig & { deliver?: { parallel?: unknown } };
+  config?: ProjectConfig & { deliver?: { parallel?: unknown; retro?: unknown } };
+  /** `--retro`: run the retro at the end of this run, whatever `deliver.retro` says. */
+  retro?: boolean;
   gates?: Partial<TreeGates>;
   /** The gates of the leaf flow. */
   leafGates?: Partial<LeafGates>;
 };
+
+export const RETRO_MODES = ['off', 'milestone', 'always'] as const;
+export type RetroMode = (typeof RETRO_MODES)[number];
+
+/**
+ * When the tree run ends with a retro (#1368): the flag `--retro` wins, then `deliver.retro` (the strings `off`,
+ * `milestone`, `always`; the object of the `deliver` loop leaves the default), else `milestone`. Throws a UsageError
+ * for another string.
+ */
+export function retroMode(flag: boolean | undefined, setting: unknown): RetroMode {
+  if (flag) return 'always';
+  if (typeof setting !== 'string') return 'milestone';
+  if (!(RETRO_MODES as readonly string[]).includes(setting))
+    throw new UsageError(`deliver.retro is one of ${RETRO_MODES.join(', ')}: ${oneLine(setting)}`);
+  return setting as RetroMode;
+}
 
 export const MILESTONE = /^M\d+(\.\d+)*( [^\u0000-\u001f\u007f`]*)?$/;
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -141,6 +165,7 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
   const parallel = Number(config.deliver?.parallel ?? 1);
   if (!Number.isInteger(parallel) || parallel < 1)
     throw new UsageError('deliver.parallel needs a whole number from 1');
+  const mode = retroMode(input.retro, config.deliver?.retro);
   const gates: TreeGates = { nextIssue, releaseGate, ...input.gates };
   const now = input.now ?? Date.now;
   const cwd = input.cwd ?? process.cwd();
@@ -446,6 +471,17 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
     ...(stillOpen.length > 0 && { open: stillOpen }),
   };
   if (number === undefined && waiting.length === 0) report.release = release();
+  // the retro of the run (#1368): a milestone from `milestone` on, a Feature or Epic only with `always`; off keeps
+  // the retro command named in `release` (a milestone) and adds nothing for a Feature or Epic
+  if (mode === 'always' || (mode === 'milestone' && number === undefined)) {
+    const target =
+      number === undefined
+        ? `--milestone ${/\s/.test(ref) ? JSON.stringify(ref) : ref}`
+        : `--issue ${number}`;
+    report.retro = { command: `/retro --run ${runFolder(cwd, run)} ${target} --post` };
+    // the lead runs it: no command is left to name
+    if (report.release) delete report.release.retroCommand;
+  }
   emit(
     'task.finished',
     {

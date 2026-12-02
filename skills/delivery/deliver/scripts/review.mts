@@ -208,8 +208,9 @@ export function retroSettings(input: {
   enabled: boolean;
   model: string;
 } {
+  // the string form (`off`, `milestone`, `always`) is the setting of deliver-lead: `off` also stops the loop's retro
   const config = object(input.config) ? input.config : {};
-  const enabled = config.enabled ?? true;
+  const enabled = input.config === 'off' ? false : (config.enabled ?? true);
   if (typeof enabled !== 'boolean') throw new Error('deliver.retro.enabled is true or false');
   const model = config.model ?? input.defaultModel;
   if (typeof model !== 'string' || !MODEL_NAME.test(model))
