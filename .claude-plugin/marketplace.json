@@ -107,7 +107,7 @@
     },
     {
       "name": "ng",
-      "description": "Angular 21+: implementation conventions and review rules, Vitest/TestBed testing, project scaffolding, NgRx Signal Store, AG Grid, Helix UI components and recipes. skills-manage adds angular/skills (angular-developer).",
+      "description": "Angular 22.3+: implementation conventions and review rules, Vitest/TestBed testing, project scaffolding, NgRx Signal Store, AG Grid, Helix UI components and recipes. skills-manage adds angular/skills (angular-developer).",
       "source": "./",
       "strict": false,
       "skills": [
