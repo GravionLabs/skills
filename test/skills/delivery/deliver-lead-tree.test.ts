@@ -606,6 +606,32 @@ describe('treeStep', () => {
       }
     });
 
+    it('keeps the retro comment of a milestone that has one, unless --retro forces it', async () => {
+      const done = {
+        gates: {
+          releaseGate: (input: Parameters<typeof releaseGate>[0]) => {
+            const gate = releaseGate(input);
+            return { ...gate, evidence: { ...gate.evidence, retroDone: true } };
+          },
+        },
+      } as Partial<TreeInput>;
+      for (const options of [done, { ...done, ...always }]) {
+        const report = await retroOf('M001', options);
+        expect(report.release?.result).toBe('pass');
+        expect(report.retro).toBeUndefined();
+      }
+      const forced = await retroOf('M001', { ...done, retro: true });
+      expect(forced.retro?.command).toMatch(/--milestone M001 --post$/);
+    });
+
+    it('runs no milestone retro while no release gate ran', async () => {
+      [12, 13, 14, 15].forEach(close);
+      change(21, { labels: ['pbi', 'interactive'] });
+      const report = await retroOf('M001');
+      expect(report.release).toBeUndefined();
+      expect(report.retro).toBeUndefined();
+    });
+
     it('refuses another deliver.retro string', async () => {
       await expect(treeLead('4', { config: { deliver: { retro: 'x' } } }).step()).rejects.toThrow(
         /deliver.retro/,

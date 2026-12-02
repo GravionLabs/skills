@@ -471,14 +471,23 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
     ...(stillOpen.length > 0 && { open: stillOpen }),
   };
   if (number === undefined && waiting.length === 0) report.release = release();
-  // the retro of the run (#1368): a milestone from `milestone` on, a Feature or Epic only with `always`; off keeps
-  // the retro command named in `release` (a milestone) and adds nothing for a Feature or Epic
-  if (mode === 'always' || (mode === 'milestone' && number === undefined)) {
+  // the retro of the run (#1368): a Feature or Epic only with `always`; a milestone from `milestone` on, once the
+  // release gate ran and found no retro comment yet (retroCommand is set), or with `--retro`. off keeps the retro
+  // command named in `release` (a milestone) and adds nothing for a Feature or Epic
+  const milestoneRetro =
+    mode !== 'off' &&
+    number === undefined &&
+    report.release !== undefined &&
+    (report.release.retroCommand !== undefined || input.retro === true);
+  if (number === undefined ? milestoneRetro : mode === 'always') {
     const target =
       number === undefined
         ? `--milestone ${/\s/.test(ref) ? JSON.stringify(ref) : ref}`
         : `--issue ${number}`;
-    report.retro = { command: `/retro --run ${runFolder(cwd, run)} ${target} --post` };
+    const folder = runFolder(cwd, run);
+    report.retro = {
+      command: `/retro --run ${/\s/.test(folder) ? JSON.stringify(folder) : folder} ${target} --post`,
+    };
     // the lead runs it: no command is left to name
     if (report.release) delete report.release.retroCommand;
   }
