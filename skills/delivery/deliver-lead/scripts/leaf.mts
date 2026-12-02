@@ -89,6 +89,7 @@ import { issueTier, sessionModels } from '../../deliver/scripts/session-models.m
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
 import { skillBrief } from './skill-path.mts';
+import { writeReport } from './run-report.mts';
 import { type SessionInfo, type Usage, plain, sessionOf, workerRecord } from './worker-record.mts';
 
 /** How long one wait for a worker lasts by default, in seconds: the default session timeout of the loop (90 minutes). */
@@ -159,6 +160,8 @@ export type Report = {
   backmerge?: string;
   /** The workers of this issue left open (failed, blocked or handed over); absent when none. */
   open?: LeftOpen[];
+  /** `report.md` of a run of its own: the path the lead names in its final message (#1367). */
+  runReport?: string;
 };
 
 /**
@@ -649,23 +652,41 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     const open = leftOpen(events, repo, issue).filter((w) => w.handle !== action.close?.[0]);
     if (open.length > 0) action.report = { ...action.report, open };
     // a leaf run of its own ends with its leaf; a tree run ends in `treeStep`
-    if (input.progress) finishRun(input, action.report.outcome === 'merged', action.report.reason);
+    if (input.progress) {
+      const runReport = finishRun(input, action.report.outcome === 'merged', action.report.reason);
+      if (runReport) action.report = { ...action.report, runReport };
+    }
   }
   return action;
 }
 
 /**
  * Closes the run with `run.finished`, once: the outcome, and the lead's own session id and usage when the lead named
- * them (`lead`, #1365). A run that finished already is left as it is.
+ * them (`lead`, #1365). A run that finished already is left as it is. Then writes `report.md` of the run (#1367) and
+ * returns its path; a report that cannot be written is no failure of the run: `undefined`.
  */
 export function finishRun(
   input: Pick<LeafInput, 'events' | 'run' | 'now' | 'lead'>,
   succeeded: boolean,
   text: string,
+): string | undefined {
+  const events = readRunEvents(input.events!, input.run) ?? [];
+  if (!events.some((event) => event.type === 'run.finished'))
+    writeFinished(input, events, succeeded, text);
+  try {
+    return writeReport(input.events!, input.run);
+  } catch {
+    return undefined;
+  }
+}
+
+function writeFinished(
+  input: Pick<LeafInput, 'events' | 'run' | 'now' | 'lead'>,
+  events: RunEvent[],
+  succeeded: boolean,
+  text: string,
 ): void {
   const now = input.now ?? Date.now;
-  const events = readRunEvents(input.events!, input.run) ?? [];
-  if (events.some((event) => event.type === 'run.finished')) return;
   const lead = sessionOf(input.lead);
   eventWriter(
     input.events!,
