@@ -74,6 +74,7 @@ describe('language test skills (#771)', () => {
     expect(t).toContain('vi.useFakeTimers()');
     expect(t).toContain('await fixture.whenStable()');
     expect(t).toMatch(/`fakeAsync`\/`tick\(\)` only when the project still uses zone\.js/);
+    expect(t).toContain('zone.js/plugins/vitest-patch');
     expect(t).not.toContain("don't need `NgModule`");
   });
 });
