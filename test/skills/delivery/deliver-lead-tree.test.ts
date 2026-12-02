@@ -338,6 +338,57 @@ describe('treeStep', () => {
     expect(featureStates(out.report)).toEqual([[6, false, 'open sub-issues: #31, #32']]);
   });
 
+  describe('progress (#1363)', () => {
+    const counts = (lead: ReturnType<typeof treeLead>) =>
+      lead
+        .written()
+        .filter((e) => e.type === 'progress')
+        .map((e) => [e.done, e.total]);
+
+    it('counts the leaves taken and ended against all leaves, held ones included', async () => {
+      const lead = treeLead('6');
+      const out = await drive(lead);
+      expect(numbers(out.report)).toEqual([33]);
+      // #31 is held, #32 blocked by it: total stays 3, only #33 ends
+      expect(counts(lead)).toEqual([
+        [0, 3],
+        [1, 3],
+      ]);
+      expect(lead.written().find((e) => e.type === 'progress')).toMatchObject({ label: 'PBIs' });
+      profile.expectRun(lead.written());
+      // a repeated call writes nothing
+      await lead.step();
+      expect(counts(lead)).toHaveLength(2);
+    });
+
+    it('reads the total again when the tree grows during the run', async () => {
+      const lead = treeLead('4');
+      // a person adds a leaf below the Feature after the first action (and its repeat) of the lead
+      const step = lead.step;
+      let calls = 0;
+      lead.step = async (result) => {
+        const action = await step(result);
+        if (++calls === 2) {
+          const value = read();
+          const issues = value.repositories!['fake/repo']!.issues!;
+          issues.push(work(16));
+          issues.find((i) => i.number === 4)!.subIssues!.push(16);
+          writeFileSync(path.join(fakeDir, 'scenario.json'), JSON.stringify(value));
+        }
+        return action;
+      };
+      const out = await drive(lead);
+      expect(numbers(out.report)).toHaveLength(5);
+      const found = counts(lead);
+      expect(found.slice(0, 2)).toEqual([
+        [0, 4],
+        [0, 5],
+      ]);
+      expect(found.at(-1)).toEqual([5, 5]);
+      expect(found.map(([done]) => done)).toEqual([0, 0, 1, 2, 3, 4, 5]);
+    });
+  });
+
   it('holds a leaf in agent:handover with an open pull request and starts nothing for it', async () => {
     change(33, { labels: ['pbi', 'agent:handover'] });
     writeFileSync(path.join(fakeDir, 'pr-33'), '');

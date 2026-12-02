@@ -30,6 +30,10 @@ The leaf flow closes the issue its own merge delivered before the next leaf is c
 
 At the end the script closes each Feature of the tree (the one led, those of an Epic, those above the leaves this run started; never an Epic) whose sub-issues are all closed; the milestone of what it closed needs the repository's close-merged-issues in the version with GravionLabs/ci#300. A held or open sub-issue keeps it open. A failed close is only named in the report; a closed Feature is left as it is. A milestone run does not look for a Feature none of whose leaves it started.
 
+## Progress
+
+The script writes the core event `progress` (`done`, `total`, `label` `PBIs`) at the start of the run and whenever a count changes, so a display shows "x of y issues": `done` counts the leaves this run took whose leaf flow ended, `total` the leaves of the tree, read again on every call (a tree that grows carries the new value). A leaf run (`step.mts leaf`) writes `progress` 0/1 at its start and 1/1 at its end.
+
 ## Resume
 
 There is none: a new lead starts a new run, which reads the open leaves from the tracker, and each leaf it takes starts as `## Resume` of the leaf flow says. A leaf in `agent:handover` is held and listed under `waiting`. Never pass a handle of the lead before.

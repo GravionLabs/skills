@@ -93,7 +93,7 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
   };
   const trackerAt = (at: string) => (at === base ? tracker : loadTracker(name, context(at)));
   if (flow === 'tree') return treeStep({ ...input, trackerAt, ref });
-  return leafStep({ ...input, trackerAt, issue: Number(ref) });
+  return leafStep({ ...input, trackerAt, issue: Number(ref), progress: true });
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
