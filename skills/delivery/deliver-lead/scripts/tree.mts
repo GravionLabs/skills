@@ -9,8 +9,9 @@
 //
 // Events (profile deliver@2), the task `tree` only: `task.started`; per leaf
 // step.started `leaf` (`deliver`: repo, issue, title) and step.finished `leaf` (the reason as the step text,
-// `deliver`: repo, issue, outcome, class, pr, refused); step `release-gate`; `task.finished` with the report in
-// `deliver.report`. The task `issue-<n>` and its workers are written by `leafStep` alone.
+// `deliver`: repo, issue, outcome, class, pr, refused); `progress` (`done`: leaves this run took that ended, `total`:
+// leaves of the tree, read again on every call) at the start and whenever a count changes; step `release-gate`;
+// `task.finished` with the report in `deliver.report`. The task `issue-<n>` and its workers are written by `leafStep` alone.
 // A new run starts from the tracker (#1312): the first call of a leaf is its start (`leafStep`), and `next-issue` holds
 // a leaf labelled `agent:handover`.
 import { nextIssue } from '../../deliver/scripts/gates/next-issue.mts';
@@ -326,6 +327,22 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     return { do: 'wait-any', handles: [worker.handle], timeout: Math.max(60, Math.ceil(left)) };
   };
 
+  /**
+   * The core `progress` event (#1363): `done` leaves this run took that ended, `total` the leaves of the tree now
+   * (read again on every call: a tree that grows carries the new value). Written only when a count changed.
+   */
+  const progress = () => {
+    const ids = new Set(takes().map((taken) => taken.issue));
+    for (const leaf of tracker.leaves(ref) ?? []) if (same(leaf.repo)) ids.add(leaf.id);
+    const done = takes().filter((taken) => taken.finished).length;
+    const last = all
+      .filter((event) => event.type === 'progress' && event.task === undefined)
+      .at(-1);
+    if (last?.done === done && last?.total === ids.size) return;
+    emit('progress', { done, total: ids.size, label: 'PBIs' });
+  };
+
+  progress();
   const results = route(result);
   /** The action of each leaf this call asked: no leaf is asked twice. */
   const asked = new Map<number, Exclude<Action, { do: 'end' }>>();
@@ -352,6 +369,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
         ...(fieldsOf(finished, 'deliver').refused === true && { refused: true }),
       });
     }
+    progress();
     const actions = inFlight().map((taken) => asked.get(taken.issue)!);
     // the first open start in the order of the takes (as `route` answers them), before any wait
     const start = actions.find((action) => action.do === 'start-worker');
