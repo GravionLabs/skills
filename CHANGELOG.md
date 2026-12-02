@@ -5,6 +5,29 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.5.0] — 2026-12-02
+
+### Bug Fixes
+- **deliver-lead**: A refused worker start hands the issue over (#1309) (#1322)
+- Release/next is red (PR checks passed) (#1333) (#1334)
+
+
+### Features
+- **deliver-lead**: A Feature run works several leaves at once with one lead (#1316) (#1325)
+
+
+### Refactoring
+- **deliver-lead**: A Feature run drives its leaf itself, without a leaf lead per issue (#1311) (#1324)
+- **deliver-lead**: Two host verbs, the wait carries the report (#1317) (#1326)
+- **deliver-lead**: A start reads the state from GitHub, without --resume and event replay (#1312) (#1327)
+- **deliver-lead**: One label, two counters, no conflict step, four classes of ends (#1318) (#1328)
+- **deliver-lead**: The script closes the issue after its merge without reading workflows (#1321) (#1330)
+- **deliver**: The risk level is read from the pull request, not from a result file (#1319) (#1329)
+- **deliver**: The loop runs the leaf flow by default (#1313) (#1331)
+- **deliver**: Remove the loop's own issue flow (#1314) (#1332)
+- **deliver-lead**: The host removes worker worktrees, the scripts remove nothing (#1320) (#1335)
+
+
 ## [6.4.0] — 2026-12-01
 
 ### Features
