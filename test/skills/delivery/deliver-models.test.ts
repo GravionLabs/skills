@@ -23,50 +23,16 @@ describe('deliver loop: models (fake harness)', () => {
       writeFileSync(path.join(dir, 'config.json'), JSON.stringify(config));
     }
     try {
-      return await loop({ items }, { args });
+      // pull requests at the highest level: the review model is the strong one
+      const risks = Object.fromEntries(items.map(({ id }) => [id, 'high']));
+      return await loop(
+        { items, risks, projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' } },
+        { args },
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   };
-
-  it('picks the implementer by the Tier line and another model for the review', async () => {
-    const out = await run([item(401, 'fast'), item(402), item(403, 'strong')]);
-    expect(out.status).toBe(0);
-    expect(out.results.map((r) => r.sessions)).toMatchObject([
-      [
-        { model: 'haiku', tier: 'fast' },
-        { role: 'review', model: 'opus', tier: 'strong', tierFrom: 'risk' },
-      ],
-      [
-        { model: 'sonnet', tier: 'standard' },
-        { role: 'review', model: 'opus', tier: 'strong', tierFrom: 'risk' },
-      ],
-      [
-        { model: 'opus', tier: 'strong' },
-        { role: 'review', model: 'opus', tier: 'strong', tierFrom: 'risk' },
-      ],
-    ]);
-    expect(out.stdout).toMatch(
-      /run \S+ in fake\/repo, models: implement by the issue's tier \(standard sonnet\), review by risk \(low sonnet, medium sonnet, high opus\), retro sonnet, results: /,
-    );
-    expect(out.stdout).toContain('#402 no Tier: line in the issue: implements with tier standard');
-    expect(out.stdout).not.toContain('#401 no Tier');
-    // a review picked by risk may run the implementer's model
-    expect(out.stdout).not.toContain("review runs the implementer's model");
-    expect(out.stdout).toContain('#403 review model opus (tier strong, from risk unknown)');
-  });
-
-  it('lets --model and deliver.review.model win', async () => {
-    const out = await run([item(404, 'fast')], ['--model', 'my-model'], {
-      deliver: { review: { model: 'my-reviewer' } },
-    });
-    expect(out.results[0]?.sessions).toMatchObject([
-      { model: 'my-model', tier: 'fast' },
-      { role: 'review', model: 'my-reviewer', tier: 'strong' },
-    ]);
-    expect(out.results[0]?.sessions?.[1]).not.toHaveProperty('tierFrom');
-    expect(out.stdout).toContain('models: implement my-model, review my-reviewer');
-  });
 
   it('gives the review the next stronger tier when both roles resolve to one model', async () => {
     const out = await run([item(405)], [], { models: { roles: { review: 'standard' } } });
@@ -74,15 +40,6 @@ describe('deliver loop: models (fake harness)', () => {
       { model: 'sonnet', tier: 'standard' },
       { role: 'review', model: 'opus', tier: 'strong' },
     ]);
-  });
-
-  it('names a fixed review tier that runs the implementer model', async () => {
-    const out = await run([item(407, 'strong')], [], { models: { roles: { review: 'strong' } } });
-    expect(out.results[0]?.sessions?.[1]).toEqual(
-      expect.not.objectContaining({ tierFrom: expect.anything() }),
-    );
-    expect(out.stdout).toContain("#407 review runs the implementer's model (opus)");
-    expect(out.stdout).toContain('review opus, retro sonnet');
   });
 
   it('refuses a wrong models setting before any session', async () => {

@@ -38,7 +38,7 @@ const HOST_TOOLS = [
 
 describe('deliver-lead skill', () => {
   it('is loadable by a lead, triggers on lead requests and is within 100 lines', () => {
-    // a tree lead briefs a leaf lead with `/deliver-lead <issue>`: a skill loaded by name is never gated
+    // an agent loads it by name: a gated skill could not be
     expect(skill).not.toContain('disable-model-invocation');
     expect(skill).not.toContain('autoinvoke');
     expect(skill).toMatch(/^description: .*lead the delivery.*Not for implementing/m);
@@ -60,7 +60,8 @@ describe('deliver-lead skill', () => {
   });
 
   const flows = [
-    ['leaf.md', leaf, []],
+    // the classes of the ends, with the gate and the label their table names
+    ['leaf.md', leaf, ['owner-merges', 'owner-decides', 'merge-approved', 'needs-decision']],
     // the gates the tree flow names
     ['tree.md', tree, ['next-issue', 'release-gate']],
   ] as const;

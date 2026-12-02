@@ -145,8 +145,8 @@ import(${JSON.stringify(fake)});
     },
   );
 
-  it.each(['legacy', 'step'])('records the effort of each session (%s flow)', async (leafFlow) => {
-    const id = leafFlow === 'step' ? 424 : 423;
+  it('records the effort of each session', async () => {
+    const id = 424;
     const issue = item(id, 'standard');
     const out = await run(
       {
@@ -161,7 +161,7 @@ import(${JSON.stringify(fake)});
         verdicts: ['changes', 'approve'],
       },
       {
-        deliver: { leafFlow, review: { effort: 'high' } },
+        deliver: { review: { effort: 'high' } },
         models: { effort: { standard: 'medium' } },
       },
       { args: ['--base', 'release/next'] },

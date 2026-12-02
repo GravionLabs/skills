@@ -1,7 +1,7 @@
-// #1218: the review tier follows the implementer's risk level, with a floor from the diff. The loop in both leaf flows
+// #1218: the review tier follows the risk level of the pull request, with a floor from the diff. The loop
 // over the fake harness (the same scenarios as deliver-lead in deliver-lead-leaf.test.ts), and the floor itself.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -13,36 +13,29 @@ import {
   create,
 } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
-import { type Scenario, fixture, loop, repo } from './deliver/run-loop';
+import { type Scenario, fixture, loop } from './deliver/run-loop';
 
 fixture();
 
-describe.each(['legacy', 'step'])('deliver loop (%s): the review model by risk', (leafFlow) => {
+describe('deliver loop: the review model by risk', () => {
   async function run(id: number, more: Partial<Scenario>) {
     const title = `[PBI] feat: risk ${id}`;
-    const config = path.join(repo, '.agents', 'config.json');
-    mkdirSync(path.dirname(config), { recursive: true });
-    writeFileSync(config, JSON.stringify({ deliver: { leafFlow } }));
-    try {
-      const out = await loop(
-        {
-          items: [{ id, title }],
-          repositories: {
-            'fake/repo': { issues: [{ number: id, title, labels: ['pbi'], body: '' }] },
-          },
-          shared: true,
-          ...more,
+    const out = await loop(
+      {
+        items: [{ id, title }],
+        repositories: {
+          'fake/repo': { issues: [{ number: id, title, labels: ['pbi'], body: '' }] },
         },
-        { args: ['--base', 'release/next'] },
-      );
-      // 3: a high risk is handed over after the review
-      expect([0, 3]).toContain(out.status);
-      return out.results[0]!.sessions!.filter((s) => s.role === 'review').map(
-        ({ model, tier, tierFrom }) => [model, tier, tierFrom],
-      );
-    } finally {
-      rmSync(config, { force: true });
-    }
+        shared: true,
+        ...more,
+      },
+      { args: ['--base', 'release/next'] },
+    );
+    // 3: a high risk is handed over after the review
+    expect([0, 3]).toContain(out.status);
+    return out.results[0]!.sessions!.filter((s) => s.role === 'review').map(
+      ({ model, tier, tierFrom }) => [model, tier, tierFrom],
+    );
   }
   const sonnet = ['sonnet', 'standard', 'risk'];
 

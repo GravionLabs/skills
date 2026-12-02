@@ -15,7 +15,7 @@ Three repositories make up the model:
 1. **Objective.** You write an `[Objective]`: an outcome that spans repositories, with the affected repositories, its `Requires:` lines and criteria a person checks.
 2. **Plan.** `planner` cuts it into Features in the target repositories, a Feature into PBIs. The Features can get a milestone, the roadmap of each repository ([roadmap](../guides/roadmap.md)).
 3. **Release branch.** `github-release cut` provides the rolling `release/next` and an open milestone for it.
-4. **Deliver.** One [`deliver-loop`](../guides/deliver.md#the-loop) per repository works the PBIs and Bugs: implement, review, gates, merge into `release/next`. The merge sets the milestone of the PBI.
+4. **Deliver.** One [`deliver-loop`](../guides/deliver.md#the-loop) per repository works the PBIs and Bugs: implement, review, gates, merge into `release/next`. The merge sets the milestone of the PBI. The loop removes its own worktree and branch after a merge. Under [`deliver-lead`](../delivery.md) the merge removes no branch and no worktree: GitHub's "Automatically delete head branches" removes the merged remote branch, and the host that made a worker's worktree removes it (the host adapters of the delivery skills say how).
 5. **Retro.** Before the release pull request, the loop runs `retro` for the milestone.
 6. **Release gate.** The loop opens the release pull request into `main`. A person reviews and merges it.
 7. **Publish.** `github-release finish` checks the publish run, the tag and the GitHub Release, then the milestone is closed and renamed with the version ([release](../guides/release.md)).
@@ -57,7 +57,7 @@ flowchart TB
   end
   H -->|shows and wakes| L
   L -->|starts with a bounded input| J
-  J -->|result file, pull request, comment| L
+  J -->|verdict file, pull request, comment| L
   L -->|events and terminal state| H
   H -->|needs you| O((owner))
 ```
@@ -107,7 +107,7 @@ Why the roles are separate: [ADR 0009](https://github.com/GravionLabs/skills/blo
 
 ## Stages, resume, hand-over and set-aside
 
-The loop keeps the stage of each issue in one `agent:*` label (`implementing`, `review`, `changes`, `approved`, `handover`); only the loop writes them. State lives in GitHub, so the same command resumes after a stop: an issue with an open pull request continues at its label. A label alone authorizes nothing ([stage labels](../guides/deliver.md#stage-labels)).
+The loop writes one label, `agent:handover`, on an issue that waits for a person. State lives in GitHub, so the same command resumes after a stop: an issue with an open pull request goes on from it. A label alone authorizes nothing ([stage labels](../guides/deliver.md#stage-labels)).
 
 - **Hand-over:** the pull request is ready but yours to merge (protected paths, risk above the merge risk, a push after the review). The loop waits for your merge and goes on with independent issues.
 - **Set-aside:** the issue cannot continue in this run (an open question, failed review or checks, a session timeout). The reason is written on the issue.
@@ -118,7 +118,7 @@ The loop keeps the stage of each issue in one `agent:*` label (`implementing`, `
 | :-------------- | :------------------------------------------------------------------------------- | :------------------------------------------------------ |
 | Green base      | The checks of the base branch head are red after one re-run                      | A Bug is filed and delivered first                      |
 | Review          | The verdict is `changes`                                                         | Fix rounds, then set aside                              |
-| Required checks | A required check is red or missing; a base without required checks is refused    | One repair session, or the run stops                    |
+| Required checks | A required check is red or missing; a base without required checks is refused    | Set aside, or the run stops                             |
 | Protected paths | The pull request changes CI, agent settings or manifests beyond dependencies     | Hand-over                                               |
 | Risk            | The risk is above `deliver.mergeRisk` (default `medium`, so `high` is held)      | Hand-over                                               |
 | Release         | Always: the release pull request                                                 | A person merges it                                      |

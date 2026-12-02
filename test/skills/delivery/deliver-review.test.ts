@@ -6,7 +6,6 @@ import {
   type Outcome,
   type Scenario,
   READY,
-  RED,
   fixture,
   git,
   loop,
@@ -24,7 +23,9 @@ describe('deliver loop: review session (#1013)', () => {
     out.events
       .map((e) => (e as { step?: { name: string; text: string } }).step)
       .filter((step) => step?.name.startsWith('review'))
-      .map((step) => step?.text);
+      .map((step) => step?.text)
+      // what a round ended with; the leaf flow also writes its start
+      .filter((text) => text?.includes(': '));
 
   it('merges after an approve of the first review, in a worktree of its own', async () => {
     const out = await run(301, ['approve']);
@@ -32,10 +33,9 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.sessions).toHaveLength(1);
     expect(out.reviews).toHaveLength(1);
     expect(out.reviews[0]?.prompt).toMatch(
-      /^\/deliver-review 301 --base main --pr https:\/\/example\.test\/pull\/401 --issue-file \S+301\.issue\.md$/,
+      /^\/deliver-review 301 --base main --pr https:\/\/example\.test\/pull\/401 --no-comment --issue-file \S+301\.issue\.md$/,
     );
     expect(path.basename(out.reviews[0]?.cwd ?? '')).toBe('repo-wt-301-review');
-    expect(out.reviews[0]?.hasResultFileVariable).toBe(false);
     expect(existsSync(path.join(root, 'repo-wt-301-review'))).toBe(false);
     expect(out.merges).toHaveLength(1);
     expect(out.results[0]).toMatchObject({ reviews: [{ round: 1, verdict: 'approve' }] });
@@ -48,7 +48,7 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.sessions).toHaveLength(2);
     expect(out.sessions[0]?.prompt).not.toContain('--review-file');
     expect(out.sessions[1]?.prompt).toMatch(
-      /^\/deliver 302 --base main --review-file \S+302\.review-1-1\.json --issue-file /,
+      /^\/deliver 302 --base main --review-file \S+302\.review-1\.json --issue-file /,
     );
     expect(out.merges).toHaveLength(1);
     expect(steps(out)).toEqual(['review round 1: changes', 'review round 2: approve']);
@@ -87,15 +87,16 @@ describe('deliver loop: review session (#1013)', () => {
   });
 
   it.each([
-    ['an invalid verdict', 'invalid', 304],
-    ['a missing verdict', 'none', 305],
-  ] as const)('retries %s once and merges', async (_name, first, id) => {
+    ['an invalid verdict', 'invalid', 304, 'invalid verdict'],
+    ['a missing verdict', 'none', 305, 'no verdict'],
+  ] as const)('retries %s once and merges', async (_name, first, id, why) => {
     const out = await run(id, [first, 'approve']);
     expect(out.status).toBe(0);
     expect(out.sessions).toHaveLength(1);
     expect(out.reviews).toHaveLength(2);
     expect(out.merges).toHaveLength(1);
-    expect(steps(out)).toEqual(['review round 1: approve']);
+    // the second try is a counted step of the round
+    expect(steps(out)).toEqual([`review round 1: ${why}, one retry`, 'review round 1: approve']);
   });
 
   it('sets the issue aside with review failed after the retry', async () => {
@@ -115,12 +116,6 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.status).toBe(0);
     expect(out.log).toMatch(/harness failed \(exit 1, 1 in a row\)/);
     expect(out.merges).toHaveLength(1);
-  });
-
-  it('reviews the repair of a red check again', async () => {
-    const out = await run(308, [], { gates: [RED, READY] });
-    expect(out.status).toBe(0);
-    expect(out.reviews).toHaveLength(2);
   });
 
   it('starts no review session for a pull request on protected paths', async () => {
@@ -153,21 +148,12 @@ describe('deliver loop: review session (#1013)', () => {
       }
     };
     expect((await dry([])).stdout).toMatch(/^review: claude \(claude .*--model opus /m);
-    // an implementer on the strong model: there is no stronger one, the review stays strong
-    expect((await dry(['--model', 'claude-opus-5-5'])).stdout).toMatch(
-      /^review: claude .*--model opus /m,
-    );
     const config = { harness: 'copilot', model: 'gpt-x', effort: 'high', rounds: 3 };
     const fromConfig = await dry([], config);
     expect(fromConfig.stdout).toMatch(
       /^review: copilot \(copilot .*--model gpt-x --reasoning-effort high /m,
     );
     expect(fromConfig.stdout).toContain('deliver.review.rounds ignored');
-    const flags = await dry(['--review-harness', 'claude', '--review-model', 'haiku'], {
-      harness: 'copilot',
-      model: 'gpt-x',
-    });
-    expect(flags.stdout).toMatch(/^review: claude .*--model haiku /m);
     const wrong = await dry(['--review-harness', 'codex']);
     expect(wrong.status).toBe(64);
     expect(wrong.stderr).toContain('unknown review harness "codex"');

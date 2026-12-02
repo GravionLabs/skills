@@ -2,13 +2,12 @@
 // reviewed commit `<sha>` is merged, and only with an approving verdict and a passing guard; anything unknown fails
 // closed. The script holds no lock and does not wait: an executor calls it under its merge lock of the base branch,
 // backs off on `retry` and decides when checks that never report count as reported. The CLI wraps `mergeApproved`:
-//   node scripts/gates/merge-approved.mts <pr> <sha> --verdict <file> (--risk <level> | --result-file <file>)
-//     [--tracker <name>] [--unreported-ok]
+//   node scripts/gates/merge-approved.mts <pr> <sha> --verdict <file> [--tracker <name>] [--unreported-ok]
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type Gate, type Pull, type Tracker, loadTracker } from '../tracker.mts';
-import { HANDS_OFF, checkoutRoot, guardArgs, guardCli, trackerDirOutside } from './guard.mts';
+import { HANDS_OFF, checkoutRoot, guardCli, trackerDirOutside } from './guard.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 import { verifyVerdict } from './verify-verdict.mts';
 
@@ -122,7 +121,7 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
 }
 
 const USAGE =
-  'usage: merge-approved <pr> <sha> --verdict <file> (--risk <level> | --result-file <file>) [--tracker <name>] [--unreported-ok]';
+  'usage: merge-approved <pr> <sha> --verdict <file> [--tracker <name>] [--repo <owner/name>] [--unreported-ok]';
 
 const readIfThere = (file: string): string | undefined => {
   try {
@@ -145,19 +144,22 @@ const verdictHead = (content: string): unknown => {
 /**
  * The CLI. Settings never come from the checkout: the base branch (required checks, merge method) and the title are
  * read from the pull request; protected paths, `mergeRisk` and the tracker check from the config at its merge base
- * (the guard CLI, no flag can raise `mergeRisk`). The risk level comes from `--risk` or `risk.level` of
- * `--result-file`; without one nothing is merged. The verdict file must name `head` equal to `<sha>`: an approval of
+ * (the guard CLI, no flag can raise `mergeRisk`). The guard reads the risk level from `## Risk` of the pull request;
+ * without one nothing is merged. The verdict file must name `head` equal to `<sha>`: an approval of
  * another commit is no approval of this one.
  */
-export async function mergeApprovedCli(args: string[]): Promise<GateResult> {
+export async function mergeApprovedCli(
+  args: string[],
+  /** Asked before the merge too (the stop request of the loop); what it returns is the result. */
+  stop?: () => GateResult | undefined | Promise<GateResult | undefined>,
+): Promise<GateResult> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
     options: {
       verdict: { type: 'string' },
-      risk: { type: 'string' },
-      'result-file': { type: 'string' },
       tracker: { type: 'string' },
+      repo: { type: 'string' },
       'unreported-ok': { type: 'boolean' },
     },
   });
@@ -167,24 +169,8 @@ export async function mergeApprovedCli(args: string[]): Promise<GateResult> {
   if (!values.verdict) throw new UsageError(`--verdict <file> is required; ${USAGE}`);
   const trackerName = values.tracker ?? 'github';
   const id = Number(pr);
-  const owner = (reason: string, evidence: Record<string, unknown> = {}): GateResult => ({
-    result: 'owner',
-    reason: `${reason}${HANDS_OFF}`,
-    evidence: { pr: id, sha, ...evidence },
-  });
-  // wrong guard flags are usage now, not after the checks turned green
-  const { risk } = guardArgs([
-    pr,
-    ...(values.risk === undefined ? [] : ['--risk', values.risk]),
-    ...(values['result-file'] === undefined ? [] : ['--result-file', values['result-file']]),
-  ]);
-  // a skipped step fails closed (ADR 0012): an unknown risk is not medium here
-  if (risk === undefined)
-    return owner('no risk level (--risk, or risk.level of --result-file)', {
-      resultFile: values['result-file'] ?? null,
-    });
-  // the level read now is the one judged: the result file is not read again
-  const guardArgv = [pr, '--head', sha, '--tracker', trackerName, '--risk', risk];
+  const repo = values.repo ? ['--repo', values.repo] : [];
+  const guardArgv = [pr, '--head', sha, '--tracker', trackerName, ...repo];
 
   const content = readIfThere(values.verdict);
   const verdict = verifyVerdict({ content, reviewedHead: sha, prHead: sha });
@@ -207,7 +193,12 @@ export async function mergeApprovedCli(args: string[]): Promise<GateResult> {
 
   const root = checkoutRoot();
   trackerDirOutside(root);
-  const context = { cwd: root, selection: {}, trustAuthors: false };
+  const context = {
+    cwd: root,
+    selection: {},
+    trustAuthors: false,
+    ...(values.repo && { repo: values.repo }),
+  };
   let tracker: Tracker;
   let pull: Pull;
   let base: string;
@@ -231,7 +222,9 @@ export async function mergeApprovedCli(args: string[]): Promise<GateResult> {
     guard: () => guardCli(guardArgv),
     unreportedOk: values['unreported-ok'] ?? false,
     // a pull request retargeted after its base was read would merge with the checks and method of another branch
-    checkpoint: () => {
+    checkpoint: async () => {
+      const stopped = await stop?.();
+      if (stopped) return stopped;
       let now: string;
       try {
         now = tracker.pullRequest(pull.id).base;

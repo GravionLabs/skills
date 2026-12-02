@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// The step script of deliver-lead (ADR 0012): `node step.mts leaf <issue> --run <run> [--result <file> | --resume]`, or
+// The step script of deliver-lead (ADR 0012): `node step.mts leaf <issue> --run <run> [--result <file>]`, or
 // `tree <issue|M<nnn>>` with the same flags, in the lead's checkout prints the one action the lead executes next
-// (leaf.mts, tree.mts), as one JSON line, exit 0. `--result` is
-// a JSON file with the outcome of the previous verb; `--resume` is the first call of a new lead for a run or an issue
-// another lead or the loop left. Wrong arguments or config print a gate result (`usage`, exit 64), any
-// other error `fail` (exit 1), as the gate scripts do (`emit` of `deliver/scripts/gates/result.mts`).
+// (leaf.mts, tree.mts), as one JSON line, exit 0. `--result` is a JSON file with the outcome of the previous verb. A
+// call without it is a start: it reads the tracker, and its run id is new (the lead creates one per start, #1312).
+// Wrong arguments or config print a gate result (`usage`, exit 64), any other error `fail` (exit 1), as the gate
+// scripts do (`emit` of `deliver/scripts/gates/result.mts`).
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,13 +12,13 @@ import { parseArgs } from 'node:util';
 import { eventsDirectory } from '../../deliver/scripts/event-dir.mts';
 import { checkoutRoot, trackerDirOutside } from '../../deliver/scripts/gates/guard.mts';
 import { UsageError, emit } from '../../deliver/scripts/gates/result.mts';
+import { readRunEvents } from '../../deliver/scripts/gates/limits.mts';
 import { readLayers, resolveModel } from '../../deliver/scripts/resolve-model.mts';
 import { loadTracker } from '../../deliver/scripts/tracker.mts';
 import { type Action, type ProjectConfig, type StepResult, leafStep } from './leaf.mts';
 import { MILESTONE, type TreeAction, treeStep } from './tree.mts';
 
-const USAGE =
-  'usage: step.mts leaf <issue>|tree <issue|M<nnn>> --run <run> [--result <file> | --resume]';
+const USAGE = 'usage: step.mts leaf <issue>|tree <issue|M<nnn>> --run <run> [--result <file>]';
 
 function readResultFile(file: string): StepResult {
   let value: unknown;
@@ -37,7 +37,7 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { run: { type: 'string' }, result: { type: 'string' }, resume: { type: 'boolean' } },
+    options: { run: { type: 'string' }, result: { type: 'string' } },
   });
   const [flow, ref = '', ...rest] = positionals;
   const issue = /^[1-9]\d*$/.test(ref);
@@ -47,9 +47,15 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
     !(issue || milestone) ||
     rest.length > 0 ||
     !values.run ||
-    (values.resume && values.result !== undefined)
+    !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(values.run)
   )
     throw new UsageError(USAGE);
+  const events = eventsDirectory();
+  // a start goes on from the tracker alone: the events of a run are never taken over (#1312)
+  if (values.result === undefined && events && readRunEvents(events, values.run)?.length)
+    throw new UsageError(
+      `run ${values.run} has events: a start without --result takes a new run id`,
+    );
   const root = checkoutRoot();
   trackerDirOutside(root);
   let config: ProjectConfig = {};
@@ -78,22 +84,16 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
   const tracker = await loadTracker(name, context(base));
   const input = {
     tracker,
-    events: eventsDirectory(),
+    events,
     run: values.run,
     result: values.result === undefined ? undefined : readResultFile(values.result),
-    resume: values.resume === true,
     cwd: root,
     config,
     layers,
-    // the worktrees and branches of the run go after a merge (#1259)
-    cleanup: true,
   };
-  if (flow === 'tree') return treeStep({ ...input, ref });
-  return leafStep({
-    ...input,
-    trackerAt: (at) => (at === base ? tracker : loadTracker(name, context(at))),
-    issue: Number(ref),
-  });
+  const trackerAt = (at: string) => (at === base ? tracker : loadTracker(name, context(at)));
+  if (flow === 'tree') return treeStep({ ...input, trackerAt, ref });
+  return leafStep({ ...input, trackerAt, issue: Number(ref) });
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

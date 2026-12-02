@@ -1,6 +1,6 @@
 # ADR 0012: Delivery runs as host-neutral workflow skills next to the loop, with gates in scripts
 
-- Status: Accepted
+- Status: Accepted; the verbs to read a result, answer a worker and ask the owner superseded by [ADR 0015](0015-a-delivery-flow-uses-two-host-verbs-and-the-wait-carries-the-report.md); the resume of `State` superseded by [ADR 0016](0016-a-deliver-lead-start-reads-the-tracker-not-the-events-of-an-earlier-run.md)
 - Date: 2026-11-28
 - Issues: #1041, #1137
 - Supersedes: [ADR 0011](0011-objective-runs-in-three-layers-loop-code-deliver-triage-poimen-as-host.md) in part: the rejection of an orchestrator agent and the rule that the flow lives only in loop code

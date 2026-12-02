@@ -1,10 +1,10 @@
 // Gate `guard`: the merge guard of delivery (ADR 0012, references/gates.md). A pull request that changes a protected
 // path, or whose risk is above `mergeRisk`, is handed to the owner; the loop never merges it. `guardCheck` is the
 // check every executor calls in-process; the CLI below wraps it:
-//   node scripts/gates/guard.mts <pr> [--head <sha>] [--risk <level> | --result-file <file>] [--merge-risk <level>]
-//     [--tracker <name>]
+//   node scripts/gates/guard.mts <pr> [--head <sha>] [--merge-risk <level>] [--paths-only] [--tracker <name>]
+// The risk level is read from the `## Risk` section of the pull request (`riskOfBody`); no flag sets it.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -14,12 +14,14 @@ import { goModKeys } from '../go-mod.mts';
 import { MANIFESTS, exceptedManifest, protectedHits, protectedList } from '../protected-paths.mts';
 import { pyprojectTomlKeys } from '../pyproject-toml.mts';
 import { pnpmWorkspaceKeys } from '../pnpm-workspace.mts';
-import { RISK_LEVELS } from '../review.mts';
+import { RISK_LEVELS, riskOfBody } from '../review.mts';
 import { loadTracker } from '../tracker.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
 /** The end of every reason the owner decides on: the loop hands the pull request over. */
 export const HANDS_OFF = ', merge it yourself';
+/** The reason without a level: the highest one is assumed, so a person merges. */
+export const NO_RISK = 'no risk level in ## Risk of the pull request';
 /** How often the changed files are read before the guard gives up and hands over. */
 export const GUARD_READS = 3;
 
@@ -174,16 +176,6 @@ export async function readChangedFiles(
   }
 }
 
-/** The level of `risk.level` in an implementer result file; `undefined` when missing or not a level. */
-export function riskOf(file: string): string | undefined {
-  try {
-    const level = JSON.parse(readFileSync(file, 'utf8'))?.risk?.level;
-    return RISK_LEVELS.includes(level) ? level : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 export type GuardInput = {
   /** The changed files (`readChangedFiles`); without them the paths are not checked. */
   files?: ChangedFiles;
@@ -191,7 +183,7 @@ export type GuardInput = {
   compare?: Compare;
   /** `deliver.protectedPaths` (`protectedList`). */
   protectedList?: string[];
-  /** The risk level of the pull request; a missing level counts as medium. */
+  /** The risk level of the pull request (`riskOfBody`); without one a person merges, whatever `mergeRisk` says. */
   risk?: string;
   /** The highest level that is merged; without it the risk is not checked. */
   mergeRisk?: string;
@@ -244,12 +236,17 @@ export function guardCheck({
       };
   }
   if (mergeRisk !== undefined) {
-    const level = risk ?? 'medium';
-    if (RISK_LEVELS.indexOf(level) > RISK_LEVELS.indexOf(mergeRisk))
+    if (risk === undefined)
       return {
         result: 'owner',
-        reason: `risk ${level}${HANDS_OFF}`,
-        evidence: { risk: level, mergeRisk },
+        reason: `${NO_RISK}${HANDS_OFF}`,
+        evidence: { risk: null, mergeRisk },
+      };
+    if (RISK_LEVELS.indexOf(risk) > RISK_LEVELS.indexOf(mergeRisk))
+      return {
+        result: 'owner',
+        reason: `risk ${risk}${HANDS_OFF}`,
+        evidence: { risk, mergeRisk },
       };
   }
   return { result: 'pass', reason: 'no protected path, risk within mergeRisk', evidence: {} };
@@ -309,32 +306,21 @@ export function guardArgs(args: string[]) {
     allowPositionals: true,
     options: {
       head: { type: 'string' },
-      risk: { type: 'string' },
-      'result-file': { type: 'string' },
       'merge-risk': { type: 'string' },
       'paths-only': { type: 'boolean' },
       tracker: { type: 'string' },
+      repo: { type: 'string' },
     },
   });
   const [pr, ...rest] = positionals;
   if (!pr || rest.length > 0 || !/^[1-9]\d*$/.test(pr))
     throw new UsageError(
-      'usage: guard <pr> [--head <sha>] [--risk <level> | --result-file <file>] [--merge-risk <level>] [--paths-only] [--tracker <name>]',
+      'usage: guard <pr> [--head <sha>] [--merge-risk <level>] [--paths-only] [--tracker <name>] [--repo <owner/name>]',
     );
-  if (values.risk !== undefined && values['result-file'] !== undefined)
-    throw new UsageError('--risk and --result-file exclude each other');
-  if (
-    values['paths-only'] &&
-    (values.risk !== undefined ||
-      values['result-file'] !== undefined ||
-      values['merge-risk'] !== undefined)
-  )
-    throw new UsageError('--paths-only judges no risk: no --risk, --result-file or --merge-risk');
-  const risk =
-    level(values.risk, '--risk') ??
-    (values['result-file'] === undefined ? undefined : riskOf(values['result-file']));
+  if (values['paths-only'] && values['merge-risk'] !== undefined)
+    throw new UsageError('--paths-only judges no risk: no --merge-risk');
   level(values['merge-risk'], '--merge-risk');
-  return { pr, values, risk, trackerName: values.tracker ?? 'github' };
+  return { pr, values, trackerName: values.tracker ?? 'github' };
 }
 
 /**
@@ -343,7 +329,7 @@ export function guardArgs(args: string[]) {
  * pull request never chooses its own guard: a config it changes counts from the next pull request on.
  */
 export async function guardCli(args: string[]): Promise<GateResult> {
-  const { pr, values, risk, trackerName } = guardArgs(args);
+  const { pr, values, trackerName } = guardArgs(args);
 
   const root = checkoutRoot();
   trackerDirOutside(root);
@@ -355,6 +341,7 @@ export async function guardCli(args: string[]): Promise<GateResult> {
       base: '',
       selection: {},
       trustAuthors: false,
+      ...(values.repo && { repo: values.repo }),
     });
   } catch (error) {
     return { result: 'fail', reason: `tracker: ${firstLine(error)}`, evidence: {} };
@@ -406,6 +393,15 @@ export async function guardCli(args: string[]): Promise<GateResult> {
   const files = await readChangedFiles(() => tracker.changedFiles(pull), {
     pause: () => new Promise((done) => setTimeout(done, 5 * TICK_MS)),
   });
+  // the risk the pull request states for itself, read while its head is the judged one
+  let risk: string | undefined;
+  if (!values['paths-only']) {
+    try {
+      risk = riskOfBody(tracker.pullBody(pull));
+    } catch (error) {
+      return owner(`could not read the risk of the pull request (${firstLine(error)})`, { head });
+    }
+  }
   // a push while the files were read: they may belong to another commit
   let after: string;
   try {

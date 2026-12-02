@@ -26,16 +26,14 @@ describe('deliver loop events', () => {
   fixture();
 
   it('writes merged once per issue with its risk, in one gapless run with a UUIDv7', async () => {
-    const out = await loop(
-      {
-        items: [
-          { id: 11, title: '[PBI] feat: first' },
-          { id: 12, title: '[PBI] feat: second' },
-        ],
-        risks: { 11: 'high' },
-      },
-      { args: ['--merge-risk', 'high'] },
-    );
+    const out = await loop({
+      items: [
+        { id: 11, title: '[PBI] feat: first' },
+        { id: 12, title: '[PBI] feat: second' },
+      ],
+      risks: { 11: 'high' },
+      projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' },
+    });
     expect(out.status).toBe(0);
     const merged = of(out, 'deliver.merged');
     expect(merged).toHaveLength(2);
@@ -48,8 +46,7 @@ describe('deliver loop events', () => {
       },
       tone: 'success',
     });
-    // no result file: the risk is unknown, not invented
-    expect(merged[1]).not.toHaveProperty('deliver.risk');
+    expect(merged[1]).toMatchObject({ deliver: { issue: 12, risk: 'low' } });
     const all = events(out);
     const run = all[0]!.run;
     expect(run).toMatch(UUID7);
@@ -75,7 +72,11 @@ describe('deliver loop events', () => {
     expect(out.status).toBe(3);
     expect(of(out, 'deliver.handover')).toEqual([
       expect.objectContaining({
-        deliver: { repo: 'fake/repo', issue: 21, pr: 'https://example.test/pull/121' },
+        deliver: expect.objectContaining({
+          repo: 'fake/repo',
+          issue: 21,
+          pr: 'https://example.test/pull/121',
+        }),
         reason: 'deliver.protected-paths',
         text: expect.stringContaining('.github/workflows/ci.yml'),
       }),
@@ -107,7 +108,11 @@ describe('deliver loop events', () => {
   });
 
   it('writes aside without a hold label for a failed session', async () => {
-    const out = await loop({ items: [{ id: 32, title: '[PBI] feat: fails' }], exits: [3] });
+    const silent = { exit: 3, noPull: true, silent: true };
+    const out = await loop({
+      items: [{ id: 32, title: '[PBI] feat: fails' }],
+      plan: [silent, silent],
+    });
     const [aside] = of(out, 'deliver.aside');
     expect(aside).toMatchObject({ reason: 'deliver.session-failed', deliver: { issue: 32 } });
     expect(aside).not.toHaveProperty('deliver.hold');

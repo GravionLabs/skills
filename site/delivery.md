@@ -19,7 +19,7 @@ Feature pull requests are transport: the issue and the release pull request are 
 
 ## The review
 
-`/deliver-review <nr> --base <base> --pr <url> [--issue-file <path>] [--feature-file <path>]` (skill `deliver-review`) reviews the pull request against the acceptance criteria in a session of its own. It also checks the diff against the scope and criteria of the parent Feature (`--feature-file`, written by the loop) and, for a UI change in a repository with `docs/STYLEGUIDE.md`, against the review rubric; a violation of either blocks, and the comment names the source of each finding (PBI, Feature, rubric). It writes `{ "verdict": "approve" | "changes", "findings": [{ "severity": "blocking", "file", "summary" }], "unmet": [<criterion>] }` to the file in `DELIVER_REVIEW_FILE`, posts one comment on the pull request and never pushes. Under `deliver-lead` and `deliver.leafFlow: step` it gets `--no-comment`: it writes the text into the `comment` of that file, and the step script posts it. Why it is separate: [ADR 0009](https://github.com/GravionLabs/skills/blob/main/docs/adr/0009-deliver-loop-runs-role-sessions-and-keeps-the-stage-in-labels.md).
+`/deliver-review <nr> --base <base> --pr <url> [--issue-file <path>] [--feature-file <path>]` (skill `deliver-review`) reviews the pull request against the acceptance criteria in a session of its own. It also checks the diff against the scope and criteria of the parent Feature (`--feature-file`, written by the loop) and, for a UI change in a repository with `docs/STYLEGUIDE.md`, against the review rubric; a violation of either blocks, and the comment names the source of each finding (PBI, Feature, rubric). It writes `{ "verdict": "approve" | "changes", "findings": [{ "severity": "blocking", "file", "summary" }], "unmet": [<criterion>] }` to the file in `DELIVER_REVIEW_FILE`, posts one comment on the pull request and never pushes. Under `deliver-lead` and the loop it gets `--no-comment`: it writes the text into the `comment` of that file, and the step script posts it. Why it is separate: [ADR 0009](https://github.com/GravionLabs/skills/blob/main/docs/adr/0009-deliver-loop-runs-role-sessions-and-keeps-the-stage-in-labels.md).
 
 ## The loop
 
@@ -27,16 +27,16 @@ Feature pull requests are transport: the issue and the release pull request are 
 
 ## Gates
 
-| Gate                                                       | Effect or override                                  |
-| :--------------------------------------------------------- | :-------------------------------------------------- |
-| a base without required checks                             | refused; `--allow-no-required-checks`               |
-| issues of authors without write access                     | refused; `--trust-authors`                          |
-| a red base after one re-run                                | a Bug is filed and delivered first                  |
-| a review verdict `changes`                                 | at most 2 fix rounds, then set aside                |
-| a pull request on protected paths                          | handed over: merge it yourself                      |
-| an approved pull request above the merge risk (`high`)     | handed over; `--merge-risk high` merges every level |
-| the release pull request                                   | opened, never merged                                |
-| a failed publish run, or no tag or release after the merge | `github-release finish` leaves the milestone open   |
+| Gate                                                       | Effect or override                                        |
+| :--------------------------------------------------------- | :-------------------------------------------------------- |
+| a base without required checks                             | refused; `--allow-no-required-checks`                     |
+| issues of authors without write access                     | refused; `--trust-authors`                                |
+| a red base after one re-run                                | a Bug is filed and delivered first                        |
+| a review verdict `changes`                                 | at most 2 fix rounds, then set aside                      |
+| a pull request on protected paths                          | handed over: merge it yourself                            |
+| an approved pull request above the merge risk (`high`)     | handed over; `deliver.mergeRisk: high` merges every level |
+| the release pull request                                   | opened, never merged                                      |
+| a failed publish run, or no tag or release after the merge | `github-release finish` leaves the milestone open         |
 
 Details: [what the loop refuses](guides/deliver.md#what-the-loop-refuses), [publish gate](guides/release.md#publish-gate).
 

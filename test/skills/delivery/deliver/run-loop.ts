@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll } from 'vitest';
+import { afterAll, beforeAll, expect } from 'vitest';
 
 export const skill = path.resolve(__dirname, '../../../../skills/delivery/deliver');
 export const loopScript = path.join(skill, 'scripts/deliver-loop.mts');
@@ -47,6 +47,8 @@ export type Scenario = {
   /** The diff the review model is picked from (`diffOf`). */
   diff?: { path: string; previousPath?: string; lines: number; characters?: number }[] | 'throw';
   required?: string[];
+  /** `.agents/config.json` at the merge base, as the guard gate of the leaf flow reads it. */
+  projectConfig?: { base?: string; head?: string };
   needsDecision?: boolean;
   gateBlockMs?: number;
   stopInGate?: boolean;
@@ -129,7 +131,6 @@ export type Outcome = {
     id: number;
     prompt: string;
     cwd: string;
-    hasResultFileVariable: boolean;
     hasStyleguide: boolean;
   }[];
   results: Result[];
@@ -179,7 +180,10 @@ export function loop(
   count += 1;
   const dir = options.resume ?? path.join(root, `case-${count}`);
   if (!options.resume) mkdirSync(dir);
-  writeFileSync(path.join(dir, 'scenario.json'), JSON.stringify(scenario));
+  // as a real tracker: the gates of the leaf flow load their own and see the calls and merges of the loop
+  writeFileSync(path.join(dir, 'scenario.json'), JSON.stringify({ shared: true, ...scenario }));
+  // a further run of the case counts its calls from the start, as one tracker per run did
+  for (const name of ['gate-calls', 'file-reads']) rmSync(path.join(dir, name), { force: true });
   if (scenario.earlierPull)
     for (const item of scenario.items) writeFileSync(path.join(dir, `pr-${item.id}`), '');
   const env: NodeJS.ProcessEnv = {
@@ -251,6 +255,19 @@ export function loop(
         (existsSync(events) ? readdirSync(events) : []).find((name) => name.endsWith('.jsonl')) ??
           'none.jsonl',
       );
+      if (process.env.DBG)
+        writeFileSync(
+          process.env.DBG,
+          `### ${expect.getState().currentTestName} args=${options.args} status=${status}\n${stderr}${stdout
+            .split('\n')
+            .filter(
+              (l) =>
+                !/^ {2}/.test(l) &&
+                !/events:|parallel:|session token|your own login|\[=*>? *\]/.test(l),
+            )
+            .join('\n')}\n`,
+          { flag: 'a' },
+        );
       done({
         dir,
         status,

@@ -4,7 +4,7 @@ A reviewer of an agent-written pull request needs the risk and the visible resul
 
 ## Risk
 
-Input `risk`: `level` (low|medium|high), `what` could break and for whom, `backout` how to undo it. Body: `Level: <level>. <what>. Backout: <backout>.` Without the input: `Risk: not assessed`.
+Input `risk`: `level` (low|medium|high), `what` could break and for whom, `backout` how to undo it. Body: `Level: <level>. <what>. Backout: <backout>.` Without the input: `Risk: not assessed`. The delivery gates read the level from the `Level: <level>.` line of this section (heading `## Risk`, outside code fences): without it a person merges.
 
 | Level  | Changes                                                                                                           |
 | ------ | ----------------------------------------------------------------------------------------------------------------- |

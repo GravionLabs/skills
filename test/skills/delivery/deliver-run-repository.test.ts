@@ -5,14 +5,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  LIMIT_KINDS,
-  type RunEvent,
-  limits,
-} from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
+import { type RunEvent, limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
 import { profileValidator } from '../../helpers/agent-events-profile';
 import { leafStep } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
 import { markBody } from '../../../skills/delivery/deliver/scripts/review.mts';
+import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { runLead } from './deliver-lead/fake-host.mts';
 import {
   type Outcome,
@@ -146,16 +143,13 @@ describe('deliver-loop.mts', () => {
   });
 });
 
-// #1194: with `deliver.leafFlow` `step` the loop drives the step script of deliver-lead (leaf-driver.mts over
-// process-host.mts). Each scenario runs in both modes: they end with the same stage label, merge calls, hand-over
-// comments and limit counts.
+// #1194, #1314: the loop drives the step script of deliver-lead (leaf-driver.mts over process-host.mts) for every item.
+// Each scenario ends with the stage label, merge calls, limit counts and results the loop's earlier flow had.
 fixture();
 const profile = profileValidator(
   'deliver@2',
   'skills/delivery/deliver/schema/deliver-profile.schema.json',
 );
-const MODES = ['legacy', 'step'] as const;
-type Mode = (typeof MODES)[number];
 
 /** One PBI that the loop's items and `tracker.issue` (the step script) both know. */
 function pbi(id: number, more: Partial<Scenario> = {}, labels: string[] = []): Scenario {
@@ -171,47 +165,28 @@ function pbi(id: number, more: Partial<Scenario> = {}, labels: string[] = []): S
   };
 }
 
-/** Runs the loop with `deliver.leafFlow` of `mode` in the project config. */
-async function inMode(mode: Mode, scenario: Scenario, options: Parameters<typeof loop>[1] = {}) {
-  const config = path.join(repo, '.agents', 'config.json');
-  mkdirSync(path.dirname(config), { recursive: true });
-  if (mode === 'step') writeFileSync(config, JSON.stringify({ deliver: { leafFlow: 'step' } }));
-  try {
-    return await loop(scenario, {
-      ...options,
-      args: ['--base', 'release/next', ...(options.args ?? [])],
-    });
-  } finally {
-    rmSync(config, { force: true });
-  }
-}
-
-/**
- * The hand-over text of the step flow names deliver-lead and its resume command (#1249); the legacy loop keeps its
- * wording. Parity is of the content, so the step wording maps back to the legacy one.
- */
-const legacyWording = (body: string) =>
-  body
-    .replace('The deliver-lead run hands', 'The deliver loop hands')
-    .replace(/resume the run with `\/deliver-lead \d+ --run [^`]+`/, 'start the loop again');
+/** Runs the loop into release/next. */
+const inStep = (scenario: Scenario, options: Parameters<typeof loop>[1] = {}) =>
+  loop(scenario, { ...options, args: ['--base', 'release/next', ...(options.args ?? [])] });
 
 /** What a scenario persists for issue `id`: the stage left, the merges, the hand-over comments, the limit counts. */
 const persisted = (out: Outcome, id: number) => ({
   stage: out.stages.filter((s) => s.id === id).at(-1)?.stage ?? null,
-  merges: out.merges,
-  handovers: out.comments
-    .filter((c) => c.marker.startsWith('<!-- deliver-handover'))
-    .map((c) => ({ ...c, body: legacyWording(c.body) })),
-  // a resume and a session after a harness failure are counted by the step script of deliver-lead only: the loop
-  // resumes without a new lead and starts its fresh session after a harness failure uncounted
-  counts: Object.fromEntries(
-    LIMIT_KINDS.filter((kind) => kind !== 'resume' && kind !== 'harness').map((kind) => [
-      kind,
-      limits({ events: out.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
-        .count,
-    ]),
-  ),
+  merges: out.merges.length,
+  handovers: out.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover')).length,
+  fixRounds: limits({ events: out.events as RunEvent[], issue: id, kind: 'fix', repo: 'fake/repo' })
+    .evidence.count,
 });
+
+/** The second tries of the implement step of an issue. */
+const retries = (out: Outcome, id: number) =>
+  limits({
+    events: out.events as RunEvent[],
+    issue: id,
+    kind: 'retry',
+    step: 'implement',
+    repo: 'fake/repo',
+  }).evidence.count;
 
 const approvedMark = (id: number) => ({
   [String(100 + id)]: [
@@ -222,7 +197,92 @@ const approvedMark = (id: number) => ({
   ],
 });
 
-describe('deliver.leafFlow step (#1194)', () => {
+/**
+ * How each scenario of the table below ends: exit code, stage, merges, hand-over comments, fix rounds, review rounds,
+ * outcome and reason of the issue. The earlier flow of the loop ended each one alike (#1194, #1314).
+ */
+const ENDS: Record<
+  number,
+  [number, string | null, number, number, number, number, string, string?]
+> = {
+  201: [0, null, 1, 0, 0, 1, 'merged'],
+  202: [0, null, 1, 0, 1, 2, 'merged'],
+  203: [0, null, 1, 0, 0, 1, 'merged'],
+  204: [3, 'handover', 0, 1, 0, 1, 'aside', 'risk high, merge it yourself'],
+  205: [
+    2,
+    'handover',
+    0,
+    1,
+    2,
+    3,
+    'aside',
+    'needs-decision: review still asks for changes after 2 fix rounds (src/a.ts: broken; unmet: it works)',
+  ],
+  206: [2, 'handover', 0, 1, 0, 0, 'aside', 'session ended without a pull request'],
+  207: [0, null, 1, 0, 0, 1, 'merged'],
+  213: [
+    3,
+    'handover',
+    0,
+    1,
+    0,
+    0,
+    'aside',
+    'changes protected paths (.github/workflows/ci.yml), merge it yourself',
+  ],
+  214: [
+    3,
+    'handover',
+    0,
+    1,
+    0,
+    0,
+    'aside',
+    'changes protected paths (.github/workflows/ci.yml), merge it yourself',
+  ],
+  215: [
+    3,
+    'handover',
+    0,
+    1,
+    0,
+    0,
+    'aside',
+    'more than one open pull request (https://example.test/pull/315, https://example.test/pull/365), merge it yourself',
+  ],
+  216: [2, 'handover', 0, 1, 0, 0, 'aside', 'needs-decision'],
+  223: [0, null, 1, 0, 1, 2, 'merged'],
+};
+
+describe('deliver loop: the leaf flow (#1194)', () => {
+  it('drives the step script and warns of nothing', async () => {
+    const out = await loop(pbi(227), { args: ['--base', 'release/next'] });
+    expect(out.status, out.stdout + out.stderr).toBe(0);
+    expect(out.events.flatMap((e) => (e.type === 'deliver.worker' ? [e.type] : []))).toHaveLength(
+      2,
+    );
+    expect(out.stdout).not.toContain('deprecated');
+    expect(out.results[0]).toMatchObject({
+      reviews: [{ round: 1, verdict: 'approve' }],
+      sessions: [{ tier: 'standard' }, { role: 'review' }],
+    });
+  });
+
+  it('ignores deliver.leafFlow with the warning of an unknown key (#1314)', async () => {
+    const config = path.join(repo, '.agents', 'config.json');
+    mkdirSync(path.dirname(config), { recursive: true });
+    writeFileSync(config, JSON.stringify({ deliver: { leafFlow: 'legacy' } }));
+    try {
+      const out = await inStep(pbi(228));
+      expect(out.status).toBe(0);
+      expect(out.events.filter((e) => e.type === 'deliver.worker')).toHaveLength(2);
+      expect(out.stdout.match(/deliver\.leafFlow ignored/g)).toHaveLength(1);
+    } finally {
+      rmSync(config, { force: true });
+    }
+  });
+
   it.each<[string, number, (id: number) => Scenario]>([
     ['the pass path', 201, (id) => pbi(id)],
     ['a fix round', 202, (id) => pbi(id, { verdicts: ['changes', 'approve'] })],
@@ -264,27 +324,21 @@ describe('deliver.leafFlow step (#1194)', () => {
         return pbi(id, { conflictHeads: ['abc123'], plan: [{}, { push: 'cafe01' }] });
       },
     ],
-    ['an unrepaired conflict', 224, (id) => pbi(id, { conflictHeads: ['abc123'] })],
     [
-      // the mark is no verdict and no risk source of its own (#1222): reviewed, the level from an earlier result
+      // the mark is no verdict (#1222): reviewed, the level from the pull request
       'a resume from agent:approved',
       207,
-      (id) => {
-        const earlier = path.join(repo, '.git', 'deliver', `earlier-${id}`);
-        mkdirSync(earlier, { recursive: true });
-        writeFileSync(
-          path.join(earlier, `${id}.result.json`),
-          JSON.stringify({ risk: { level: 'low' } }),
-        );
-        return pbi(id, { earlierPull: true, pullComments: approvedMark(id) }, ['agent:approved']);
-      },
+      (id) => pbi(id, { earlierPull: true, pullComments: approvedMark(id) }, ['agent:approved']),
     ],
-  ])('%s ends alike in both modes', async (_, id, make) => {
-    const legacy = await inMode('legacy', make(id));
-    const step = await inMode('step', make(id));
-    expect(step.status).toBe(legacy.status);
-    expect(persisted(step, id)).toEqual(persisted(legacy, id));
-    expect(step.reviews.length).toBe(legacy.reviews.length);
+  ])('%s ends as the earlier flow did', async (_, id, make) => {
+    const step = await inStep(make(id));
+    const [status, stage, merges, handovers, fixRounds, reviews, outcome, reason] = ENDS[id]!;
+    expect(step.status).toBe(status);
+    expect(persisted(step, id)).toEqual({ stage, merges, handovers, fixRounds });
+    expect(step.reviews).toHaveLength(reviews);
+    expect(step.results.map((r) => [r.issue, r.outcome, r.reason])).toEqual([
+      [id, outcome, reason],
+    ]);
     // a resume on an approve mark merges only after a review of its own
     if (id === 207) expect(step.reviews).toHaveLength(1);
     // the repaired head is reviewed and merged, never the one before the repair
@@ -292,24 +346,31 @@ describe('deliver.leafFlow step (#1194)', () => {
       expect(step.reviews).toHaveLength(2);
       expect(step.merges).toEqual([expect.objectContaining({ pull: 323, head: 'cafe01' })]);
     }
-    if (id === 224) expect(step.merges).toEqual([]);
-    expect(step.results.map((r) => [r.issue, r.outcome, r.reason])).toEqual(
-      legacy.results.map((r) => [r.issue, r.outcome, r.reason]),
+    profile.expectRun(step.events as never);
+  });
+
+  it('spends both fix rounds on a conflict that stays', async () => {
+    const step = await inStep(pbi(226, { conflictHeads: ['abc123'] }));
+    expect(step.status).toBe(2);
+    expect(step.merges).toEqual([]);
+    expect(persisted(step, 226).fixRounds).toBe(2);
+    expect(step.results[0]!.reason).toBe(
+      'conflicts with release/next (no fix round left: 2 per run)',
     );
     profile.expectRun(step.events as never);
   });
 
-  it('gives a session at the limit one more, then hands over, alike in both modes (#1228)', async () => {
-    const env = { DELIVER_SESSION_MS: '250' };
-    const make = () => pbi(221, { hangs: true });
-    const legacy = await inMode('legacy', make(), { env });
-    const step = await inMode('step', make(), { env });
-    for (const out of [legacy, step]) {
-      expect(out.sessions).toHaveLength(2);
-      expect(out.results.map((r) => r.reason)).toEqual(['session timeout']);
-    }
-    expect(step.status).toBe(legacy.status);
-    expect(persisted(step, 221)).toEqual(persisted(legacy, 221));
+  it('gives a session at the limit one more, then hands over (#1228)', async () => {
+    const step = await inStep(pbi(221, { hangs: true }), { env: { DELIVER_SESSION_MS: '250' } });
+    expect(step.sessions).toHaveLength(2);
+    expect(step.results.map((r) => r.reason)).toEqual(['session timeout']);
+    expect(step.status).toBe(2);
+    expect(persisted(step, 221)).toEqual({
+      stage: 'handover',
+      merges: 0,
+      handovers: 1,
+      fixRounds: 0,
+    });
     profile.expectRun(step.events as never);
   });
 
@@ -317,7 +378,7 @@ describe('deliver.leafFlow step (#1194)', () => {
     // a hanging session the host never ends: only the wait budget of the step script ends the run, after one minute
     // of the shortened clock (600 ms); with the default of 90 minutes the test would run into its timeout
     const env = { DELIVER_TICK_MS: '10', DELIVER_SESSION_MS: '600000' };
-    const out = await inMode('step', pbi(222, { hangs: true }), {
+    const out = await inStep(pbi(222, { hangs: true }), {
       env,
       args: ['--session-minutes', '1'],
     });
@@ -325,14 +386,14 @@ describe('deliver.leafFlow step (#1194)', () => {
     expect(out.results.map((r) => r.reason)).toEqual(['session timeout']);
   });
 
-  it('never checks out a protected path: no review session in either mode', async () => {
-    const make = () => pbi(217, { files: ['.github/workflows/ci.yml'] });
-    for (const mode of MODES) expect((await inMode(mode, make())).reviews).toEqual([]);
-    const earlier = await inMode('step', pbi(218, { earlierPull: true, twoPulls: [218] }));
+  it('never checks out a protected path: no review session', async () => {
+    expect((await inStep(pbi(217, { files: ['.github/workflows/ci.yml'] }))).reviews).toEqual([]);
+    const earlier = await inStep(pbi(218, { earlierPull: true, twoPulls: [218] }));
     expect(earlier.sessions).toEqual([]);
   });
 
-  it('ends the run with exit 5 at the fourth harness failure in a row, as legacy does', async () => {
+  it('ends the run with exit 5 at the fourth harness failure in a row', async () => {
+    // the step flow spends them on two issues: one second try per step
     const silent = { exit: 1, noPull: true, silent: true };
     const issue = (id: number) => ({
       number: id,
@@ -344,90 +405,59 @@ describe('deliver.leafFlow step (#1194)', () => {
       items: [219, 220].map((id) => ({ id, title: `[PBI] feat: parity ${id}` })),
       repositories: { 'fake/repo': { issues: [issue(219), issue(220)] } },
     });
-    for (const mode of MODES) {
-      // The step flow measures its session budget (90 min) on the clock of DELIVER_TICK_MS: a tiny tick makes a
-      // slow session a `session timeout`. It keeps the default tick (5.4 s a session); legacy times out in real time.
-      const env: Record<string, string> = mode === 'legacy' ? { DELIVER_TICK_MS: '0.01' } : {};
-      const out = await inMode(mode, make(), { env });
-      expect(out.status).toBe(5);
-      // four failed sessions, then nothing more starts (a fifth would succeed)
-      expect(out.sessions).toHaveLength(4);
-      expect([...out.stdout.matchAll(/in a row\): waits (\d+) min/g)].map((m) => m[1])).toEqual([
-        '5',
-        '15',
-        '60',
-      ]);
-      expect(out.stdout).toContain('failed: the harness failed 4 times in a row');
-    }
+    // The step flow measures its session budget (90 min) on the clock of DELIVER_TICK_MS: a tiny tick makes a slow
+    // session a `session timeout`. It keeps the default tick (5.4 s a session).
+    const out = await inStep(make());
+    expect(out.status).toBe(5);
+    // four failed sessions, then nothing more starts (a fifth would succeed)
+    expect(out.sessions).toHaveLength(4);
+    expect([...out.stdout.matchAll(/in a row\): waits (\d+) min/g)].map((m) => m[1])).toEqual([
+      '5',
+      '15',
+      '60',
+    ]);
+    expect(out.stdout).toContain('failed: the harness failed 4 times in a row');
   });
 
-  it('waits and retries two harness failures on one issue, then merges it, as legacy does (#1227)', async () => {
+  it('gives a harness failure one second try, then merges (#1227)', async () => {
     const id = 223;
     const silent = { exit: 1, noPull: true, silent: true };
-    const make = () => pbi(id, { plan: [silent, silent, {}] });
-    // legacy waits in real time, so a tiny tick; the step flow keeps the default (its session budget runs on it)
-    const legacy = await inMode('legacy', make(), { env: { DELIVER_TICK_MS: '0.01' } });
-    const step = await inMode('step', make());
-    for (const out of [legacy, step]) {
-      expect(out.status).toBe(0);
-      expect(out.sessions).toHaveLength(3);
-      expect(out.merges.filter((m) => m.pull === 100 + id)).toHaveLength(1);
-      expect(out.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover'))).toEqual([]);
-      expect([...out.stdout.matchAll(/in a row\): waits (\d+) min/g)].map((m) => m[1])).toEqual([
-        '5',
-        '15',
-      ]);
-    }
-    expect(persisted(step, id)).toEqual(persisted(legacy, id));
-    // the step flow counts each restart after a harness failure, the timeout limit stays unused
-    const count = (kind: string) =>
-      limits({ events: step.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
-        .count;
-    expect([count('harness'), count('timeout')]).toEqual([2, 0]);
+    // the default tick: the session budget of the step flow runs on it
+    const step = await inStep(pbi(id, { plan: [silent, {}] }));
+    expect(step.status).toBe(0);
+    expect(step.sessions).toHaveLength(2);
+    expect(step.merges.filter((m) => m.pull === 100 + id)).toHaveLength(1);
+    expect(step.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover'))).toEqual([]);
+    expect([...step.stdout.matchAll(/in a row\): waits (\d+) min/g)].map((m) => m[1])).toEqual([
+      '5',
+    ]);
+    expect(persisted(step, id)).toEqual({ stage: null, merges: 1, handovers: 0, fixRounds: 0 });
+    expect(retries(step, id)).toBe(1);
     profile.expectRun(step.events as never);
   });
 
-  it('never counts a session that opened its pull request and then failed as a harness failure (#1227)', async () => {
+  it('counts the second try of a session that opened its pull request and then failed (#1227)', async () => {
     const id = 225;
     // exit 1 without a result line, but the pull request is open: the work is delivered, no wait follows
-    const make = () => pbi(id, { plan: [{ exit: 1, silent: true }, {}] });
-    const legacy = await inMode('legacy', make(), { env: { DELIVER_TICK_MS: '0.01' } });
-    const step = await inMode('step', make());
-    for (const out of [legacy, step]) {
-      expect(out.stdout).not.toMatch(/harness failed/);
-    }
-    const count = (kind: string) =>
-      limits({ events: step.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
-        .count;
-    // the step flow takes it as a plain `error` (one restart under the timeout limit); legacy sets it aside
-    expect([count('harness'), count('timeout')]).toEqual([0, 1]);
-    expect([legacy.status, step.status]).toEqual([2, 0]);
+    const step = await inStep(pbi(id, { plan: [{ exit: 1, silent: true }, {}] }));
+    expect(step.stdout).not.toMatch(/harness failed/);
+    // a plain `error`: the second try of the step
+    expect(retries(step, id)).toBe(1);
+    expect(step.status).toBe(0);
     profile.expectRun(step.events as never);
   });
 
-  it('ends a lone issue with exit 5 at the fourth harness failure in both modes (#1227)', async () => {
+  it('hands a lone issue over at its second harness failure in the step flow (#1227)', async () => {
     const id = 224;
     const silent = { exit: 1, noPull: true, silent: true };
-    const make = () => pbi(id, { plan: [silent, silent, silent, silent] });
-    // legacy waits in real time, so a tiny tick; the step flow keeps the default (its session budget runs on it)
-    const legacy = await inMode('legacy', make(), { env: { DELIVER_TICK_MS: '0.01' } });
-    const step = await inMode('step', make());
-    for (const out of [legacy, step]) {
-      expect(out.status).toBe(5);
-      // three restarts after the waits, then nothing more starts: the restarts of one issue stay bounded
-      expect(out.sessions).toHaveLength(4);
-      expect(out.merges).toEqual([]);
-      expect(out.stdout).toContain('failed: the harness failed 4 times in a row');
-    }
-    const [was, now] = [persisted(legacy, id), persisted(step, id)];
-    expect(now.counts).toEqual(was.counts);
-    // legacy hands the issue over (`harness failed`); the step flow keeps its stage, the next run resumes it (#1194)
-    expect([was.stage, was.handovers.length]).toEqual(['handover', 1]);
-    expect([now.stage, now.handovers.length]).toEqual(['implementing', 0]);
-    const count = (kind: string) =>
-      limits({ events: step.events as RunEvent[], issue: id, kind, repo: 'fake/repo' }).evidence
-        .count;
-    expect([count('harness'), count('timeout')]).toEqual([3, 0]);
+    const step = await inStep(pbi(id, { plan: [silent, silent] }));
+    expect(step.status).toBe(2);
+    expect(step.sessions).toHaveLength(2);
+    expect(step.merges).toEqual([]);
+    expect(persisted(step, id).stage).toBe('handover');
+    expect(step.results[0]!.reason).toBe(
+      'session failed: the harness failed again: the implementer ended without a result',
+    );
     profile.expectRun(step.events as never);
   });
 
@@ -435,30 +465,26 @@ describe('deliver.leafFlow step (#1194)', () => {
     ['--merge-risk', 'high'],
     ['--model', 'opus'],
     ['--review-model', 'opus'],
-  ])('refuses %s with deliver.leafFlow step before any session (exit 64)', async (flag, value) => {
-    const out = await inMode('step', pbi(222), { args: [flag, value] });
+  ])('refuses %s before any session (exit 64)', async (flag, value) => {
+    const out = await inStep(pbi(222), { args: [flag, value] });
     expect(out.status).toBe(64);
-    expect(out.stderr).toContain(`${flag} is not read with deliver.leafFlow step`);
+    expect(out.stderr).toContain(`${flag} is not read: set models`);
     expect(out.sessions).toEqual([]);
   });
 
   it('a leaf the step loop left in review is finished by deliver-lead, merged once', async () => {
     const id = 211;
-    const out = await inMode('step', pbi(id, { hangsOn: [`review:${id}`] }), {
+    const out = await inStep(pbi(id, { hangsOn: [`review:${id}`] }), {
       whenStdout: (text, stop) => {
         // the hanging reviewer runs
         if (/result: pr[\s\S]*working/.test(text)) stop();
       },
     });
     expect(out.status).toBe(130);
-    expect(persisted(out, id).stage).toBe('review');
-    // the tracker shows the label the loop wrote
-    writeFileSync(
-      path.join(out.dir, 'scenario.json'),
-      JSON.stringify(pbi(id, {}, ['agent:review'])),
-    );
-    const run = path.basename(out.eventsFile, '.jsonl');
-    const report = await lead(out.dir, id, { run, events: path.dirname(out.eventsFile) });
+    // a stop writes no label
+    expect(persisted(out, id).stage).toBeNull();
+    // a start of its own: it reads the tracker, never the loop's events (#1312)
+    const report = await lead(out.dir, id, { events: path.dirname(out.eventsFile) });
     expect(report).toMatchObject({ outcome: 'merged' });
     expect(
       lines<{ call: string; pull: number }>(path.join(out.dir, 'calls.jsonl')).filter(
@@ -473,11 +499,11 @@ describe('deliver.leafFlow step (#1194)', () => {
     const dir = path.join(root, `lead-${id}`);
     mkdirSync(dir);
     writeFileSync(path.join(dir, 'scenario.json'), JSON.stringify(pbi(id)));
-    // the lead ends after it started the reviewer: the label says review, the pull request is open
+    // the lead ends after it started the reviewer: the pull request is open, no label is left
     const ended = await lead(dir, id, { events: path.join(dir, 'lead-events'), max: 4 });
     expect(ended).toBeUndefined();
-    expect(lines<{ stage: string }>(path.join(dir, 'stages.jsonl')).at(-1)?.stage).toBe('review');
-    const out = await inMode('step', pbi(id, {}, ['agent:review']), { resume: dir });
+    expect(lines<{ stage: unknown }>(path.join(dir, 'stages.jsonl')).at(-1)?.stage).toBeNull();
+    const out = await inStep(pbi(id), { resume: dir });
     expect(out.status).toBe(0);
     expect(out.merges.filter((m) => m.pull === 100 + id)).toHaveLength(1);
     // the loop reviewed the open pull request and started no implementer
@@ -485,31 +511,16 @@ describe('deliver.leafFlow step (#1194)', () => {
     expect(out.reviews).toHaveLength(1);
     profile.expectRun(out.events as never);
   });
-
-  it('ends with usage (exit 64) before any session for an unknown deliver.leafFlow', async () => {
-    const config = path.join(repo, '.agents', 'config.json');
-    mkdirSync(path.dirname(config), { recursive: true });
-    writeFileSync(config, JSON.stringify({ deliver: { leafFlow: 'tree' } }));
-    try {
-      const out = await loop(pbi(221));
-      expect(out.status).toBe(64);
-      expect(out.stderr).toContain('deliver.leafFlow is legacy or step, not "tree"');
-      expect(out.sessions).toEqual([]);
-      expect(out.events).toEqual([]);
-    } finally {
-      rmSync(config, { force: true });
-    }
-  });
 });
 
 /**
- * deliver-lead on the fake host (fake-host.mts) for issue `id` over the case directory `dir`: resumes `run` when
- * given, else starts a run of its own. Ends with the report, or undefined after `max` actions.
+ * deliver-lead on the fake host (fake-host.mts) for issue `id` over the case directory `dir`, a run of its own. Ends
+ * with the report, or undefined after `max` actions.
  */
 async function lead(
   dir: string,
   id: number,
-  { run, events, max = 40 }: { run?: string; events: string; max?: number },
+  { events, max = 40 }: { events: string; max?: number },
 ) {
   const saved = { cwd: process.cwd(), env: { ...process.env } };
   Object.assign(process.env, {
@@ -520,23 +531,10 @@ async function lead(
   process.chdir(repo);
   try {
     const tracker = create({ cwd: repo, selection: {}, trustAuthors: false, base: 'release/next' });
-    let first = run !== undefined;
+    const run = uuid7();
     const out = await runLead(
-      (result) => {
-        const resume = first;
-        first = false;
-        return leafStep({
-          tracker,
-          events,
-          issue: id,
-          run: run ?? `lead-${id}`,
-          result,
-          resume,
-          cwd: repo,
-          layers: [],
-        });
-      },
-      { fakeDir: dir, issue: id, max, prefix: 'lead-' },
+      (result) => leafStep({ tracker, events, issue: id, run, result, cwd: repo, layers: [] }),
+      { fakeDir: dir, max, prefix: 'lead-' },
     );
     return out.report;
   } catch (error) {

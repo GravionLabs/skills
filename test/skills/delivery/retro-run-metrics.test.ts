@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 
 const script = path.resolve(__dirname, '../../../skills/delivery/retro/scripts/run-metrics.mts');
@@ -106,6 +108,22 @@ describe('run-metrics.mts', () => {
     ]);
     expect(both.repeated).toMatchObject([{ file: 'src/dialog.ts', issues: [13, 12] }]);
     expect(one.repeated).toEqual([]);
+  });
+
+  it('reads the last try of a round from the verdict files of the leaf flow', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'run-metrics-'));
+    const verdict = (summary: string) =>
+      JSON.stringify({ verdict: 'changes', findings: [{ file: 'src/a.ts', summary }] });
+    writeFileSync(path.join(folder, 'results.jsonl'), '{"issue":7,"outcome":"aside"}\n');
+    writeFileSync(path.join(folder, '7.review-1.json'), verdict('first try'));
+    writeFileSync(path.join(folder, '7.review-1.2.json'), verdict('second try'));
+    try {
+      expect(read('--run', folder).findings).toMatchObject([
+        { issue: 7, round: 1, summary: 'second try' },
+      ]);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it('takes the newest run folder without arguments, and only the runs of the issues', () => {

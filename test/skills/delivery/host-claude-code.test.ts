@@ -9,7 +9,7 @@ const skill = readFileSync(path.join(delivery, 'host-claude-code/SKILL.md'), 'ut
 );
 
 describe('host-claude-code', () => {
-  it.each(['isolation', 'worktree', 'run_in_background', 'SendMessage'])('names %s', (name) => {
+  it.each(['isolation', 'worktree', 'run_in_background'])('names %s', (name) => {
     expect(skill).toContain(name);
   });
 
@@ -21,9 +21,11 @@ describe('host-claude-code', () => {
     expect(skill).toMatch(/isolated agent cannot write into the lead's checkout.*one plain `mv`/);
   });
 
-  it('says what the worktree guard refuses and where a leaf lead writes its results', () => {
+  it('says what the worktree guard refuses and where an isolated lead writes its results', () => {
     expect(skill).toMatch(/heredocs.*`git -C`.*file tool and plain separate commands/);
-    expect(skill).toMatch(/scratchpad directory\): a leaf lead puts its `--result` files there/);
+    expect(skill).toMatch(
+      /scratchpad directory\): a lead that is isolated itself puts its `--result` files there/,
+    );
   });
 
   it('passes the model of the resolver to every start', () => {

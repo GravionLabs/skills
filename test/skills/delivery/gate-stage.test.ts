@@ -23,7 +23,8 @@ describe('getStageGate', () => {
     ({ repo: 'o/r', issue: () => labels && { labels } }) as unknown as Tracker;
 
   it.each([
-    [['pbi', 'agent:approved', 'Agent:Review'], 'review'],
+    [['pbi', 'agent:approved', 'Agent:Handover'], 'handover'],
+    [['pbi', 'agent:review'], null],
     [['pbi'], null],
   ])('passes with the stage of %j', (labels, stage) => {
     expect(getStageGate(tracker(labels), 7)).toMatchObject({
@@ -41,7 +42,7 @@ describe('setStageGate', () => {
   const calls: unknown[] = [];
   const tracker = {
     setStage: (_item: Item, stage?: string) => void calls.push(stage),
-    syncStageLabels: () => (calls.push('sync'), ['agent:review']),
+    syncStageLabels: () => (calls.push('sync'), ['agent:handover']),
   };
 
   it('sets the stage, and creates the labels only on request', () => {
@@ -49,21 +50,21 @@ describe('setStageGate', () => {
       result: 'pass',
       evidence: { stage: null },
     });
-    expect(setStageGate(tracker, item, 'review', { createLabels: true })).toMatchObject({
+    expect(setStageGate(tracker, item, 'handover', { createLabels: true })).toMatchObject({
       result: 'pass',
-      evidence: { stage: 'review', created: ['agent:review'] },
+      evidence: { stage: 'handover', created: ['agent:handover'] },
     });
-    expect(calls).toEqual([undefined, 'sync', 'review']);
+    expect(calls).toEqual([undefined, 'sync', 'handover']);
   });
 
   it.each([
     ['a rate limit', 'gh: API rate limit exceeded (HTTP 403)\nmore', 'retry'],
     ['another error', 'gh: Not Found (HTTP 404)', 'fail'],
   ])('answers %s with its first line', (_name, stderr, result) => {
-    expect(setStageGate({ ...tracker, setStage: failing({ stderr }) }, item, 'review')).toEqual({
+    expect(setStageGate({ ...tracker, setStage: failing({ stderr }) }, item, 'handover')).toEqual({
       result,
       reason: stderr.split('\n')[0],
-      evidence: { issue: 7, stage: 'review' },
+      evidence: { issue: 7, stage: 'handover' },
     });
   });
 });
@@ -73,7 +74,7 @@ describe('stage.mts CLI (fake gh)', () => {
   let fake: ReturnType<typeof createFakeGh>;
   beforeAll(() => {
     dir = mkdtempSync(path.join(tmpdir(), 'gate-stage-'));
-    // issue 7 is in review; issue 8 does not exist
+    // issue 7 is handed over and has a label of an earlier version; issue 8 does not exist
     fake = createFakeGh(
       dir,
       `(call) => {
@@ -83,7 +84,7 @@ describe('stage.mts CLI (fake gh)', () => {
         if (route.includes('/issues/8')) throw new Error('gh: Not Found (HTTP 404)');
         if (a.includes('POST') || a.includes('DELETE')) return { rest: {} };
         if (route.includes('/labels')) return { rest: [[{ name: 'agent:review' }]] };
-        return { rest: { repository_url: 'https://api.test/repos/o/r', number: 7, title: 't', html_url: 'u', state: 'open', labels: [{ name: 'agent:review' }] } };
+        return { rest: { repository_url: 'https://api.test/repos/o/r', number: 7, title: 't', html_url: 'u', state: 'open', labels: [{ name: 'agent:handover' }] } };
       }`,
     );
   });
@@ -94,22 +95,22 @@ describe('stage.mts CLI (fake gh)', () => {
   it('gets the stage', async () => {
     await expect(run('get', '7')).resolves.toMatchObject({
       result: 'pass',
-      evidence: { stage: 'review' },
+      evidence: { stage: 'handover' },
     });
   });
 
   it('sets the stage after it created the missing labels', async () => {
-    await expect(run('set', '7', 'approved')).resolves.toMatchObject({ result: 'pass' });
+    await expect(run('set', '7', 'handover')).resolves.toMatchObject({ result: 'pass' });
     const calls = fake.calls().map((c) => c.args.join(' '));
-    const created = calls.findIndex((c) => c.startsWith('label create agent:approved'));
-    const added = calls.findIndex((c) => c.includes('labels[]=agent:approved'));
+    const created = calls.findIndex((c) => c.startsWith('label create agent:handover'));
+    const added = calls.findIndex((c) => c.includes('labels[]=agent:handover'));
     expect(created).toBeGreaterThanOrEqual(0);
     expect(added).toBeGreaterThan(created);
     expect(calls.some((c) => c.includes('DELETE') && c.includes('agent%3Areview'))).toBe(true);
   });
 
   it('fails on a tracker error', async () => {
-    await expect(run('set', '8', 'review')).resolves.toMatchObject({
+    await expect(run('set', '8', 'handover')).resolves.toMatchObject({
       result: 'fail',
       reason: 'gh: Not Found (HTTP 404)',
     });
@@ -117,8 +118,9 @@ describe('stage.mts CLI (fake gh)', () => {
 
   it.each([
     ['an unknown stage', ['set', '7', 'done']],
+    ['a stage of an earlier version', ['set', '7', 'review']],
     ['a missing stage', ['set', '7']],
-    ['a stage on get', ['get', '7', 'review']],
+    ['a stage on get', ['get', '7', 'handover']],
     ['a bad issue number', ['get', '#7']],
     ['an unknown action', ['drop', '7']],
     ['an unknown flag', ['get', '7', '--nope']],

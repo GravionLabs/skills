@@ -52,18 +52,16 @@ describe('handoverNote: the writer named', () => {
     expect(body).not.toContain('deliver-lead');
   });
 
-  it('names deliver-lead and the command that resumes the run', () => {
+  it('names deliver-lead and the command that starts it again', () => {
     const { body } = handoverNote({
       reason,
       planned: false,
       head: 'abc',
       urls: [],
-      executor: leadExecutor(1249, '0190aa5e-0000-7000-8000-000000000001'),
+      executor: leadExecutor(1249),
     });
     expect(body).toContain('The deliver-lead run hands this issue to you.');
-    expect(body).toContain(
-      'then resume the run with `/deliver-lead 1249 --run 0190aa5e-0000-7000-8000-000000000001`.',
-    );
+    expect(body).toContain('then start it again with `/deliver-lead 1249`.');
     expect(body).not.toContain('deliver loop');
     expect(body).not.toContain('start the loop again');
   });
@@ -74,7 +72,7 @@ describe('handoverNote: the writer named', () => {
       planned: false,
       head: 'abc',
       urls: [],
-      executor: leadExecutor(1, 'r'),
+      executor: leadExecutor(1),
     });
     expect(marker).toBe('<!-- deliver-handover: changes-remain abc -->');
   });
@@ -93,7 +91,7 @@ describe('markBody: the writer named', () => {
 
   it('names deliver-lead and keeps the mark line byte-identical', () => {
     const legacy = markBody(approve, 'abc', 'low');
-    const lead = markBody(approve, 'abc', 'low', leadExecutor(1249, 'r'));
+    const lead = markBody(approve, 'abc', 'low', leadExecutor(1249));
     expect(lead.split('\n')[0]).toBe(legacy.split('\n')[0]);
     expect(lead.split('\n').at(-1)).toBe(
       'The deliver-lead run recorded the review verdict `approve` for abc.',
@@ -107,11 +105,13 @@ describe('deliver loop: issue comments', () => {
 
   it('summarizes every review round without the findings', async () => {
     const out = await run(701, { verdicts: ['changes', 'approve'] });
-    expect(out.comments.map((c) => c.marker)).toEqual([
+    // beside them the text of each review, which the leaf flow posts for the reviewer
+    const notes = out.comments.filter((c) => c.marker.includes('deliver-review-summary'));
+    expect(notes.map((c) => c.marker)).toEqual([
       '<!-- deliver-review-summary: 1 changes abc123 -->',
       '<!-- deliver-review-summary: 2 approve abc123 -->',
     ]);
-    const first = out.comments[0]?.body;
+    const first = notes[0]?.body;
     expect(first).toContain('- Blocking findings: 1');
     expect(first).toContain('https://example.test/pull/801');
     expect(first).not.toContain('broken');
@@ -134,10 +134,11 @@ describe('deliver loop: issue comments', () => {
   });
 
   it('points a person at a merged pull request of high risk', async () => {
-    const out = await loop(
-      { items: [{ id: 704, title: '[PBI] feat: told' }], risks: { 704: 'high' } },
-      { args: ['--merge-risk', 'high'] },
-    );
+    const out = await loop({
+      items: [{ id: 704, title: '[PBI] feat: told' }],
+      risks: { 704: 'high' },
+      projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' },
+    });
     expect(out.comments.at(-1)?.marker).toBe('<!-- deliver-handover: high-risk abc123 -->');
   });
 });
@@ -234,53 +235,5 @@ describe('GitHub tracker: closeIssue (fake gh)', () => {
     create(context).closeIssue({ id: 7, title: '', url: '', labels: [], body: '' });
     const written = fake.calls().filter((call) => call.args.includes('PATCH'));
     expect(written.map((call) => call.args.slice(0, 6))).toEqual(writes);
-  });
-});
-
-describe('GitHub tracker: closesMergedIssues (fake gh)', () => {
-  let dir: string;
-  beforeEach(() => {
-    dir = mkdtempSync(path.join(tmpdir(), 'deliver-automation-'));
-  });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    rmSync(dir, { recursive: true, force: true });
-  });
-
-  const template = readFileSync(
-    path.resolve(__dirname, '../../../skills/github/github-release/templates/release-branch.yml'),
-    'utf8',
-  );
-  /** `folder`: what the read of the workflows folder answers, `HTTP <status>` a failing one. */
-  const read = (folder: string) => {
-    const content = Buffer.from(template).toString('base64');
-    const fake = createFakeGh(
-      dir,
-      `(call) => {
-        const a = call.args;
-        if (a[0] === 'repo') return { rest: 'o/r' };
-        if (a[1] === 'repos/o/r/git/ref/heads/release/next') return { rest: 'f00' };
-        if (a[1] === 'repos/o/r/contents/.github/workflows?ref=f00') {
-          if (${JSON.stringify(folder)}.startsWith('HTTP')) throw new Error(${JSON.stringify(folder)});
-          return { rest: [{ name: ${JSON.stringify(folder)}, path: '.github/workflows/x.yml' }] };
-        }
-        return { rest: '${content}' };
-      }`,
-    );
-    for (const [k, v] of Object.entries(fake.env())) if (v !== undefined) vi.stubEnv(k, v);
-    const context = { cwd: dir, base: 'release/next', selection: {}, trustAuthors: false };
-    return create(context).closesMergedIssues('release/next');
-  };
-
-  it.each([
-    ['x.yml', true],
-    ['notes.md', false],
-    ['HTTP 404', false],
-  ])('reads the workflows of the branch (%s)', (folder, closes) => {
-    expect(read(folder)).toBe(closes);
-  });
-
-  it('throws when the workflows cannot be read', () => {
-    expect(() => read('HTTP 500')).toThrow();
   });
 });

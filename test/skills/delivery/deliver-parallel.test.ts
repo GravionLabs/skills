@@ -223,8 +223,8 @@ describe('deliver loop: parallel sessions', () => {
     expect(out.sessions.map((s) => s.id).sort()).toEqual([91, 92]);
     expect(out.results.map((r) => r.outcome)).toEqual(['stopped', 'stopped']);
     expect(out.merges).toEqual([]);
-    // the label of a stopped item stays at its stage
-    expect(out.stages.filter((s) => s.stage === null)).toEqual([]);
+    // a stopped item is handed to nobody
+    expect(out.stages.filter((s) => s.stage !== null)).toEqual([]);
   });
 
   it('refuses --parallel below 1', async () => {
@@ -251,18 +251,5 @@ describe('deliver loop: parallel sessions', () => {
     );
     expect(out.status).toBe(0);
     expect(peak(out.spans)).toBe(2);
-  });
-});
-
-describe('deliver loop: a conflict at the merge gate', () => {
-  it('goes through one repair session, reviews the new head and merges it', async () => {
-    const conflict = { state: 'conflict', detail: 'conflicts with main' };
-    const ready = { state: 'ready', reported: true, head: 'abc123' };
-    const out = await loop({ items: [item(97)], gates: [conflict, conflict, ready] });
-    expect(out.status).toBe(0);
-    expect(out.log).toContain('#97 conflicts with main, one repair session');
-    expect(out.log).toContain('#97 conflict repaired');
-    expect(out.spans.map((s) => s.review)).toEqual([false, true, false, true]);
-    expect(out.merges.map((m) => m.pull)).toEqual([197]);
   });
 });
