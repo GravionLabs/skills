@@ -82,14 +82,22 @@ type Leaf = {
   merged: boolean;
 };
 
+/** `leaf.mts` writes these without a `task`: they name the leaf in `deliver.issue`. */
+const ISSUE_EVENTS = new Set(['deliver.merged', 'deliver.handover', 'deliver.aside']);
+
 function leavesOf(events: RunEvent[]): Leaf[] {
   const byIssue = new Map<number, RunEvent[]>();
   for (const event of events) {
-    const issue = /^issue-([1-9]\d*)$/.exec(String(event.task ?? ''))?.[1];
+    const named = Number(fieldsOf(event, 'deliver').issue);
+    const issue = ISSUE_EVENTS.has(String(event.type))
+      ? Number.isInteger(named) && named > 0
+        ? named
+        : undefined
+      : Number(/^issue-([1-9]\d*)$/.exec(String(event.task ?? ''))?.[1]) || undefined;
     if (!issue) continue;
-    const list = byIssue.get(Number(issue)) ?? [];
+    const list = byIssue.get(issue) ?? [];
     list.push(event);
-    byIssue.set(Number(issue), list);
+    byIssue.set(issue, list);
   }
   return [...byIssue.entries()].map(([issue, own]) => {
     const tries = new Map<string, number>();

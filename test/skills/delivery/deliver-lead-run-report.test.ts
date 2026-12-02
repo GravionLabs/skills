@@ -102,6 +102,34 @@ describe('run report', () => {
     expect(text).not.toContain('$2.00');
   });
 
+  it('ends a leaf by the events as leaf.mts writes them: merged and hand-over name the issue, not a task', () => {
+    const started = (seq: number, issue: number) => ({
+      seq,
+      type: 'step.started',
+      task: `issue-${issue}`,
+      step: { name: 'implement' },
+      deliver: { role: 'implementer', model: 'opus' },
+    });
+    const text = renderReport(
+      [
+        started(1, 7),
+        { seq: 2, type: 'deliver.merged', deliver: { repo: 'o/r', issue: 7, pr: 'u' } },
+        { seq: 3, type: 'task.finished', task: 'issue-7', outcome: 'succeeded' },
+        started(4, 8),
+        {
+          seq: 5,
+          type: 'deliver.handover',
+          deliver: { repo: 'o/r', issue: 8, class: 'owner-merges' },
+        },
+        { seq: 6, type: 'task.finished', task: 'issue-8', outcome: 'succeeded' },
+      ],
+      'r',
+    );
+    expect(text).toContain('fin(("merged"))');
+    expect(text).toContain('fin{{"hand-over: owner-merges"}}');
+    expect(text).not.toContain('fin{{"stop');
+  });
+
   it('writes nothing for a run without events and reports no peak context the lead did not give', () => {
     expect(writeReport(dir, 'missing')).toBeUndefined();
     expect(existsSync(path.join(dir, 'missing'))).toBe(false);
