@@ -36,6 +36,10 @@ What should happen instead.
 
 <!-- Optional. -->
 
+## Risk
+
+Level: low|medium|high. What could break and for whom. The floor of the pull request's level.
+
 ## Out of scope
 
 What this fix does not change.

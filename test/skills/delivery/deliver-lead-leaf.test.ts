@@ -1615,6 +1615,58 @@ describe('leafStep: the review model by risk', () => {
     ).toMatchObject({ deliver: { model, tierFrom: 'risk' } });
   });
 
+  // ADR 0020: the expected risk of the issue is the floor of the pull request
+  describe('the expected risk of the issue', () => {
+    const withRisk = (section: string) => ({
+      repositories: {
+        'fake/repo': {
+          issues: [{ ...ISSUES[0], body: `Tier: strong\n\n${section}` }, ISSUES[1]],
+        },
+      },
+    });
+
+    it('reviews at the floor of the issue when the pull request states less', async () => {
+      const out = await lead(12, {
+        tracker: withRisk('## Risk\n\nLevel: high. A persisted format.\n'),
+        host: { implementer: { risk: 'low' } },
+      });
+      expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
+    });
+
+    it('reviews at the higher level of the two even when the pull request is lowered with a reason', async () => {
+      const out = await lead(12, {
+        tracker: withRisk('## Risk\n\nLevel: high. A persisted format.\n'),
+        host: {
+          implementer: { risk: 'low', riskExtra: 'Lowered: only the docs of it changed.\n' },
+        },
+      });
+      expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
+    });
+
+    it('keeps a level the pull request raised above the issue', async () => {
+      const out = await lead(12, {
+        tracker: withRisk('## Risk\n\nLevel: low. Docs.\n'),
+        host: { implementer: { risk: 'high' } },
+      });
+      expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
+    });
+
+    it('names the expected level in the brief of the implementer', async () => {
+      const out = await lead(12, {
+        tracker: withRisk('## Risk\n\nLevel: medium. A new option.\n'),
+      });
+      const [implementer] = starts(out.actions);
+      expect(implementer!.brief).toContain('The issue expects Level: medium. in its ## Risk');
+      expect(implementer!.brief).toContain('Lowered: <why>');
+    });
+
+    it('says nothing of a level for an issue without the section', async () => {
+      const out = await lead(12);
+      expect(starts(out.actions)[0]!.brief).not.toContain('The issue expects');
+      expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
+    });
+  });
+
   it('reviews with opus a pull request without a level', async () => {
     const out = await lead(12, { host: { implementer: { noRisk: true } } });
     expect(reviews(out.actions)).toEqual([['opus', 'risk']]);

@@ -25,7 +25,7 @@ There is no `task` level: no `[Task]` issue is created.
 
 Each entry of `items[].labels` is added with one more `--label` (`interactive`: create the label with `gh label create` when the repository lacks it).
 
-A `pbi` body (and a `bug` split) carries `## Current behavior`, `## Desired behavior` and `## Out of scope` (templates `pbi.md`, `bug_report.md`); symbols and interfaces are named, never line numbers. A body without them is not created: add them first.
+A `pbi` body (and a `bug` split) carries `## Current behavior`, `## Desired behavior`, `## Risk` and `## Out of scope` (templates `pbi.md`, `bug_report.md`); symbols and interfaces are named, never line numbers. A body without them is not created: add them first. `## Risk` is `Level: low|medium|high.` and a reason (`planner` `references/risk.md`); it is the floor of the pull request's `## Risk`, and `Merge: lead.` in it, a decision of a person, lets the lead merge a high risk (ADR 0020).
 
 The body is used as given; its first line is already `Parent …: #N` (none for a split of an issue without parent).
 

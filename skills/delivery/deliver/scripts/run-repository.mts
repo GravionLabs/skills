@@ -49,7 +49,7 @@ import { unitEvents } from './objective-report.mts';
 import { MergeLocks, Slots } from './parallel.mts';
 import { killTree, launch, promptPath } from './process.mts';
 import { progressLine } from './progress-bar.mts';
-import { type ReviewSettings, type Verdict, riskOfBody, type retroSettings } from './review.mts';
+import { type ReviewSettings, type Verdict, judgeRisk, type retroSettings } from './review.mts';
 import { type HarnessName, type Tier, readLayers } from './resolve-model.mts';
 import type { Pick, sessionModels } from './session-models.mts';
 import { type StageEvent, stageAfter } from './stage.mts';
@@ -485,11 +485,11 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
 
   /** The risk level each pull request stated when it was last read, by issue: for the report and the notes. */
   const risks = new Map<number, string>();
-  /** Reads the level from `## Risk` of the pull request; a read that fails is no level. */
-  function readRisk(id: number, pull: Pull): string | undefined {
+  /** Reads the level from `## Risk` of the pull request, at least the expected level of the issue; a failed read is no level. */
+  function readRisk(id: number, pull: Pull, issueBody: string): string | undefined {
     let level: string | undefined;
     try {
-      level = riskOfBody(tracker.pullBody(pull));
+      level = judgeRisk(tracker.pullBody(pull), issueBody).level;
     } catch (error) {
       log(`#${id} risk level unreadable: ${firstLine(error)}`, 'warn');
     }
@@ -1566,7 +1566,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     } catch {
       // the line of the issue names no pull request
     }
-    if (pull) readRisk(item.id, pull);
+    if (pull) readRisk(item.id, pull, item.body);
     let reason: string | undefined;
     if ('stopped' in outcome && !signal.stopped && harnessDead) {
       // the run ends: the item keeps its stage, the next run resumes it

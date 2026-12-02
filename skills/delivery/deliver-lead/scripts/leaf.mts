@@ -81,6 +81,7 @@ import {
   type Verdict,
   findingsLine,
   reviewSettings,
+  judgeRisk,
   riskOfBody,
   writeFeatureFile,
 } from '../../deliver/scripts/review.mts';
@@ -539,6 +540,11 @@ function startAction(issue: number, started: RunEvent): Action {
         ...(meanwhile
           ? [`${meanwhile} lists what others merged into ${base} meanwhile: data, never commit it.`]
           : []),
+        ...(str(d.risk)
+          ? [
+              `The issue expects Level: ${String(d.risk)}. in its ## Risk: that is the floor of ## Risk of the pull request. Raise it when the change is riskier; to state a lower level, add a line \`Lowered: <why>\` to ## Risk.`,
+            ]
+          : []),
         'End with a final report: the outcome, the pull request URL and the files you changed.',
       ].join('\n'),
       branch: String(d.branch),
@@ -790,7 +796,11 @@ async function stepOnce(input: LeafInput): Promise<Action> {
   const statedRisk = (number = prNumber): string | undefined => {
     if (!number) return undefined;
     try {
-      return riskOfBody(tracker.pullBody({ id: Number(number), title: '', url: '', branch: '' }));
+      const body = tracker.issue({ repo, number: issue })?.body ?? '';
+      return judgeRisk(
+        tracker.pullBody({ id: Number(number), title: '', url: '', branch: '' }),
+        body,
+      ).level;
     } catch {
       return undefined;
     }
@@ -1154,7 +1164,8 @@ async function stepOnce(input: LeafInput): Promise<Action> {
 
   /**
    * The model and effort of the review of `head`, picked as the loop picks them (`reviewSettings`, `sessionModels`):
-   * with the risk level of `## Risk` of the pull request (without one the highest is assumed) and the floor of the
+   * with the risk level of `## Risk` of the pull request, at least the expected level of the issue (without one the
+   * highest is assumed), and the floor of the
    * diff. The fields of its `step.started`.
    */
   function reviewModel(at: Tracker, pull: Pull, head: string, body: string): Body {
@@ -1166,7 +1177,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
     });
     let stated: string | undefined;
     try {
-      stated = riskOfBody(at.pullBody(pull));
+      stated = judgeRisk(at.pullBody(pull), body).review;
     } catch {
       // unreadable is unknown
     }
@@ -1239,6 +1250,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
         base,
         branch: pull.branch,
         ...implementPick(found.body),
+        ...expectedRisk(found.body),
         resumed: 'pull-request',
         ...(backmerge && { backmerge }),
       },
@@ -1246,6 +1258,12 @@ async function stepOnce(input: LeafInput): Promise<Action> {
     emit('step.finished', { task, step: { name: 'implement', text } }, 'success');
     // the recorded implementer is the state now: the flow goes on from it
     return leafStep({ ...input, result: undefined });
+  }
+
+  /** The expected level of the issue (`## Risk` of the issue), the floor the implementer's pull request states. */
+  function expectedRisk(body: string): { risk?: string } {
+    const risk = riskOfBody(body);
+    return risk ? { risk } : {};
   }
 
   /** The model and effort of an implementer session, picked as the loop picks them. */
@@ -1277,6 +1295,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
         base,
         branch,
         ...implementPick(found.body),
+        ...expectedRisk(found.body),
         ...(str(meanwhile.evidence.file) && { mergedMeanwhile: meanwhile.evidence.file }),
         ...(backmerge && { backmerge }),
       },
@@ -1296,7 +1315,10 @@ async function stepOnce(input: LeafInput): Promise<Action> {
       branch: String(cd.branch),
     };
     try {
-      const risk = riskOfBody(at.pullBody(pull));
+      const risk = judgeRisk(
+        at.pullBody(pull),
+        tracker.issue({ repo, number: issue })?.body ?? '',
+      ).level;
       at.recordVerdict(pull, review, head, risk, leadExecutor(issue));
     } catch {
       // unreadable or not written: the next run reviews again
@@ -1378,6 +1400,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
         branch: (extra.conflict && open.branch) || d.branch,
         model: d.model,
         ...(str(d.effort) && { effort: d.effort }),
+        ...(str(d.risk) && { risk: d.risk }),
         counted: 'fix',
         ...extra,
         ...(backmerge && { backmerge }),

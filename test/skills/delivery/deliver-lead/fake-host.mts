@@ -34,6 +34,8 @@ export type WorkerScript = {
   timedOut?: boolean;
   /** Implementer: the level of `## Risk` of the pull request (default `low`; a later one: unchanged). */
   risk?: string;
+  /** Implementer: more lines of `## Risk` (a `Lowered:` sentence). */
+  riskExtra?: string;
   /** Reviewer: the verdict it writes (default `approve`); `none` writes no file. */
   verdict?: 'approve' | 'changes' | 'none';
   /** Reviewer: the review text of its verdict file (`--no-comment`). */
@@ -167,7 +169,7 @@ function work(
     else if (script.risk !== undefined || implementers === 1)
       writeFileSync(
         path.join(fakeDir, `body-${100 + issue}`),
-        `## Risk\n\nLevel: ${script.risk ?? 'low'}. x. Backout: revert.\n`,
+        `## Risk\n\nLevel: ${script.risk ?? 'low'}. x. Backout: revert.\n${script.riskExtra ?? ''}`,
       );
     return;
   }
