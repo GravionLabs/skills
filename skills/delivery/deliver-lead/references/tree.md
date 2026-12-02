@@ -4,7 +4,7 @@ A Feature, an Epic or a milestone (its Features): one lead for all open PBIs and
 
 ## Actions
 
-Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiting, review notes) and pass its outcome back to `step.mts tree`.
+Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiting, review notes, `close`) and pass its outcome back to `step.mts tree`. The final `report` lists the workers left open under `open`.
 
 | `do`           | Execute, as in the leaf flow                                             |
 | :------------- | :----------------------------------------------------------------------- |

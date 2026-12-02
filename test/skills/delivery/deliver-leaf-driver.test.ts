@@ -28,7 +28,7 @@ describe('the leaf driver', () => {
   const start: Extract<Action, { do: 'start-worker' }> = {
     do: 'start-worker',
     role: 'implementer',
-    name: 'issue-7-implement',
+    name: '#7 implement',
     brief: 'Deliver issue #7 in this worktree: run `/deliver 7 --base main`.',
     branch: 'feat/7-x',
     base: 'main',
@@ -44,7 +44,7 @@ describe('the leaf driver', () => {
       { do: 'end', report: { issue: 7, outcome: 'merged', reason: 'merged' } },
     ];
     const outcomes: StepResult[] = [
-      { handle: 'h1', name: 'issue-7-implement' },
+      { handle: 'h1', name: '#7 implement' },
       { handle: 'h1', state: 'done', report: '/r.md' },
       { state: 'timeout' },
     ];
@@ -156,8 +156,8 @@ describe('the child-process host', () => {
     const host = hostOf(
       "require('fs').writeFileSync(process.env.DELIVER_REVIEW_FILE, process.argv[1]); console.log('result: pr https://x/pull/1')",
     );
-    const started = await host.startWorker(start('issue-5-implement'));
-    expect(started).toEqual({ handle: 'issue-5-implement.1', name: 'issue-5-implement' });
+    const started = await host.startWorker(start('#5 implement'));
+    expect(started).toEqual({ handle: 'issue-5-implement.1', name: '#5 implement' });
     const waited = await host.waitAny([started.handle!], STAGE_TIMEOUT_S);
     expect(waited).toEqual({ handle: started.handle, state: 'done', report: expect.any(String) });
     // the prompt is the command of the brief; the session gets only the file of its start
@@ -165,19 +165,19 @@ describe('the child-process host', () => {
     expect(readFileSync(waited.report!, 'utf8')).toContain('outcome: result: pr https://x/pull/1');
     expect(host.sessions()).toMatchObject([{ role: 'implementer', exit: 0 }]);
     // a second start of the same step gets a new handle
-    expect((await host.startWorker(start('issue-5-implement'))).handle).toBe('issue-5-implement.2');
+    expect((await host.startWorker(start('#5 implement'))).handle).toBe('issue-5-implement.2');
     await host.stop();
   });
 
   it('reports error for a session without a result line, timeout for one that runs on', async () => {
     const quiet = hostOf("console.log('done, no result')");
-    const ended = await quiet.startWorker(start('issue-5-fix-1'));
+    const ended = await quiet.startWorker(start('#5 fix 1'));
     expect(await quiet.waitAny([ended.handle!], STAGE_TIMEOUT_S)).toEqual({
       handle: ended.handle,
       state: 'error',
     });
     const long = hostOf('setInterval(() => {}, 1000)');
-    const running = await long.startWorker(start('issue-5-review-1'));
+    const running = await long.startWorker(start('#5 review 1'));
     expect(await long.waitAny([running.handle!], 20)).toEqual({
       handle: running.handle,
       state: 'timeout',
@@ -188,7 +188,7 @@ describe('the child-process host', () => {
 
   it('names a worker the session limit ended, also when the wait ends at the same time (#1228)', async () => {
     const host = hostOf('setInterval(() => {}, 1000)', 100);
-    const { handle } = await host.startWorker(start('issue-5-implement'));
+    const { handle } = await host.startWorker(start('#5 implement'));
     // the wait is as long as the limit and started after it: the limit's timer fires first
     expect(await host.waitAny([handle!], 100)).toEqual({ handle, state: 'error', timedOut: true });
     await host.stop();
@@ -220,7 +220,7 @@ describe('the child-process host', () => {
       graceMs: 50,
       tickMs: 1,
     });
-    const out = await host.startWorker(start('issue-5-implement'));
+    const out = await host.startWorker(start('#5 implement'));
     expect(out.error).toMatch(/^the harness did not start: /);
     expect(out.handle).toBeUndefined();
     expect(held).toBe(0);
@@ -229,8 +229,8 @@ describe('the child-process host', () => {
 
   it('returns an error instead of a handle when the brief names no command', async () => {
     const host = hostOf('');
-    expect(await host.startWorker({ ...start('issue-5-implement'), brief: 'nothing' })).toEqual({
-      error: 'no command in the brief of issue-5-implement',
+    expect(await host.startWorker({ ...start('#5 implement'), brief: 'nothing' })).toEqual({
+      error: 'no command in the brief of #5 implement',
     });
   });
 

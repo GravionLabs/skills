@@ -102,7 +102,12 @@ export const UNREPORTED_OK_S = 90;
 export type Role = 'implementer' | 'reviewer';
 export type { EndClass };
 
-/** What the lead executes next: a verb id of host-verbs.md, or `end`. */
+/**
+ * What the lead executes next: a verb id of host-verbs.md, or `end`. `close` names the handles of workers whose
+ * `succeeded` report the lead has read and whose step is over: the lead closes them before it executes the action
+ * (host-verbs.md, "Closing a worker"). A worker that failed, is blocked or whose leaf is handed over is never named:
+ * it stays open and the final report lists it.
+ */
 export type Action =
   | {
       do: 'start-worker';
@@ -124,10 +129,14 @@ export type Action =
       tierFrom?: string;
       /** The environment the worker writes its file to; the brief names it as well. */
       env: Record<string, string>;
+      close?: string[];
     }
   /** No handles: a gate said `retry`; the lead waits `timeout` seconds and calls the step again. */
-  | { do: 'wait-any'; handles: string[]; timeout: number; why?: string }
-  | { do: 'end'; report: Report };
+  | { do: 'wait-any'; handles: string[]; timeout: number; why?: string; close?: string[] }
+  | { do: 'end'; report: Report; close?: string[] };
+
+/** A worker whose terminal is not closed: the report of a run lists them. */
+export type LeftOpen = { issue: number; name: string; handle: string };
 
 export type Report = {
   issue: number;
@@ -141,6 +150,8 @@ export type Report = {
   result?: string;
   /** A hotfix: the back-merge the lead runs next (named, not run). */
   backmerge?: string;
+  /** The workers of this issue left open (failed, blocked or handed over); absent when none. */
+  open?: LeftOpen[];
 };
 
 /**
@@ -426,10 +437,30 @@ function viewWriter(view: EventView, known: RunEvent[]) {
   };
 }
 
-/** The worker name of a step: `issue-<n>-<step>`, with `-try-<k>` for the k-th start of the same step. */
+/**
+ * The worker name of a step: `#<n> implement`, `#<n> review <round>`, `#<n> fix <round>` (ADR 0025 of poimen), with
+ * ` try <k>` for the k-th start of the same step.
+ */
 function workerName(issue: number, started: RunEvent): string {
   const attempt = Number(fieldsOf(started, 'deliver').attempt) || 1;
-  return `issue-${issue}-${stepName(started)}${attempt > 1 ? `-try-${attempt}` : ''}`;
+  return `#${issue} ${stepName(started).replace('-', ' ')}${attempt > 1 ? ` try ${attempt}` : ''}`;
+}
+
+/** The workers of the run whose terminal was not closed: `deliver.worker` without a `deliver.closed` of its handle. */
+export function leftOpen(events: RunEvent[], repo?: string, issue?: number): LeftOpen[] {
+  const closed = new Set(
+    events
+      .filter((event) => event.type === 'deliver.closed')
+      .map((event) => String(fieldsOf(event, 'deliver').handle)),
+  );
+  return events.flatMap((event) => {
+    const d = fieldsOf(event, 'deliver');
+    if (event.type !== 'deliver.worker' || closed.has(String(d.handle))) return [];
+    if (issue !== undefined && d.issue !== issue) return [];
+    if (repo !== undefined && (d.repo ?? repo) !== repo) return [];
+    const name = str(d.name) ?? `#${String(d.issue)} ${String(d.step).replace('-', ' ')}`;
+    return [{ issue: Number(d.issue), name, handle: String(d.handle) }];
+  });
 }
 
 /**
@@ -545,8 +576,60 @@ function reportOf(issue: number, finished: RunEvent): Report {
 
 /**
  * One step of the leaf flow: the next action for `issue` in `run`. Throws for wrong input (the CLI reports `usage`).
+ * A succeeded worker whose report this call read and whose step is over is named in `close` of the action, once its
+ * leaf goes on or ends merged (`deliver.closed`); an end without a merge names the workers left open in its report.
  */
 export async function leafStep(input: LeafInput): Promise<Action> {
+  const action = await stepOnce(input);
+  const { issue, run, result, tracker } = input;
+  const repo = tracker.repo;
+  const now = input.now ?? Date.now;
+  const events = input.view ? input.view.read() : (readRunEvents(input.events!, run) ?? []);
+  const handled = result?.state === 'done' ? result.handle : undefined;
+  const worker =
+    handled === undefined
+      ? undefined
+      : events.find((event) => {
+          const d = fieldsOf(event, 'deliver');
+          return (
+            event.type === 'deliver.worker' &&
+            d.handle === handled &&
+            d.issue === issue &&
+            (d.repo ?? repo) === repo
+          );
+        });
+  const over =
+    worker !== undefined &&
+    events.some(
+      (event) =>
+        event.type === 'step.finished' &&
+        event.task === `issue-${issue}` &&
+        stepName(event) === fieldsOf(worker, 'deliver').step &&
+        seqOf(event) > seqOf(worker),
+    );
+  const kept = action.do === 'end' && action.report.outcome !== 'merged';
+  if (over && !kept) {
+    const emit = input.view
+      ? viewWriter(input.view, events)
+      : eventWriter(input.events!, run, events, now);
+    if (
+      !events.some(
+        (event) => event.type === 'deliver.closed' && fieldsOf(event, 'deliver').handle === handled,
+      )
+    ) {
+      const { repo: _repo, ...d } = fieldsOf(worker, 'deliver');
+      emit('deliver.closed', { deliver: { ...d, repo } });
+    }
+    action.close = [handled!];
+  }
+  if (action.do === 'end') {
+    const open = leftOpen(events, repo, issue).filter((w) => w.handle !== action.close?.[0]);
+    if (open.length > 0) action.report = { ...action.report, open };
+  }
+  return action;
+}
+
+async function stepOnce(input: LeafInput): Promise<Action> {
   const { tracker, issue, run, result } = input;
   if (!Number.isInteger(issue) || issue < 1) throw new UsageError(`no issue number: ${issue}`);
   if (!RUN.test(run)) throw new UsageError(`no run id: ${run}`);
@@ -1265,7 +1348,14 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         (result.name === undefined || result.name === workerName(issue, current));
       if (startAnswer && !known.has(result.handle)) {
         emit('deliver.worker', {
-          deliver: { repo, issue, role, step: name, handle: result.handle },
+          deliver: {
+            repo,
+            issue,
+            role,
+            step: name,
+            handle: result.handle,
+            name: workerName(issue, current),
+          },
         });
         return { do: 'wait-any', handles: [result.handle!], timeout: budget };
       }

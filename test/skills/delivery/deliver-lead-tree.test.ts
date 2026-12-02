@@ -261,7 +261,7 @@ const names = (actions: TreeAction[]) => starts(actions).map((a) => a.name);
 const held = (report: TreeReport) => report.waiting.map((l) => [l.number, l.reason]);
 const numbers = (report: TreeReport) => report.delivered.map((l) => l.number);
 const steps = (...issues: number[]) =>
-  issues.flatMap((nr) => [`issue-${nr}-implement`, `issue-${nr}-review-1`]);
+  issues.flatMap((nr) => [`#${nr} implement`, `#${nr} review 1`]);
 
 describe('treeStep', () => {
   it('delivers three PBIs and a Bug of a Feature in blocked-by order through their leaf flows', async () => {
@@ -271,7 +271,7 @@ describe('treeStep', () => {
     expect(out.actions[0]).toMatchObject({
       do: 'start-worker',
       role: 'implementer',
-      name: 'issue-13-implement',
+      name: '#13 implement',
       base: 'release/next',
       model: 'opus',
     });
@@ -323,8 +323,13 @@ describe('treeStep', () => {
     expect(out.report.waiting.find((l) => l.number === 15)).not.toHaveProperty('class');
     expect(out.report.outcome).toBe('held');
     // #15 waits for #13, which is not started again
-    expect(names(out.actions).filter((name) => name.startsWith('issue-13-'))).toHaveLength(1);
+    expect(names(out.actions).filter((name) => name.startsWith('#13 '))).toHaveLength(1);
     expect(held(out.report).map(([nr]) => nr)).toContain(15);
+    // #1364: the worker of the leaf that ended without a merge stays open and the report lists it
+    expect(out.report.open).toEqual([
+      { issue: 13, name: '#13 implement', handle: expect.any(String) },
+    ]);
+    expect(out.actions.flatMap((a) => a.close ?? [])).not.toContain(out.report.open![0]!.handle);
   });
 
   it('ends with a blocked leaf and what it blocks under waiting', async () => {
@@ -336,6 +341,18 @@ describe('treeStep', () => {
       [32, 'blocked by fake/repo#31'],
     ]);
     expect(featureStates(out.report)).toEqual([[6, false, 'open sub-issues: #31, #32']]);
+  });
+
+  it('names every succeeded worker of the leaves in a close and leaves none open (#1364)', async () => {
+    const out = await drive(treeLead('4'));
+    const started = out.actions.filter((a) => a.do === 'start-worker').length;
+    const closed = out.actions.flatMap((a) => a.close ?? []);
+    expect(started).toBe(8);
+    expect(closed).toHaveLength(8);
+    expect(new Set(closed).size).toBe(8);
+    expect(out.report).not.toHaveProperty('open');
+    // the last action, the end, closes the reviewer of the last leaf
+    expect(out.actions.at(-1)).toMatchObject({ do: 'end', close: [expect.any(String)] });
   });
 
   it('holds a leaf in agent:handover with an open pull request and starts nothing for it', async () => {
@@ -365,7 +382,7 @@ describe('treeStep', () => {
 
     it('starts both implementers before the first wait, which names both handles', async () => {
       const { a, b, wait } = await bothRunning();
-      expect([a.name, b.name]).toEqual(['issue-13-implement', 'issue-14-implement']);
+      expect([a.name, b.name]).toEqual(['#13 implement', '#14 implement']);
       // timeout: the wait of the action, not a test timeout
       expect(wait).toEqual({ do: 'wait-any', handles: ['a', 'b'], timeout: SESSION_BUDGET_S });
     });
@@ -448,7 +465,7 @@ describe('treeStep', () => {
       await bothRunning();
       const after = treeLead('4', TWO);
       const out = await drive(after, {}, { prefix: 'new-' });
-      expect(names(out.actions).slice(0, 2)).toEqual(['issue-13-implement', 'issue-14-implement']);
+      expect(names(out.actions).slice(0, 2)).toEqual(['#13 implement', '#14 implement']);
       expect(merges().sort()).toEqual([12, 13, 14, 15]);
       expect(out.report).toMatchObject({ outcome: 'done', waiting: [] });
       profile.expectRun(after.written());
@@ -528,10 +545,10 @@ describe('treeStep', () => {
     async (max) => {
       const before = treeLead('4');
       const first = await drive(before, {}, { max });
-      expect(names(first.actions).at(-1)).toMatch(/^issue-15-/);
+      expect(names(first.actions).at(-1)).toMatch(/^#15 /);
       const after = treeLead('4');
       const out = await drive(after, {}, { prefix: 'new-' });
-      expect(names(out.actions)[0]).toMatch(/^issue-15-/);
+      expect(names(out.actions)[0]).toMatch(/^#15 /);
       for (const action of out.actions)
         if (action.do === 'wait-any')
           for (const handle of action.handles) expect(handle).toMatch(/^new-/);
@@ -546,7 +563,7 @@ describe('treeStep', () => {
   it('starts a leaf an earlier run left in an agent:* stage from the tracker', async () => {
     change(33, { labels: ['pbi', 'agent:implementing'] });
     const first = await treeLead('6').step();
-    expect(first).toMatchObject({ do: 'start-worker', name: 'issue-33-implement' });
+    expect(first).toMatchObject({ do: 'start-worker', name: '#33 implement' });
   });
 
   it('starts no other leaf after a refused start, and a new run starts it again (#1309)', async () => {
@@ -559,13 +576,13 @@ describe('treeStep', () => {
     expect(end).toMatchObject({ do: 'end', report: { outcome: 'held', reason } });
     expect(held(end.report)).toEqual([[13, reason]]);
     expect(await lead.step(refused)).toEqual(end);
-    expect(await treeLead('4').step()).toMatchObject({ name: 'issue-13-implement' });
+    expect(await treeLead('4').step()).toMatchObject({ name: '#13 implement' });
   });
 
   it('closes a merged leaf before what it blocks starts (#1321)', async () => {
     const lead = treeLead('4');
     const out = await drive(lead, {}, { max: 5 });
-    expect(out.actions.at(-1)).toMatchObject({ name: 'issue-15-implement' });
+    expect(out.actions.at(-1)).toMatchObject({ name: '#15 implement' });
     expect(closes()).toEqual([13]);
   });
 
@@ -612,7 +629,7 @@ describe('step.mts tree', () => {
         env,
         encoding: 'utf8',
       });
-      expect(JSON.parse(out)).toMatchObject({ do: 'start-worker', name: 'issue-13-implement' });
+      expect(JSON.parse(out)).toMatchObject({ do: 'start-worker', name: '#13 implement' });
     }
     await expect(
       runGate(stepScript, ['tree', '12', '--run', uuid7()], { cwd: repo, env }),

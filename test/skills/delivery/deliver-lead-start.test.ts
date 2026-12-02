@@ -208,7 +208,7 @@ describe('a start follows the tracker, whatever the agent:* label (#1312)', () =
   it.each(LABELS)('no open pull request, label %s: the implementer', async (label) => {
     const out = await start(label);
     expect(roles(out.actions)).toEqual(['implementer', 'reviewer']);
-    expect(out.actions[0]).toMatchObject({ role: 'implementer', name: 'issue-12-implement' });
+    expect(out.actions[0]).toMatchObject({ role: 'implementer', name: '#12 implement' });
     // every `agent:*` label is removed at the start and after the merge (ADR 0017)
     expect(out.stages).toEqual([null, null]);
     expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
@@ -222,7 +222,7 @@ describe('a start follows the tracker, whatever the agent:* label (#1312)', () =
     expect(out.actions[0]).toMatchObject({
       do: 'start-worker',
       role: 'reviewer',
-      name: 'issue-12-review-1',
+      name: '#12 review 1',
       head: 'abc123',
     });
     expect(roles(out.actions)).toEqual(['reviewer']);
