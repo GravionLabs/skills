@@ -90,8 +90,6 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
     cwd: root,
     config,
     layers,
-    // the worktrees and branches of the run go after a merge (#1259)
-    cleanup: true,
   };
   const trackerAt = (at: string) => (at === base ? tracker : loadTracker(name, context(at)));
   if (flow === 'tree') return treeStep({ ...input, trackerAt, ref });

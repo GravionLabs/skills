@@ -40,6 +40,7 @@ Never poll a list or a read in a loop.
 - A model per start.
 - `wait-any` without polling.
 - A final report per worker.
+- The host removes the worktrees of its workers once their results are read and the run needs them no more. The scripts of a workflow remove no worktree and delete no branch: the adapter of the host says how its host does it, or that a person does.
 
 A host that lacks one of these is not supported, and its adapter says so.
 
