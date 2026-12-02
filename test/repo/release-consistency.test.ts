@@ -35,8 +35,8 @@ describe('removed names are gone from skills and AGENTS.md', () => {
 });
 
 describe('skill descriptions', () => {
-  it('ng-implementation says Angular 21+', () => {
-    expect(read('skills/ng/ng-implementation/SKILL.md')).toMatch(/^description: 'Angular 21\+/m);
+  it('ng-implementation says Angular 22.3+', () => {
+    expect(read('skills/ng/ng-implementation/SKILL.md')).toMatch(/^description: 'Angular 22\.3\+/m);
   });
 
   it('diagnose and retro name no removed role', () => {
