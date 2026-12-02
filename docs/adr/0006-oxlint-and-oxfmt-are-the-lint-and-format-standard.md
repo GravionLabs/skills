@@ -4,6 +4,7 @@
 - Date: 2026-11-20
 - Issues: #769, #763
 - Extended by: [ADR 0008](0008-stylelint-lints-css-and-scss.md) (Stylelint lints CSS and SCSS)
+- Amended by: [ADR 0019](0019-inline-angular-templates-up-to-3-lines.md) (templates of up to 3 lines may be inline)
 
 ## Context
 
