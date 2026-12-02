@@ -188,7 +188,8 @@ describe('a run whose root is a cached clone', () => {
         allowNoRequiredChecks: false,
         max: 0,
         parallel: 1,
-        sessionMinutes: 1,
+        // the leaf clock runs 1000x faster here (DELIVER_TICK_MS=1): 1 minute would be 60 ms of real time
+        sessionMinutes: 90,
         mergeMinutes: 1,
         handoverMinutes: 0,
         mergeRisk: 'medium',
