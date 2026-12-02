@@ -13,6 +13,12 @@
 //   Feature, its file); deliver.worker;
 //   step.finished `review-<n>` (`review round <n>: <verdict>`, as the loop writes it); step.started (`deliver.head`)
 //   and step.finished `merge`; deliver.merged; task.finished `succeeded`.
+// The `step.finished` of a worker step (implement, review-<n>, fix-<n>, a conflict repair) carries `deliver.worker`
+// (#1365): `harness`, `model`, `session` (the id the host reports at the start or the end of the worker), `started`,
+// `ended`, `seconds` and, when the host reports it (agentlens by session id, or the harness), `usage` with `input`,
+// `output`, `cache` and `cost`, each `{ value, basis: measured|estimated }`; what the host did not report is left out.
+// A run of its own (a leaf run, a tree run) ends with `run.finished`, whose `deliver.lead` holds the lead's session
+// (`step.mts --lead <file>`: harness, model, session, usage).
 // Between them, each result of the gates merge-base, guard and merge-approved is a `deliver.gate` event without a task
 // (`deliver.gate`, `deliver.result`), once per word until the next event of the task. No decision reads it.
 // Off it: a `changes` verdict starts `fix-<n>` (`deliver.counted` fix, `deliver.reviewFile`), then the next review
@@ -83,6 +89,7 @@ import { issueTier, sessionModels } from '../../deliver/scripts/session-models.m
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
 import { skillBrief } from './skill-path.mts';
+import { type SessionInfo, type Usage, plain, sessionOf, workerRecord } from './worker-record.mts';
 
 /** How long one wait for a worker lasts by default, in seconds: the default session timeout of the loop (90 minutes). */
 export const STAGE_TIMEOUT_S = 90 * 60;
@@ -177,6 +184,15 @@ export type StepResult = {
   failure?: 'harness';
   /** The verdict file the reviewer names; the lead reads only the file of its round. */
   verdict?: string;
+  /**
+   * What the host knows of the worker's session (#1365), from `start-worker` or `wait-any`: its id (poimen
+   * `get_terminal`, the Claude Code agent id), the harness and model it really ran, and the usage (agentlens by
+   * session id, or the harness). Every field is optional: what is absent is left out of the events, never guessed.
+   */
+  session?: string;
+  harness?: string;
+  model?: string;
+  usage?: Usage;
 };
 
 /** The gate scripts the flow calls, in-process as their CLIs run them. A test wraps them to see the calls. */
@@ -263,6 +279,11 @@ export type LeafInput = {
   merging?: () => number | undefined;
   /** A leaf run of its own (`step.mts leaf`): `progress` 0/1 at its start and 1/1 at its end (#1363). */
   progress?: boolean;
+  /**
+   * The lead's own session (`step.mts --lead <file>`, #1365): written to `run.finished` of a run of its own (a leaf run
+   * or a tree run) with the end of the run.
+   */
+  lead?: SessionInfo;
 };
 
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -627,8 +648,40 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   if (action.do === 'end') {
     const open = leftOpen(events, repo, issue).filter((w) => w.handle !== action.close?.[0]);
     if (open.length > 0) action.report = { ...action.report, open };
+    // a leaf run of its own ends with its leaf; a tree run ends in `treeStep`
+    if (input.progress) finishRun(input, action.report.outcome === 'merged', action.report.reason);
   }
   return action;
+}
+
+/**
+ * Closes the run with `run.finished`, once: the outcome, and the lead's own session id and usage when the lead named
+ * them (`lead`, #1365). A run that finished already is left as it is.
+ */
+export function finishRun(
+  input: Pick<LeafInput, 'events' | 'run' | 'now' | 'lead'>,
+  succeeded: boolean,
+  text: string,
+): void {
+  const now = input.now ?? Date.now;
+  const events = readRunEvents(input.events!, input.run) ?? [];
+  if (events.some((event) => event.type === 'run.finished')) return;
+  const lead = sessionOf(input.lead);
+  eventWriter(
+    input.events!,
+    input.run,
+    events,
+    now,
+  )(
+    'run.finished',
+    {
+      outcome: succeeded ? 'succeeded' : 'failed',
+      ...(!succeeded && { reason: 'deliver.incomplete' }),
+      text: text.slice(0, 300),
+      ...(lead && { deliver: { lead } }),
+    },
+    succeeded ? 'success' : 'warning',
+  );
 }
 
 async function stepOnce(input: LeafInput): Promise<Action> {
@@ -1370,6 +1423,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
             step: name,
             handle: result.handle,
             name: workerName(issue, current),
+            ...(plain(result.session) && { session: plain(result.session) }),
           },
         });
         return { do: 'wait-any', handles: [result.handle!], timeout: budget };
@@ -1464,9 +1518,25 @@ async function stepOnce(input: LeafInput): Promise<Action> {
       // before the event, as the mark: a lead that dies in between writes the same marker again
       noteRound(Number(round), review, head, String(cd.pr));
     }
+    // the record of the session (#1365): the host's own word for its harness, model and session wins over the step's
+    const known = fieldsOf(worker, 'deliver');
+    const configured = config.deliver?.harness ?? 'claude';
+    const record = workerRecord({
+      harness:
+        answer.harness ?? (role === 'reviewer' ? input.reviewHarness : undefined) ?? configured,
+      model: answer.model ?? cd.model,
+      session: answer.session ?? known.session,
+      usage: answer.usage,
+      started: Date.parse(String(worker.ts ?? '')) || now(),
+      ended: now(),
+    });
     emit(
       'step.finished',
-      { task, step: { ...fieldsOf(current, 'step'), name, text }, ...recorded },
+      {
+        task,
+        step: { ...fieldsOf(current, 'step'), name, text },
+        deliver: { ...(recorded.deliver as Body | undefined), worker: record },
+      },
       text.endsWith('changes') ? 'warning' : 'success',
     );
   }

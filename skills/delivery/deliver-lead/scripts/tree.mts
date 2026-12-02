@@ -32,6 +32,7 @@ import {
   SESSION_BUDGET_S,
   type StepResult,
   eventWriter,
+  finishRun,
   isMerging,
   leafStep,
   leftOpen,
@@ -117,6 +118,13 @@ type Taken = { issue: number; title: string; started: RunEvent; finished?: RunEv
  * reports `usage`).
  */
 export async function treeStep(input: TreeInput): Promise<TreeAction> {
+  const action = await treeOnce(input);
+  // the run ends with its tree: `run.finished` names the lead's own session and usage (#1365)
+  if (action.do === 'end') finishRun(input, action.report.outcome === 'done', action.report.reason);
+  return action;
+}
+
+async function treeOnce(input: TreeInput): Promise<TreeAction> {
   const { tracker, ref, run, result } = input;
   const number = /^[1-9]\d*$/.test(ref) ? Number(ref) : undefined;
   if (number === undefined && !MILESTONE.test(ref))

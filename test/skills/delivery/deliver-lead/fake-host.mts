@@ -38,6 +38,11 @@ export type WorkerScript = {
   verdict?: 'approve' | 'changes' | 'none';
   /** Reviewer: the review text of its verdict file (`--no-comment`). */
   comment?: string;
+  /** What the host knows of the session: its id, the harness and model it ran and its usage (#1365). */
+  session?: StepResult['session'];
+  harness?: StepResult['harness'];
+  model?: StepResult['model'];
+  usage?: StepResult['usage'];
 };
 /** Per role one script, or one per start of that role (the last one repeats). */
 export type HostScenario = {
@@ -130,6 +135,10 @@ export async function runLead(
         handle,
         state,
         ...(report && { report }),
+        ...(worker.script.session && { session: worker.script.session }),
+        ...(worker.script.harness && { harness: worker.script.harness }),
+        ...(worker.script.model && { model: worker.script.model }),
+        ...(worker.script.usage && { usage: worker.script.usage }),
         ...(worker.script.failure && { failure: worker.script.failure }),
         ...(worker.script.timedOut && { timedOut: true }),
       };
