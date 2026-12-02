@@ -5,6 +5,25 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.6.0] — 2026-12-02
+
+### Bug Fixes
+- **ng-create-project**: Scaffold with the Angular 22.3 CLI defaults (#1341) (#1351)
+
+
+### Documentation
+- **adr**: Inline Angular templates up to 3 lines (#1345) (#1355)
+- **ng-implementation**: Component scaffold and MCP reference for Angular 22.3 (#1339) (#1357)
+- **ng-ag-grid**: Examples follow the Angular 22 conventions (#1342) (#1358)
+- **ng-implementation**: Version notes for the Angular 22.3 APIs (#1338) (#1348)
+
+
+### Features
+- **ng-test**: Vitest through the Angular 22.3 unit-test builder (#1340) (#1349)
+- **setup-oxc-husky**: Lint inline Angular templates up to 3 lines (#1346) (#1361)
+- **ng-implementation**: Conventions and review rules for Angular 22.3 (#1337) (#1356)
+
+
 ## [6.5.0] — 2026-12-02
 
 ### Bug Fixes
