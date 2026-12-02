@@ -1,6 +1,6 @@
 // deliver-lead: the run report (#1367) is rendered from the events of a run alone, here from a fixture run folder.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -68,10 +68,43 @@ describe('run report', () => {
     expect(out.trim()).toBe(file);
   });
 
+  it('counts a retried step once: the failed try shows n/a and the retry keeps the record', () => {
+    const started = (seq: number) => ({
+      seq,
+      type: 'step.started',
+      task: 'issue-5',
+      step: { name: 'review-1' },
+      deliver: { role: 'reviewer', model: 'sonnet' },
+    });
+    const text = renderReport(
+      [
+        { seq: 1, type: 'run.started' },
+        started(2),
+        started(3),
+        {
+          seq: 4,
+          type: 'step.finished',
+          task: 'issue-5',
+          step: { name: 'review-1' },
+          deliver: {
+            worker: {
+              model: 'sonnet',
+              seconds: 120,
+              usage: { cost: { value: 1, basis: 'measured' } },
+            },
+          },
+        },
+        { seq: 5, type: 'run.finished', outcome: 'succeeded' },
+      ],
+      'r',
+    );
+    expect(text).toContain('| reviewer | 2 | ≥2 min | n/a | ≥$1.00 |');
+    expect(text).not.toContain('$2.00');
+  });
+
   it('writes nothing for a run without events and reports no peak context the lead did not give', () => {
     expect(writeReport(dir, 'missing')).toBeUndefined();
     expect(existsSync(path.join(dir, 'missing'))).toBe(false);
-    mkdirSync(path.join(dir, 'x'), { recursive: true });
     const text = renderReport(
       [
         { seq: 1, type: 'run.started' },

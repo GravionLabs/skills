@@ -100,8 +100,16 @@ function leavesOf(events: RunEvent[]): Leaf[] {
       if (!d.role) continue;
       const attempt = (tries.get(step) ?? 0) + 1;
       tries.set(step, attempt);
+      // a retry writes a second `step.started` and no `step.finished` for the failed try: the search ends there
+      const next = own.find(
+        (e) => e.type === 'step.started' && stepName(e) === step && seqOf(e) > seqOf(started),
+      );
       const finished = own.find(
-        (e) => e.type === 'step.finished' && stepName(e) === step && seqOf(e) > seqOf(started),
+        (e) =>
+          e.type === 'step.finished' &&
+          stepName(e) === step &&
+          seqOf(e) > seqOf(started) &&
+          (!next || seqOf(e) < seqOf(next)),
       );
       const worker = fieldsOf(finished, 'deliver').worker as Body | undefined;
       const usage = usageOf(worker?.usage);
