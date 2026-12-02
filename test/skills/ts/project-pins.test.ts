@@ -33,7 +33,10 @@ describe.skipIf(!hasPwsh)('Node and pnpm pins of scaffolded projects (#1187)', (
       fs.writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     stub('npm', 'exit 0');
     stub('pnpm', 'exit 0');
-    stub('ng', `mkdir "$2" && echo '{"name":"demo","scripts":{}}' > "$2/package.json"`);
+    stub(
+      'npx',
+      `mkdir "$4" && echo '{"name":"demo","scripts":{}}' > "$4/package.json" && echo '{"compilerOptions":{}}' > "$4/tsconfig.json"`,
+    );
     return { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
   };
 
