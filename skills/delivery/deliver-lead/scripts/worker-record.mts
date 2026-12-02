@@ -13,6 +13,8 @@ export type Usage = {
   cache?: Measured;
   /** The cost in US dollars. */
   cost?: Measured;
+  /** The peak use of the context window, in tokens (of the lead). */
+  context?: Measured;
 };
 
 /** What a host knows about a session of its own: the lead's, given by `step.mts --lead <file>`. */
@@ -34,7 +36,7 @@ export type WorkerRecord = {
   usage?: Usage;
 };
 
-const USAGE_FIELDS = ['input', 'output', 'cache', 'cost'] as const;
+const USAGE_FIELDS = ['input', 'output', 'cache', 'cost', 'context'] as const;
 
 /** One short line of text from a host, or nothing. */
 export function plain(value: unknown, max = 200): string | undefined {

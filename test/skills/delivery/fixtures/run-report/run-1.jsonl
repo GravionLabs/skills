@@ -1,0 +1,18 @@
+{"ts": "2026-01-01T00:00:00Z", "seq": 1, "type": "run.started", "profiles": ["deliver@2"]}
+{"ts": "2026-01-01T00:01:00Z", "seq": 2, "type": "task.started", "task": "issue-12"}
+{"ts": "2026-01-01T00:01:00Z", "seq": 3, "type": "step.started", "task": "issue-12", "step": {"name": "implement"}, "deliver": {"role": "implementer", "model": "opus"}}
+{"ts": "2026-01-01T00:11:00Z", "seq": 4, "type": "step.finished", "task": "issue-12", "step": {"name": "implement"}, "deliver": {"worker": {"harness": "claude", "model": "opus", "seconds": 600, "usage": {"input": {"value": 1200, "basis": "measured"}, "output": {"value": 300, "basis": "measured"}, "cache": {"value": 9000, "basis": "estimated"}, "cost": {"value": 0.42, "basis": "estimated"}}}}}
+{"ts": "2026-01-01T00:12:00Z", "seq": 5, "type": "step.started", "task": "issue-12", "step": {"name": "review-1"}, "deliver": {"role": "reviewer", "model": "sonnet"}}
+{"ts": "2026-01-01T00:15:00Z", "seq": 6, "type": "step.finished", "task": "issue-12", "step": {"name": "review-1"}, "deliver": {"worker": {"harness": "claude", "model": "sonnet", "seconds": 180, "usage": {"input": {"value": 500, "basis": "measured"}, "output": {"value": 100, "basis": "measured"}, "cost": {"value": 0.1, "basis": "measured"}}}}}
+{"ts": "2026-01-01T00:16:00Z", "seq": 7, "type": "step.started", "task": "issue-12", "step": {"name": "fix-1"}, "deliver": {"role": "implementer", "model": "opus"}}
+{"ts": "2026-01-01T00:20:00Z", "seq": 8, "type": "step.finished", "task": "issue-12", "step": {"name": "fix-1"}, "deliver": {"worker": {"harness": "claude", "model": "opus", "seconds": 240}}}
+{"ts": "2026-01-01T00:21:00Z", "seq": 9, "type": "step.started", "task": "issue-12", "step": {"name": "review-2"}, "deliver": {"role": "reviewer", "model": "sonnet"}}
+{"ts": "2026-01-01T00:22:00Z", "seq": 10, "type": "step.finished", "task": "issue-12", "step": {"name": "review-2"}, "deliver": {"worker": {"harness": "claude", "model": "sonnet", "seconds": 60, "usage": {"cost": {"value": 0.05, "basis": "measured"}}}}}
+{"ts": "2026-01-01T00:23:00Z", "seq": 11, "type": "deliver.merged", "task": "issue-12", "deliver": {"issue": 12, "pr": "https://example.test/pr/5"}}
+{"ts": "2026-01-01T00:23:00Z", "seq": 12, "type": "task.finished", "task": "issue-12", "outcome": "succeeded"}
+{"ts": "2026-01-01T00:24:00Z", "seq": 13, "type": "task.started", "task": "issue-13"}
+{"ts": "2026-01-01T00:24:00Z", "seq": 14, "type": "step.started", "task": "issue-13", "step": {"name": "implement"}, "deliver": {"role": "implementer", "model": "opus"}}
+{"ts": "2026-01-01T00:30:00Z", "seq": 15, "type": "step.finished", "task": "issue-13", "step": {"name": "implement"}, "deliver": {"worker": {"harness": "claude", "model": "opus", "seconds": 300}}}
+{"ts": "2026-01-01T00:31:00Z", "seq": 16, "type": "deliver.aside", "task": "issue-13", "reason": "deliver.needs-decision", "deliver": {"issue": 13, "class": "owner-decides"}}
+{"ts": "2026-01-01T00:31:00Z", "seq": 17, "type": "task.finished", "task": "issue-13", "outcome": "skipped"}
+{"ts": "2026-01-01T00:40:00Z", "seq": 18, "type": "run.finished", "outcome": "failed", "text": "1 of 2 leaves delivered", "deliver": {"lead": {"harness": "claude", "model": "fable", "session": "lead-1", "usage": {"input": {"value": 2000, "basis": "measured"}, "cost": {"value": 0.9, "basis": "measured"}, "context": {"value": 88000, "basis": "measured"}}}}}

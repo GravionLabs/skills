@@ -1,0 +1,85 @@
+// deliver-lead: the run report (#1367) is rendered from the events of a run alone, here from a fixture run folder.
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  renderReport,
+  writeReport,
+} from '../../../skills/delivery/deliver-lead/scripts/run-report.mts';
+import { readRunEvents } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
+
+const root = path.resolve(__dirname, '../../..');
+const script = path.join(root, 'skills/delivery/deliver-lead/scripts/run-report.mts');
+const fixture = path.join(__dirname, 'fixtures/run-report/run-1.jsonl');
+
+let dir: string;
+beforeAll(() => {
+  dir = mkdtempSync(path.join(tmpdir(), 'run-report-'));
+  copyFileSync(fixture, path.join(dir, 'run-1.jsonl'));
+});
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+const report = () => renderReport(readRunEvents(dir, 'run-1')!, 'run-1');
+
+describe('run report', () => {
+  it('draws one flow per leaf: every worker step with role, model, minutes, tokens and cost, then the end', () => {
+    const text = report();
+    expect(text).toContain('## #12');
+    expect(text).toContain('## #13');
+    expect(text).toContain('flowchart LR');
+    expect(text).toContain('implement: implementer<br/>opus · 10 min<br/>~10,500 tokens · ~$0.42');
+    expect(text).toContain('review-1: reviewer<br/>sonnet · 3 min<br/>600 tokens · $0.10');
+    // order of the rounds, ending in the merge
+    expect(text).toContain('n0 --> n1 --> n2 --> n3 --> fin');
+    expect(text).toContain('fin(("merged"))');
+    // a leaf that ended without a merge says how
+    expect(text).toContain('fin{{"stop: owner-decides"}}');
+  });
+
+  it('writes n/a for what was not measured and ~ for an estimate', () => {
+    const text = report();
+    expect(text).toContain('fix-1: implementer<br/>opus · 4 min<br/>n/a tokens · n/a');
+    expect(text).toContain('~$0.42');
+    expect(text).not.toContain('NaN');
+  });
+
+  it('totals per role, per leaf and for the run, and names the lead, its cost and its peak context', () => {
+    const text = report();
+    expect(text).toContain('| reviewer | 2 | 4 min | ≥600 | $0.15 |');
+    expect(text).toContain('| lead | 1 | n/a | 2,000 | $0.90 |');
+    expect(text).toContain('| #13 | 1 | 5 min | n/a | n/a |');
+    expect(text).toContain('| run | 6 | 23 min |');
+    expect(text).toContain(
+      'Lead: fable on claude, session lead-1; cost $0.90; peak context 88,000 tokens.',
+    );
+  });
+
+  it('writes <events>/<run>/report.md, again on an old run, with no network', () => {
+    const file = writeReport(dir, 'run-1');
+    expect(file).toBe(path.join(dir, 'run-1', 'report.md'));
+    expect(readFileSync(file!, 'utf8')).toBe(report());
+    expect(writeReport(dir, 'run-1')).toBe(file);
+    const out = execFileSync(process.execPath, [script, '--run', 'run-1', '--events', dir], {
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH ?? '', HTTPS_PROXY: 'http://127.0.0.1:9', GH_TOKEN: '' },
+    });
+    expect(out.trim()).toBe(file);
+  });
+
+  it('writes nothing for a run without events and reports no peak context the lead did not give', () => {
+    expect(writeReport(dir, 'missing')).toBeUndefined();
+    expect(existsSync(path.join(dir, 'missing'))).toBe(false);
+    mkdirSync(path.join(dir, 'x'), { recursive: true });
+    const text = renderReport(
+      [
+        { seq: 1, type: 'run.started' },
+        { seq: 2, type: 'run.finished', outcome: 'succeeded' },
+      ],
+      'r',
+    );
+    expect(text).toContain('No leaf in this run.');
+    expect(text).toContain('peak context n/a');
+  });
+});

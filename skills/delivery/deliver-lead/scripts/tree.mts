@@ -68,6 +68,8 @@ export type TreeReport = {
   features: FeatureState[];
   /** The workers of this run whose terminal is still open (failed, blocked or handed over); absent when none. */
   open?: LeftOpen[];
+  /** `report.md` of the run: the path the lead names in its final message (#1367). */
+  runReport?: string;
   /** A milestone whose tree is done: the word of `release-gate`. */
   release?: {
     result: string;
@@ -120,7 +122,10 @@ type Taken = { issue: number; title: string; started: RunEvent; finished?: RunEv
 export async function treeStep(input: TreeInput): Promise<TreeAction> {
   const action = await treeOnce(input);
   // the run ends with its tree: `run.finished` names the lead's own session and usage (#1365)
-  if (action.do === 'end') finishRun(input, action.report.outcome === 'done', action.report.reason);
+  if (action.do === 'end') {
+    const runReport = finishRun(input, action.report.outcome === 'done', action.report.reason);
+    if (runReport) action.report = { ...action.report, runReport };
+  }
   return action;
 }
 

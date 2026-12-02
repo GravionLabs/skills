@@ -298,6 +298,11 @@ describe('treeStep', () => {
     expect(lead.gateCalls).toEqual([]);
     const written = lead.written();
     profile.expectRun(written);
+    // report.md of the run: a flow per leaf, named in the final report (#1367)
+    const file = out.report.runReport!;
+    expect(path.basename(file)).toBe('report.md');
+    const text = readFileSync(file, 'utf8');
+    for (const nr of [12, 13, 14, 15]) expect(text).toContain(`## #${nr}`);
     // the events of a leaf task are those of its leaf flow alone
     const leaf = written.filter((e) => e.task === 'issue-13');
     expect(leaf.filter((e) => e.type === 'task.started')).toHaveLength(1);
