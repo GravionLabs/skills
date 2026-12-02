@@ -46,16 +46,6 @@ Each review round with a verdict comments it on the issue, once per marker, as t
 
 After a merge it performed itself, the script closes the issue as completed at once (an already closed one is fine) while the tracker says that pull request delivers it; one merged by anyone else closes nothing, a failed close is only named in `reason` (`merged; issue not closed: …`: report it, a person checks the issue), and the milestone and "ships with" comment come from the repository's close-merged-issues, which must be the version with GravionLabs/ci#300 to set the milestone on an issue closed already.
 
-## Cleaning up
-
-After a merge the tracker confirms, the script removes what this run created for the issue:
-
-- the worktrees of the workers its events record, found by the handle (Claude Code: `.claude/worktrees/agent-<handle>`), each only when its worker is known to have ended, it is not locked, it is not the lead's own checkout, it holds no uncommitted change (ignored files go with it) and its commit is in the merged pull request, the base or the default branch. Another host's worktrees are not found and stay;
-- the local branches `worktree-agent-<handle>` of the workers known to have ended (also where the worktree stays) and the branch of the issue, when the merge contains them and no worktree holds them;
-- the branch of the issue on `origin`, when it is still at the merged commit.
-
-The branch of the issue counts as created by the run only when it existed nowhere before the first implementer of this run (`deliver.newBranch`): one of an earlier run, or of the loop, stays. Nothing is forced or unlocked, and the base and default branch are never removed. What cannot be removed is named in `reason` (`not removed: …`); the outcome stays `merged`. Report it: a person removes it. Without a merge nothing is removed.
-
 ## Resume
 
 There is none: every `/deliver-lead <nr>` is a start with a new run id, and a start reads the tracker alone: a merged pull request of the issue ends as delivered, no open pull request starts the implementer, an open one the reviewer at its head, whatever the `agent:*` label (a start on `agent:handover` is the person's decision; the start removes every `agent:*` label). No verdict, mark or event of an earlier run decides, so an approved pull request that was not merged is reviewed once more; a mark of the loop's login only raises the risk level (ADR 0013). The limits count per run, and a worker of a lead before is never waited for: always start a new worker.

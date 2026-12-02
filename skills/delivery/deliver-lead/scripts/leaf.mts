@@ -26,10 +26,8 @@
 // once, while the tracker says that pull request delivers it (#1245, #1321). A pull request merged by anyone else
 // closes nothing here; a failed close is named in the reason and the task still ends as merged. The milestone and the
 // comment on the closed issue stay the work of automation of the repository.
-// After a merge the tracker confirms (`cleanup`, the lead's CLI; the loop cleans up itself, #1259) the worktrees of the
-// workers this run recorded and the branches it created go (`removeLeftovers`); what stays is named in the reason.
-// The step.started `implement` records in `deliver.newBranch` a branch that did not exist, local or on `origin`,
-// before the run started its first implementer.
+// A merge removes no worktree and no branch: the host that made the worktrees of its workers removes them
+// (host-verbs.md, "What a host must offer").
 // A conflict (`fail` of merge-approved, `evidence.conflict`) is a fix round (`deliver.counted` fix, `deliver.conflict`)
 // whose brief says to merge the base; the new head goes to a review round of its own, then to the merge (#1224).
 // Start (#1312): a call without `result` while no task of the issue runs in the run begins the task anew, and the
@@ -84,7 +82,6 @@ import { promptPath } from '../../deliver/scripts/process.mts';
 import { issueTier, sessionModels } from '../../deliver/scripts/session-models.mts';
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
-import { localTip, remoteTip, removeLeftovers } from './cleanup.mts';
 import { skillBrief } from './skill-path.mts';
 
 /** How long one wait for a worker lasts by default, in seconds: the default session timeout of the loop (90 minutes). */
@@ -251,8 +248,6 @@ export type LeafInput = {
   now?: () => number;
   /** The session budget of one worker in seconds (the loop's `--session-minutes`); default `SESSION_BUDGET_S`. */
   sessionSeconds?: number;
-  /** Remove the run's worktrees and branches after a merge (`step.mts`); the loop removes its own. */
-  cleanup?: boolean;
   /** Another issue of the run whose merge step has not ended (`isMerging`): no second merge starts beside it. */
   merging?: () => number | undefined;
 };
@@ -832,75 +827,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     }
   };
 
-  /**
-   * The worktrees and branches of this run go, only after a merge the tracker confirms. Returns what stays, for the
-   * reason: nothing here undoes or fails the merge.
-   */
-  const cleanUp = async (): Promise<string | undefined> => {
-    if (!input.cleanup) return undefined;
-    try {
-      const steps = history().filter((e) => e.type === 'step.started');
-      const last = (key: string) =>
-        steps
-          .map((e) => str(fieldsOf(e, 'deliver')[key]))
-          .filter(Boolean)
-          .at(-1);
-      const base = last('base');
-      if (!base) return undefined;
-      const into = await (input.trackerAt ?? (() => tracker))(base);
-      const review = fieldsOf(steps.filter((e) => fieldsOf(e, 'deliver').pr).at(-1), 'deliver');
-      const reviewed: Pull | undefined = str(review.pr)
-        ? {
-            id: Number(review.number),
-            title: '',
-            url: String(review.pr),
-            branch: String(review.branch),
-          }
-        : undefined;
-      const merged =
-        into.mergedPullOf(item()) ??
-        (reviewed && into.gate(reviewed).state === 'merged' ? reviewed : undefined);
-      if (!merged) return 'nothing removed: the tracker does not confirm the merge';
-      // the commit this run merged, else the head the tracker holds for the merged pull request
-      const performed = history()
-        .filter((e) => e.type === 'step.finished' && stepName(e) === 'merge')
-        .map((e) => str(fieldsOf(e, 'deliver').merged))
-        .filter(Boolean)
-        .at(-1);
-      const head =
-        performed && reviewed?.id === merged.id ? performed : into.compareRefs(merged).head;
-      const keep = [base, into.defaultBranch()];
-      const created = steps.map((e) => str(fieldsOf(e, 'deliver').newBranch)).filter(Boolean);
-      const workers = all.filter((e) => {
-        const d = fieldsOf(e, 'deliver');
-        return e.type === 'deliver.worker' && d.issue === issue && (d.repo ?? repo) === repo;
-      });
-      /** The lead went on with its step (finished, or started again): the worker has ended. */
-      const ended = (worker: RunEvent) =>
-        all.some(
-          (e) =>
-            e.task === task &&
-            seqOf(e) > seqOf(worker) &&
-            stepName(e) === fieldsOf(worker, 'deliver').step,
-        );
-      const handleOf = (worker: RunEvent) => String(fieldsOf(worker, 'deliver').handle);
-      const kept = removeLeftovers({
-        cwd,
-        handles: workers.filter(ended).map(handleOf),
-        unfinished: workers.filter((worker) => !ended(worker)).map(handleOf),
-        branches: created as string[],
-        merged: [head, ...keep.map((name) => `refs/remotes/origin/${name}`)],
-        keep,
-        ...(created.includes(merged.branch) && {
-          remote: { pull: merged, head, drop: (pull: Pull) => into.dropBranch(pull) },
-        }),
-      });
-      return kept.length ? `not removed: ${kept.join(', ')}` : undefined;
-    } catch (error) {
-      return `not removed: ${String((error as Error)?.message ?? error).split('\n')[0]}`;
-    }
-  };
-
   /** Merged: no `agent:*` label is left (ADR 0009), one `deliver.merged`; a failed label call does not undo the merge. */
   const finishMerged = async (): Promise<Action> => {
     const cleared = gates.stage(tracker, item(), undefined);
@@ -937,7 +863,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       how,
       cleared.result === 'pass' ? undefined : `stage not cleared: ${cleared.reason}`,
       await closeDelivered(),
-      await cleanUp(),
     ];
     return end(notes.filter(Boolean).join('; '), {
       merged: true,
@@ -1146,7 +1071,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       const notes = [
         'already merged',
         cleared.result === 'pass' ? undefined : `stage not cleared: ${cleared.reason}`,
-        await cleanUp(),
       ];
       return end(notes.filter(Boolean).join('; '), { merged: true });
     }
@@ -1184,15 +1108,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     return { model, ...(effort && { effort }) };
   }
 
-  /** Whether the branch exists nowhere yet, so the run creates it; unknown is not new. */
-  function isNew(branch: string): boolean {
-    try {
-      return !localTip(cwd, branch) && !remoteTip(cwd, branch);
-    } catch {
-      return false;
-    }
-  }
-
   async function startImplementer(
     found: { number: number; title: string; body: string },
     level: string,
@@ -1210,7 +1125,6 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         role: 'implementer',
         base,
         branch,
-        ...(input.cleanup && isNew(branch) && { newBranch: branch }),
         ...implementPick(found.body),
         ...(str(meanwhile.evidence.file) && { mergedMeanwhile: meanwhile.evidence.file }),
         ...(backmerge && { backmerge }),
