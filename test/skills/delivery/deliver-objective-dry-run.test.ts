@@ -122,4 +122,79 @@ describe('deliver-loop --objective', () => {
     expect(out.status).toBe(1);
     expect(out.stderr).toContain('objective: x/app#99 not found');
   });
+  describe('without a value', () => {
+    const ready: Scenario = {
+      items: [],
+      // the fake tracker is the repository fake/repo: its owner is the owner of the queue
+      repositories: {
+        'fake/repo': {
+          issues: [
+            {
+              number: 1,
+              title: '[Objective] o',
+              labels: ['objective'],
+              body: '## Affected repos\n- fake/repo',
+              subIssues: [2],
+            },
+            { number: 2, title: '[Feature] app', milestone: 'M002', subIssues: [4] },
+            { number: 4, title: '[PBI] ready', labels: ['pbi'] },
+          ],
+        },
+      },
+    };
+
+    it('prints the choice and the plan with --dry-run and starts no session', async () => {
+      const out = await loop(ready, { args: ['--objective', '--dry-run'], env: noApp });
+      expect(out.status, out.stderr).toBe(0);
+      const text = out.stdout.trim().split('\n');
+      expect(text[0]).toBe('objective: fake/repo#1 (the only ready of 1 open)');
+      expect(text[1]).toBe('Objective fake/repo#1 starts in: fake/repo');
+      expect(out.sessions).toEqual([]);
+      expect(out.merges).toEqual([]);
+    });
+
+    it('takes the flag before another option the same way', async () => {
+      const out = await loop(ready, {
+        args: ['--dry-run', '--objective', '--base', 'release/next'],
+        env: noApp,
+      });
+      expect(out.status, out.stderr).toBe(0);
+      expect(out.stdout).toContain('objective: fake/repo#1 (the only ready of 1 open)');
+    });
+
+    it('lists the states and starts nothing when no Objective is ready', async () => {
+      const waiting: Scenario = {
+        items: [],
+        repositories: {
+          'fake/repo': {
+            issues: [
+              {
+                number: 1,
+                title: '[Objective] o',
+                labels: ['objective'],
+                body: '## Requires\nRequires: fake/lib@M001 released',
+                subIssues: [2],
+              },
+              { number: 2, title: '[Feature] app', subIssues: [4] },
+              { number: 4, title: '[PBI] ready', labels: ['pbi'] },
+            ],
+          },
+          'fake/lib': { issues: [], milestones: [{ title: 'M001', closed: false }] },
+        },
+      };
+      const out = await loop(waiting, { args: ['--objective'], env: noApp });
+      expect(out.status).toBe(0);
+      expect(out.stdout.trim().split('\n')).toEqual([
+        'objective: none ready of fake',
+        '  fake/repo#1 waiting: upstream fake/lib@M001 not released [Objective] o',
+      ]);
+      expect(out.sessions).toEqual([]);
+    });
+
+    it('is still exclusive with another selection', async () => {
+      const out = await loop(ready, { args: ['--objective', '--milestone', 'M001'], env: noApp });
+      expect(out.status).toBe(64);
+      expect(out.stderr).toContain('give exactly one of');
+    });
+  });
 });

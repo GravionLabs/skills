@@ -14,7 +14,7 @@ import { type Report, finishReport, programStatus } from './program-status.mts';
 import { HARNESSES } from './harness.mts';
 import { adoptLegacyEnv, unknownConfigKeys } from './legacy.mts';
 import { protectedList } from './protected-paths.mts';
-import { parseObjective, planObjective } from './objective.mts';
+import { objectiveQueue, parseObjective, planObjective } from './objective.mts';
 import { objectiveFolders, objectiveStatus, objectiveStream } from './objective-report.mts';
 import { type Unit, runObjective, unitName } from './objective-run.mts';
 import { MergeLocks, Slots } from './parallel.mts';
@@ -41,9 +41,19 @@ const OBJECTIVE_POLL_SECONDS = 60;
 // before anything reads the environment; the warnings are printed once the log exists
 const legacyWarnings = adoptLegacyEnv();
 
+// A bare `--objective` (the last argument, or followed by another option) takes the current Objective: parseArgs has no
+// optional string value, so the flag is taken out of the arguments here and resolved once the tracker is loaded.
+const args = process.argv.slice(2);
+const bareAt = args.findIndex(
+  (arg, index) =>
+    arg === '--objective' && (index === args.length - 1 || args[index + 1]?.startsWith('-')),
+);
+const bareObjective = bareAt >= 0;
+if (bareObjective) args.splice(bareAt, 1);
 const parsed = (() => {
   try {
     return parseArgs({
+      args,
       options: {
         milestone: { type: 'string' },
         feature: { type: 'string' },
@@ -86,11 +96,12 @@ const fail = (message: string, code: number): never => {
 };
 
 if (
-  [opt.milestone, opt.feature, opt.issues, opt.objective].filter((value) => value !== undefined)
-    .length !== 1
+  [opt.milestone, opt.feature, opt.issues, opt.objective, bareObjective || undefined].filter(
+    (value) => value !== undefined,
+  ).length !== 1
 )
   fail(
-    'give exactly one of --milestone <M…>, --feature <nr>, --issues <nr,…> or --objective <owner>/<repo>#<nr>',
+    'give exactly one of --milestone <M…>, --feature <nr>, --issues <nr,…> or --objective [<owner>/<repo>#<nr>]',
     64,
   );
 if (opt.milestone === '' || opt.issues === '') fail('--milestone and --issues need a value', 64);
@@ -109,6 +120,9 @@ const whole = (name: 'max' | 'session-minutes' | 'merge-minutes', least: number)
     fail(`--${name} needs a whole number from ${least}`, 64);
   return value;
 };
+// the Objective of the run: the given one, or (a bare `--objective`) the current one once the tracker is read
+const chosen = { ref: opt.objective };
+const isObjectiveRun = opt.objective !== undefined || bareObjective;
 const MAX = whole('max', 0);
 const SESSION_MINUTES = whole('session-minutes', 1);
 const MERGE_MINUTES = whole('merge-minutes', 1);
@@ -163,7 +177,7 @@ if (!Number.isInteger(PARALLEL) || PARALLEL < 1)
 // The cap of an Objective run across its repositories: the flag, then the config, else 3. A run of one repository
 // ignores it, also an invalid value.
 const MAX_SESSIONS = Number(opt['max-sessions'] ?? config.deliver?.maxSessions ?? 3);
-if (opt.objective !== undefined && (!Number.isInteger(MAX_SESSIONS) || MAX_SESSIONS < 1))
+if (isObjectiveRun && (!Number.isInteger(MAX_SESSIONS) || MAX_SESSIONS < 1))
   fail('--max-sessions (deliver.maxSessions) needs a whole number from 1', 64);
 // the step script takes the models from the config layers and its gates read deliver.mergeRisk at the merge base
 // (no flag raises it): a flag that would change them is refused rather than ignored
@@ -280,8 +294,7 @@ const FIXED_TOKEN = app ? undefined : process.env.DELIVER_SESSION_TOKEN;
 const TOKEN_SOURCE = app ? 'GitHub App' : FIXED_TOKEN ? 'DELIVER_SESSION_TOKEN' : undefined;
 const runId = `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${process.pid}`;
 // an Objective run has its run folder below the per-user events directory, with one folder per repository
-const folders =
-  opt.objective === undefined ? undefined : objectiveFolders(eventsDirectory(), commonDir, runId);
+const folders = !isObjectiveRun ? undefined : objectiveFolders(eventsDirectory(), commonDir, runId);
 const runDir = folders?.run ?? path.join(commonDir, 'deliver', runId);
 // OSC 7501 to the controlling terminal (ADR 0007): the events stay the source for displays. The terminal is opened
 // with the first report: a dry run reports nothing.
@@ -319,10 +332,10 @@ const trackerContext = {
     const body = {
       outcome: 'failed',
       text: firstLine(error).slice(0, 300),
-      ...(opt.objective && { deliver: { objective: opt.objective } }),
+      ...(chosen.ref && { deliver: { objective: chosen.ref } }),
     };
     events.emit('run.finished', body, 'danger');
-    if (events.isOpen() || opt.objective) report(finishReport(body, titleOf(opt), 0));
+    if (events.isOpen() || chosen.ref) report(finishReport(body, titleOf(opt), 0));
     log(`run failed: rate limit, ${firstLine(error)}`, 'bad');
     process.exit(1);
   },
@@ -338,14 +351,42 @@ const tracker = await loadTracker(trackerName, {
     issues: opt.issues?.split(',').map((nr) => nr.trim()),
   },
 }).catch((error) => fail(`tracker: ${firstLine(error)}`, 64));
-if (opt.objective !== undefined && opt['dry-run']) {
+if (bareObjective) {
+  // the owner's queue (gate objective-next): the current Objective, or the list with the states and nothing starts
+  try {
+    const queue = objectiveQueue(tracker.repo.split('/')[0] as string, tracker, tracker.repo);
+    if (!queue.current) {
+      console.log(`objective: none ready of ${queue.owner}`);
+      for (const entry of queue.objectives) {
+        const why = entry.blockedBy
+          ? ` by ${entry.blockedBy.join(', ')}`
+          : entry.reason
+            ? `: ${entry.reason}`
+            : '';
+        console.log(`  ${entry.objective} ${entry.state}${why} ${entry.title}`);
+      }
+      for (const entry of queue.unreadable)
+        console.log(`  ${entry.objective} unreadable: ${entry.reason}`);
+      process.exit(0);
+    }
+    const ready = queue.objectives.filter((entry) => entry.state === 'ready').length;
+    const own = queue.current.objective.toLowerCase().startsWith(`${tracker.repo.toLowerCase()}#`);
+    chosen.ref = queue.current.objective;
+    console.log(
+      `objective: ${chosen.ref} (${ready === 1 ? 'the only ready' : own ? 'ready in this repository' : 'the oldest ready'} of ${queue.objectives.length} open)`,
+    );
+  } catch (error) {
+    fail(`objective: ${firstLine(error)}`, 1);
+  }
+}
+if (chosen.ref !== undefined && opt['dry-run']) {
   // the plan reads only: the Objective's repositories in start order, with the wait reason of every item
   try {
     const source = (repo: string) =>
       app
         ? `${TOKEN_SOURCE}, a token of ${repo}`
         : (TOKEN_SOURCE ?? 'none, the session uses your login');
-    for (const line of planObjective(opt.objective, tracker, source)) console.log(line);
+    for (const line of planObjective(chosen.ref as string, tracker, source)) console.log(line);
   } catch (error) {
     fail(`objective: ${firstLine(error)}`, 1);
   }
@@ -367,7 +408,7 @@ const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issue
   protectedPaths: PROTECTED,
   harnessOverride: HARNESS_OVERRIDE,
 };
-if (opt.objective !== undefined) process.exit(await objectiveRun(opt.objective));
+if (chosen.ref !== undefined) process.exit(await objectiveRun(chosen.ref));
 const tokenSource = app
   ? makeSource(app, tracker.repo, SESSION_MINUTES * 60_000, appMint)
   : undefined;

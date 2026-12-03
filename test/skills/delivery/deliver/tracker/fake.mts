@@ -158,7 +158,8 @@ export type Scenario = {
 export function create({ selection, repo: named, base, requireReady }: TrackerContext): Tracker {
   const dir = String(process.env.FAKE_DIR);
   // a unit of an Objective run names its repository: its items come from `repositories`
-  const repo = named ?? 'fake/repo';
+  // FAKE_REPO: the repository of the checkout, for a loop test whose Objective lives in a repository of its own
+  const repo = named ?? process.env.FAKE_REPO ?? 'fake/repo';
   if (named)
     appendFileSync(path.join(dir, 'units.jsonl'), `${JSON.stringify({ repo, selection })}\n`);
   // a gate loads a tracker without a selection: it names none
