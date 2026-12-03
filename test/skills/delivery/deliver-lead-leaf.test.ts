@@ -363,6 +363,8 @@ describe('leafStep on the pass path', () => {
     });
     expect(implementer!.brief).toContain('`/deliver 12 --base release/next`');
     expect(implementer!.brief).not.toContain('--merged-meanwhile-file');
+    // a leaf run of one repository never names a target repository (#1274)
+    for (const start of starts(out.actions)) expect(start).not.toHaveProperty('repo');
     expect(reviewer).toMatchObject({
       role: 'reviewer',
       head: 'abc123',
