@@ -10,6 +10,7 @@ const read = (file: string) =>
 const skill = read('deliver-lead/SKILL.md');
 const leaf = read('deliver-lead/references/leaf.md');
 const tree = read('deliver-lead/references/tree.md');
+const objective = read('deliver-lead/references/objective.md');
 const help = read('deliver-lead/references/help.md');
 
 const section = (text: string, heading: string) =>
@@ -52,7 +53,9 @@ describe('deliver-lead skill', () => {
   it('routes every type to its flow and names the three adapters', () => {
     expect(skill).toMatch(/\| PBI, Bug +\|.*references\/leaf\.md/);
     expect(skill).toMatch(/\| Feature, Epic, milestone +\|.*references\/tree\.md/);
-    expect(skill).toContain('GravionLabs/skills#1143');
+    expect(skill).toMatch(/\| Objective +\|.*`objective`.*references\/objective\.md/);
+    expect(skill).toMatch(/^description: .*Objective/m);
+    expect(help).toContain('Objective');
     for (const host of ['host-poimen', 'host-orca', 'host-claude-code']) {
       expect(skill).toContain(`\`${host}\``);
       expect(existsSync(path.join(delivery, host, 'SKILL.md'))).toBe(true);
@@ -64,6 +67,8 @@ describe('deliver-lead skill', () => {
     ['leaf.md', leaf, ['owner-merges', 'owner-decides', 'merge-approved', 'needs-decision']],
     // the gates the tree flow names
     ['tree.md', tree, ['next-issue', 'release-gate']],
+    // the Objective flow names no gate
+    ['objective.md', objective, []],
   ] as const;
 
   it.each(flows)('has a row for every host verb and for end in %s', (_, text) => {
@@ -80,12 +85,12 @@ describe('deliver-lead skill', () => {
   });
 
   it.each(HOST_TOOLS)('does not name the host tool %s', (tool) => {
-    for (const text of [skill, leaf, tree, help])
+    for (const text of [skill, leaf, tree, objective, help])
       expect(text).not.toMatch(new RegExp(`(?<![\\w-])${tool}(?![\\w-])`));
   });
 
   it('names only scripts that exist', () => {
-    const named = [skill, leaf, tree, help].flatMap((text) => [
+    const named = [skill, leaf, tree, objective, help].flatMap((text) => [
       ...text.matchAll(/(<deliver-skill-dir>\/|<skill-dir>\/)?\b(scripts\/[\w./-]+\.(?:mts|ps1))/g),
     ]);
     expect(named.length).toBeGreaterThan(0);

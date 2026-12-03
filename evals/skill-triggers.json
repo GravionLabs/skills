@@ -388,7 +388,8 @@
     "skill": "deliver-lead",
     "shouldTrigger": [
       "/deliver-lead 42",
-      "Lead the delivery of PBI #42: start an implementer and a reviewer worker and merge once the gates pass"
+      "Lead the delivery of PBI #42: start an implementer and a reviewer worker and merge once the gates pass",
+      "Lead the delivery of the Objective octo/app#7 across its repositories with workers"
     ],
     "shouldNotTrigger": [
       "Implement PBI #42 yourself in this worktree and open its pull request",

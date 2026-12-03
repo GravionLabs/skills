@@ -165,9 +165,9 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
   const repo = tracker.repo;
   const same = (other: string | undefined) => sameRepo(other ?? repo, repo);
   const root = number === undefined ? undefined : tracker.issue({ repo, number });
-  // an Objective adds the order across repositories, which this flow does not cover (#1143)
+  // an Objective adds the order across repositories: its own step leads it (#1275)
   if (root && isKind(root, 'objective'))
-    throw new UsageError(`#${number} is an Objective: not covered by the tree flow`);
+    throw new UsageError(`#${number} is an Objective: run step.mts objective ${repo}#${number}`);
   if (number !== undefined && (!root || !(isKind(root, 'feature') || isKind(root, 'epic'))))
     throw new UsageError(`#${number} is no Feature or Epic of ${repo}`);
 

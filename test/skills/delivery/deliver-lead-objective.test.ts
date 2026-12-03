@@ -1,0 +1,425 @@
+// deliver-lead: the Objective step drives the leaf flow of the ready leaves of every repository of an Objective, one
+// leaf at a time (#1275). `objectiveStep` runs in-process over the fake tracker of the loop tests with `repositories`,
+// read anew on every call; the scripted host of the leaf tests runs the implementers and reviewers in the repository
+// of each start, and the real gates merge and close each leaf.
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  GATES,
+  type Action,
+  type StepResult,
+} from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+import {
+  type ObjectiveAction,
+  type ObjectiveInput,
+  type ObjectiveReport,
+  objectiveStep,
+} from '../../../skills/delivery/deliver-lead/scripts/objective.mts';
+import { stepCli } from '../../../skills/delivery/deliver-lead/scripts/step.mts';
+import { treeStep } from '../../../skills/delivery/deliver-lead/scripts/tree.mts';
+import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
+import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile.ts';
+import { type HostScenario, runLead } from './deliver-lead/fake-host.mts';
+import { objective } from './deliver/objective-scenario.ts';
+import { type FakeIssue, type Scenario, create } from './deliver/tracker/fake.mts';
+
+const trackers = path.resolve(__dirname, 'deliver/tracker');
+const profile = profileValidator(
+  'deliver@2',
+  'skills/delivery/deliver/schema/deliver-profile.schema.json',
+);
+const REF = 'x/app#1';
+const BY_SCRIPT = 'merged by the step script (gate merge-approved: pass)';
+const CLOSED_HERE = 'closed by the tree flow: all its sub-issues are closed';
+
+let dir: string;
+let checkout: string;
+let fakeDir: string;
+let events: string;
+const cwd = process.cwd();
+const saved = { ...process.env };
+
+beforeAll(() => {
+  dir = mkdtempSync(path.join(tmpdir(), 'deliver-lead-objective-'));
+  const origin = path.join(dir, 'origin.git');
+  checkout = path.join(dir, 'repo');
+  fakeDir = path.join(dir, 'fake');
+  events = path.join(dir, 'events');
+  mkdirSync(fakeDir);
+  const git = (at: string, ...args: string[]) =>
+    execFileSync('git', ['-C', at, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  const seed = path.join(dir, 'seed');
+  execFileSync('git', ['init', '-q', '--bare', origin]);
+  execFileSync('git', ['init', '-q', '-b', 'main', seed]);
+  git(seed, 'commit', '-q', '--allow-empty', '-m', 'first');
+  git(seed, 'push', '-q', origin, 'main', 'main:release/next');
+  execFileSync('git', ['clone', '-q', '--branch', 'release/next', origin, checkout]);
+  Object.assign(process.env, {
+    FAKE_DIR: fakeDir,
+    DELIVER_TRACKER_DIR: trackers,
+    DELIVER_TICK_MS: '1',
+    AGENT_EVENTS_DIR: events,
+  });
+  // the guard and merge-approved CLIs and the step script judge the checkout of the working directory
+  process.chdir(checkout);
+});
+afterAll(() => {
+  process.chdir(cwd);
+  process.env = saved;
+  rmSync(dir, { recursive: true, force: true });
+});
+beforeEach(() => {
+  for (const name of readdirSync(fakeDir)) rmSync(path.join(fakeDir, name), { force: true });
+  rmSync(path.join(checkout, '.git/deliver'), { recursive: true, force: true });
+});
+
+/** The Objective `x/app#1` of the loop tests, with the files of a pull request per repository. */
+function scenario(...args: Parameters<typeof objective>): void {
+  const value = { ...objective(...args), perRepo: true };
+  writeFileSync(path.join(fakeDir, 'scenario.json'), JSON.stringify(value));
+}
+/** What a person does to an issue of a repository. */
+function change(repo: string, number: number, extra: Partial<FakeIssue>) {
+  const file = path.join(fakeDir, 'scenario.json');
+  const value: Scenario = JSON.parse(readFileSync(file, 'utf8'));
+  Object.assign(
+    value.repositories![repo]!.issues!.find((i) => i.number === number)!,
+    extra,
+  );
+  writeFileSync(file, JSON.stringify(value));
+}
+
+type Start = Extract<Action, { do: 'start-worker' }>;
+
+/** An Objective lead of one run: its own clock and the step with fresh trackers per call, as step.mts makes them. */
+function objectiveLead(options: Partial<ObjectiveInput> = {}) {
+  const run = options.run ?? uuid7();
+  const clock = { now: Date.parse('2026-11-28T12:00:00Z') };
+  const tracker = (base: string, repo?: string) =>
+    create({ cwd: checkout, base, selection: {}, trustAuthors: false, ...(repo && { repo }) });
+  const step = (result?: StepResult) =>
+    objectiveStep({
+      tracker: tracker('release/next'),
+      trackerOf: (repo, base) => tracker(base, repo),
+      events,
+      ref: REF,
+      run,
+      result,
+      cwd: checkout,
+      layers: [],
+      now: () => clock.now,
+      ...options,
+    });
+  const file = path.join(events, `${run}.jsonl`);
+  const written = (): ProfileEvent[] =>
+    existsSync(file)
+      ? readFileSync(file, 'utf8')
+          .split('\n')
+          .filter(Boolean)
+          .map((line) => JSON.parse(line))
+      : [];
+  return { run, clock, step, written };
+}
+
+/** Runs the lead until it ends; each action is asked twice and must not change nor write. */
+async function drive(
+  lead: ReturnType<typeof objectiveLead>,
+  hosts: (issue: number, repo?: string) => HostScenario = () => ({}),
+) {
+  const actions: ObjectiveAction[] = [];
+  const out = await runLead(
+    (result) => lead.step(result) as Promise<Action>,
+    {
+      fakeDir,
+      scenario: hosts,
+      max: 60,
+      onWait: (timeout) => {
+        lead.clock.now += timeout * 1000;
+      },
+    },
+    async (action, again) => {
+      actions.push(action as ObjectiveAction);
+      const count = lead.written().length;
+      expect(await again()).toEqual(action);
+      expect(lead.written()).toHaveLength(count);
+    },
+  );
+  return { actions, report: out.report as unknown as ObjectiveReport };
+}
+
+const lines = (name: string): Record<string, unknown>[] => {
+  const file = path.join(fakeDir, name);
+  return existsSync(file)
+    ? readFileSync(file, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
+    : [];
+};
+const starts = (actions: ObjectiveAction[]) =>
+  actions.filter((a) => a.do === 'start-worker') as Start[];
+/** `<repo> <worker name>` of every start. */
+const started = (actions: ObjectiveAction[]) => starts(actions).map((a) => `${a.repo} ${a.name}`);
+const closes = () => lines('closes.jsonl').map((line) => `${line.repo}#${line.id}`);
+const repoOf = (report: ObjectiveReport, repo: string) =>
+  report.repositories.find((r) => r.repo === repo)!;
+const delivered = (report: ObjectiveReport) =>
+  report.repositories.flatMap((r) => r.delivered.map((l) => `${l.repo}#${l.number}`));
+const waiting = (report: ObjectiveReport) =>
+  report.repositories.flatMap((r) => r.waiting.map((l) => [`${l.repo}#${l.number}`, l.reason]));
+const flow = (repo: string, ...issues: number[]) =>
+  issues.flatMap((nr) => [`${repo} #${nr} implement`, `${repo} #${nr} review 1`]);
+
+describe('objectiveStep', () => {
+  it('delivers every ready leaf of two repositories, each worker in its repository, and closes their Features', async () => {
+    scenario({ 'x/app': [{ work: [11, 12] }], 'x/lib': [{ work: [21] }] });
+    const lead = objectiveLead();
+    const out = await drive(lead);
+    // start order of the plan: by name without `Requires:`; x/cli has no Feature
+    expect(started(out.actions)).toEqual([...flow('x/app', 11, 12), ...flow('x/lib', 21)]);
+    expect(starts(out.actions)[0]!.brief).toContain('`/deliver 11 --base release/next`');
+    expect(out.report).toMatchObject({
+      ref: REF,
+      outcome: 'done',
+      reason: `no open PBI or Bug of ${REF}`,
+      partlyReleased: false,
+    });
+    expect(out.report.repositories.map((r) => r.repo)).toEqual(['x/app', 'x/cli', 'x/lib']);
+    expect(repoOf(out.report, 'x/app').delivered).toEqual(
+      [11, 12].map((nr) => ({
+        repo: 'x/app',
+        number: nr,
+        title: `[PBI] feat: work ${nr}`,
+        pr: `https://example.test/pull/${100 + nr}`,
+        reason: BY_SCRIPT,
+      })),
+    );
+    expect(delivered(out.report)).toEqual(['x/app#11', 'x/app#12', 'x/lib#21']);
+    expect(waiting(out.report)).toEqual([]);
+    // the Features of both repositories, closed in their repositories (x/app#101, x/lib#102)
+    expect(repoOf(out.report, 'x/app').features).toEqual([
+      { number: 101, title: '[Feature] f', closed: true, reason: CLOSED_HERE },
+    ]);
+    expect(repoOf(out.report, 'x/lib').features).toMatchObject([{ number: 102, closed: true }]);
+    expect(closes()).toEqual(['x/app#11', 'x/app#12', 'x/lib#21', 'x/app#101', 'x/lib#102']);
+    // the merges went to the pull requests of their repositories
+    expect(lines('x.app.merges.jsonl').map((m) => m.pull)).toEqual([111, 112]);
+    expect(lines('x.lib.merges.jsonl').map((m) => m.pull)).toEqual([121]);
+    expect(out.report).not.toHaveProperty('open');
+
+    // one run of the Objective, valid against deliver@2
+    const written = lead.written();
+    profile.expectRun(written);
+    for (const event of written) expect(event.deliver).toMatchObject({ objective: REF });
+    expect(written[0]).toMatchObject({
+      type: 'run.started',
+      subject: { kind: 'fake.issue', id: REF, title: '[Objective] o' },
+    });
+    expect(written.filter((e) => e.type.startsWith('run.')).map((e) => e.type)).toEqual([
+      'run.started',
+      'run.finished',
+    ]);
+    // the events of a repository carry it, and their task ids are qualified by it
+    const ofRepo = written.filter((e) => typeof e.task === 'string' && e.task !== 'objective');
+    expect(new Set(ofRepo.map((e) => e.task))).toEqual(
+      new Set(['x/app:issue-11', 'x/app:issue-12', 'x/lib:issue-21']),
+    );
+    for (const event of ofRepo)
+      expect(String(event.task).startsWith(`${(event.deliver as { repo: string }).repo}:`)).toBe(
+        true,
+      );
+    for (const event of written.filter((e) => e.type.startsWith('deliver.')))
+      expect(event.deliver).toHaveProperty('repo', expect.stringMatching(/^x\//));
+    // report.md names each leaf by its repository
+    const text = readFileSync(out.report.runReport!, 'utf8');
+    for (const leaf of ['x/app#11', 'x/app#12', 'x/lib#21']) expect(text).toContain(`## ${leaf}`);
+    // a repeated call gives the same end and closes nothing twice
+    expect(await lead.step()).toEqual({ do: 'end', report: out.report });
+    expect(closes()).toHaveLength(5);
+  });
+
+  it('gives two leaves with the same number in two repositories their own workers and results', async () => {
+    scenario({ 'x/app': [{ work: [5] }], 'x/lib': [{ work: [5] }] });
+    const guards: string[][] = [];
+    const lead = objectiveLead({
+      leafGates: {
+        guard: (args) => {
+          guards.push(args);
+          return GATES.guard(args);
+        },
+      },
+    });
+    const out = await drive(lead);
+    expect(started(out.actions)).toEqual([...flow('x/app', 5), ...flow('x/lib', 5)]);
+    expect(
+      new Set(
+        starts(out.actions)
+          .map((a) => a.env.DELIVER_REVIEW_FILE)
+          .filter(Boolean),
+      ).size,
+    ).toBe(2);
+    expect(delivered(out.report)).toEqual(['x/app#5', 'x/lib#5']);
+    expect(lines('x.app.merges.jsonl')).toHaveLength(1);
+    expect(lines('x.lib.merges.jsonl')).toHaveLength(1);
+    // every guard call names the repository of its leaf
+    expect(guards.map((args) => args.slice(-2))).toEqual(
+      expect.arrayContaining([
+        ['--repo', 'x/app'],
+        ['--repo', 'x/lib'],
+      ]),
+    );
+    for (const args of guards) expect(args.at(-2)).toBe('--repo');
+    const finished = lead
+      .written()
+      .filter((e) => e.type === 'task.finished' && e.task !== 'objective');
+    expect(finished.map((e) => [e.task, e.outcome])).toEqual([
+      ['x/app:issue-5', 'succeeded'],
+      ['x/lib:issue-5', 'succeeded'],
+    ]);
+  });
+
+  it('never starts a leaf the plan does not call ready, nor one handed over, and lists them with their reasons', async () => {
+    scenario({ 'x/app': [{ work: [11, 12, 13] }] });
+    change('x/app', 12, { labels: ['pbi', 'needs-decision'] });
+    change('x/app', 13, { labels: ['pbi', 'agent:handover'] });
+    const out = await drive(objectiveLead());
+    expect(started(out.actions)).toEqual(flow('x/app', 11));
+    expect(out.report).toMatchObject({ outcome: 'held', partlyReleased: false });
+    expect(waiting(out.report)).toEqual([
+      ['x/app#12', 'needs-decision'],
+      ['x/app#13', 'handed over (agent:handover): a person decides'],
+    ]);
+    expect(repoOf(out.report, 'x/app').features).toMatchObject([
+      { number: 101, closed: false, reason: 'open sub-issues: #12, #13' },
+    ]);
+  });
+
+  it('starts nothing of a deferred Feature and reports the Objective partly released', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21], labels: ['deferred'] }] });
+    const out = await drive(objectiveLead());
+    expect(started(out.actions)).toEqual(flow('x/app', 11));
+    expect(out.report).toMatchObject({ outcome: 'done', partlyReleased: true });
+    expect(repoOf(out.report, 'x/lib')).toEqual({
+      repo: 'x/lib',
+      delivered: [],
+      waiting: [],
+      features: [
+        { number: 102, title: '[Feature] f', closed: false, reason: 'deferred', deferred: true },
+      ],
+    });
+    expect(closes()).toEqual(['x/app#11', 'x/app#101']);
+  });
+
+  it('ends before any start when the plan has gaps', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [] }] });
+    const lead = objectiveLead();
+    const out = await drive(lead);
+    expect(out.actions.map((a) => a.do)).toEqual(['end']);
+    expect(out.report).toMatchObject({ outcome: 'held', gaps: ['x/lib#102'] });
+    expect(out.report.reason).toContain('x/lib#102');
+    expect(waiting(out.report)).toEqual([['x/app#11', 'not started: the plan has gaps']]);
+    expect(closes()).toEqual([]);
+    expect(lead.written().filter((e) => (e.step as { name?: string })?.name === 'leaf')).toEqual(
+      [],
+    );
+    profile.expectRun(lead.written());
+  });
+
+  it('starts no further leaf in any repository after a refused start', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21] }] });
+    const lead = objectiveLead();
+    const first = (await lead.step()) as Start;
+    expect(first).toMatchObject({ do: 'start-worker', name: '#11 implement', repo: 'x/app' });
+    const refusal = { name: first.name, error: 'declined' };
+    const end = (await lead.step(refusal)) as { do: 'end'; report: ObjectiveReport };
+    const reason = 'the implementer did not start: declined';
+    expect(end).toMatchObject({ do: 'end', report: { outcome: 'held', reason } });
+    expect(waiting(end.report)).toEqual([
+      ['x/app#11', reason],
+      ['x/lib#21', `not started: ${reason}`],
+    ]);
+    expect(await lead.step(refusal)).toEqual(end);
+  });
+
+  it('ends a call whose plan cannot be read with an error and takes no leaf', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21] }] });
+    const lead = objectiveLead();
+    const first = (await lead.step()) as Start;
+    const file = path.join(fakeDir, 'scenario.json');
+    const value: Scenario = JSON.parse(readFileSync(file, 'utf8'));
+    value.repositories!['x/lib']!.unreadable = true;
+    writeFileSync(file, JSON.stringify(value));
+    const count = lead.written().length;
+    await expect(lead.step({ handle: 'a', name: first.name })).rejects.toThrow(/HTTP 404/);
+    expect(lead.written()).toHaveLength(count);
+  });
+
+  it('refuses a reference that is no Objective, and the run of another Objective', async () => {
+    scenario({ 'x/app': [{ work: [11] }] });
+    await expect(objectiveLead({ ref: 'x/app#101' }).step()).rejects.toThrow(/no Objective/);
+    await expect(objectiveLead({ ref: 'x/app' }).step()).rejects.toThrow(/no Objective/);
+    const lead = objectiveLead();
+    await lead.step();
+    await expect(objectiveLead({ run: lead.run, ref: 'x/lib#1' }).step()).rejects.toThrow(
+      /leads x\/app#1, not x\/lib#1/,
+    );
+  });
+
+  it('leaves the tree flow to one repository: its usage error names step.mts objective', async () => {
+    scenario({ 'x/app': [{ work: [11] }] });
+    await expect(
+      treeStep({
+        tracker: create({
+          cwd: checkout,
+          base: 'release/next',
+          selection: {},
+          trustAuthors: false,
+          repo: 'x/app',
+        }),
+        events,
+        ref: '1',
+        run: uuid7(),
+        cwd: checkout,
+      }),
+    ).rejects.toThrow('#1 is an Objective: run step.mts objective x/app#1');
+  });
+});
+
+describe('step.mts objective', () => {
+  it('prints the first start with its repository and refuses a second start of the run, --retro and a bare number', async () => {
+    scenario({ 'x/lib': [{ work: [21] }] });
+    mkdirSync(path.join(checkout, '.agents'), { recursive: true });
+    writeFileSync(
+      path.join(checkout, '.agents/config.json'),
+      JSON.stringify({ deliver: { tracker: 'fake' } }),
+    );
+    try {
+      const run = uuid7();
+      await expect(stepCli(['objective', REF, '--run', run])).resolves.toMatchObject({
+        do: 'start-worker',
+        name: '#21 implement',
+        repo: 'x/lib',
+      });
+      await expect(stepCli(['objective', REF, '--run', run])).rejects.toThrow(/has events/);
+      await expect(stepCli(['objective', REF, '--run', uuid7(), '--retro'])).rejects.toThrow(
+        /--retro/,
+      );
+      await expect(stepCli(['objective', '1', '--run', uuid7()])).rejects.toThrow(/usage/);
+    } finally {
+      rmSync(path.join(checkout, '.agents'), { recursive: true, force: true });
+    }
+  });
+});

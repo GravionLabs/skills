@@ -68,8 +68,11 @@ export async function runLead(
     pick = (handles: string[]) => handles[0]!,
   }: {
     fakeDir: string;
-    /** What the workers do; for a run of several issues, by the issue of the worker. */
-    scenario?: HostScenario | ((issue: number) => HostScenario);
+    /**
+     * What the workers do; for a run of several issues, by the issue of the worker and the `repo` of its start (an
+     * Objective run).
+     */
+    scenario?: HostScenario | ((issue: number, repo?: string) => HostScenario);
     max?: number;
     /** A wait without handles: the host lets `timeout` seconds pass. */
     onWait?: (timeout: number) => void;
@@ -82,10 +85,15 @@ export async function runLead(
   onRepeat?: (action: Action, again: () => Promise<Action>) => Promise<void>,
 ): Promise<{ actions: Action[]; report: Report }> {
   const workers = new Map<string, { start: Start; script: WorkerScript }>();
-  /** The starts of each role, per issue: the host reads the issue from the worker name `#<n> <step>`. */
-  const starts = new Map<number, { implementer: number; reviewer: number }>();
+  /**
+   * The starts of each role, per leaf: the host reads the issue from the worker name `#<n> <step>` and the repository
+   * from `repo` of the start.
+   */
+  const starts = new Map<string, { implementer: number; reviewer: number }>();
   const issueOf = (start: Start) => Number(/^#(\d+) /.exec(start.name)![1]);
-  const of = (issue: number) => (typeof scenario === 'function' ? scenario(issue) : scenario);
+  const leafOf = (start: Start) => `${start.repo ?? ''}#${issueOf(start)}`;
+  const of = (start: Start) =>
+    typeof scenario === 'function' ? scenario(issueOf(start), start.repo) : scenario;
   const actions: Action[] = [];
   let result: StepResult | undefined;
   for (let i = 0; i < max; i++) {
@@ -96,10 +104,10 @@ export async function runLead(
     if (action.do === 'end') return { actions, report: action.report };
     if (action.do === 'start-worker') {
       const handle = `${prefix}w${workers.size + 1}-${action.role}`;
-      const issue = issueOf(action);
-      const count = starts.get(issue) ?? { implementer: 0, reviewer: 0 };
-      starts.set(issue, count);
-      const scripts = [of(issue)[action.role] ?? {}].flat();
+      const leaf = leafOf(action);
+      const count = starts.get(leaf) ?? { implementer: 0, reviewer: 0 };
+      starts.set(leaf, count);
+      const scripts = [of(action)[action.role] ?? {}].flat();
       const script = scripts[Math.min(count[action.role], scripts.length - 1)]!;
       count[action.role] += 1;
       workers.set(handle, { start: action, script });
@@ -127,11 +135,17 @@ export async function runLead(
       }
       const issue = issueOf(worker.start);
       if (state === 'done')
-        work(worker.start, worker.script, fakeDir, issue, starts.get(issue)!.implementer);
+        work(
+          worker.start,
+          worker.script,
+          fakeDir,
+          issue,
+          starts.get(leafOf(worker.start))!.implementer,
+        );
       let report: string | undefined;
       if (state === 'done' && !worker.script.noReport) {
         report = path.join(fakeDir, `${handle}.report.md`);
-        writeFileSync(report, of(issue).report ?? `outcome: succeeded\n`);
+        writeFileSync(report, of(worker.start).report ?? `outcome: succeeded\n`);
       }
       result = {
         handle,
@@ -156,19 +170,20 @@ function work(
   issue: number,
   implementers: number,
 ): void {
+  // a worker in another repository: the files of its pull request are those of that repository (`perRepo`)
+  const pullFile = (name: string) =>
+    path.join(fakeDir, worker.repo ? `${worker.repo.replace('/', '.')}.${name}` : name);
   if (worker.role === 'implementer') {
-    if (!script.noPull) writeFileSync(path.join(fakeDir, `pr-${issue}`), '');
-    if (script.clearsConflict)
-      rmSync(path.join(fakeDir, `conflict-${100 + issue}`), { force: true });
+    if (!script.noPull) writeFileSync(pullFile(`pr-${issue}`), '');
+    if (script.clearsConflict) rmSync(pullFile(`conflict-${100 + issue}`), { force: true });
     // a later implementer pushes to the pull request
     if (implementers > 1 && !script.noPush)
-      writeFileSync(path.join(fakeDir, `head-${100 + issue}`), `fade0${implementers}`);
+      writeFileSync(pullFile(`head-${100 + issue}`), `fade0${implementers}`);
     // `## Risk` of the pull request; a later implementer without a level of its own leaves the body as it is
-    if (script.noRisk)
-      writeFileSync(path.join(fakeDir, `body-${100 + issue}`), '## Summary\n\nchange\n');
+    if (script.noRisk) writeFileSync(pullFile(`body-${100 + issue}`), '## Summary\n\nchange\n');
     else if (script.risk !== undefined || implementers === 1)
       writeFileSync(
-        path.join(fakeDir, `body-${100 + issue}`),
+        pullFile(`body-${100 + issue}`),
         `## Risk\n\nLevel: ${script.risk ?? 'low'}. x. Backout: revert.\n${script.riskExtra ?? ''}`,
       );
     return;

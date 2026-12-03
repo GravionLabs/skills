@@ -75,7 +75,8 @@ type Node = {
 };
 
 type Leaf = {
-  issue: number;
+  /** `#<n>`; in an Objective run, whose task ids are `<owner>/<repo>:issue-<n>`, `<owner>/<repo>#<n>`. */
+  name: string;
   nodes: Node[];
   /** How the leaf flow ended; `undefined`: it did not end in this run. */
   end?: { kind: 'merged' | 'handover' | 'stop'; text: string };
@@ -86,20 +87,23 @@ type Leaf = {
 const ISSUE_EVENTS = new Set(['deliver.merged', 'deliver.handover', 'deliver.aside']);
 
 function leavesOf(events: RunEvent[]): Leaf[] {
-  const byIssue = new Map<number, RunEvent[]>();
+  const byIssue = new Map<string, RunEvent[]>();
   for (const event of events) {
-    const named = Number(fieldsOf(event, 'deliver').issue);
+    const d = fieldsOf(event, 'deliver');
+    const named = Number(d.issue);
     const issue = ISSUE_EVENTS.has(String(event.type))
       ? Number.isInteger(named) && named > 0
         ? named
         : undefined
-      : Number(/^issue-([1-9]\d*)$/.exec(String(event.task ?? ''))?.[1]) || undefined;
+      : Number(/^(?:[^\s:]+:)?issue-([1-9]\d*)$/.exec(String(event.task ?? ''))?.[1]) || undefined;
     if (!issue) continue;
-    const list = byIssue.get(issue) ?? [];
+    // issue numbers repeat across the repositories of an Objective run
+    const name = d.objective && typeof d.repo === 'string' ? `${d.repo}#${issue}` : `#${issue}`;
+    const list = byIssue.get(name) ?? [];
     list.push(event);
-    byIssue.set(issue, list);
+    byIssue.set(name, list);
   }
-  return [...byIssue.entries()].map(([issue, own]) => {
+  return [...byIssue.entries()].map(([name, own]) => {
     const tries = new Map<string, number>();
     const nodes: Node[] = [];
     for (const started of own.filter((e) => e.type === 'step.started')) {
@@ -152,7 +156,7 @@ function leavesOf(events: RunEvent[]): Leaf[] {
       const cls = plain(fieldsOf(done, 'deliver').class);
       end = { kind: 'stop', text: `stop${cls ? `: ${cls}` : ''}` };
     }
-    return { issue, nodes, end, merged };
+    return { name, nodes, end, merged };
   });
 }
 
@@ -255,14 +259,14 @@ export function renderReport(events: RunEvent[], run: string): string {
   const perRole = new Map<string, Row>();
   const perLeaf: Row[] = [];
   for (const leaf of leaves) {
-    out.push(`## #${leaf.issue}`, '');
+    out.push(`## ${clean(leaf.name)}`, '');
     out.push(
       leaf.nodes.length ? '```mermaid' : '',
       leaf.nodes.length ? flowOf(leaf) : '_No worker step in this run._',
     );
     if (leaf.nodes.length) out.push('```');
     out.push('');
-    const total = row(`#${leaf.issue}`);
+    const total = row(clean(leaf.name));
     for (const node of leaf.nodes) {
       addNode(total, node);
       const role = perRole.get(node.role) ?? row(node.role);

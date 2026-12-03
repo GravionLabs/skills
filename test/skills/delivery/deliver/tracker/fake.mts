@@ -149,6 +149,12 @@ export type Scenario = {
    * of a pull request (a push), else `abc123`.
    */
   shared?: boolean;
+  /**
+   * The files of a pull request (`pr-`, `body-`, `head-`, `conflict-`, `merges.jsonl`) of a tracker that names its
+   * repository are `<owner>.<repo>.<file>`: two repositories with the same issue numbers (the scripted host of
+   * deliver-lead writes them so for a `start-worker` with `repo`).
+   */
+  perRepo?: boolean;
 };
 
 export function create({ selection, repo: named, base }: TrackerContext): Tracker {
@@ -167,6 +173,9 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
   if (base) writeFileSync(path.join(dir, 'pull-base'), base);
   const record = (call: Record<string, unknown>) =>
     appendFileSync(path.join(dir, 'calls.jsonl'), `${JSON.stringify(call)}\n`);
+  /** A file of a pull request: of the repository with `perRepo`. */
+  const own = (name: string) =>
+    path.join(dir, scenario.perRepo && named ? `${named.replace('/', '.')}.${name}` : name);
   const merged = new Set<number>();
   const closed = new Set<number>();
   // a second run of an Objective on the same $FAKE_DIR: what an earlier run merged stays closed, and the stages it
@@ -197,14 +206,14 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
   let baseCalls = 0;
   let pullReads = 0;
   const itemOf = (pull: Pull) => pull.id - 100;
-  const headFile = (id: number) => path.join(dir, `head-${id}`);
+  const headFile = (id: number) => own(`head-${id}`);
   const pushed = (id: number): string | undefined =>
     scenario.shared && existsSync(headFile(id))
       ? readFileSync(headFile(id), 'utf8').trim()
       : undefined;
   const mergedElsewhere = (pull: Pull) =>
     Boolean(scenario.shared) &&
-    readLines(path.join(dir, 'merges.jsonl')).some((line) => line.pull === pull.id);
+    readLines(own('merges.jsonl')).some((line) => line.pull === pull.id);
   /** The calls before this one, counted over every tracker of $FAKE_DIR when `shared`. */
   const countCall = (name: string, own: () => number): number => {
     if (!scenario.shared) return own();
@@ -461,7 +470,7 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
       ),
     // `## Risk` of the pull request: what a session wrote (`body-<pull>`), else the first level of `risks`, else low
     pullBody(pull: Pull): string {
-      const file = path.join(dir, `body-${pull.id}`);
+      const file = own(`body-${pull.id}`);
       if (existsSync(file)) return readFileSync(file, 'utf8');
       const level = [scenario.risks?.[itemOf(pull)]].flat()[0] ?? 'low';
       return level === 'none'
@@ -479,7 +488,7 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         FAKE_LOGIN,
       ),
     pullOf(item: Item): Pull | undefined {
-      if (!existsSync(path.join(dir, `pr-${item.id}`))) return undefined;
+      if (!existsSync(own(`pr-${item.id}`))) return undefined;
       const id = 100 + item.id;
       return {
         id,
@@ -501,7 +510,7 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
       // a merge of any tracker of $FAKE_DIR: the merge gate loads its own
       const byRun =
         (scenario.recordsMerges ?? true) &&
-        readLines(path.join(dir, 'merges.jsonl')).some((line) => line.pull === 100 + item.id);
+        readLines(own('merges.jsonl')).some((line) => line.pull === 100 + item.id);
       const isMerged =
         byRun ||
         (scenario.mergedBefore ?? []).includes(item.id) ||
@@ -541,7 +550,7 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         // the kernel delivers a signal to its own process asynchronously: wait until the handler has queued it
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
       }
-      const marked = path.join(dir, `conflict-${pull.id}`);
+      const marked = own(`conflict-${pull.id}`);
       const conflicting = scenario.shared && existsSync(marked) && readFileSync(marked, 'utf8');
       if (
         scenario.conflictHeads?.includes(pushed(pull.id) ?? 'abc123') ||
@@ -562,7 +571,7 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
       record({ call: 'merge', pull: pull.id, head, repo: named });
       // what a merge depends on beside the commit: the base branch of the tracker (method, required checks) and the title
       appendFileSync(
-        path.join(dir, 'merges.jsonl'),
+        own('merges.jsonl'),
         `${JSON.stringify({ pull: pull.id, head, base, title: pull.title })}\n`,
       );
       merged.add(itemOf(pull));
