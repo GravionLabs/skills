@@ -89,6 +89,20 @@ describe('deliver-loop --objective', () => {
     expect(out.stdout).toMatch(/x\/cli \(no unit\)/);
   });
 
+  it('runs the current Objective of a bare --objective and names it', async () => {
+    const out = await loop(
+      { sessionMs: 0, ...objective({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21] }] }) },
+      {
+        args: ['--objective', '--no-retro'],
+        parallel: 2,
+        env: { DELIVER_REPOS_DIR: reposDir, FAKE_REPO: 'x/app' },
+      },
+    );
+    expect(out.status, out.stdout + out.stderr).toBe(0);
+    expect(out.stdout.split('\n')[0]).toBe('objective: x/app#1 (the only ready of 1 open)');
+    expect(out.merges.map((m) => m.pull).sort((a, b) => a - b)).toEqual([111, 121]);
+  });
+
   it('never runs more than maxSessions across repositories nor more than parallel in one', async () => {
     const out = await run(
       {
