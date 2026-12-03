@@ -7,7 +7,7 @@ Adapted from `to-tickets` in [mattpocock/skills](https://github.com/mattpocock/s
 - Each item delivers one thin end-to-end behavior and is verifiable alone: a test, command or visible result proves it without the other items.
 - Each item fits one fresh session: a reader can finish it from its body without re-exploring. Too big for that → split; too small to verify alone → merge.
 - Slice by behavior, not by layer. "Add column", "add endpoint", "add UI" as three items is a horizontal split; one item per user-visible behavior is the target.
-- Order by risk and dependency: unknowns and shared foundations first, each `blocked_by` only what it truly needs, so independent items can run in parallel.
+- Order by risk and dependency: unknowns and shared foundations first, each `blocked_by` only what it truly needs, so independent items can run in parallel. `interactive` items and `high` items without a decision (`risk.md`, `## Risks to accept`) come first; a later item gets them as `blocked_by` only when it needs their change.
 
 ## Test seams
 

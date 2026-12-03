@@ -80,3 +80,40 @@ describe('the expected risk of a PBI', () => {
     ).toContain('Amended by: [ADR 0021]');
   });
 });
+
+describe('the block Risks to accept (#1420)', () => {
+  const risk = read('skills/delivery/planner/references/risk.md');
+  const block = risk.split('## Risks to accept\n')[1];
+
+  it('is described in risk.md with the three answers and the labels', () => {
+    for (const term of [
+      'accept all',
+      'accept these',
+      'merge myself',
+      '`interactive`',
+      'Merge: lead.',
+    ]) {
+      expect(block).toContain(term);
+    }
+    expect(block).toMatch(/never appears/);
+    expect(block).toMatch(/`questions\[\]`[\s\S]*write nothing/);
+    expect(risk).toContain('Never add it on your own');
+  });
+
+  it('is shown by plan before the approval and by refine', () => {
+    const skill = read('skills/delivery/planner/SKILL.md');
+    const interactive = skill.split('\n## Interactive\n')[1].split('\n## ')[0];
+    const refine = skill.split('\n## Refine\n')[1].split('\n## ')[0];
+    expect(interactive.indexOf('Risks to accept')).toBeGreaterThan(-1);
+    expect(interactive.indexOf('Risks to accept')).toBeLessThan(interactive.indexOf('approves'));
+    expect(refine).toContain('Risks to accept');
+  });
+
+  it('orders interactive and undecided high items first and is named in help', () => {
+    expect(read('skills/delivery/planner/references/slicing.md')).toContain(
+      '`interactive` items and `high` items without a decision',
+    );
+    expect(read('skills/delivery/planner/references/help.md')).toContain('Risks to accept');
+    expect(read('skills/delivery/planner/references/questions.md')).toContain('Risks to accept');
+  });
+});

@@ -26,4 +26,20 @@ Ask what could break, and for whom. Levels as in `github-pull-request` `referenc
 
 ## Accepted high risk
 
-A high risk is handed to a person at the merge. A person who accepts it at refinement adds the line `Merge: lead.` to the `## Risk` of the PBI; the lead then merges. Never add it on your own: it records a decision of a person. It has no effect below `Level: high.`, and protected paths still hand over.
+A high risk is handed to a person at the merge. A person who accepts it at refinement adds the line `Merge: lead.` to the `## Risk` of the PBI; the lead then merges. Never add it on your own: it records a decision of a person; the block **Risks to accept** (below) is where the person decides. It has no effect below `Level: high.`, and protected paths still hand over.
+
+## Risks to accept
+
+`plan` (interactive, before the approval) and `refine <nr>` (a Feature, or a milestone with its leaves) end with one block, **Risks to accept**, when at least one item is `high` and carries neither `Merge: lead.` nor the label `interactive`. An item at `medium` or `low` never appears in it. Read the existing children too, open ones only.
+
+Per item one row: id or plan id, title, the cause (the sentence of `## Risk`), what could break and for whom, the backout, and what the review checks for it.
+
+Then one question for all of them (`grill-me` style), three answers:
+
+- **accept all**: every item of the block gets `Merge: lead.`
+- **accept these** (a list of ids): the listed items get `Merge: lead.`; items not named count as "merge myself"
+- **merge myself**: the item gets the label `interactive` and stays out of the unattended loop; the batch run delivers it
+
+Write the answer: on creation into the body (`## Risk`, line `Merge: lead.`), for an existing issue by editing its body (`gh api -X PATCH`) or `gh issue edit --add-label interactive`. `slicing.md` orders these items first.
+
+Non-interactive mode (a workflow subagent): return the block as one entry of `questions[]` (options `accept all`, `accept these`, `merge myself`; recommended `merge myself`; `blocks` the item ids) and write nothing.

@@ -27,7 +27,8 @@ Plans an issue one level down with blockers and sizes, grills the open decisions
 - Interactive session: plan, grill the open decisions round by round (`grill-me`), then you approve granularity, blockers and which items to create (also with zero questions); nothing is created before; the answers go under `## Decisions` of the created issues
 - A split of an L-sized PBI is created only after your approval
 - Milestones: created PBIs get none (set at merge); for Features created from an Epic or Objective plan you are asked once for a milestone (optional)
-- Non-interactive (a workflow subagent): no questions, no issues; the plan with `questions[]` is returned as data
+- Risks to accept: `plan` (before the approval) and `refine <nr>` end with one block listing every `high` item without `Merge: lead.` or `interactive` (cause, what breaks for whom, backout, review check) and one question: accept all, accept these (ids), or merge myself (label `interactive`); `medium` and `low` never appear
+- Non-interactive (a workflow subagent): no questions, no issues; the plan with `questions[]` (the block as one entry) is returned as data
 - Protected paths: the files of every PBI are checked against `deliver.protectedPaths`; a hit needs the label `interactive`, else it is not ready and not created
 - `help` (also `--help`, `-h`): print this file
 
