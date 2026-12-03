@@ -14,7 +14,7 @@ import { type Report, finishReport, programStatus } from './program-status.mts';
 import { HARNESSES } from './harness.mts';
 import { adoptLegacyEnv, unknownConfigKeys } from './legacy.mts';
 import { protectedList } from './protected-paths.mts';
-import { objectiveQueue, parseObjective, planObjective } from './objective.mts';
+import { objectiveBlockers, objectiveQueue, parseObjective, planObjective } from './objective.mts';
 import { objectiveFolders, objectiveStatus, objectiveStream } from './objective-report.mts';
 import { type Unit, runObjective, unitName } from './objective-run.mts';
 import { MergeLocks, Slots } from './parallel.mts';
@@ -73,6 +73,7 @@ const parsed = (() => {
         'handover-minutes': { type: 'string' },
         'merge-risk': { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
+        'ignore-blockers': { type: 'boolean', default: false },
         'allow-no-required-checks': { type: 'boolean', default: false },
         'trust-authors': { type: 'boolean', default: false },
         'no-retro': { type: 'boolean', default: false },
@@ -82,7 +83,7 @@ const parsed = (() => {
     // an unknown option or a missing value: one line, no stack trace
     const message = (error as Error).message.split('\n')[0];
     console.error(
-      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --merge-risk, --dry-run, --allow-no-required-checks, --trust-authors, --no-retro.`,
+      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --merge-risk, --dry-run, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
     );
     process.exit(1);
   }
@@ -375,6 +376,25 @@ if (bareObjective) {
     console.log(
       `objective: ${chosen.ref} (${ready === 1 ? 'the only ready' : own ? 'ready in this repository' : 'the oldest ready'} of ${queue.objectives.length} open)`,
     );
+  } catch (error) {
+    fail(`objective: ${firstLine(error)}`, 1);
+  }
+}
+if (chosen.ref !== undefined) {
+  // the order between Objectives also holds for one given by number: an open blocking Objective refuses the run
+  try {
+    const blockers = objectiveBlockers(chosen.ref, tracker);
+    if (blockers.length > 0) {
+      const list = blockers.join(', ');
+      if (opt['ignore-blockers'])
+        console.log(`warning: ${chosen.ref} is blocked by ${list}, run anyway`);
+      else if (opt['dry-run']) console.log(`objective: ${chosen.ref} is blocked by ${list}`);
+      else
+        fail(
+          `objective: ${chosen.ref} is blocked by ${list}; finish them first or pass --ignore-blockers`,
+          64,
+        );
+    }
   } catch (error) {
     fail(`objective: ${firstLine(error)}`, 1);
   }
