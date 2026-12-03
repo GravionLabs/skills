@@ -37,10 +37,19 @@ A leaf whose `Requires:` line or blocker of another repository is not released i
 
 At the end the script closes each Feature of the plan that is not deferred and whose sub-issues are all closed, in its repository, as the tree flow does. A run that ends on gaps closes none. A deferred Feature is never closed here.
 
+## Release of a delivered unit
+
+A unit is the milestone of a repository's Features, or a Feature without a milestone. A unit with a milestone is delivered when every non-deferred Feature of it is closed or has only closed sub-issues, and its milestone is not released. The step then runs `release-gate` for that repository and milestone (the tracker of the repository with the milestone as selection) as soon as that holds, also while leaves of other repositories are in flight, and not only at the end.
+
+- Once per unit and run: the result is the step `release-gate` of the task `objective` (`deliver.repo`, `deliver.unit`, `deliver.release`: word, reason, the retro comment or the `retroCommand`), written before the attention; a later call or lead takes the recorded result. The gate only reads. A failed read is the word `fail` with its reason in the report of that unit; it ends nothing and blocks no other repository.
+- Then one attention `release-<owner>/<repo>@<milestone>` (`deliver.release`, `needsYou` true) says the release of that repository and milestone is the owner's. It is written once and never resolved here; the lead goes on with the other repositories.
+- The lead opens and merges no pull request into a default branch, and runs no retro. Name `retroCommand` (`/retro --milestone <M> --post`, for a checkout of that repository) to the owner; the retro of the Objective is `retro --objective`, run by the owner at its close.
+- A Feature without a milestone is a unit of its own: listed as delivered, with no gate and no attention.
+
 ## Resume
 
 There is none: a new lead starts a new run, which reads the plan from the tracker, and each leaf it takes starts as `## Resume` of the leaf flow says. Never pass a handle of the lead before.
 
 ## End
 
-`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `partlyReleased` (the only open Features are deferred), `gaps` when the plan has some, `repositories` in start order, each with `delivered` (with `pr` and the `reason` of its leaf flow), `waiting` (each held leaf with the reasons of the plan, or the `class` and `reason` of its leaf flow) and `features` (each with `closed` and its `reason`; a deferred one is marked `deferred`), and `open`, the workers left open with their `repo`. `runReport` is the path of `report.md` of the run, a flow per leaf named `<owner>/<repo>#<nr>`; name it. The config of this checkout (`deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.review`, `deliver.handoverMinutes`, `models`) holds for every repository. There is no retro and no release gate in this flow; `--retro` is refused.
+`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `partlyReleased` (the only open Features are deferred), `gaps` when the plan has some, `repositories` in start order, each with `delivered` (with `pr` and the `reason` of its leaf flow), `waiting` (each held leaf with the reasons of the plan, or the `class` and `reason` of its leaf flow) and `features` (each with `closed` and its `reason`; a deferred one is marked `deferred`), and `units` (each delivered unit: `unit`, the milestone or `#<feature>`, and for a milestone `gate` with `result`, `reason`, and the `retro` comment or the `retroCommand` still to run), and `open`, the workers left open with their `repo`. `runReport` is the path of `report.md` of the run, a flow per leaf named `<owner>/<repo>#<nr>`; name it. The config of this checkout (`deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.review`, `deliver.handoverMinutes`, `models`) holds for every repository. There is no retro in this flow and no release pull request; the release gate runs per delivered unit (see above); `--retro` is refused.

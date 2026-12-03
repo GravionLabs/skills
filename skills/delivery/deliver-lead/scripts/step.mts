@@ -113,7 +113,13 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction | Obj
     return objectiveStep({
       ...input,
       ref,
-      trackerOf: (repo, at) => loadTracker(name, { ...context(at), repo }),
+      trackerOf: (repo, at, release) =>
+        loadTracker(name, {
+          ...context(at),
+          repo,
+          // `release-gate` reads the milestone of the selection
+          ...(release && { selection: { milestone: release } }),
+        }),
     });
   const trackerAt = (at: string) => (at === base ? tracker : loadTracker(name, context(at)));
   if (flow === 'tree') return treeStep({ ...input, trackerAt, ref, retro: values.retro });
