@@ -53,6 +53,14 @@ describe('deliver references/host-verbs.md', () => {
     expect(read('host-orca/SKILL.md')).toContain('another `repo` is refused');
   });
 
+  it('names the workers of an Objective run: the triage and the loop member (#1280)', () => {
+    const closing = section(reference, 'Closing a worker');
+    expect(closing).toContain('`#<n> triage`');
+    expect(closing).toContain(
+      '`#<n> loop` for a loop member that runs `deliver-loop --feature <n>`',
+    );
+  });
+
   it('has a mapping row per verb id and a Check section in every host adapter', () => {
     for (const adapter of adapters) {
       const skill = read(`${adapter}/SKILL.md`);

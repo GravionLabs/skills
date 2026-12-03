@@ -31,6 +31,12 @@
 // and only such leaves could still start, the step returns a `wait-any` without handles; after `deliver.handoverMinutes`
 // (default 120) since the last leaf ended (or the task started) it ends `held` and names the releases. The start of
 // the wait is read from the events, never kept.
+//
+// The member kind of a repository (#1280): `deliver.objectiveMember` of its `.agents/config.json` at the base branch,
+// read through its tracker once per run and recorded (`member-flow.mts`). `lead` (the default) is the leaf flow above.
+// A `loop` repository gets no leaf of the lead: per open, not deferred Feature with a ready leaf one `loop-member`
+// worker runs `deliver-loop --feature`, counted as one leaf in flight of its repository and waited for within
+// `MEMBER_BUDGET_S`. A config that cannot be read holds its repository; another value is a usage error before any start.
 import path from 'node:path';
 import { runOrigin } from '../../deliver/scripts/event-dir.mts';
 import { type Tone, reasonCode } from '../../deliver/scripts/events.mts';
@@ -80,6 +86,7 @@ import {
   leftOpen,
   runFolder,
 } from './leaf.mts';
+import { type KindOf, memberFlow, readKind, recordKind, recordedKinds } from './member-flow.mts';
 import { type TriageStart, triageFlow } from './triage-flow.mts';
 import type { Delivered } from './tree.mts';
 
@@ -166,7 +173,12 @@ export type ObjectiveInput = Omit<
   config?: ProjectConfig & { deliver?: { parallel?: unknown; maxSessions?: unknown } };
   /** The gates of the leaf flow; `guard` and `merge-approved` get `--repo` of the leaf appended. */
   leafGates?: Partial<LeafGates>;
+  /** The `SKILL.md` of `deliver` whose loop a member runs; default the one next to this lead (a test names none). */
+  deliverSkill?: () => string | undefined;
 };
+
+/** How long the lead waits for one loop member (#1280): a whole `deliver-loop --feature`, 6 hours. */
+export const MEMBER_BUDGET_S = 6 * 60 * 60;
 
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const TASK = 'objective';
@@ -249,18 +261,6 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     throw new UsageError(`${ref} is no Objective`);
   // the plan first: a plan that cannot be read writes nothing (the CLI reports `fail`)
   let current = objectivePlan(ref, tracker);
-  if (!all.some((event) => event.type === 'run.started'))
-    emit('run.started', {
-      profiles: ['deliver@2'],
-      origin: runOrigin(cwd),
-      subject: {
-        kind: `${tracker.name}.issue`,
-        id: ref,
-        title: objective?.title || ref,
-        ...(objective?.url && { url: objective.url }),
-      },
-    });
-  if (!first) emit('task.started', { task: TASK, deliver: { ref } });
 
   /** The tracker of each repository, by its lower-case name, loaded once per call. */
   const trackers = new Map<string, Tracker>();
@@ -274,6 +274,38 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     return found;
   };
   for (const { repo } of current.repositories) await load(repo);
+
+  // the member kind of every repository, read once per run: a wrong value ends the step before anything is written
+  const kinds = recordedKinds(all);
+  const unrecorded = new Map<string, KindOf>();
+  for (const { repo } of current.repositories) {
+    const at = trackerFor(repo);
+    if (!kinds.has(at.repo.toLowerCase()) && !unrecorded.has(at.repo.toLowerCase()))
+      unrecorded.set(at.repo.toLowerCase(), readKind(at, base));
+  }
+
+  if (!all.some((event) => event.type === 'run.started'))
+    emit('run.started', {
+      profiles: ['deliver@2'],
+      origin: runOrigin(cwd),
+      subject: {
+        kind: `${tracker.name}.issue`,
+        id: ref,
+        title: objective?.title || ref,
+        ...(objective?.url && { url: objective.url }),
+      },
+    });
+  if (!first) emit('task.started', { task: TASK, deliver: { ref } });
+  for (const [key, kind] of unrecorded) {
+    recordKind(emit, trackerFor(key).repo, kind);
+    kinds.set(key, kind);
+  }
+  /** The member kind of a repository; a repository the run never read is the lead's. */
+  const kindOf = (repo: string): KindOf => kinds.get(repo.toLowerCase()) ?? { kind: 'lead' };
+  const isLead = (repo: string) => {
+    const kind = kindOf(repo);
+    return 'kind' in kind && kind.kind === 'lead';
+  };
 
   const views = new Map<string, EventView>();
   /** The events of one repository, as its own run would have them, and the writer that qualifies its events. */
@@ -297,6 +329,7 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     trackerOf,
     releaseGate: _release,
     tracker: _own,
+    deliverSkill: _skill,
     ...shared
   } = input;
   /** What `leafStep` takes for a leaf: the tracker, events, run folder and gates of its repository. */
@@ -366,6 +399,19 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     config: input.config,
     reviewHarness: input.reviewHarness,
   });
+  const members = memberFlow({
+    all,
+    emit: (type, body, tone, repo) => stream.emit(type, body, tone, repo),
+    base,
+    now,
+    budget: MEMBER_BUDGET_S,
+    harness: input.config?.deliver?.harness,
+    layers: input.layers,
+    ...(input.deliverSkill && { deliverSkill: input.deliverSkill }),
+  });
+  /** What is in flight in the run: the leaves of the lead and the loop members. */
+  const flightCount = () => leaves.inFlight().length + members.running().length;
+
   /** The leaves the triage took out of the run (`drop`): the report does not list them as waiting. */
   const dropped = (leaf: LeafRef) => triage.outcome().dropped.has(keyOf(leaf));
 
@@ -391,10 +437,12 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
   const next = (): (LeafRef & { title: string }) | undefined => {
     fresh();
     const flying = leaves.inFlight();
-    if (flying.length >= maxSessions) return undefined;
+    if (flightCount() >= maxSessions) return undefined;
     for (const leaf of planLeaves(current)) {
       if (!leaf.ready || held.has(keyOf(leaf))) continue;
       const repo = canonical(leaf.repo);
+      // a loop repository is delivered by its members, a held one by nobody
+      if (!isLead(repo)) continue;
       // a repository at `deliver.parallel` takes no further leaf; the next repository may
       if (flying.filter((taken) => sameRepo(taken.repo, repo)).length >= parallel) continue;
       if (skip.has(keyOf({ repo, number: leaf.number }))) continue;
@@ -410,6 +458,32 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
         continue;
       }
       return { repo, number: leaf.number, title };
+    }
+    return undefined;
+  };
+
+  /**
+   * The next Feature of a `loop` repository for a member: open, not deferred, with a ready leaf, not given in this run,
+   * its repository below `deliver.parallel` members and the run below `deliver.maxSessions`.
+   */
+  const nextFeature = () => {
+    fresh();
+    if (flightCount() >= maxSessions) return undefined;
+    for (const { repo: name, features } of current.repositories) {
+      const repo = canonical(name);
+      const kind = kindOf(repo);
+      if (!('kind' in kind) || kind.kind !== 'loop') continue;
+      if (members.running().filter((m) => sameRepo(m.repo, repo)).length >= parallel) continue;
+      for (const feature of features) {
+        if (feature.deferred || feature.closed || members.given(repo, feature.number)) continue;
+        if (!feature.leaves.some((leaf) => leaf.ready)) continue;
+        const title = tracker.issue({ repo: feature.repo, number: feature.number })?.title ?? '';
+        const own = feature.leaves.map((leaf) => ({
+          repo: trackers.has(leaf.repo.toLowerCase()) ? canonical(leaf.repo) : leaf.repo,
+          number: leaf.number,
+        }));
+        return { repo, feature: feature.number, title, leaves: own };
+      }
     }
     return undefined;
   };
@@ -468,10 +542,13 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
    */
   const upstream = () => {
     const found = new Map<string, { repo: string; releases: string[] }>();
+    const covered = members.covered();
     for (const leaf of planLeaves(current)) {
       if (leaf.ready) continue;
       const repo = trackers.has(leaf.repo.toLowerCase()) ? canonical(leaf.repo) : leaf.repo;
       if (skip.has(keyOf({ repo, number: leaf.number }))) continue;
+      // a leaf a member had, or of a repository whose config was not read, starts in no later step of this run
+      if (covered.has(keyOf({ repo, number: leaf.number })) || !('kind' in kindOf(repo))) continue;
       // `blockReason` joins the upstream reasons of several blockers into one
       const parts = leaf.reasons.flatMap((reason) => reason.split(', '));
       if (parts.length === 0 || !parts.every((part) => UPSTREAM.test(part))) continue;
@@ -690,10 +767,13 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
         text: text.slice(0, 1000),
       });
     }
+    // a leaf of a running loop member is the loop's while it runs
+    const looping = new Set(members.running().flatMap((m) => m.leaves.map(keyOf)));
     for (const leaf of planLeaves(current)) {
       if (leaf.ready || !leaf.reasons.includes('needs-decision')) continue;
       const repo = canonical(leaf.repo);
       if (skip.has(keyOf({ repo, number: leaf.number }))) continue;
+      if (looping.has(keyOf({ repo, number: leaf.number }))) continue;
       cases.push({
         kind: 'needs-decision',
         repo,
@@ -707,7 +787,10 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
 
   /** Since when no leaf is in flight, in milliseconds: the end of the last leaf, else the start of the task. */
   const idleSince = (): number => {
-    const ends = leaves.takes().map((taken) => Date.parse(String(taken.finished?.ts ?? '')));
+    const ends = [
+      ...leaves.takes().map((taken) => Date.parse(String(taken.finished?.ts ?? ''))),
+      ...members.ends(),
+    ];
     const started = Date.parse(String(ofTask('task.started')[0]?.ts ?? ''));
     const known = [started, ...ends].filter((time) => Number.isFinite(time));
     return known.length > 0 ? Math.max(...known) : now();
@@ -717,13 +800,16 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
   let expired: string | undefined;
 
   /** The plan has gaps: the run ends before any start. */
-  const gaps = leaves.takes().length === 0 ? current.gaps : [];
+  const gaps = leaves.takes().length === 0 && members.started() === 0 ? current.gaps : [];
   if (gaps.length === 0) {
     progress();
     // a result of a triage worker is the triage's, never a leaf's; an answered case may free a leaf
     const handled = triage.take(result);
     if (handled.applied) stale = true;
-    const results = leaves.route(handled.taken ? undefined : result);
+    // a result of a loop member is the member's: its leaves are read from the tracker
+    const member = members.take(handled.taken ? undefined : result);
+    if (member.applied) stale = true;
+    const results = leaves.route(handled.taken || member.taken ? undefined : result);
     /** The action of each leaf this call asked: no leaf is asked twice. */
     const asked = new Map<string, Exclude<Action, { do: 'end' }>>();
     for (;;) {
@@ -754,6 +840,11 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
         attend(false);
         return withClose(judge, result, all);
       }
+      const loop = members.pending();
+      if (loop) {
+        attend(false);
+        return withClose(loop, result, all);
+      }
       if (refused() === undefined) {
         const picked = next();
         if (picked) {
@@ -761,12 +852,23 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
           skip.add(keyOf(picked));
           continue;
         }
+        const feature = nextFeature();
+        if (feature) {
+          // written before its start is returned: a repeated call starts no second loop on the Feature
+          members.start(feature.repo, feature.feature, feature.title, feature.leaves);
+          continue;
+        }
       }
       const judging = triage.waits();
-      if (actions.length > 0 || judging.length > 0) {
+      const looping = members.waits();
+      if (actions.length > 0 || judging.length > 0 || looping.length > 0) {
         attend(false);
         return withClose(
-          oneWait([...actions.filter((action) => action.do === 'wait-any'), ...judging]),
+          oneWait([
+            ...actions.filter((action) => action.do === 'wait-any'),
+            ...judging,
+            ...looping,
+          ]),
           result,
           all,
         );
@@ -846,12 +948,18 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
           : { ...leaf, ...(d.class ? { class: d.class as EndClass } : {}), reason },
       );
     }
+    // the leaves of the loop members, as the tracker says: never from a file of the loop
+    const looped = members.report(trackerFor);
+    for (const leaf of looped.delivered) of(leaf.repo).delivered.push(leaf);
+    for (const leaf of looped.waiting) if (!dropped(leaf)) of(leaf.repo).waiting.push(leaf);
+    const covered = members.covered();
     const refusal = refused();
     for (const leaf of planLeaves(current)) {
       const repo = trackers.has(leaf.repo.toLowerCase()) ? canonical(leaf.repo) : leaf.repo;
-      if (taken.has(keyOf({ repo, number: leaf.number })) || dropped({ repo, number: leaf.number }))
-        continue;
+      const key = keyOf({ repo, number: leaf.number });
+      if (taken.has(key) || covered.has(key) || dropped({ repo, number: leaf.number })) continue;
       const known = held.get(keyOf(leaf));
+      const kind = kindOf(repo);
       of(repo).waiting.push(
         known ?? {
           repo,
@@ -860,7 +968,9 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
             ? leaf.reasons.join(', ')
             : gaps.length > 0
               ? 'not started: the plan has gaps'
-              : `not started: ${refusal ?? 'no start'}`,
+              : 'held' in kind
+                ? `not started: ${kind.held}`
+                : `not started: ${refusal ?? 'no start'}`,
         },
       );
     }

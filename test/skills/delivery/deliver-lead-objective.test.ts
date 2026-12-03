@@ -17,15 +17,18 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   GATES,
+  SESSION_BUDGET_S,
   type Action,
   type StepResult,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
 import {
+  MEMBER_BUDGET_S,
   type ObjectiveAction,
   type ObjectiveInput,
   type ObjectiveReport,
   objectiveStep,
 } from '../../../skills/delivery/deliver-lead/scripts/objective.mts';
+import { UsageError } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 import { stepCli } from '../../../skills/delivery/deliver-lead/scripts/step.mts';
 import { releaseGate } from '../../../skills/delivery/deliver/scripts/gates/release-gate.mts';
 import { treeStep } from '../../../skills/delivery/deliver-lead/scripts/tree.mts';
@@ -1045,6 +1048,223 @@ describe('the triage of a held leaf (#1279)', () => {
     );
     expect(out.report.needsYou).toEqual([expect.stringMatching(/answer not applied: HTTP 403/)]);
     expect(lines('calls.jsonl').filter((c) => c.call === 'removeLabel')).toEqual([]);
+  });
+});
+
+describe('a repository delivered by a loop member (#1280)', () => {
+  const LOOP = JSON.stringify({ deliver: { objectiveMember: 'loop' } });
+  /** `.agents/config.json` of a repository at its base branch; `throw`: it cannot be read. */
+  const configOf = (repo: string, config: string) => {
+    const file = path.join(fakeDir, 'scenario.json');
+    const value: Scenario = JSON.parse(readFileSync(file, 'utf8'));
+    value.repositories![repo]!.config = config;
+    writeFileSync(file, JSON.stringify(value));
+  };
+  /** The member of the Feature of x/lib does `script`; every other worker does what it does. */
+  const member =
+    (script: HostScenario['loop-member']) =>
+    (_issue: number, repo?: string): HostScenario =>
+      repo === 'x/lib' ? { 'loop-member': script } : {};
+  const memberStarts = (actions: ObjectiveAction[]) =>
+    starts(actions).filter((a) => a.role === 'loop-member');
+  const kinds = (written: ProfileEvent[]) =>
+    written
+      .filter(
+        (e) => e.type === 'step.finished' && (e.step as { name: string }).name === 'member-kind',
+      )
+      .map((e) => e.deliver as Record<string, unknown>);
+
+  it('gives each ready Feature of a loop repository one member and no implementer or reviewer of the lead', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21, 22] }] });
+    configOf('x/lib', LOOP);
+    const lead = objectiveLead();
+    const seen: string[] = [];
+    const out = await drive(lead, member({ close: [21, 22], exitCode: 0 }), (action) => {
+      if (action.do === 'start-worker' && action.role === 'loop-member')
+        seen.push(
+          ...lead
+            .written()
+            .filter(
+              (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'member',
+            )
+            .map((e) => JSON.stringify((e.deliver as { feature: number }).feature)),
+        );
+    });
+    expect(started(out.actions).sort()).toEqual([...flow('x/app', 11), 'x/lib #102 loop'].sort());
+    const [start] = memberStarts(out.actions);
+    expect(start).toMatchObject({
+      role: 'loop-member',
+      name: '#102 loop',
+      repo: 'x/lib',
+      base: 'release/next',
+      env: {},
+    });
+    expect(start!.brief).toMatch(/`node \S+\/deliver\/scripts\/deliver-loop\.mts --feature 102`/);
+    expect(start!.brief).toContain('exit code: <n>');
+    expect(start!.brief).toContain('Change nothing yourself');
+    // the step of the member is in the run file before its start is returned
+    expect(seen).toEqual(['102']);
+    // its wait has a budget of its own, longer than a leaf worker's session
+    const waits = out.actions.filter(
+      (a): a is Extract<ObjectiveAction, { do: 'wait-any' }> =>
+        a.do === 'wait-any' && a.handles.length === 1 && a.handles[0]!.endsWith('loop-member'),
+    );
+    expect(waits.length).toBeGreaterThan(0);
+    expect(MEMBER_BUDGET_S).toBe(6 * 60 * 60);
+    expect(MEMBER_BUDGET_S).toBeGreaterThan(SESSION_BUDGET_S);
+    for (const wait of waits) {
+      expect(wait.timeout).toBeGreaterThan(SESSION_BUDGET_S);
+      expect(wait.timeout).toBeLessThanOrEqual(MEMBER_BUDGET_S);
+    }
+    // the leaves are read from the tracker after the member
+    expect(delivered(out.report).sort()).toEqual(['x/app#11', 'x/lib#21', 'x/lib#22']);
+    expect(waiting(out.report)).toEqual([]);
+    expect(out.report.outcome).toBe('done');
+    expect(repoOf(out.report, 'x/lib').features).toMatchObject([{ number: 102, closed: true }]);
+    expect(lines('x.lib.merges.jsonl')).toEqual([]);
+    // the kind of every repository is recorded once; the member is closed after its report
+    const written = lead.written();
+    profile.expectRun(written);
+    expect(kinds(written)).toEqual([
+      { repo: 'x/app', member: 'lead', objective: REF },
+      { repo: 'x/cli', member: 'lead', objective: REF },
+      { repo: 'x/lib', member: 'loop', objective: REF },
+    ]);
+    expect(
+      written
+        .filter((e) => e.type === 'deliver.worker' || e.type === 'deliver.closed')
+        .filter((e) => (e.deliver as { role: string }).role === 'loop-member')
+        .map((e) => e.type),
+    ).toEqual(['deliver.worker', 'deliver.closed']);
+    expect(out.report).not.toHaveProperty('open');
+  });
+
+  it('reports the open leaves of a member from the tracker, with their hold and the exit code', async () => {
+    scenario({ 'x/lib': [{ work: [21, 22, 23] }] });
+    configOf('x/lib', LOOP);
+    const out = await drive(
+      objectiveLead(),
+      member({ close: [21], hold: { 22: 'agent:handover', 23: 'needs-decision' }, exitCode: 1 }),
+    );
+    expect(memberStarts(out.actions)).toHaveLength(1);
+    expect(delivered(out.report)).toEqual(['x/lib#21']);
+    expect(waiting(out.report)).toEqual([
+      ['x/lib#22', 'open after the loop of #101 (exit code 1): agent:handover'],
+      ['x/lib#23', 'open after the loop of #101 (exit code 1): needs-decision'],
+    ]);
+    expect(out.report.outcome).toBe('held');
+  });
+
+  it.each([
+    ['blocked', { blocked: true }, /held: the member ended without an exit code \(blocked\)/],
+    ['error', { state: 'error' as const }, /held: the member ended without an exit code \(error\)/],
+    ['gone', { state: 'gone' as const }, /held: the member ended without an exit code \(gone\)/],
+    ['timed out', { state: 'timeout' as const }, /held: no end within 21600 s/],
+  ])(
+    'holds the Feature of a member that is %s, with the reason, and starts it no second time',
+    async (_, script, reason) => {
+      scenario({ 'x/lib': [{ work: [21] }] });
+      configOf('x/lib', LOOP);
+      const lead = objectiveLead();
+      const out = await drive(lead, member(script));
+      expect(memberStarts(out.actions)).toHaveLength(1);
+      expect(started(out.actions)).toEqual(['x/lib #101 loop']);
+      expect(waiting(out.report)).toEqual([['x/lib#21', expect.stringMatching(reason)]]);
+      expect(out.report.outcome).toBe('held');
+      // a failed member stays open: its loop may still run
+      expect(out.report.open).toMatchObject([{ repo: 'x/lib', name: '#101 loop', issue: 101 }]);
+      profile.expectRun(lead.written());
+    },
+  );
+
+  it('holds a Feature whose member the host refused to start', async () => {
+    scenario({ 'x/lib': [{ work: [21] }] });
+    configOf('x/lib', LOOP);
+    const lead = objectiveLead();
+    const first = (await lead.step()) as Start;
+    expect(first).toMatchObject({ role: 'loop-member', name: '#101 loop' });
+    const end = await lead.step({ name: first.name, error: 'no terminal' });
+    expect(end.do).toBe('end');
+    const report = (end as { report: ObjectiveReport }).report;
+    expect(waiting(report)).toEqual([
+      ['x/lib#21', 'the loop of #101 held: did not start (no terminal)'],
+    ]);
+  });
+
+  it('counts a member as one leaf in flight: with deliver.maxSessions 1 it starts after the leaf of the lead', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21] }] });
+    configOf('x/lib', LOOP);
+    const out = await drive(
+      objectiveLead({ config: { deliver: { maxSessions: 1 } } }),
+      member({ close: [21], exitCode: 0 }),
+    );
+    expect(started(out.actions)).toEqual([...flow('x/app', 11), 'x/lib #102 loop']);
+    expect(delivered(out.report)).toEqual(['x/app#11', 'x/lib#21']);
+  });
+
+  it.each([
+    ['no key', JSON.stringify({ deliver: { tracker: 'fake' } })],
+    ['the value lead', JSON.stringify({ deliver: { objectiveMember: 'lead' } })],
+    ['no file', undefined],
+  ])('delivers a repository with %s by the lead as before', async (_, config) => {
+    scenario({ 'x/lib': [{ work: [21] }] });
+    if (config !== undefined) configOf('x/lib', config);
+    const lead = objectiveLead();
+    const out = await drive(lead);
+    expect(started(out.actions)).toEqual(flow('x/lib', 21));
+    expect(delivered(out.report)).toEqual(['x/lib#21']);
+    expect(kinds(lead.written())).toContainEqual({ repo: 'x/lib', member: 'lead', objective: REF });
+  });
+
+  it('ends with a usage error that names the repository for another value, before anything is written', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21] }] });
+    configOf('x/lib', JSON.stringify({ deliver: { objectiveMember: 'both' } }));
+    const lead = objectiveLead();
+    await expect(lead.step()).rejects.toThrow(
+      new UsageError('deliver.objectiveMember of x/lib is lead or loop, not "both"'),
+    );
+    await expect(lead.step()).rejects.toBeInstanceOf(UsageError);
+    expect(lead.written()).toEqual([]);
+  });
+
+  it('holds a repository whose config cannot be read and goes on with the others', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21] }] });
+    configOf('x/lib', 'throw');
+    const lead = objectiveLead();
+    const out = await drive(lead);
+    expect(started(out.actions)).toEqual(flow('x/app', 11));
+    expect(delivered(out.report)).toEqual(['x/app#11']);
+    expect(waiting(out.report)).toEqual([
+      ['x/lib#21', 'not started: .agents/config.json of x/lib not read: HTTP 500'],
+    ]);
+    expect(kinds(lead.written())).toContainEqual({
+      repo: 'x/lib',
+      held: '.agents/config.json of x/lib not read: HTTP 500',
+      objective: REF,
+    });
+  });
+
+  it('keeps the kind of its first read for the whole run', async () => {
+    scenario({ 'x/lib': [{ work: [21] }] });
+    configOf('x/lib', LOOP);
+    const lead = objectiveLead();
+    expect(await lead.step()).toMatchObject({ role: 'loop-member', name: '#101 loop' });
+    // the config changes during the run: neither the lead's flow nor a usage error follow
+    configOf('x/lib', JSON.stringify({ deliver: { objectiveMember: 'both' } }));
+    const out = await drive(lead, member({ close: [21], exitCode: 0 }));
+    expect(started(out.actions)).toEqual(['x/lib #101 loop']);
+    expect(delivered(out.report)).toEqual(['x/lib#21']);
+    expect(kinds(lead.written())).toHaveLength(3);
+  });
+
+  it('stops with an error before the start when the deliver skill is missing', async () => {
+    scenario({ 'x/lib': [{ work: [21] }] });
+    configOf('x/lib', LOOP);
+    const lead = objectiveLead({ deliverSkill: () => undefined });
+    await expect(lead.step()).rejects.toThrow(/lacks the skill deliver/);
+    expect(
+      lead.written().filter((e) => (e.step as { name?: string } | undefined)?.name === 'member'),
+    ).toEqual([]);
   });
 });
 

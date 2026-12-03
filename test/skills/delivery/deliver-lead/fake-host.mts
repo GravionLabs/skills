@@ -3,8 +3,9 @@
 // implementer opens the pull request (`pr-<issue>`) and states its risk in it, a later implementer (a fix round or
 // a restart) pushes a new head (`head-<pull>`, read by a `shared` fake tracker), the reviewer writes its verdict file
 // for the commit it was started at.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { Scenario } from '../deliver/tracker/fake.mts';
 import type { TriageStart } from '../../../../skills/delivery/deliver-lead/scripts/triage-flow.mts';
 import type {
   Action,
@@ -43,6 +44,12 @@ export type WorkerScript = {
   comment?: string;
   /** Triage: what the worker writes to its result file (an object as JSON, a string as it is); none writes no file. */
   result?: Record<string, unknown> | string;
+  /** Loop member: the leaves of its repository the loop closes, as merged ones. */
+  close?: number[];
+  /** Loop member: the label the loop leaves on a leaf, by number (`agent:handover`, a hold label). */
+  hold?: Record<number, string>;
+  /** Loop member: the exit code of the loop its report names (a line `exit code: <n>`). */
+  exitCode?: number;
   /** What the host knows of the session: its id, the harness and model it ran and its usage (#1365). */
   session?: StepResult['session'];
   harness?: StepResult['harness'];
@@ -55,6 +62,8 @@ export type HostScenario = {
   reviewer?: WorkerScript | WorkerScript[];
   /** The worker of a triage case (an Objective run). */
   triage?: WorkerScript | WorkerScript[];
+  /** The worker that runs `deliver-loop --feature` of a Feature (an Objective run, a `loop` repository). */
+  'loop-member'?: WorkerScript | WorkerScript[];
   /** The text of every final report: a claim the flow must not act on. */
   report?: string;
 };
@@ -94,7 +103,7 @@ export async function runLead(
    * The starts of each role, per leaf: the host reads the issue from the worker name `#<n> <step>` and the repository
    * from `repo` of the start.
    */
-  const starts = new Map<string, { implementer: number; reviewer: number; triage: number }>();
+  const starts = new Map<string, Record<Start['role'], number>>();
   const issueOf = (start: Start) => Number(/^#(\d+) /.exec(start.name)![1]);
   const leafOf = (start: Start) => `${start.repo ?? ''}#${issueOf(start)}`;
   const of = (start: Start) =>
@@ -110,7 +119,12 @@ export async function runLead(
     if (action.do === 'start-worker') {
       const handle = `${prefix}w${workers.size + 1}-${action.role}`;
       const leaf = leafOf(action);
-      const count = starts.get(leaf) ?? { implementer: 0, reviewer: 0, triage: 0 };
+      const count = starts.get(leaf) ?? {
+        implementer: 0,
+        reviewer: 0,
+        triage: 0,
+        'loop-member': 0,
+      };
       starts.set(leaf, count);
       const scripts = [of(action)[action.role] ?? {}].flat();
       const script = scripts[Math.min(count[action.role], scripts.length - 1)]!;
@@ -150,7 +164,13 @@ export async function runLead(
       let report: string | undefined;
       if (state === 'done' && !worker.script.noReport) {
         report = path.join(fakeDir, `${handle}.report.md`);
-        writeFileSync(report, of(worker.start).report ?? `outcome: succeeded\n`);
+        writeFileSync(
+          report,
+          of(worker.start).report ??
+            (worker.script.exitCode !== undefined
+              ? `exit code: ${worker.script.exitCode}\nmerged 1, aside 0\n`
+              : `outcome: succeeded\n`),
+        );
       }
       result = {
         handle,
@@ -191,6 +211,22 @@ function work(
         pullFile(`body-${100 + issue}`),
         `## Risk\n\nLevel: ${script.risk ?? 'low'}. x. Backout: revert.\n${script.riskExtra ?? ''}`,
       );
+    return;
+  }
+  if (worker.role === 'loop-member') {
+    // the loop closes or holds the leaves of its Feature on the tracker of its repository
+    const file = path.join(fakeDir, 'scenario.json');
+    const value: Scenario = JSON.parse(readFileSync(file, 'utf8'));
+    const issues = value.repositories?.[worker.repo ?? '']?.issues ?? [];
+    for (const number of script.close ?? []) {
+      const found = issues.find((i) => i.number === number);
+      if (found) found.state = 'closed';
+    }
+    for (const [number, label] of Object.entries(script.hold ?? {})) {
+      const found = issues.find((i) => i.number === Number(number));
+      if (found) found.labels = [...(found.labels ?? []), label];
+    }
+    writeFileSync(file, JSON.stringify(value));
     return;
   }
   if (worker.role === 'triage') {

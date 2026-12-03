@@ -108,7 +108,8 @@ export const BACKOFF_S = { min: 30, max: 300 } as const;
 /** After this long in the merge, a ready gate without a reported check counts as reported, as in the loop. */
 export const UNREPORTED_OK_S = 90;
 
-export type Role = 'implementer' | 'reviewer';
+/** `loop-member`: a worker of an Objective run that runs `deliver-loop --feature` in its repository (#1280). */
+export type Role = 'implementer' | 'reviewer' | 'loop-member';
 export type { EndClass };
 
 /**

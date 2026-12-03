@@ -17,8 +17,12 @@ async function execute(
   action: Exclude<Action, { do: 'end' }>,
 ): Promise<VerbResult> {
   switch (action.do) {
-    case 'start-worker':
-      return host.startWorker(action);
+    case 'start-worker': {
+      // a loop member is a worker of the Objective step of deliver-lead only; the leaf flow never starts one
+      const { role } = action;
+      if (role === 'loop-member') throw new Error('the leaf flow starts no loop member');
+      return host.startWorker({ ...action, role });
+    }
     case 'wait-any':
       return host.waitAny(action.handles, action.timeout);
     default:
