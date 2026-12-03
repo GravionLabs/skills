@@ -5,6 +5,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.7.0] — 2026-12-03
+
+### Features
+- **deliver-lead**: Write progress events with delivered and total leaves (#1363) (#1374)
+- **deliver-lead**: Close a worker once its report is read and name it #<n> <role> (#1364) (#1375)
+- **deliver-lead**: Record session, model, duration and token usage of every worker step (#1365) (#1377)
+- **deliver-lead**: Write a run report with a Mermaid flow per leaf and cost totals (#1367) (#1379)
+- **deliver-lead**: --retro runs the retro for Feature, Epic and milestone runs (#1368) (#1380)
+- **planner**: PBIs carry an expected risk that the implementer and the gates use as a floor (#1366) (#1378)
+
+
 ## [6.6.0] — 2026-12-02
 
 ### Bug Fixes
