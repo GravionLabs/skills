@@ -48,16 +48,7 @@ A unit is the milestone of a repository's Features, or a Feature without a miles
 
 ## Resume
 
-There is none: a new lead starts a new run, which reads the plan from the tracker, and each leaf it takes starts as `## Release of a delivered unit
-
-A unit is the milestone of a repository's Features, or a Feature without a milestone. A unit with a milestone is delivered when every non-deferred Feature of it is closed or has only closed sub-issues, and its milestone is not released. The step then runs `release-gate` for that repository and milestone (the tracker of the repository with the milestone as selection) as soon as that holds, also while leaves of other repositories are in flight, and not only at the end.
-
-- Once per unit and run: the result is the step `release-gate` of the task `objective` (`deliver.repo`, `deliver.unit`, `deliver.release`: word, reason, the retro comment or the `retroCommand`), written before the attention; a later call or lead takes the recorded result. The gate only reads. A failed read is the word `fail` with its reason in the report of that unit; it ends nothing and blocks no other repository.
-- Then one attention `release-<owner>/<repo>@<milestone>` (`deliver.release`, `needsYou` true) says the release of that repository and milestone is the owner's. It is written once and never resolved here; the lead goes on with the other repositories.
-- The lead opens and merges no pull request into a default branch, and runs no retro. Name `retroCommand` (`/retro --milestone <M> --post`, for a checkout of that repository) to the owner; the retro of the Objective is `retro --objective`, run by the owner at its close.
-- A Feature without a milestone is a unit of its own: listed as delivered, with no gate and no attention.
-
-## Resume` of the leaf flow says. Never pass a handle of the lead before.
+There is none: a new lead starts a new run, which reads the plan from the tracker, and each leaf it takes starts as `## Resume` of the leaf flow says. Never pass a handle of the lead before.
 
 ## End
 
