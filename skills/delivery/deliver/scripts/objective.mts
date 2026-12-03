@@ -377,6 +377,19 @@ export function planObjective(
   return lines;
 }
 
+/** The open blockers of an Objective that are Objectives themselves, as `<owner>/<repo>#<nr>` (blockers of leaves are the plan's). */
+export function objectiveBlockers(ref: string, reader: ObjectiveReader): string[] {
+  const parsed = parseObjective(ref);
+  return reader
+    .blockers(parsed)
+    .filter((blocker) => blocker.state === 'open')
+    .filter((blocker) => {
+      const issue = reader.issue(blocker);
+      return issue !== undefined && isKind(issue, 'objective');
+    })
+    .map((blocker) => `${blocker.repo}#${blocker.number}`);
+}
+
 export type QueueState = 'ready' | 'blocked' | 'waiting' | 'done';
 export type QueueEntry = {
   /** `<owner>/<repo>#<nr>`. */
