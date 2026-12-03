@@ -6,11 +6,13 @@ A reviewer of an agent-written pull request needs the risk and the visible resul
 
 Input `risk`: `level` (low|medium|high), `what` could break and for whom, `backout` how to undo it. Body: `Level: <level>. <what>. Backout: <backout>.` Without the input: `Risk: not assessed`. The delivery gates read the level from the `Level: <level>.` line of this section (heading `## Risk`, outside code fences): without it a person merges.
 
-| Level  | Changes                                                                                                           |
-| ------ | ----------------------------------------------------------------------------------------------------------------- |
-| low    | docs, tests, internal refactor with tests                                                                         |
-| medium | behavior change inside one module                                                                                 |
-| high   | data or persistence, authentication or authorization, security, a public interface, a migration, a protected path |
+| Level  | Changes                                                                                                                                                                   | Example                                                             |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| low    | docs, tests, internal refactor with tests                                                                                                                                 | Clarify the planner skill text                                      |
+| medium | behavior change inside one module, or an additive, backward-compatible change of a public interface                                                                       | Add an optional field to a protocol message that old clients ignore |
+| high   | data or persistence, authentication or authorization, security, a breaking change of a public interface, a migration, deleting or overwriting user data, a protected path | Add a persisted file format in the vault: an old reader fails on it |
+
+Backward-compatible: an old reader keeps working and no existing field, command or tool changes meaning. A new optional field, request, command or read-only tool that changes no existing behavior is `medium`; a change that breaks an old client is `high`. The same table is in `planner` `references/risk.md` ([ADR 0021](https://github.com/GravionLabs/skills/blob/main/docs/adr/0021-an-additive-backward-compatible-interface-change-is-medium-risk.md)).
 
 When changes of several levels meet, the highest level wins.
 

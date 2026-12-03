@@ -47,4 +47,19 @@ describe('the expected risk of a PBI', () => {
       '## Floor from the issue',
     );
   });
+
+  it('has the planner and github-pull-request risk tables agree on additive interface changes', () => {
+    const planner = read('skills/delivery/planner/references/risk.md');
+    const pr = read('skills/github/github-pull-request/references/risk-and-proof.md');
+    for (const doc of [planner, pr]) {
+      expect(doc).toMatch(
+        /\| medium \|[^\n]*additive, backward-compatible change of a public interface/,
+      );
+      expect(doc).toMatch(/\| high\s+\|[^\n]*breaking change of a public interface/);
+      expect(doc).toContain('ADR 0021');
+    }
+    expect(
+      read('docs/adr/0021-an-additive-backward-compatible-interface-change-is-medium-risk.md'),
+    ).toContain('- Status: Accepted');
+  });
 });
