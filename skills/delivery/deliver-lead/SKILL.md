@@ -1,6 +1,6 @@
 ---
 name: deliver-lead
-description: 'Act as the lead of the delivery of a PBI, Bug, Feature, Epic or milestone: start workers through the host adapter, as a step script names each action, until the pull requests are merged or handed back. Use only for "/deliver-lead <issue|M<nnn>>" or a request to lead the delivery of an issue or milestone with workers. Not for implementing an issue yourself (deliver) or for creating or editing issues (github-issue).'
+description: 'Act as the lead of the delivery of a PBI, Bug, Feature, Epic, milestone or Objective: start workers through the host adapter, as a step script names each action, until the pull requests are merged or handed back. Use only for "/deliver-lead <issue|M<nnn>|owner/repo#nr>" or a request to lead the delivery of an issue, milestone or Objective with workers. Not for implementing an issue yourself (deliver) or for creating or editing issues (github-issue).'
 ---
 
 You are the lead of one run: the step script decides, you execute its actions through the host adapter. You write no code and review nothing yourself. Paths are relative to this skill directory (`<skill-dir>`); `<deliver-skill-dir>` is the sibling skill `deliver`.
@@ -9,7 +9,7 @@ You are the lead of one run: the step script decides, you execute its actions th
 
 `help` (or `--help`, `-h`): print `references/help.md` unchanged, nothing else.
 
-`/deliver-lead <issue|M<nnn>> [--retro]`: the number of an issue, or a milestone, of the repository of this checkout. A start goes on from what the tracker shows (`## Resume` of the reference). `--retro` (tree flow) runs the retro at the end of the run, whatever `deliver.retro` says; add it as `--retro` to every `step.mts` call.
+`/deliver-lead <issue|M<nnn>|<owner>/<repo>#<nr>> [--retro]`: the number of an issue, or a milestone, of the repository of this checkout, or an Objective `<owner>/<repo>#<nr>` (its number when it is an issue of this repository). A start goes on from what the tracker shows (`## Resume` of the reference). `--retro` (tree flow) runs the retro at the end of the run, whatever `deliver.retro` says; add it as `--retro` to every `step.mts` call.
 
 ## Prerequisites
 
@@ -20,13 +20,13 @@ You are the lead of one run: the step script decides, you execute its actions th
 
 1. **Route.** Read the issue's title, labels and state. Its type is the level label, else the `[Level]` prefix of the title:
 
-   | Type                     | Flow                                                                                                                                       |
-   | :----------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
-   | PBI, Bug                 | the leaf flow (`<flow>` `leaf`): read [references/leaf.md](references/leaf.md) and continue with step 2                                    |
-   | Feature, Epic, milestone | the tree flow (`<flow>` `tree`): read [references/tree.md](references/tree.md) and continue with step 2                                    |
-   | Objective                | not covered ([GravionLabs/skills#1143](https://github.com/GravionLabs/skills/issues/1143)): say so, name the loop with `--objective`, stop |
+   | Type                     | Flow                                                                                                                                                             |
+   | :----------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | PBI, Bug                 | the leaf flow (`<flow>` `leaf`): read [references/leaf.md](references/leaf.md) and continue with step 2                                                          |
+   | Feature, Epic, milestone | the tree flow (`<flow>` `tree`): read [references/tree.md](references/tree.md) and continue with step 2                                                          |
+   | Objective                | the Objective flow (`<flow>` `objective`, the reference `<owner>/<repo>#<nr>`): read [references/objective.md](references/objective.md) and continue with step 2 |
 
-   A closed issue, or an issue of no type: say so and stop.
+   A closed issue, or an issue of no type: say so and stop. The number of an Objective of this repository becomes `<owner>/<repo>#<nr>` of this repository.
 
 2. **Load the adapter** skill `host-<host>` of the host this session runs on: `host-poimen`, else `host-orca`, else `host-claude-code`; take the first whose preconditions hold. If none applies, say that `deliver-lead` does not run here, name the loop of `deliver`, and stop.
 3. **Run id.** Create a new one for this start and print it:
@@ -38,7 +38,7 @@ You are the lead of one run: the step script decides, you execute its actions th
 4. **Step.** Call the script in the checkout; the first call has no `--result`. A milestone with spaces is quoted:
 
    ```powershell
-   node <skill-dir>/scripts/step.mts <flow> <issue|M<nnn>> --run <run> [--result <file>] [--lead <file>] [--retro]
+   node <skill-dir>/scripts/step.mts <flow> <issue|M<nnn>|owner/repo#nr> --run <run> [--result <file>] [--lead <file>] [--retro]
    ```
 
    `--lead` names a JSON file with your own session (`harness`, `model`, `session`, `usage`; what you know): the run records it at its end.
@@ -65,4 +65,4 @@ You are the lead of one run: the step script decides, you execute its actions th
 
 ## Report
 
-`<#issue|milestone>: <outcome>: <reason>`, the run id and the path of `report.md`. Leaf flow: plus the class of an end without a merge, the pull request, the gate and its word, the back-merge still to run (named, not run). Tree flow: plus the delivered leaves with their pull requests, every held one with its class and reason, each Feature with whether it is closed, and the release gate, and the retro comment (the retro command still to run when the retro is off for a milestone: named, not run; a Feature or Epic run with the retro off ends without a retro or release line).
+`<#issue|milestone|Objective>: <outcome>: <reason>`, the run id and the path of `report.md`. Leaf flow: plus the class of an end without a merge, the pull request, the gate and its word, the back-merge still to run (named, not run). Tree flow: plus the delivered leaves with their pull requests, every held one with its class and reason, each Feature with whether it is closed, and the release gate, and the retro comment (the retro command still to run when the retro is off for a milestone: named, not run; a Feature or Epic run with the retro off ends without a retro or release line). Objective flow: per repository the delivered leaves with their pull requests, every held one with its reason (and class), each Feature with whether it is closed, the gaps of the plan, and whether it is `partlyReleased`.

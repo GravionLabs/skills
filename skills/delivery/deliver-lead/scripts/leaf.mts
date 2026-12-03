@@ -674,16 +674,18 @@ export async function leafStep(input: LeafInput): Promise<Action> {
 /**
  * Closes the run with `run.finished`, once: the outcome, and the lead's own session id and usage when the lead named
  * them (`lead`, #1365). A run that finished already is left as it is. Then writes `report.md` of the run (#1367) and
- * returns its path; a report that cannot be written is no failure of the run: `undefined`.
+ * returns its path; a report that cannot be written is no failure of the run: `undefined`. `deliver` adds fields of
+ * the run to `run.finished` (`objective` of an Objective run).
  */
 export function finishRun(
   input: Pick<LeafInput, 'events' | 'run' | 'now' | 'lead'>,
   succeeded: boolean,
   text: string,
+  deliver: Body = {},
 ): string | undefined {
   const events = readRunEvents(input.events!, input.run) ?? [];
   if (!events.some((event) => event.type === 'run.finished'))
-    writeFinished(input, events, succeeded, text);
+    writeFinished(input, events, succeeded, text, deliver);
   try {
     return writeReport(input.events!, input.run);
   } catch {
@@ -696,9 +698,11 @@ function writeFinished(
   events: RunEvent[],
   succeeded: boolean,
   text: string,
+  deliver: Body,
 ): void {
   const now = input.now ?? Date.now;
   const lead = sessionOf(input.lead);
+  const fields = { ...deliver, ...(lead && { lead }) };
   eventWriter(
     input.events!,
     input.run,
@@ -710,7 +714,7 @@ function writeFinished(
       outcome: succeeded ? 'succeeded' : 'failed',
       ...(!succeeded && { reason: 'deliver.incomplete' }),
       text: text.slice(0, 300),
-      ...(lead && { deliver: { lead } }),
+      ...(Object.keys(fields).length > 0 && { deliver: fields }),
     },
     succeeded ? 'success' : 'warning',
   );

@@ -1,17 +1,18 @@
 # /deliver-lead
 
-Leads delivery on a worker host. A PBI or Bug: an implementer worker, a reviewer worker, the gate scripts and the merge. A Feature, Epic or milestone: the leaf flow of each open PBI and Bug of its tree in `blocked-by` order, `deliver.parallel` at once, and for a milestone the release gate at the end. The step script names each action; the lead executes it through the host adapter.
+Leads delivery on a worker host. A PBI or Bug: an implementer worker, a reviewer worker, the gate scripts and the merge. A Feature, Epic or milestone: the leaf flow of each open PBI and Bug of its tree in `blocked-by` order, `deliver.parallel` at once, and for a milestone the release gate at the end. An Objective: the ready PBIs and Bugs of all its repositories, one at a time, each worker in the repository of its leaf. The step script names each action; the lead executes it through the host adapter.
 
 ## Usage
 
 ```
-/deliver-lead <issue|M<nnn>> [--retro]
+/deliver-lead <issue|M<nnn>|<owner>/<repo>#<nr>> [--retro]
 /deliver-lead help
 ```
 
 ## Arguments and flags
 
-- `<issue|M<nnn>>`: a PBI, Bug, Feature or Epic, or a milestone, of the repository of this checkout. Objectives are not covered.
+- `<issue|M<nnn>>`: a PBI, Bug, Feature or Epic, or a milestone, of the repository of this checkout.
+- `<owner>/<repo>#<nr>`: an Objective (its number alone when it is an issue of this repository). Gaps of its plan end the run before any start; a deferred Feature starts nothing. The config of this checkout holds for every repository.
 - `--retro`: run the retro at the end of a Feature, Epic or milestone run, whatever `deliver.retro` says (see Config).
 - Every start creates and prints a new run id and goes on from what the tracker shows: a merged pull request of the issue is delivered, without an open pull request the implementer starts, with one the reviewer, whatever `agent:*` label the issue has. A verdict of an earlier run is never used: an approved pull request that was not merged is reviewed once more.
 - `help` (also `--help`, `-h`): print this text.
@@ -23,6 +24,7 @@ Hosts: poimen, Orca, plain Claude Code. On other hosts use the loop of `deliver`
 ```
 /deliver-lead 42
 /deliver-lead M001
+/deliver-lead octo/app#7
 /deliver-lead help
 ```
 
