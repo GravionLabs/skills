@@ -37,6 +37,10 @@ One of two forms:
 - `deliver-loop --objective` starts a unit (the open Features of one repository's milestone) only once every `Requires:` of the Objective and of its Features holds; it reads them again every 60 s while the unit waits.
 - An invalid `<owner>/<repo>` (not two segments of letters, digits, `.`, `_`, `-`, and neither `.` nor `..`; #574) is not used: the line is dropped, the other `Requires:` lines still count.
 
+## Order
+
+The order between Objectives is a native `blocked-by` link between two Objective issues, also across repositories of the owner. The gate `objective-next` of `deliver` (`references/gates.md`) lists the open Objectives of an owner as `ready`, `blocked` (open blockers), `waiting` (a `Requires:` line does not hold) or `done` (all children closed, waiting for the human to close it) and names the current one: the `ready` Objective of the repository of the call, else the oldest `ready` one.
+
 ## Closing
 
 When all children are closed, a human checks the Acceptance Criteria and closes the Objective. No skill closes it.
