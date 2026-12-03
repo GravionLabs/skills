@@ -67,27 +67,28 @@ The loop delivers each issue with the same flow as [deliver-lead](../delivery.md
 
 ## Options
 
-| Option                       | Meaning                                                                                                              |
-| :--------------------------- | :------------------------------------------------------------------------------------------------------------------- |
-| `--milestone <M>`            | The open PBIs and Bugs in a milestone and below its Features. One of these three, exactly.                           |
-| `--feature <nr>`             | The open PBIs and Bugs below a Feature.                                                                              |
-| `--issues <nr,…>`            | These issues.                                                                                                        |
-| `--base <branch>`            | Base branch. Default `deliver.base`, else `release/next` with `--milestone` or `--feature`, else the default branch. |
-| `--harness <name>`           | `claude` (default) or `copilot`.                                                                                     |
-| `--model <name>`             | Ends the run with exit 64: set `models` instead.                                                                     |
-| `--review-model <name>`      | Ends the run with exit 64: set `deliver.review.model` instead.                                                       |
-| `--review-harness <name>`    | `claude` or `copilot` for the review. Default: the implementer's harness.                                            |
-| `--no-retro`                 | No retro session after the milestone.                                                                                |
-| `--merge-risk <level>`       | Ends the run with exit 64: set `deliver.mergeRisk` instead.                                                          |
-| `--max <n>`                  | Stops after `n` issues.                                                                                              |
-| `--parallel <n>`             | Role sessions at once per repository. Default `deliver.parallel`, else 1.                                            |
-| `--max-sessions <n>`         | Cap across the repositories of an Objective run. Default `deliver.maxSessions`, else 3.                              |
-| `--session-minutes <n>`      | Longest session. Default 90.                                                                                         |
-| `--merge-minutes <n>`        | How long it waits for the checks of the base. Default 30.                                                            |
-| `--handover-minutes <n>`     | How long it waits for handed-over pull requests to be merged. Default 120; `0` ends the run at once.                 |
-| `--dry-run`                  | Print the plan, start nothing.                                                                                       |
-| `--allow-no-required-checks` | Deliver into a base without required checks.                                                                         |
-| `--trust-authors`            | Also deliver issues of authors without write access.                                                                 |
+| Option                              | Meaning                                                                                                              |
+| :---------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| `--milestone <M>`                   | The open PBIs and Bugs in a milestone and below its Features. One of these three, exactly.                           |
+| `--feature <nr>`                    | The open PBIs and Bugs below a Feature.                                                                              |
+| `--issues <nr,…>`                   | These issues.                                                                                                        |
+| `--objective [<owner>/<repo>#<nr>]` | An Objective. Without a value: the current Objective (see below).                                                    |
+| `--base <branch>`                   | Base branch. Default `deliver.base`, else `release/next` with `--milestone` or `--feature`, else the default branch. |
+| `--harness <name>`                  | `claude` (default) or `copilot`.                                                                                     |
+| `--model <name>`                    | Ends the run with exit 64: set `models` instead.                                                                     |
+| `--review-model <name>`             | Ends the run with exit 64: set `deliver.review.model` instead.                                                       |
+| `--review-harness <name>`           | `claude` or `copilot` for the review. Default: the implementer's harness.                                            |
+| `--no-retro`                        | No retro session after the milestone.                                                                                |
+| `--merge-risk <level>`              | Ends the run with exit 64: set `deliver.mergeRisk` instead.                                                          |
+| `--max <n>`                         | Stops after `n` issues.                                                                                              |
+| `--parallel <n>`                    | Role sessions at once per repository. Default `deliver.parallel`, else 1.                                            |
+| `--max-sessions <n>`                | Cap across the repositories of an Objective run. Default `deliver.maxSessions`, else 3.                              |
+| `--session-minutes <n>`             | Longest session. Default 90.                                                                                         |
+| `--merge-minutes <n>`               | How long it waits for the checks of the base. Default 30.                                                            |
+| `--handover-minutes <n>`            | How long it waits for handed-over pull requests to be merged. Default 120; `0` ends the run at once.                 |
+| `--dry-run`                         | Print the plan, start nothing.                                                                                       |
+| `--allow-no-required-checks`        | Deliver into a base without required checks.                                                                         |
+| `--trust-authors`                   | Also deliver issues of authors without write access.                                                                 |
 
 Exit codes: 0 everything done or `--max` reached, 2 open issues remain and none is ready, the base stayed red (see below) or `deliver.mergeRisk` is invalid, 3 the base is missing or has no required checks, or only handed-over pull requests remain, 5 the harness failed four times in a row, 64 wrong arguments or settings, 130 stopped with Ctrl+C. Colored progress goes to the terminal (`NO_COLOR` turns it off) and to `<git-common-dir>/deliver/loop.log`; to stop from another terminal create the file `stop` in the run folder `<git-common-dir>/deliver/<run>/`.
 
@@ -150,6 +151,8 @@ pwsh <skill-dir>/scripts/Install-LoopShim.ps1
 The launcher finds the installed `deliver` skill (project first, then your home) and runs `node <skill-dir>/scripts/deliver-loop.mts` with the arguments it gets, from the repository root. The installer removes the old `# >>> deliver-loop >>>` block from `~/.zshrc`, `~/.bashrc` and the PowerShell profiles, because a function of the same name hides the file. It reports when `.local/bin` is not in `PATH` and says how to add it; it never changes `PATH`. A second run changes nothing.
 
 ## Triage and learning
+
+A bare `--objective` (last argument, or followed by another option) takes the current Objective of the owner of the repository (gate `objective-next`) and prints `objective: <owner>/<repo>#<nr> (<why>)`; with `--dry-run` it also prints the plan and starts no session. Without a ready Objective it prints the list with the states, starts nothing, creates no run folder and exits 0.
 
 An issue that waits for you (hand-over, set-aside with a question, a blocked run) comes to you: in an `--objective` run the loop starts `deliver-triage` once per case in a role session and applies its result: it answers a fact-check question, takes an issue out of the run, re-runs a failed CI job once, or hands you a prepared decision or drafted follow-up under "needs you" ([three layers](../delivery/model.md#three-orchestration-layers)). A plain `--milestone` run does not triage. After a milestone the [retro](learn-from-runs.md#after-a-milestone) turns the run into draft PBIs and [lessons](learn-from-runs.md#lessons); later runs read the approved lessons.
 
