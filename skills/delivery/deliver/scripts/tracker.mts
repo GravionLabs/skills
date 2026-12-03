@@ -106,6 +106,7 @@ export type TrackedIssue = {
   /** `completed`, `not_planned`, `duplicate`. */
   stateReason?: string;
   closedAt?: string;
+  createdAt?: string;
   /** The title of its milestone. */
   milestone?: string;
 };
@@ -118,6 +119,8 @@ export interface ObjectiveReader {
   /** Open and closed milestones. */
   milestones(repo: string): { title: string; closed: boolean }[];
   hasTag(repo: string, tag: string): boolean;
+  /** The open issues with the label `objective` in the repositories of the owner that the token can read. */
+  openObjectives(owner: string): TrackedIssue[];
   /** The native `blocked-by` links of the issue, of any repository, with their state. */
   blockers(ref: {
     repo: string;
