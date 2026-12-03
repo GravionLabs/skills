@@ -62,6 +62,11 @@ export type Scenario = {
       tags?: string[];
       /** The token cannot read the children and links of its issues: those reads throw. */
       unreadable?: boolean;
+      /**
+       * `.agents/config.json` at the base branch of a tracker of this repository (`fileAt(<base>)`, an Objective step
+       * reads `deliver.objectiveMember`); `throw`: the read fails. Absent: `projectConfig` answers as before.
+       */
+      config?: string;
     }
   >;
   /** One entry per gate() call, the last one repeats. `throw` is a failing tracker call. */
@@ -655,6 +660,11 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
     },
     fileAt(sha: string, file: string): string | undefined {
       if (file === '.agents/config.json') {
+        const own = named ? repository(named) : undefined;
+        if (own && 'config' in own && sha === base) {
+          if (own.config === 'throw') throw new Error('HTTP 500');
+          return own.config;
+        }
         if (scenario.projectConfig === 'throw') throw new Error('HTTP 500');
         return sha === 'base-sha' ? scenario.projectConfig?.base : scenario.projectConfig?.head;
       }

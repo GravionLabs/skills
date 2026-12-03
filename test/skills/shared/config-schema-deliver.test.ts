@@ -12,6 +12,10 @@ const validate = new Ajv2020({ allErrors: true, strict: false }).compile(schema)
 
 // The deliver key of .agents/config.json holds the settings of deliver.
 describe('config schema: deliver', () => {
+  it.each(['lead', 'loop'])('accepts objectiveMember %s', (objectiveMember) => {
+    expect(validate({ deliver: { objectiveMember } })).toBe(true);
+  });
+
   it('accepts base, tracker, harness, handoverMinutes, parallel, maxSessions, protectedPaths and review', () => {
     expect(
       validate({
@@ -41,6 +45,8 @@ describe('config schema: deliver', () => {
     { parallel: 1.5 },
     { maxSessions: 0 },
     { maxSessions: 1.5 },
+    { objectiveMember: 'both' },
+    { objectiveMember: true },
     { roles: {} },
     { review: { harness: 'codex' } },
     { review: { effort: 'huge' } },

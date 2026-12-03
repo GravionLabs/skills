@@ -92,6 +92,18 @@ describe('the leaf driver', () => {
     expect(calls).toBe(1);
   });
 
+  it('refuses a loop member: only the Objective step of deliver-lead starts one', async () => {
+    const starts: unknown[] = [];
+    await expect(
+      driveLeaf({
+        step: async () => ({ ...start, role: 'loop-member', name: '#7 loop' }),
+        host: { startWorker: async (s: unknown) => (starts.push(s), { handle: 'h' }) } as never,
+        stopped: () => false,
+      }),
+    ).rejects.toThrow('the leaf flow starts no loop member');
+    expect(starts).toEqual([]);
+  });
+
   it.each(['leaf-driver.mts', 'process-host.mts'])(
     '%s imports nothing from gates/ and sets no stage',
     (file) => {

@@ -63,15 +63,22 @@ describe('deliver-lead skill', () => {
   });
 
   const flows = [
-    // the classes of the ends, with the gate and the label their table names
-    ['leaf.md', leaf, ['owner-merges', 'owner-decides', 'merge-approved', 'needs-decision']],
+    // the classes of the ends, with the gate and the label their table names, and the role of a loop member
+    [
+      'leaf.md',
+      leaf,
+      ['owner-merges', 'owner-decides', 'merge-approved', 'needs-decision', 'loop-member'],
+    ],
     // the gates the tree flow names
     ['tree.md', tree, ['next-issue', 'release-gate']],
-    // the Objective flow names the gate of a delivered unit, the hold label and the actions of a triage result
+    // the Objective flow names the gate of a delivered unit, the hold label, the actions of a triage result and the
+    // step and role of a loop member
     [
       'objective.md',
       objective,
       [
+        'member-kind',
+        'loop-member',
         'release-gate',
         'needs-decision',
         'rerun-ci',

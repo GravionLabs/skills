@@ -292,6 +292,10 @@
           "type": "integer",
           "minimum": 1
         },
+        "objectiveMember": {
+          "description": "Who delivers this repository in an Objective run of deliver-lead, read at the base branch through the tracker (default lead): lead, the lead's own implementer and reviewer per leaf; loop, one worker per ready Feature that runs deliver-loop --feature in this repository. Another value ends the step with a usage error.",
+          "enum": ["lead", "loop"]
+        },
         "mergeRisk": {
           "description": "The highest risk level of the implementer result the loop merges (default medium); a pull request above it is handed over. --merge-risk wins.",
           "enum": ["low", "medium", "high"]
