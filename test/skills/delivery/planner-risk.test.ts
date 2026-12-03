@@ -1,0 +1,50 @@
+// The expected risk of a PBI (#1366, ADR 0020): planner writes it, refine checks it, the pull request states at least it.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const root = path.resolve(__dirname, '../../..');
+const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
+
+describe('the expected risk of a PBI', () => {
+  it('has an ADR that amends ADR 0018 and is proposed', () => {
+    const adr = read(
+      'docs/adr/0020-a-pbi-carries-an-expected-risk-that-is-the-floor-of-its-pull-request.md',
+    );
+    expect(adr).toContain('- Status: Proposed');
+    expect(adr).toContain('- Amends: [ADR 0018]');
+    for (const term of ['floor', 'Lowered:', 'Merge: lead', 'review tier']) {
+      expect(adr).toContain(term);
+    }
+  });
+
+  it('has the planner assess the risk of every PBI it creates', () => {
+    expect(read('skills/delivery/planner/SKILL.md')).toContain('`## Risk` section');
+    const risk = read('skills/delivery/planner/references/risk.md');
+    for (const term of ['persisted format', 'migration', 'authentication', 'protected path']) {
+      expect(risk).toContain(term);
+    }
+  });
+
+  it('has refine flag a PBI without ## Risk as not ready', () => {
+    const ready = read('skills/delivery/planner/references/ready.md');
+    const pbi = ready.slice(ready.indexOf('## PBI'), ready.indexOf('## Bug'));
+    expect(pbi).toContain('`## Risk` section');
+    expect(pbi).toContain('not ready');
+    expect(read('skills/delivery/planner/SKILL.md')).toContain('Missing `## Risk`');
+  });
+
+  it('has github-issue write the section into created PBIs and the templates carry it', () => {
+    expect(read('skills/github/github-issue/references/create-from-plan.md')).toContain(
+      '`## Risk`',
+    );
+    expect(read('.github/ISSUE_TEMPLATE/pbi.md')).toContain('## Risk');
+  });
+
+  it('has deliver and github-pull-request take the level of the issue as the floor', () => {
+    expect(read('skills/delivery/deliver/SKILL.md')).toContain('floor of your `## Risk`');
+    expect(read('skills/github/github-pull-request/references/risk-and-proof.md')).toContain(
+      '## Floor from the issue',
+    );
+  });
+});
