@@ -294,6 +294,27 @@ describe('leafStep on the pass path', () => {
     profile.expectRun(out.events);
   });
 
+  it('writes report.md next to the events of a run of its own and names it in the report (#1367)', async () => {
+    const run = uuid7();
+    const out = await lead(12, {
+      progress: true,
+      run,
+      lead: { model: 'fable', usage: { cost: { value: 1.5, basis: 'measured' } } },
+      host: { implementer: { model: 'opus', usage: { cost: { value: 0.5, basis: 'measured' } } } },
+    });
+    const file = path.join(eventsDir, run, 'report.md');
+    expect(out.report.runReport).toBe(file);
+    const text = readFileSync(file, 'utf8');
+    expect(text).toContain('```mermaid');
+    expect(text).toContain('#12');
+    expect(text).toContain('$0.50');
+    expect(text).toContain('cost $1.50');
+    // the event stream is the same file as before: no event names the report
+    expect(existsSync(path.join(eventsDir, `${run}.jsonl`))).toBe(true);
+    // a leaf of a tree run writes none of its own
+    expect((await lead(12)).report.runReport, 'no progress, no report of the leaf').toBeUndefined();
+  });
+
   it('leaves out the usage and the session the host did not give, and every value that is no measurement (#1365)', async () => {
     const out = await lead(12, {
       progress: true,

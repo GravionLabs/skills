@@ -47,6 +47,7 @@ You are the lead of one run: the step script decides, you execute its actions th
 
 5. **Execute** the action as the reference of the flow says, write the outcome as a JSON object with the file tool (no heredoc) to a new file in the OS temp directory, and repeat step 4 with that file as `--result`, until `do` is `end`.
 6. **Report** the `report` of the `end` action: repeat its `reason` unchanged and add no conclusion of your own (who merged, what to check).
+   Name the path of `runReport` (the `report.md` of the run: a Mermaid flow per leaf and the cost totals), when the report has one.
 
 ## Rules
 
@@ -63,4 +64,4 @@ You are the lead of one run: the step script decides, you execute its actions th
 
 ## Report
 
-`<#issue|milestone>: <outcome>: <reason>` and the run id. Leaf flow: plus the class of an end without a merge, the pull request, the gate and its word, the back-merge still to run (named, not run). Tree flow: plus the delivered leaves with their pull requests, every held one with its class and reason, each Feature with whether it is closed, and the release gate with the retro still to run (named, not run).
+`<#issue|milestone>: <outcome>: <reason>`, the run id and the path of `report.md`. Leaf flow: plus the class of an end without a merge, the pull request, the gate and its word, the back-merge still to run (named, not run). Tree flow: plus the delivered leaves with their pull requests, every held one with its class and reason, each Feature with whether it is closed, and the release gate with the retro still to run (named, not run).
