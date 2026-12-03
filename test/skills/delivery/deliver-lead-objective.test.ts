@@ -198,7 +198,7 @@ const flow = (repo: string, ...issues: number[]) =>
 describe('objectiveStep', () => {
   it('delivers every ready leaf of two repositories, each worker in its repository, and closes their Features', async () => {
     scenario({ 'x/app': [{ work: [11, 12] }], 'x/lib': [{ work: [21] }] });
-    const lead = objectiveLead();
+    const lead = objectiveLead({ config: { deliver: { maxSessions: 1 } } });
     const out = await drive(lead);
     // start order of the plan: by name without `Requires:`; x/cli has no Feature
     expect(started(out.actions)).toEqual([...flow('x/app', 11, 12), ...flow('x/lib', 21)]);
@@ -275,7 +275,8 @@ describe('objectiveStep', () => {
       },
     });
     const out = await drive(lead);
-    expect(started(out.actions)).toEqual([...flow('x/app', 5), ...flow('x/lib', 5)]);
+    // both leaves are in flight at once (maxSessions 3, one leaf per repository)
+    expect(started(out.actions).sort()).toEqual([...flow('x/app', 5), ...flow('x/lib', 5)].sort());
     expect(
       new Set(
         starts(out.actions)
@@ -301,6 +302,93 @@ describe('objectiveStep', () => {
       ['x/app:issue-5', 'succeeded'],
       ['x/lib:issue-5', 'succeeded'],
     ]);
+  });
+
+  describe('the limits deliver.parallel and deliver.maxSessions (#1277)', () => {
+    /** The most leaves in flight at once, in the run and per repository, from the leaf steps of the run file. */
+    function peaks(written: ProfileEvent[]) {
+      const flying = new Map<string, number>();
+      const peak = { total: 0, repos: {} as Record<string, number> };
+      for (const event of written) {
+        const step = event.task === 'objective' ? (event.step as { name?: string }) : undefined;
+        if (step?.name !== 'leaf') continue;
+        const d = event.deliver as { repo: string; issue: number };
+        if (event.type === 'step.started') flying.set(`${d.repo}#${d.issue}`, 1);
+        else flying.delete(`${d.repo}#${d.issue}`);
+        peak.total = Math.max(peak.total, flying.size);
+        for (const repo of new Set([...flying.keys()].map((k) => k.split('#')[0]!)))
+          peak.repos[repo] = Math.max(
+            peak.repos[repo] ?? 0,
+            [...flying.keys()].filter((k) => k.startsWith(`${repo}#`)).length,
+          );
+      }
+      return peak;
+    }
+    const three = () =>
+      scenario({
+        'x/app': [{ work: [11, 12] }],
+        'x/lib': [{ work: [21, 22] }],
+        'x/cli': [{ work: [31, 32] }],
+      });
+    const config = (deliver: Record<string, unknown>) => ({ deliver });
+
+    it('keeps at most deliver.parallel leaves of a repository and deliver.maxSessions leaves of the run in flight', async () => {
+      three();
+      const lead = objectiveLead({ config: config({ parallel: 2, maxSessions: 3 }) });
+      const out = await drive(lead);
+      expect(out.report.outcome).toBe('done');
+      expect(delivered(out.report)).toHaveLength(6);
+      const peak = peaks(lead.written());
+      expect(peak.total).toBe(3);
+      for (const repo of Object.keys(peak.repos)) expect(peak.repos[repo]).toBeLessThanOrEqual(2);
+      expect(Math.max(...Object.values(peak.repos))).toBe(2);
+      // one merge at a time per repository: the merge steps of a repository never overlap
+      for (const repo of ['x/app', 'x/lib', 'x/cli']) {
+        let merging: unknown;
+        for (const event of lead.written().filter((e) => String(e.task).startsWith(`${repo}:`))) {
+          const name = (event.step as { name?: string } | undefined)?.name;
+          if (name === 'merge' && event.type === 'step.started') {
+            expect(merging).toBeUndefined();
+            merging = event.task;
+          } else if (merging === event.task && (name === 'merge' || event.type === 'task.finished'))
+            merging = undefined;
+        }
+      }
+    });
+
+    it('runs one leaf at a time with deliver.maxSessions 1, whatever deliver.parallel says', async () => {
+      three();
+      const lead = objectiveLead({ config: config({ parallel: 3, maxSessions: 1 }) });
+      const out = await drive(lead);
+      expect(delivered(out.report)).toHaveLength(6);
+      expect(peaks(lead.written()).total).toBe(1);
+    });
+
+    it('holds the defaults 1 and 3 without config: one leaf per repository, three in the run', async () => {
+      three();
+      const lead = objectiveLead();
+      const out = await drive(lead);
+      expect(delivered(out.report)).toHaveLength(6);
+      const peak = peaks(lead.written());
+      expect(peak.total).toBe(3);
+      expect(Math.max(...Object.values(peak.repos))).toBe(1);
+    });
+
+    it.each([
+      ['deliver.parallel', { parallel: 0 }],
+      ['deliver.parallel', { parallel: 1.5 }],
+      ['deliver.parallel', { parallel: 'two' }],
+      ['deliver.maxSessions', { maxSessions: 0 }],
+      ['deliver.maxSessions', { maxSessions: -1 }],
+      ['deliver.maxSessions', { maxSessions: '3x' }],
+    ])('refuses %s %j before any start', async (key, value) => {
+      three();
+      const lead = objectiveLead({ config: config(value) });
+      await expect(lead.step()).rejects.toThrow(
+        new RegExp(`${key.replace('.', '\\.')} needs a whole number from 1`),
+      );
+      expect(lead.written()).toHaveLength(0);
+    });
   });
 
   describe('the wait for an upstream release (#1276)', () => {

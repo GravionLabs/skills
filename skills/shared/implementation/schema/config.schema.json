@@ -283,12 +283,12 @@
           "minimum": 0
         },
         "parallel": {
-          "description": "How many role sessions (implementer, review, repair) deliver-loop runs at once per repository (per base branch), each issue in its own worktree; merges stay one at a time (default 1: one issue after the other). --parallel wins.",
+          "description": "How many role sessions (implementer, review, repair) deliver-loop runs at once per repository (per base branch), each issue in its own worktree; merges stay one at a time (default 1: one issue after the other). --parallel wins. deliver-lead reads it as the most leaves of a Feature, Epic or milestone in flight at once, and as the most leaves of one repository in flight in an Objective run.",
           "type": "integer",
           "minimum": 1
         },
         "maxSessions": {
-          "description": "The most role sessions an Objective run of deliver-loop runs at once across all its repositories (default 3); each repository also stays within parallel. A run of one repository ignores it. --max-sessions wins.",
+          "description": "The most role sessions an Objective run of deliver-loop runs at once across all its repositories (default 3); each repository also stays within parallel. A run of one repository ignores it. --max-sessions wins. An Objective run of deliver-lead holds it as the most leaves in flight in the whole run.",
           "type": "integer",
           "minimum": 1
         },

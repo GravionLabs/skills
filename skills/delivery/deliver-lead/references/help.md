@@ -1,6 +1,6 @@
 # /deliver-lead
 
-Leads delivery on a worker host. A PBI or Bug: an implementer worker, a reviewer worker, the gate scripts and the merge. A Feature, Epic or milestone: the leaf flow of each open PBI and Bug of its tree in `blocked-by` order, `deliver.parallel` at once, and for a milestone the release gate at the end. An Objective: the ready PBIs and Bugs of all its repositories, one at a time, each worker in the repository of its leaf. The step script names each action; the lead executes it through the host adapter.
+Leads delivery on a worker host. A PBI or Bug: an implementer worker, a reviewer worker, the gate scripts and the merge. A Feature, Epic or milestone: the leaf flow of each open PBI and Bug of its tree in `blocked-by` order, `deliver.parallel` at once, and for a milestone the release gate at the end. An Objective: the ready PBIs and Bugs of all its repositories, within `deliver.parallel` per repository and `deliver.maxSessions` in all, each worker in the repository of its leaf. The step script names each action; the lead executes it through the host adapter.
 
 ## Usage
 
@@ -30,7 +30,7 @@ Hosts: poimen, Orca, plain Claude Code. On other hosts use the loop of `deliver`
 
 ## Config
 
-`.agents/config.json`: `deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.retro` (`off`, `milestone` (default) or `always`: `milestone` runs `retro --run <run folder> --post` after the release gate of a milestone run and posts on its Feature (`<!-- retro: <M> -->`), `always` also at the end of a Feature or Epic run, posted on it (`<!-- retro: #<nr> -->`, a rerun edits it); `off` ends a Feature or Epic run without a retro and a milestone run naming the retro command; the flag wins; the object `{ enabled, model }` of the `deliver` loop leaves the default), `deliver.parallel` (leaves of a tree in flight at once, default 1), `deliver.protectedPaths`, `deliver.mergeRisk`, `deliver.review.model` and `deliver.review.effort` (both ignored when `deliver.review.harness` differs from `deliver.harness`: the action names no harness), and `models`. `AGENT_EVENTS_DIR` sets where the events of a run are written.
+`.agents/config.json`: `deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.retro` (`off`, `milestone` (default) or `always`: `milestone` runs `retro --run <run folder> --post` after the release gate of a milestone run and posts on its Feature (`<!-- retro: <M> -->`), `always` also at the end of a Feature or Epic run, posted on it (`<!-- retro: #<nr> -->`, a rerun edits it); `off` ends a Feature or Epic run without a retro and a milestone run naming the retro command; the flag wins; the object `{ enabled, model }` of the `deliver` loop leaves the default), `deliver.parallel` (leaves of a tree in flight at once, default 1; in an Objective run per repository), `deliver.maxSessions` (leaves of an Objective run in flight in all its repositories, default 3), `deliver.protectedPaths`, `deliver.mergeRisk`, `deliver.review.model` and `deliver.review.effort` (both ignored when `deliver.review.harness` differs from `deliver.harness`: the action names no harness), and `models`. `AGENT_EVENTS_DIR` sets where the events of a run are written.
 
 ## See also
 
