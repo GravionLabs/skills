@@ -67,8 +67,21 @@ describe('deliver-lead skill', () => {
     ['leaf.md', leaf, ['owner-merges', 'owner-decides', 'merge-approved', 'needs-decision']],
     // the gates the tree flow names
     ['tree.md', tree, ['next-issue', 'release-gate']],
-    // the Objective flow names the gate of a delivered unit
-    ['objective.md', objective, ['release-gate']],
+    // the Objective flow names the gate of a delivered unit, the hold label and the actions of a triage result
+    [
+      'objective.md',
+      objective,
+      [
+        'release-gate',
+        'needs-decision',
+        'rerun-ci',
+        'draft-issue',
+        'needs-owner',
+        'deliver-triage',
+        'owner-decides',
+        'owner-merges',
+      ],
+    ],
   ] as const;
 
   it.each(flows)('has a row for every host verb and for end in %s', (_, text) => {

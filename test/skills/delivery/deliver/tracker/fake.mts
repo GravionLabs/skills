@@ -155,6 +155,8 @@ export type Scenario = {
    * deliver-lead writes them so for a `start-worker` with `repo`).
    */
   perRepo?: boolean;
+  /** A label removed through `removeLabel` is gone from the issue of its repository afterwards (an Objective step run). */
+  labelsFollowRemovals?: boolean;
 };
 
 export function create({ selection, repo: named, base }: TrackerContext): Tracker {
@@ -224,7 +226,6 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
   };
   const countGate = () => countCall('gate-calls', () => gateCalls++);
 
-  const repository = (name: string) => scenario.repositories?.[name];
   const readLines = (file: string): Record<string, unknown>[] =>
     existsSync(file)
       ? readFileSync(file, 'utf8')
@@ -232,6 +233,16 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
           .filter(Boolean)
           .map((line) => JSON.parse(line))
       : [];
+  // a label that `removeLabel` removed is gone from its issue at once, for every read of every tracker
+  const repository = (name: string) => {
+    if (scenario.labelsFollowRemovals)
+      for (const call of readLines(path.join(dir, 'calls.jsonl')))
+        if (call.call === 'removeLabel' && call.repo === name) {
+          const issue = scenario.repositories?.[name]?.issues?.find((i) => i.number === call.id);
+          if (issue) issue.labels = issue.labels?.filter((label) => label !== call.label);
+        }
+    return scenario.repositories?.[name];
+  };
   const refOf = (repo: string, value: number | string) =>
     typeof value === 'number' ? { repo, number: value } : parseObjective(value);
   const tracked = (repo: string, issue: FakeIssue): TrackedIssue => {

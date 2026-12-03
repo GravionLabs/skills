@@ -5,6 +5,7 @@
 // for the commit it was started at.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import type { TriageStart } from '../../../../skills/delivery/deliver-lead/scripts/triage-flow.mts';
 import type {
   Action,
   Report,
@@ -40,6 +41,8 @@ export type WorkerScript = {
   verdict?: 'approve' | 'changes' | 'none';
   /** Reviewer: the review text of its verdict file (`--no-comment`). */
   comment?: string;
+  /** Triage: what the worker writes to its result file (an object as JSON, a string as it is); none writes no file. */
+  result?: Record<string, unknown> | string;
   /** What the host knows of the session: its id, the harness and model it ran and its usage (#1365). */
   session?: StepResult['session'];
   harness?: StepResult['harness'];
@@ -50,11 +53,13 @@ export type WorkerScript = {
 export type HostScenario = {
   implementer?: WorkerScript | WorkerScript[];
   reviewer?: WorkerScript | WorkerScript[];
+  /** The worker of a triage case (an Objective run). */
+  triage?: WorkerScript | WorkerScript[];
   /** The text of every final report: a claim the flow must not act on. */
   report?: string;
 };
 
-type Start = Extract<Action, { do: 'start-worker' }>;
+type Start = Extract<Action, { do: 'start-worker' }> | TriageStart;
 
 /** Runs the lead until it ends: `step` is one call of the step script with the outcome of the previous verb. */
 export async function runLead(
@@ -89,7 +94,7 @@ export async function runLead(
    * The starts of each role, per leaf: the host reads the issue from the worker name `#<n> <step>` and the repository
    * from `repo` of the start.
    */
-  const starts = new Map<string, { implementer: number; reviewer: number }>();
+  const starts = new Map<string, { implementer: number; reviewer: number; triage: number }>();
   const issueOf = (start: Start) => Number(/^#(\d+) /.exec(start.name)![1]);
   const leafOf = (start: Start) => `${start.repo ?? ''}#${issueOf(start)}`;
   const of = (start: Start) =>
@@ -105,7 +110,7 @@ export async function runLead(
     if (action.do === 'start-worker') {
       const handle = `${prefix}w${workers.size + 1}-${action.role}`;
       const leaf = leafOf(action);
-      const count = starts.get(leaf) ?? { implementer: 0, reviewer: 0 };
+      const count = starts.get(leaf) ?? { implementer: 0, reviewer: 0, triage: 0 };
       starts.set(leaf, count);
       const scripts = [of(action)[action.role] ?? {}].flat();
       const script = scripts[Math.min(count[action.role], scripts.length - 1)]!;
@@ -186,6 +191,16 @@ function work(
         pullFile(`body-${100 + issue}`),
         `## Risk\n\nLevel: ${script.risk ?? 'low'}. x. Backout: revert.\n${script.riskExtra ?? ''}`,
       );
+    return;
+  }
+  if (worker.role === 'triage') {
+    if (script.result === undefined) return;
+    const file = worker.env.DELIVER_TRIAGE_FILE!;
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(
+      file,
+      typeof script.result === 'string' ? script.result : JSON.stringify(script.result),
+    );
     return;
   }
   const verdict = script.verdict ?? 'approve';
