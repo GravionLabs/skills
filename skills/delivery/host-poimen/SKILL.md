@@ -29,6 +29,8 @@ Once poimen ships its own tool skill (`poimen skills get`, poimen#1344), read to
 - `close` of an action (`host-verbs.md`, `## Closing a worker`): before you execute the action, `stop_terminal` with `mode: close` on each handle named. Only these; on `running` (an agent still in it) leave it and name it in your report. A worker the report lists under `open` stays open for the owner.
 - Every start gets the model of `node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <t>] [--harness <h>]` ([orchestration.md](../deliver/references/orchestration.md)), passed as `model`. Never let a worker inherit one.
 
+`start-worker` with `repo` (another repository than your own): take the main checkout of `<owner>/<repo>` from `list_repositories` and the space on it from `list_spaces`; with none, `create_space` for it (the owner confirms; at most one space per repository, reuse it for every worker of that repository). Then `start_agent` with that `space` and `worktree` as above. A repository `list_repositories` does not know, or a `create_space` the owner declines: refused, no handle, the reason as `error`. Without `repo`, or with your own, nothing changes.
+
 `start_agent` cannot set an effort: the `effort` of a start action is ignored, the worker runs at the default of its harness.
 
 ## Leading workers

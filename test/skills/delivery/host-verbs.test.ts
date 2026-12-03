@@ -30,6 +30,29 @@ describe('deliver references/host-verbs.md', () => {
     expect(read('deliver/references/orchestration.md')).toContain('](host-verbs.md)');
   });
 
+  it('gives start-worker an optional repo and refuses a repository the host cannot reach', () => {
+    const row = section(reference, 'Verbs')
+      .split('\n')
+      .find((line) => line.startsWith('| `start-worker`'))!;
+    expect(row).toContain('optional `repo` (`<owner>/<repo>`');
+    expect(row).toContain('a `repo` the host cannot reach: no handle, report the reason');
+    expect(section(reference, 'What a host must offer')).toContain('refuses the start');
+  });
+
+  it('says in every adapter how a start with repo works or that it is refused', () => {
+    for (const adapter of adapters) {
+      const skill = read(`${adapter}/SKILL.md`);
+      expect(skill, adapter).toContain('`repo`');
+      expect(skill, adapter).toMatch(/refused/);
+    }
+    const poimen = read('host-poimen/SKILL.md');
+    for (const word of ['list_repositories', 'create_space', 'start_agent', 'at most one space']) {
+      expect(poimen).toContain(word);
+    }
+    expect(read('host-claude-code/SKILL.md')).toContain("session's repository");
+    expect(read('host-orca/SKILL.md')).toContain('another `repo` is refused');
+  });
+
   it('has a mapping row per verb id and a Check section in every host adapter', () => {
     for (const adapter of adapters) {
       const skill = read(`${adapter}/SKILL.md`);

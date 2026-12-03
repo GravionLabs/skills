@@ -131,6 +131,11 @@ export type Action =
       /** The reviewer's worktree is detached at this commit. */
       head?: string;
       model: string;
+      /**
+       * `<owner>/<repo>` of the repository the worker's worktree is made in, when it is not the lead's own (an Objective
+       * run); absent for the leaf and the tree flow of one repository (host-verbs.md, `start-worker`).
+       */
+      repo?: string;
       /** The effort of the implementer's tier (`models.effort`), of a reviewer `deliver.review.effort`; absent when none. */
       effort?: string;
       /** Reviewer: the tier of the model, and `tierFrom` when the risk of the pull request decided it. */

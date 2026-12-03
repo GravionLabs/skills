@@ -11,10 +11,10 @@ The session has the Agent tool and runs in a Git repository. Wake semantics: `no
 
 ## Verbs
 
-| Verb           | Claude Code                                                                                                                                                                                                                                                            |
-| :------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `start-worker` | Agent tool with `isolation: "worktree"`, `run_in_background: true`, `model`, a complete brief as `prompt` and a `name`. The handle is the agent's id or name. Several starts in one message run in parallel                                                            |
-| `wait-any`     | end the turn; each background agent's completion arrives as a notification: completed is `done`, failed is `error`, stopped is `gone`. The `report` of a `done` agent is its final report in the notification; none means an empty `report`. Wait again for the others |
+| Verb           | Claude Code                                                                                                                                                                                                                                                                                                                                                               |
+| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `start-worker` | Agent tool with `isolation: "worktree"`, `run_in_background: true`, `model`, a complete brief as `prompt` and a `name`. The handle is the agent's id or name. Several starts in one message run in parallel. With `repo` (another repository than the session's): refused, no handle, `error` says `isolation: worktree only makes worktrees of the session's repository` |
+| `wait-any`     | end the turn; each background agent's completion arrives as a notification: completed is `done`, failed is `error`, stopped is `gone`. The `report` of a `done` agent is its final report in the notification; none means an empty `report`. Wait again for the others                                                                                                    |
 
 ## Rules
 
@@ -29,6 +29,7 @@ The session has the Agent tool and runs in a Git repository. Wake semantics: `no
 
 ## Notes and host gaps
 
+- `repo`: `isolation: worktree` only makes worktrees of the session's repository, so a `start-worker` with another `repo` is refused (the lead's own `<owner>/<repo>` is no other). An Objective run across repositories needs poimen.
 - `run_in_background`: a version whose Agent tool lacks the parameter runs agents in the background itself.
 - Permission mode auto can deny a background agent's `gh pr comment`. A reviewer's brief under a lead asks for none: the step script posts the review text.
 - `effort` of a start action: pass it as the Agent tool's `effort` when the tool has that parameter; else ignore it (the agent runs at its default effort).
