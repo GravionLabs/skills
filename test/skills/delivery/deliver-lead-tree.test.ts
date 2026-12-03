@@ -25,6 +25,7 @@ import {
   type TreeAction,
   type TreeInput,
   type TreeReport,
+  retroMode,
   treeStep,
 } from '../../../skills/delivery/deliver-lead/scripts/tree.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
@@ -547,12 +548,95 @@ describe('treeStep', () => {
     expect(out.report.release).toEqual({
       result: 'pass',
       reason: 'M001 is ready for its release pull request',
-      retroCommand: '/retro --milestone M001 --post',
     });
+    expect(out.report.retro?.command).toMatch(/^\/retro --run \S+ --milestone M001 --post$/);
     // a repeated call takes the recorded result
     expect(await lead.step()).toEqual({ do: 'end', report: out.report });
     expect(lead.gateCalls).toEqual(['M001']);
     profile.expectRun(lead.written());
+  });
+
+  describe('retro (#1368)', () => {
+    const retroOf = async (ref: string, options: Partial<TreeInput> = {}) => {
+      const lead = treeLead(ref, options);
+      return (await drive(lead)).report;
+    };
+    const off = { config: { deliver: { retro: 'off' } } };
+    const always = { config: { deliver: { retro: 'always' } } };
+
+    it('resolves the mode: the flag wins, then deliver.retro, default milestone', () => {
+      expect(retroMode(undefined, undefined)).toBe('milestone');
+      expect(retroMode(undefined, { enabled: false })).toBe('milestone');
+      expect(retroMode(undefined, 'off')).toBe('off');
+      expect(retroMode(undefined, 'always')).toBe('always');
+      expect(retroMode(true, 'off')).toBe('always');
+      expect(() => retroMode(undefined, 'sometimes')).toThrow(/deliver.retro is one of/);
+    });
+
+    it('ends a Feature run without a retro or release line by default and with off', async () => {
+      for (const options of [{}, off]) {
+        const report = await retroOf('4', options);
+        expect(report.retro).toBeUndefined();
+        expect(report.release).toBeUndefined();
+      }
+    });
+
+    it.each([
+      ['deliver.retro always', always],
+      ['--retro', { retro: true, ...off }],
+    ])('runs the retro of a Feature run with %s', async (_, options) => {
+      const report = await retroOf('4', options);
+      expect(report.retro?.command).toMatch(/^\/retro --run \S+ --issue 4 --post$/);
+      expect(report.release).toBeUndefined();
+    });
+
+    it('runs the retro of an Epic run with always', async () => {
+      const epic = (await retroOf('2', always)).retro?.command;
+      expect(epic).toMatch(/^\/retro --run \S+ --issue 2 --post$/);
+    });
+
+    it('names the retro command of a milestone run with off, and runs it otherwise', async () => {
+      const named = await retroOf('M001', off);
+      expect(named.retro).toBeUndefined();
+      expect(named.release?.retroCommand).toBe('/retro --milestone M001 --post');
+      for (const options of [{}, always]) {
+        const report = await retroOf('M001', options);
+        expect(report.retro?.command).toMatch(/--milestone M001 --post$/);
+        expect(report.release?.retroCommand).toBeUndefined();
+      }
+    });
+
+    it('keeps the retro comment of a milestone that has one, unless --retro forces it', async () => {
+      const done = {
+        gates: {
+          releaseGate: (input: Parameters<typeof releaseGate>[0]) => {
+            const gate = releaseGate(input);
+            return { ...gate, evidence: { ...gate.evidence, retroDone: true } };
+          },
+        },
+      } as Partial<TreeInput>;
+      for (const options of [done, { ...done, ...always }]) {
+        const report = await retroOf('M001', options);
+        expect(report.release?.result).toBe('pass');
+        expect(report.retro).toBeUndefined();
+      }
+      const forced = await retroOf('M001', { ...done, retro: true });
+      expect(forced.retro?.command).toMatch(/--milestone M001 --post$/);
+    });
+
+    it('runs no milestone retro while no release gate ran', async () => {
+      [12, 13, 14, 15].forEach(close);
+      change(21, { labels: ['pbi', 'interactive'] });
+      const report = await retroOf('M001');
+      expect(report.release).toBeUndefined();
+      expect(report.retro).toBeUndefined();
+    });
+
+    it('refuses another deliver.retro string', async () => {
+      await expect(treeLead('4', { config: { deliver: { retro: 'x' } } }).step()).rejects.toThrow(
+        /deliver.retro/,
+      );
+    });
   });
 
   it('runs no release-gate while a leaf of the milestone is held', async () => {

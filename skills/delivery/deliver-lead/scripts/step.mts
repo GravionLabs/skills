@@ -20,7 +20,7 @@ import { sessionOf } from './worker-record.mts';
 import { MILESTONE, type TreeAction, treeStep } from './tree.mts';
 
 const USAGE =
-  'usage: step.mts leaf <issue>|tree <issue|M<nnn>> --run <run> [--result <file>] [--lead <file>]';
+  'usage: step.mts leaf <issue>|tree <issue|M<nnn>> --run <run> [--result <file>] [--lead <file>] [--retro]';
 
 function readJsonObject(flag: string, file: string): Record<string, unknown> {
   let value: unknown;
@@ -41,7 +41,12 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { run: { type: 'string' }, result: { type: 'string' }, lead: { type: 'string' } },
+    options: {
+      run: { type: 'string' },
+      result: { type: 'string' },
+      lead: { type: 'string' },
+      retro: { type: 'boolean' },
+    },
   });
   const [flow, ref = '', ...rest] = positionals;
   const issue = /^[1-9]\d*$/.test(ref);
@@ -98,7 +103,8 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
     lead: values.lead === undefined ? undefined : sessionOf(readJsonObject('--lead', values.lead)),
   };
   const trackerAt = (at: string) => (at === base ? tracker : loadTracker(name, context(at)));
-  if (flow === 'tree') return treeStep({ ...input, trackerAt, ref });
+  if (flow === 'tree') return treeStep({ ...input, trackerAt, ref, retro: values.retro });
+  if (values.retro) throw new UsageError('--retro is for a Feature, Epic or milestone (tree)');
   return leafStep({ ...input, trackerAt, issue: Number(ref), progress: true });
 }
 

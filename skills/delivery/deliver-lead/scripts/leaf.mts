@@ -401,7 +401,7 @@ export function branchOf(issue: { number: number; title: string }, level: string
 }
 
 /** The run folder of the lead: `<git-common-dir>/deliver/<run>`, outside every worktree. */
-function runFolder(cwd: string, run: string): string {
+export function runFolder(cwd: string, run: string): string {
   const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
     cwd,
     encoding: 'utf8',
