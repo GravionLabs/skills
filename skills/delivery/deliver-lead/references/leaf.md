@@ -12,7 +12,13 @@ One PBI or Bug: implemented, reviewed, guarded and merged. `scripts/step.mts` ru
 | `wait-any`     | wait for the first of `handles`, at most `timeout` seconds; no `handles`: wait `timeout` seconds (`why` says for what) | `{ "handle": "…", "state": "done", "report": "<text or path>" }`; no report: `"report": ""`; `state` also `blocked` (add `question`, below), `error`, `gone` or `timeout`; no `handles`: `{ "state": "timeout" }` |
 | `end`          | nothing: the run is over                                                                                               | none; report `report`                                                                                                                                                                                             |
 
+A worker outcome may add what the host knows of the session, all optional: `session` (poimen `get_terminal`, the Claude Code agent id; on the `start-worker` outcome too), `harness`, `model`, and `usage` (`{ input, output, cache, cost }`, each `{ "value": <number>, "basis": "measured" | "estimated" }`, from agentlens by session id or the harness). Leave out what you do not know, never guess it: the script records the rest on `step.finished` as `deliver.worker`. Pass `--lead <file>` to the step call (`{ "harness", "model", "session", "usage" }` of your own session, the same fields) and the script records it on `run.finished`.
+
+At its end a run writes `report.md` next to its events (`<events>/<run>/report.md`): a Mermaid flow per leaf (implement, review and fix rounds, then merge, hand-over or stop; per worker the role, model, minutes, tokens and cost of the records above, `n/a` when not measured, `~` for an estimate) and the totals per role, per leaf and for the run with the lead's own cost and, when `--lead` gave `usage.context`, its peak context. The `end` report names it as `runReport`. `node scripts/run-report.mts --run <run> [--events <dir>]` renders it again from the events alone, also for an old run.
+
 Every outcome of a verb that concerns a worker names its `handle`: an outcome without it is not read.
+
+An action may carry `close`, handles of workers whose report you have read and whose step is over: close each before you execute the action ([host-verbs.md](../../deliver/references/host-verbs.md), `## Closing a worker`; the adapter says how, or that there is nothing to do) and pass nothing back. A worker that failed, is blocked or handed over is not named; the final `report` lists it under `open`.
 
 ## Starting a worker
 

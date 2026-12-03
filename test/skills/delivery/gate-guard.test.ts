@@ -102,6 +102,23 @@ describe('guardCheck', () => {
     expect(guardCheck({ risk: 'high', mergeRisk: 'high' }).result).toBe('pass');
   });
 
+  it('lets the lead merge a high risk the issue accepted, never one without a level', () => {
+    expect(guardCheck({ risk: 'high', accepted: true, mergeRisk: 'medium' }).result).toBe('pass');
+    expect(guardCheck({ accepted: true, mergeRisk: 'medium' }).result).toBe('owner');
+  });
+
+  it('hands protected paths over although the issue accepted its risk', () => {
+    expect(
+      guardCheck({
+        files: ['.claude/x'],
+        protectedList: LIST,
+        risk: 'high',
+        accepted: true,
+        mergeRisk: 'medium',
+      }).result,
+    ).toBe('owner');
+  });
+
   it('checks the paths before the risk', () => {
     expect(
       guardCheck({ files: ['.claude/x'], protectedList: LIST, risk: 'high', mergeRisk: 'low' })
@@ -297,6 +314,72 @@ describe('guard CLI', () => {
     await expect(run(['7', '--merge-risk', 'low'], { risk: 'medium' })).resolves.toMatchObject({
       result: 'owner',
       reason: 'risk medium, merge it yourself',
+    });
+  });
+
+  describe('with the expected risk of the issue', () => {
+    /** The issue #7 of the pull request #7 (branch `feat/7-fake`) with its `## Risk`. */
+    const issue = (risk: string | undefined, extra = '') => ({
+      items: [
+        {
+          id: 7,
+          title: 'x',
+          body: risk ? `## What\n\nx\n\n## Risk\n\nLevel: ${risk}. Why.\n${extra}` : 'x\n',
+        },
+      ],
+    });
+    const pr = (risk: string, extra = '') => `## Risk\n\nLevel: ${risk}. x.\n${extra}`;
+
+    it('raises a lower level of the pull request to the floor', async () => {
+      await expect(run(['7'], { scenario: issue('high'), risk: 'low' })).resolves.toMatchObject({
+        result: 'owner',
+        reason: 'risk high, merge it yourself',
+      });
+    });
+
+    it('keeps a raised level', async () => {
+      await expect(run(['7'], { scenario: issue('low'), risk: 'high' })).resolves.toMatchObject({
+        result: 'owner',
+        reason: 'risk high, merge it yourself',
+      });
+    });
+
+    it('takes a lower level with a sentence of the pull request', async () => {
+      const body = pr('low', 'Lowered: the format stays as it is, only its docs changed.\n');
+      await expect(run(['7'], { scenario: issue('high'), body })).resolves.toMatchObject({
+        result: 'pass',
+      });
+    });
+
+    it('passes a high risk the issue accepted with Merge: lead', async () => {
+      await expect(
+        run(['7'], { scenario: issue('high', 'Merge: lead.\n'), risk: 'high' }),
+      ).resolves.toMatchObject({ result: 'pass' });
+    });
+
+    it('does not take Merge: lead from the pull request', async () => {
+      await expect(
+        run(['7'], { scenario: issue('high'), body: pr('high', 'Merge: lead.\n') }),
+      ).resolves.toMatchObject({ result: 'owner', reason: 'risk high, merge it yourself' });
+    });
+
+    it('hands a protected path over although the risk was accepted', async () => {
+      const scenario = { ...issue('high', 'Merge: lead.\n'), files: ['.github/workflows/x.yml'] };
+      await expect(run(['7'], { scenario, risk: 'high' })).resolves.toMatchObject({
+        result: 'owner',
+        reason: expect.stringMatching(/^changes protected paths/),
+      });
+    });
+
+    it('behaves as today for an issue without the section', async () => {
+      await expect(run(['7'], { scenario: issue(undefined), risk: 'low' })).resolves.toMatchObject({
+        result: 'pass',
+      });
+      await expect(run(['7'], { scenario: issue(undefined), risk: 'high' })).resolves.toMatchObject(
+        {
+          result: 'owner',
+        },
+      );
     });
   });
 

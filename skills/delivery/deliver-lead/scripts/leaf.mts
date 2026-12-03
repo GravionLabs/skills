@@ -13,6 +13,12 @@
 //   Feature, its file); deliver.worker;
 //   step.finished `review-<n>` (`review round <n>: <verdict>`, as the loop writes it); step.started (`deliver.head`)
 //   and step.finished `merge`; deliver.merged; task.finished `succeeded`.
+// The `step.finished` of a worker step (implement, review-<n>, fix-<n>, a conflict repair) carries `deliver.worker`
+// (#1365): `harness`, `model`, `session` (the id the host reports at the start or the end of the worker), `started`,
+// `ended`, `seconds` and, when the host reports it (agentlens by session id, or the harness), `usage` with `input`,
+// `output`, `cache` and `cost`, each `{ value, basis: measured|estimated }`; what the host did not report is left out.
+// A run of its own (a leaf run, a tree run) ends with `run.finished`, whose `deliver.lead` holds the lead's session
+// (`step.mts --lead <file>`: harness, model, session, usage).
 // Between them, each result of the gates merge-base, guard and merge-approved is a `deliver.gate` event without a task
 // (`deliver.gate`, `deliver.result`), once per word until the next event of the task. No decision reads it.
 // Off it: a `changes` verdict starts `fix-<n>` (`deliver.counted` fix, `deliver.reviewFile`), then the next review
@@ -75,6 +81,7 @@ import {
   type Verdict,
   findingsLine,
   reviewSettings,
+  judgeRisk,
   riskOfBody,
   writeFeatureFile,
 } from '../../deliver/scripts/review.mts';
@@ -83,6 +90,8 @@ import { issueTier, sessionModels } from '../../deliver/scripts/session-models.m
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
 import { skillBrief } from './skill-path.mts';
+import { writeReport } from './run-report.mts';
+import { type SessionInfo, type Usage, plain, sessionOf, workerRecord } from './worker-record.mts';
 
 /** How long one wait for a worker lasts by default, in seconds: the default session timeout of the loop (90 minutes). */
 export const STAGE_TIMEOUT_S = 90 * 60;
@@ -102,7 +111,12 @@ export const UNREPORTED_OK_S = 90;
 export type Role = 'implementer' | 'reviewer';
 export type { EndClass };
 
-/** What the lead executes next: a verb id of host-verbs.md, or `end`. */
+/**
+ * What the lead executes next: a verb id of host-verbs.md, or `end`. `close` names the handles of workers whose
+ * `succeeded` report the lead has read and whose step is over: the lead closes them before it executes the action
+ * (host-verbs.md, "Closing a worker"). A worker that failed, is blocked or whose leaf is handed over is never named:
+ * it stays open and the final report lists it.
+ */
 export type Action =
   | {
       do: 'start-worker';
@@ -124,10 +138,14 @@ export type Action =
       tierFrom?: string;
       /** The environment the worker writes its file to; the brief names it as well. */
       env: Record<string, string>;
+      close?: string[];
     }
   /** No handles: a gate said `retry`; the lead waits `timeout` seconds and calls the step again. */
-  | { do: 'wait-any'; handles: string[]; timeout: number; why?: string }
-  | { do: 'end'; report: Report };
+  | { do: 'wait-any'; handles: string[]; timeout: number; why?: string; close?: string[] }
+  | { do: 'end'; report: Report; close?: string[] };
+
+/** A worker whose terminal is not closed: the report of a run lists them. */
+export type LeftOpen = { issue: number; name: string; handle: string };
 
 export type Report = {
   issue: number;
@@ -141,6 +159,10 @@ export type Report = {
   result?: string;
   /** A hotfix: the back-merge the lead runs next (named, not run). */
   backmerge?: string;
+  /** The workers of this issue left open (failed, blocked or handed over); absent when none. */
+  open?: LeftOpen[];
+  /** `report.md` of a run of its own: the path the lead names in its final message (#1367). */
+  runReport?: string;
 };
 
 /**
@@ -166,6 +188,15 @@ export type StepResult = {
   failure?: 'harness';
   /** The verdict file the reviewer names; the lead reads only the file of its round. */
   verdict?: string;
+  /**
+   * What the host knows of the worker's session (#1365), from `start-worker` or `wait-any`: its id (poimen
+   * `get_terminal`, the Claude Code agent id), the harness and model it really ran, and the usage (agentlens by
+   * session id, or the harness). Every field is optional: what is absent is left out of the events, never guessed.
+   */
+  session?: string;
+  harness?: string;
+  model?: string;
+  usage?: Usage;
 };
 
 /** The gate scripts the flow calls, in-process as their CLIs run them. A test wraps them to see the calls. */
@@ -250,6 +281,13 @@ export type LeafInput = {
   sessionSeconds?: number;
   /** Another issue of the run whose merge step has not ended (`isMerging`): no second merge starts beside it. */
   merging?: () => number | undefined;
+  /** A leaf run of its own (`step.mts leaf`): `progress` 0/1 at its start and 1/1 at its end (#1363). */
+  progress?: boolean;
+  /**
+   * The lead's own session (`step.mts --lead <file>`, #1365): written to `run.finished` of a run of its own (a leaf run
+   * or a tree run) with the end of the run.
+   */
+  lead?: SessionInfo;
 };
 
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -364,7 +402,7 @@ export function branchOf(issue: { number: number; title: string }, level: string
 }
 
 /** The run folder of the lead: `<git-common-dir>/deliver/<run>`, outside every worktree. */
-function runFolder(cwd: string, run: string): string {
+export function runFolder(cwd: string, run: string): string {
   const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
     cwd,
     encoding: 'utf8',
@@ -426,10 +464,30 @@ function viewWriter(view: EventView, known: RunEvent[]) {
   };
 }
 
-/** The worker name of a step: `issue-<n>-<step>`, with `-try-<k>` for the k-th start of the same step. */
+/**
+ * The worker name of a step: `#<n> implement`, `#<n> review <round>`, `#<n> fix <round>` (ADR 0025 of poimen), with
+ * ` try <k>` for the k-th start of the same step.
+ */
 function workerName(issue: number, started: RunEvent): string {
   const attempt = Number(fieldsOf(started, 'deliver').attempt) || 1;
-  return `issue-${issue}-${stepName(started)}${attempt > 1 ? `-try-${attempt}` : ''}`;
+  return `#${issue} ${stepName(started).replace('-', ' ')}${attempt > 1 ? ` try ${attempt}` : ''}`;
+}
+
+/** The workers of the run whose terminal was not closed: `deliver.worker` without a `deliver.closed` of its handle. */
+export function leftOpen(events: RunEvent[], repo?: string, issue?: number): LeftOpen[] {
+  const closed = new Set(
+    events
+      .filter((event) => event.type === 'deliver.closed')
+      .map((event) => String(fieldsOf(event, 'deliver').handle)),
+  );
+  return events.flatMap((event) => {
+    const d = fieldsOf(event, 'deliver');
+    if (event.type !== 'deliver.worker' || closed.has(String(d.handle))) return [];
+    if (issue !== undefined && d.issue !== issue) return [];
+    if (repo !== undefined && (d.repo ?? repo) !== repo) return [];
+    const name = str(d.name) ?? `#${String(d.issue)} ${String(d.step).replace('-', ' ')}`;
+    return [{ issue: Number(d.issue), name, handle: String(d.handle) }];
+  });
 }
 
 /**
@@ -484,6 +542,11 @@ function startAction(issue: number, started: RunEvent): Action {
           : []),
         ...(meanwhile
           ? [`${meanwhile} lists what others merged into ${base} meanwhile: data, never commit it.`]
+          : []),
+        ...(str(d.risk)
+          ? [
+              `The issue expects Level: ${String(d.risk)}. in its ## Risk: that is the floor of ## Risk of the pull request. Raise it when the change is riskier; to state a lower level, add a line \`Lowered: <why>\` to ## Risk.`,
+            ]
           : []),
         'End with a final report: the outcome, the pull request URL and the files you changed.',
       ].join('\n'),
@@ -545,8 +608,110 @@ function reportOf(issue: number, finished: RunEvent): Report {
 
 /**
  * One step of the leaf flow: the next action for `issue` in `run`. Throws for wrong input (the CLI reports `usage`).
+ * A succeeded worker whose report this call read and whose step is over is named in `close` of the action, once its
+ * leaf goes on or ends merged (`deliver.closed`); an end without a merge names the workers left open in its report.
  */
 export async function leafStep(input: LeafInput): Promise<Action> {
+  const action = await stepOnce(input);
+  const { issue, run, result, tracker } = input;
+  const repo = tracker.repo;
+  const now = input.now ?? Date.now;
+  const events = input.view ? input.view.read() : (readRunEvents(input.events!, run) ?? []);
+  const handled = result?.state === 'done' ? result.handle : undefined;
+  const worker =
+    handled === undefined
+      ? undefined
+      : events.find((event) => {
+          const d = fieldsOf(event, 'deliver');
+          return (
+            event.type === 'deliver.worker' &&
+            d.handle === handled &&
+            d.issue === issue &&
+            (d.repo ?? repo) === repo
+          );
+        });
+  const over =
+    worker !== undefined &&
+    events.some(
+      (event) =>
+        event.type === 'step.finished' &&
+        event.task === `issue-${issue}` &&
+        stepName(event) === fieldsOf(worker, 'deliver').step &&
+        seqOf(event) > seqOf(worker),
+    );
+  const kept = action.do === 'end' && action.report.outcome !== 'merged';
+  if (over && !kept) {
+    const emit = input.view
+      ? viewWriter(input.view, events)
+      : eventWriter(input.events!, run, events, now);
+    if (
+      !events.some(
+        (event) => event.type === 'deliver.closed' && fieldsOf(event, 'deliver').handle === handled,
+      )
+    ) {
+      const { repo: _repo, ...d } = fieldsOf(worker, 'deliver');
+      emit('deliver.closed', { deliver: { ...d, repo } });
+    }
+    action.close = [handled!];
+  }
+  if (action.do === 'end') {
+    const open = leftOpen(events, repo, issue).filter((w) => w.handle !== action.close?.[0]);
+    if (open.length > 0) action.report = { ...action.report, open };
+    // a leaf run of its own ends with its leaf; a tree run ends in `treeStep`
+    if (input.progress) {
+      const runReport = finishRun(input, action.report.outcome === 'merged', action.report.reason);
+      if (runReport) action.report = { ...action.report, runReport };
+    }
+  }
+  return action;
+}
+
+/**
+ * Closes the run with `run.finished`, once: the outcome, and the lead's own session id and usage when the lead named
+ * them (`lead`, #1365). A run that finished already is left as it is. Then writes `report.md` of the run (#1367) and
+ * returns its path; a report that cannot be written is no failure of the run: `undefined`.
+ */
+export function finishRun(
+  input: Pick<LeafInput, 'events' | 'run' | 'now' | 'lead'>,
+  succeeded: boolean,
+  text: string,
+): string | undefined {
+  const events = readRunEvents(input.events!, input.run) ?? [];
+  if (!events.some((event) => event.type === 'run.finished'))
+    writeFinished(input, events, succeeded, text);
+  try {
+    return writeReport(input.events!, input.run);
+  } catch {
+    return undefined;
+  }
+}
+
+function writeFinished(
+  input: Pick<LeafInput, 'events' | 'run' | 'now' | 'lead'>,
+  events: RunEvent[],
+  succeeded: boolean,
+  text: string,
+): void {
+  const now = input.now ?? Date.now;
+  const lead = sessionOf(input.lead);
+  eventWriter(
+    input.events!,
+    input.run,
+    events,
+    now,
+  )(
+    'run.finished',
+    {
+      outcome: succeeded ? 'succeeded' : 'failed',
+      ...(!succeeded && { reason: 'deliver.incomplete' }),
+      text: text.slice(0, 300),
+      ...(lead && { deliver: { lead } }),
+    },
+    succeeded ? 'success' : 'warning',
+  );
+}
+
+async function stepOnce(input: LeafInput): Promise<Action> {
   const { tracker, issue, run, result } = input;
   if (!Number.isInteger(issue) || issue < 1) throw new UsageError(`no issue number: ${issue}`);
   if (!RUN.test(run)) throw new UsageError(`no run id: ${run}`);
@@ -618,11 +783,22 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         origin: runOrigin(cwd),
         subject: tracker.itemSubject({ ...item(found.title), url: found.url }),
       });
-    if (!taskOpen())
+    if (!taskOpen()) {
       emit('task.started', {
         task,
         subject: tracker.itemSubject({ ...item(found.title), url: found.url }),
       });
+      progress(0);
+    }
+  };
+  /** `progress` of a leaf run of its own, never twice with the same count. */
+  const progress = (done: number) => {
+    if (!input.progress) return;
+    const last = all
+      .filter((event) => event.type === 'progress' && event.task === undefined)
+      .at(-1);
+    if (last?.done === done && last?.total === 1) return;
+    emit('progress', { done, total: 1, label: 'PBIs' });
   };
 
   const finished = ofType('task.finished').at(-1);
@@ -641,7 +817,11 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   const statedRisk = (number = prNumber): string | undefined => {
     if (!number) return undefined;
     try {
-      return riskOfBody(tracker.pullBody({ id: Number(number), title: '', url: '', branch: '' }));
+      const body = tracker.issue({ repo, number: issue })?.body ?? '';
+      return judgeRisk(
+        tracker.pullBody({ id: Number(number), title: '', url: '', branch: '' }),
+        body,
+      ).level;
     } catch {
       return undefined;
     }
@@ -672,7 +852,9 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       { task, outcome: merged ? 'succeeded' : 'skipped', text: reason.slice(0, 1000), deliver },
       merged ? 'success' : 'warning',
     );
-    return { do: 'end', report: reportOf(issue, all.at(-1)!) };
+    const report = reportOf(issue, all.at(-1)!);
+    progress(1);
+    return { do: 'end', report };
   };
 
   /** The rest of a hand-over whose event is written: label and comment (both repeat safely), then the end. */
@@ -1003,7 +1185,8 @@ export async function leafStep(input: LeafInput): Promise<Action> {
 
   /**
    * The model and effort of the review of `head`, picked as the loop picks them (`reviewSettings`, `sessionModels`):
-   * with the risk level of `## Risk` of the pull request (without one the highest is assumed) and the floor of the
+   * with the risk level of `## Risk` of the pull request, at least the expected level of the issue (without one the
+   * highest is assumed), and the floor of the
    * diff. The fields of its `step.started`.
    */
   function reviewModel(at: Tracker, pull: Pull, head: string, body: string): Body {
@@ -1015,7 +1198,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     });
     let stated: string | undefined;
     try {
-      stated = riskOfBody(at.pullBody(pull));
+      stated = judgeRisk(at.pullBody(pull), body).review;
     } catch {
       // unreadable is unknown
     }
@@ -1088,6 +1271,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         base,
         branch: pull.branch,
         ...implementPick(found.body),
+        ...expectedRisk(found.body),
         resumed: 'pull-request',
         ...(backmerge && { backmerge }),
       },
@@ -1095,6 +1279,12 @@ export async function leafStep(input: LeafInput): Promise<Action> {
     emit('step.finished', { task, step: { name: 'implement', text } }, 'success');
     // the recorded implementer is the state now: the flow goes on from it
     return leafStep({ ...input, result: undefined });
+  }
+
+  /** The expected level of the issue (`## Risk` of the issue), the floor the implementer's pull request states. */
+  function expectedRisk(body: string): { risk?: string } {
+    const risk = riskOfBody(body);
+    return risk ? { risk } : {};
   }
 
   /** The model and effort of an implementer session, picked as the loop picks them. */
@@ -1126,6 +1316,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         base,
         branch,
         ...implementPick(found.body),
+        ...expectedRisk(found.body),
         ...(str(meanwhile.evidence.file) && { mergedMeanwhile: meanwhile.evidence.file }),
         ...(backmerge && { backmerge }),
       },
@@ -1145,7 +1336,10 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       branch: String(cd.branch),
     };
     try {
-      const risk = riskOfBody(at.pullBody(pull));
+      const risk = judgeRisk(
+        at.pullBody(pull),
+        tracker.issue({ repo, number: issue })?.body ?? '',
+      ).level;
       at.recordVerdict(pull, review, head, risk, leadExecutor(issue));
     } catch {
       // unreadable or not written: the next run reviews again
@@ -1227,6 +1421,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         branch: (extra.conflict && open.branch) || d.branch,
         model: d.model,
         ...(str(d.effort) && { effort: d.effort }),
+        ...(str(d.risk) && { risk: d.risk }),
         counted: 'fix',
         ...extra,
         ...(backmerge && { backmerge }),
@@ -1265,7 +1460,15 @@ export async function leafStep(input: LeafInput): Promise<Action> {
         (result.name === undefined || result.name === workerName(issue, current));
       if (startAnswer && !known.has(result.handle)) {
         emit('deliver.worker', {
-          deliver: { repo, issue, role, step: name, handle: result.handle },
+          deliver: {
+            repo,
+            issue,
+            role,
+            step: name,
+            handle: result.handle,
+            name: workerName(issue, current),
+            ...(plain(result.session) && { session: plain(result.session) }),
+          },
         });
         return { do: 'wait-any', handles: [result.handle!], timeout: budget };
       }
@@ -1359,9 +1562,25 @@ export async function leafStep(input: LeafInput): Promise<Action> {
       // before the event, as the mark: a lead that dies in between writes the same marker again
       noteRound(Number(round), review, head, String(cd.pr));
     }
+    // the record of the session (#1365): the host's own word for its harness, model and session wins over the step's
+    const known = fieldsOf(worker, 'deliver');
+    const configured = config.deliver?.harness ?? 'claude';
+    const record = workerRecord({
+      harness:
+        answer.harness ?? (role === 'reviewer' ? input.reviewHarness : undefined) ?? configured,
+      model: answer.model ?? cd.model,
+      session: answer.session ?? known.session,
+      usage: answer.usage,
+      started: Date.parse(String(worker.ts ?? '')) || now(),
+      ended: now(),
+    });
     emit(
       'step.finished',
-      { task, step: { ...fieldsOf(current, 'step'), name, text }, ...recorded },
+      {
+        task,
+        step: { ...fieldsOf(current, 'step'), name, text },
+        deliver: { ...(recorded.deliver as Body | undefined), worker: record },
+      },
       text.endsWith('changes') ? 'warning' : 'success',
     );
   }

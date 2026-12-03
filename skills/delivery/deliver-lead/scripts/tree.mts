@@ -9,8 +9,9 @@
 //
 // Events (profile deliver@2), the task `tree` only: `task.started`; per leaf
 // step.started `leaf` (`deliver`: repo, issue, title) and step.finished `leaf` (the reason as the step text,
-// `deliver`: repo, issue, outcome, class, pr, refused); step `release-gate`; `task.finished` with the report in
-// `deliver.report`. The task `issue-<n>` and its workers are written by `leafStep` alone.
+// `deliver`: repo, issue, outcome, class, pr, refused); `progress` (`done`: leaves this run took that ended, `total`:
+// leaves of the tree, read again on every call) at the start and whenever a count changes; step `release-gate`;
+// `task.finished` with the report in `deliver.report`. The task `issue-<n>` and its workers are written by `leafStep` alone.
 // A new run starts from the tracker (#1312): the first call of a leaf is its start (`leafStep`), and `next-issue` holds
 // a leaf labelled `agent:handover`.
 import { nextIssue } from '../../deliver/scripts/gates/next-issue.mts';
@@ -26,17 +27,23 @@ import {
   type EndClass,
   type LeafGates,
   type LeafInput,
+  type LeftOpen,
   type ProjectConfig,
   SESSION_BUDGET_S,
   type StepResult,
   eventWriter,
+  finishRun,
   isMerging,
   leafStep,
+  leftOpen,
   openWorker,
+  runFolder,
 } from './leaf.mts';
 
 /** What the lead executes next: an action of a leaf in flight, a wait for them, or `end`. */
-export type TreeAction = Exclude<Action, { do: 'end' }> | { do: 'end'; report: TreeReport };
+export type TreeAction =
+  | Exclude<Action, { do: 'end' }>
+  | { do: 'end'; report: TreeReport; close?: string[] };
 
 /** A leaf of the tree, as the report names it. */
 type Named = { repo: string; number: number; title: string };
@@ -60,6 +67,15 @@ export type TreeReport = {
   waiting: Held[];
   /** The Feature led, the Features of an Epic, and those above the leaves this run started. */
   features: FeatureState[];
+  /** The workers of this run whose terminal is still open (failed, blocked or handed over); absent when none. */
+  open?: LeftOpen[];
+  /** `report.md` of the run: the path the lead names in its final message (#1367). */
+  runReport?: string;
+  /**
+   * The retro is on for this run (#1368): the lead runs this command as the skill `retro` after the release gate and
+   * names the comment it posted. Absent when the retro is off.
+   */
+  retro?: { command: string };
   /** A milestone whose tree is done: the word of `release-gate`. */
   release?: {
     result: string;
@@ -80,11 +96,29 @@ export type TreeInput = Omit<LeafInput, 'issue' | 'config' | 'gates'> & {
   /** The number of a Feature or Epic, or a milestone `M<nnn>`. */
   ref: string;
   /** The project config of the lead's checkout; `deliver.parallel`: the most leaves in flight (default 1). */
-  config?: ProjectConfig & { deliver?: { parallel?: unknown } };
+  config?: ProjectConfig & { deliver?: { parallel?: unknown; retro?: unknown } };
+  /** `--retro`: run the retro at the end of this run, whatever `deliver.retro` says. */
+  retro?: boolean;
   gates?: Partial<TreeGates>;
   /** The gates of the leaf flow. */
   leafGates?: Partial<LeafGates>;
 };
+
+export const RETRO_MODES = ['off', 'milestone', 'always'] as const;
+export type RetroMode = (typeof RETRO_MODES)[number];
+
+/**
+ * When the tree run ends with a retro (#1368): the flag `--retro` wins, then `deliver.retro` (the strings `off`,
+ * `milestone`, `always`; the object of the `deliver` loop leaves the default), else `milestone`. Throws a UsageError
+ * for another string.
+ */
+export function retroMode(flag: boolean | undefined, setting: unknown): RetroMode {
+  if (flag) return 'always';
+  if (typeof setting !== 'string') return 'milestone';
+  if (!(RETRO_MODES as readonly string[]).includes(setting))
+    throw new UsageError(`deliver.retro is one of ${RETRO_MODES.join(', ')}: ${oneLine(setting)}`);
+  return setting as RetroMode;
+}
 
 export const MILESTONE = /^M\d+(\.\d+)*( [^\u0000-\u001f\u007f`]*)?$/;
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -110,6 +144,16 @@ type Taken = { issue: number; title: string; started: RunEvent; finished?: RunEv
  * reports `usage`).
  */
 export async function treeStep(input: TreeInput): Promise<TreeAction> {
+  const action = await treeOnce(input);
+  // the run ends with its tree: `run.finished` names the lead's own session and usage (#1365)
+  if (action.do === 'end') {
+    const runReport = finishRun(input, action.report.outcome === 'done', action.report.reason);
+    if (runReport) action.report = { ...action.report, runReport };
+  }
+  return action;
+}
+
+async function treeOnce(input: TreeInput): Promise<TreeAction> {
   const { tracker, ref, run, result } = input;
   const number = /^[1-9]\d*$/.test(ref) ? Number(ref) : undefined;
   if (number === undefined && !MILESTONE.test(ref))
@@ -121,6 +165,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   const parallel = Number(config.deliver?.parallel ?? 1);
   if (!Number.isInteger(parallel) || parallel < 1)
     throw new UsageError('deliver.parallel needs a whole number from 1');
+  const mode = retroMode(input.retro, config.deliver?.retro);
   const gates: TreeGates = { nextIssue, releaseGate, ...input.gates };
   const now = input.now ?? Date.now;
   const cwd = input.cwd ?? process.cwd();
@@ -155,7 +200,8 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   if (!first) emit('task.started', { task: TREE, subject, deliver: { repo, ref } });
 
   const ended = ofTask(TREE, 'task.finished').at(-1);
-  if (ended) return { do: 'end', report: fieldsOf(ended, 'deliver').report as TreeReport };
+  if (ended)
+    return withClose({ do: 'end', report: fieldsOf(ended, 'deliver').report as TreeReport });
 
   /** The leaves this run took, the newest take of each, in the order of their first one. */
   const takes = (): Taken[] => {
@@ -326,6 +372,22 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     return { do: 'wait-any', handles: [worker.handle], timeout: Math.max(60, Math.ceil(left)) };
   };
 
+  /**
+   * The core `progress` event (#1363): `done` leaves this run took that ended, `total` the leaves of the tree now
+   * (read again on every call: a tree that grows carries the new value). Written only when a count changed.
+   */
+  const progress = () => {
+    const ids = new Set(takes().map((taken) => taken.issue));
+    for (const leaf of tracker.leaves(ref) ?? []) if (same(leaf.repo)) ids.add(leaf.id);
+    const done = takes().filter((taken) => taken.finished).length;
+    const last = all
+      .filter((event) => event.type === 'progress' && event.task === undefined)
+      .at(-1);
+    if (last?.done === done && last?.total === ids.size) return;
+    emit('progress', { done, total: ids.size, label: 'PBIs' });
+  };
+
+  progress();
   const results = route(result);
   /** The action of each leaf this call asked: no leaf is asked twice. */
   const asked = new Map<number, Exclude<Action, { do: 'end' }>>();
@@ -352,10 +414,11 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
         ...(fieldsOf(finished, 'deliver').refused === true && { refused: true }),
       });
     }
+    progress();
     const actions = inFlight().map((taken) => asked.get(taken.issue)!);
     // the first open start in the order of the takes (as `route` answers them), before any wait
     const start = actions.find((action) => action.do === 'start-worker');
-    if (start) return start;
+    if (start) return withClose(start);
     if (actions.length < parallel && refused() === undefined) {
       const picked = next();
       if (picked.found) {
@@ -365,7 +428,8 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
       }
       waiting = picked.waiting;
     }
-    if (actions.length > 0) return oneWait(actions.filter((action) => action.do === 'wait-any'));
+    if (actions.length > 0)
+      return withClose(oneWait(actions.filter((action) => action.do === 'wait-any')));
     break;
   }
 
@@ -392,6 +456,7 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
   waiting.push(...merged);
 
   const refusal = refused();
+  const stillOpen = leftOpen(all, repo);
   const report: TreeReport = {
     ref,
     outcome: waiting.length ? 'held' : 'done',
@@ -403,8 +468,29 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     delivered,
     waiting,
     features: features(takes().map((taken) => taken.issue)),
+    ...(stillOpen.length > 0 && { open: stillOpen }),
   };
   if (number === undefined && waiting.length === 0) report.release = release();
+  // the retro of the run (#1368): a Feature or Epic only with `always`; a milestone from `milestone` on, once the
+  // release gate ran and found no retro comment yet (retroCommand is set), or with `--retro`. off keeps the retro
+  // command named in `release` (a milestone) and adds nothing for a Feature or Epic
+  const milestoneRetro =
+    mode !== 'off' &&
+    number === undefined &&
+    report.release !== undefined &&
+    (report.release.retroCommand !== undefined || input.retro === true);
+  if (number === undefined ? milestoneRetro : mode === 'always') {
+    const target =
+      number === undefined
+        ? `--milestone ${/\s/.test(ref) ? JSON.stringify(ref) : ref}`
+        : `--issue ${number}`;
+    const folder = runFolder(cwd, run);
+    report.retro = {
+      command: `/retro --run ${/\s/.test(folder) ? JSON.stringify(folder) : folder} ${target} --post`,
+    };
+    // the lead runs it: no command is left to name
+    if (report.release) delete report.release.retroCommand;
+  }
   emit(
     'task.finished',
     {
@@ -415,7 +501,21 @@ export async function treeStep(input: TreeInput): Promise<TreeAction> {
     },
     waiting.length ? 'warning' : 'success',
   );
-  return { do: 'end', report };
+  return withClose({ do: 'end', report });
+
+  /**
+   * The action with the worker whose report this call's result carries, once a leaf flow closed it (`deliver.closed`,
+   * written by `leafStep`): a repeated call of the same result returns the same `close`.
+   */
+  function withClose<T extends TreeAction>(action: T): T {
+    const handle = result?.state === 'done' ? result.handle : undefined;
+    const closed =
+      handle !== undefined &&
+      all.some(
+        (event) => event.type === 'deliver.closed' && fieldsOf(event, 'deliver').handle === handle,
+      );
+    return closed ? { ...action, close: [handle] } : action;
+  }
 
   /** One wait for all leaves in flight: every handle, the shortest timeout. */
   function oneWait(waits: Extract<Action, { do: 'wait-any' }>[]): TreeAction {

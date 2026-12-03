@@ -9,7 +9,7 @@ You are the lead of one run: the step script decides, you execute its actions th
 
 `help` (or `--help`, `-h`): print `references/help.md` unchanged, nothing else.
 
-`/deliver-lead <issue|M<nnn>>`: the number of an issue, or a milestone, of the repository of this checkout. A start goes on from what the tracker shows (`## Resume` of the reference).
+`/deliver-lead <issue|M<nnn>> [--retro]`: the number of an issue, or a milestone, of the repository of this checkout. A start goes on from what the tracker shows (`## Resume` of the reference). `--retro` (tree flow) runs the retro at the end of the run, whatever `deliver.retro` says; add it as `--retro` to every `step.mts` call.
 
 ## Prerequisites
 
@@ -38,13 +38,17 @@ You are the lead of one run: the step script decides, you execute its actions th
 4. **Step.** Call the script in the checkout; the first call has no `--result`. A milestone with spaces is quoted:
 
    ```powershell
-   node <skill-dir>/scripts/step.mts <flow> <issue|M<nnn>> --run <run> [--result <file>]
+   node <skill-dir>/scripts/step.mts <flow> <issue|M<nnn>> --run <run> [--result <file>] [--lead <file>] [--retro]
    ```
+
+   `--lead` names a JSON file with your own session (`harness`, `model`, `session`, `usage`; what you know): the run records it at its end.
 
    It prints one JSON line, the action: `do` and its fields.
 
 5. **Execute** the action as the reference of the flow says, write the outcome as a JSON object with the file tool (no heredoc) to a new file in the OS temp directory, and repeat step 4 with that file as `--result`, until `do` is `end`.
-6. **Report** the `report` of the `end` action: repeat its `reason` unchanged and add no conclusion of your own (who merged, what to check).
+6. **Retro.** When the `report` of the `end` action has `retro`, run its `command` as the skill `retro` (`--post`: nobody is asked) and name the comment URL it prints; a failed retro is named, not retried, and never changes the outcome.
+7. **Report** the `report` of the `end` action: repeat its `reason` unchanged and add no conclusion of your own (who merged, what to check).
+   Name the path of `runReport` (the `report.md` of the run: a Mermaid flow per leaf and the cost totals), when the report has one.
 
 ## Rules
 
@@ -57,8 +61,8 @@ You are the lead of one run: the step script decides, you execute its actions th
 ## Gotchas
 
 - A start reads the tracker, not the events of an earlier run or the `agent:*` label; the events of this run (`AGENT_EVENTS_DIR`, else the per-user default) carry it from call to call.
-- The script reads `.agents/config.json` of this checkout (`deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.parallel`).
+- The script reads `.agents/config.json` of this checkout (`deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.parallel`, `deliver.retro`: `off`, `milestone` (default) or `always`; the flag `--retro` wins).
 
 ## Report
 
-`<#issue|milestone>: <outcome>: <reason>` and the run id. Leaf flow: plus the class of an end without a merge, the pull request, the gate and its word, the back-merge still to run (named, not run). Tree flow: plus the delivered leaves with their pull requests, every held one with its class and reason, each Feature with whether it is closed, and the release gate with the retro still to run (named, not run).
+`<#issue|milestone>: <outcome>: <reason>`, the run id and the path of `report.md`. Leaf flow: plus the class of an end without a merge, the pull request, the gate and its word, the back-merge still to run (named, not run). Tree flow: plus the delivered leaves with their pull requests, every held one with its class and reason, each Feature with whether it is closed, and the release gate, and the retro comment (the retro command still to run when the retro is off for a milestone: named, not run; a Feature or Epic run with the retro off ends without a retro or release line).

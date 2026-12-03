@@ -34,6 +34,10 @@ Parent Feature: #NNN
 
 <!-- Optional: implementation hints, affected files/packages. -->
 
+## Risk
+
+Level: low|medium|high. What could break and for whom (a persisted format, a migration, authentication, a protected path). The floor of the pull request's level; `Merge: lead.` accepts a high risk.
+
 ## Out of scope
 
 What this PBI does not change.

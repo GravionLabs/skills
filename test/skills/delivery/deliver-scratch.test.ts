@@ -224,7 +224,7 @@ process.exit(1);`,
     });
     const started = await host.startWorker({
       role: 'implementer',
-      name: 'issue-5-implement',
+      name: '#5 implement',
       brief: '',
       branch: 'feat/5-five',
       base: 'main',

@@ -2,7 +2,8 @@
 // path, or whose risk is above `mergeRisk`, is handed to the owner; the loop never merges it. `guardCheck` is the
 // check every executor calls in-process; the CLI below wraps it:
 //   node scripts/gates/guard.mts <pr> [--head <sha>] [--merge-risk <level>] [--paths-only] [--tracker <name>]
-// The risk level is read from the `## Risk` section of the pull request (`riskOfBody`); no flag sets it.
+// The risk level is read from the `## Risk` section of the pull request with the expected risk of its issue as the
+// floor (`judgeRisk`, ADR 0020); no flag sets it.
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -14,7 +15,7 @@ import { goModKeys } from '../go-mod.mts';
 import { MANIFESTS, exceptedManifest, protectedHits, protectedList } from '../protected-paths.mts';
 import { pyprojectTomlKeys } from '../pyproject-toml.mts';
 import { pnpmWorkspaceKeys } from '../pnpm-workspace.mts';
-import { RISK_LEVELS, riskOfBody } from '../review.mts';
+import { RISK_LEVELS, issueOfBranch, judgeRisk } from '../review.mts';
 import { loadTracker } from '../tracker.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
@@ -183,8 +184,10 @@ export type GuardInput = {
   compare?: Compare;
   /** `deliver.protectedPaths` (`protectedList`). */
   protectedList?: string[];
-  /** The risk level of the pull request (`riskOfBody`); without one a person merges, whatever `mergeRisk` says. */
+  /** The risk level of the pull request (`judgeRisk`); without one a person merges, whatever `mergeRisk` says. */
   risk?: string;
+  /** The issue accepts its high risk (`Merge: lead`): a level above `mergeRisk` does not hand over. */
+  accepted?: boolean;
   /** The highest level that is merged; without it the risk is not checked. */
   mergeRisk?: string;
 };
@@ -207,6 +210,7 @@ export function guardCheck({
   compare = NO_COMPARE,
   protectedList: list = [],
   risk,
+  accepted = false,
   mergeRisk,
 }: GuardInput): GateResult {
   if (files !== undefined) {
@@ -242,7 +246,7 @@ export function guardCheck({
         reason: `${NO_RISK}${HANDS_OFF}`,
         evidence: { risk: null, mergeRisk },
       };
-    if (RISK_LEVELS.indexOf(risk) > RISK_LEVELS.indexOf(mergeRisk))
+    if (!accepted && RISK_LEVELS.indexOf(risk) > RISK_LEVELS.indexOf(mergeRisk))
       return {
         result: 'owner',
         reason: `risk ${risk}${HANDS_OFF}`,
@@ -395,9 +399,13 @@ export async function guardCli(args: string[]): Promise<GateResult> {
   });
   // the risk the pull request states for itself, read while its head is the judged one
   let risk: string | undefined;
+  let accepted = false;
   if (!values['paths-only']) {
     try {
-      risk = riskOfBody(tracker.pullBody(pull));
+      const { branch } = tracker.pullRequest(id).pull;
+      const nr = issueOfBranch(branch);
+      const issueBody = nr ? (tracker.issue({ repo: tracker.repo, number: nr })?.body ?? '') : '';
+      ({ level: risk, accepted } = judgeRisk(tracker.pullBody(pull), issueBody));
     } catch (error) {
       return owner(`could not read the risk of the pull request (${firstLine(error)})`, { head });
     }
@@ -420,6 +428,7 @@ export async function guardCli(args: string[]): Promise<GateResult> {
     compare: { refs: () => refs, fileAt: (sha, file) => tracker.fileAt(sha, file) },
     protectedList: protectedList(config.deliver?.protectedPaths),
     risk,
+    accepted,
     // before a session only the paths count (the risk is judged at the merge)
     ...(!values['paths-only'] && { mergeRisk }),
   });

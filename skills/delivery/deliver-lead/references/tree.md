@@ -4,7 +4,7 @@ A Feature, an Epic or a milestone (its Features): one lead for all open PBIs and
 
 ## Actions
 
-Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiting, review notes) and pass its outcome back to `step.mts tree`.
+Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiting, review notes, `close`) and pass its outcome back to `step.mts tree`. The final `report` lists the workers left open under `open`.
 
 | `do`           | Execute, as in the leaf flow                                             |
 | :------------- | :----------------------------------------------------------------------- |
@@ -30,10 +30,18 @@ The leaf flow closes the issue its own merge delivered before the next leaf is c
 
 At the end the script closes each Feature of the tree (the one led, those of an Epic, those above the leaves this run started; never an Epic) whose sub-issues are all closed; the milestone of what it closed needs the repository's close-merged-issues in the version with GravionLabs/ci#300. A held or open sub-issue keeps it open. A failed close is only named in the report; a closed Feature is left as it is. A milestone run does not look for a Feature none of whose leaves it started.
 
+## Progress
+
+The script writes the core event `progress` (`done`, `total`, `label` `PBIs`) at the start of the run and whenever a count changes, so a display shows "x of y issues": `done` counts the leaves this run took whose leaf flow ended, `total` the leaves of the tree, read again on every call (a tree that grows carries the new value). A leaf run (`step.mts leaf`) writes `progress` 0/1 at its start and 1/1 at its end.
+
 ## Resume
 
 There is none: a new lead starts a new run, which reads the open leaves from the tracker, and each leaf it takes starts as `## Resume` of the leaf flow says. A leaf in `agent:handover` is held and listed under `waiting`. Never pass a handle of the lead before.
 
 ## End
 
-`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `delivered`, `waiting` (each held leaf with its reason, and its `class` when its leaf flow ended in this run), `features` (each with `closed` and its `reason`: report whether it is closed; one left open is a person's to close) and, for a milestone whose tree is done, `release`: the word of the gate `release-gate`, run once per run, its `reason`, the `retro` comment or the `retroCommand` still to run (named, not run). A person decides what follows; never work around a gate.
+`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `delivered`, `waiting` (each held leaf with its reason, and its `class` when its leaf flow ended in this run), `features` (each with `closed` and its `reason`: report whether it is closed; one left open is a person's to close) and, for a milestone whose tree is done, `release`: the word of the gate `release-gate`, run once per run, its `reason`, the `retro` comment or the `retroCommand` still to run (named, not run: only when the retro is off). `runReport` is the path of `report.md` of the run, a flow per leaf and the cost totals (`leaf.md`); name it. A person decides what follows; never work around a gate.
+
+## Retro
+
+`deliver.retro` is `off`, `milestone` (default) or `always`; `--retro` (a `step.mts tree` flag) means `always` and wins. A tree run ends with the retro when it is on: a milestone from `milestone` on, a Feature or Epic only with `always`. Then `report.retro.command` is `/retro --run <run folder> --milestone <M> --post` or `/retro --run <run folder> --issue <nr> --post`; the lead runs it as the skill `retro` after the release gate (the run folder holds the worker data and `report.md`) and names the comment it posts: on the Feature of the milestone (`<!-- retro: <M> -->`) or on the Feature or Epic led (`<!-- retro: #<nr> -->`, edited on a rerun). With the retro off a Feature or Epic run ends without a retro or release line, and a milestone run keeps `release.retroCommand` (named, not run). A retro that fails never changes the outcome of the run.

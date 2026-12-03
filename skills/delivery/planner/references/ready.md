@@ -39,6 +39,7 @@ Milestone points follow [ADR 0010](https://github.com/GravionLabs/skills/blob/ma
 - Where the tests go: a `Tests: <seam>` line naming the public interface.
 - `## Out of scope`.
 - Size S or M (size L: split, see `## Refine` in `SKILL.md`).
+- A `## Risk` section with `Level: low|medium|high.` and a reason (`risk.md`); without it the item is not ready, and `refine --check` reports it as a question.
 - A `Tier: <tier> — <reason>` line (`refine` adds a missing one, `SKILL.md` `## Refine`).
 - `## Protected paths` passes.
 

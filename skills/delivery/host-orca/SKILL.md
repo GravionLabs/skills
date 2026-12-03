@@ -25,6 +25,7 @@ First load Orca's own guide: `ORCA skills get orchestration`. `ORCA` is the exec
 - Worktrees: `worker-start --worktree new-child` creates the worker's worktree. This adapter removes none, and no script of a workflow does. Orca's guide (`ORCA skills get orchestration`) says how Orca removes it; until it does, a person removes a worktree the run left with `git worktree remove` and its branch with `git branch -d`.
 - Under a workflow skill send a `blocked` worker no reply: pass its question back. Never answer a permission or secret question for the owner (also not with `approve`).
 - Every start gets the model of `node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <t>]` ([orchestration.md](../deliver/references/orchestration.md)), passed as `--model`, also when the user named none (Orca's guide adds `--model` only then). Never let a worker inherit one.
+- `close` of an action (`host-verbs.md`, `## Closing a worker`): Orca keeps a finished worker for its own cleanup, so there is nothing to do.
 - Never poll and never run `check` in a watch script: it takes the coordinator's mail.
 
 ## Host gaps

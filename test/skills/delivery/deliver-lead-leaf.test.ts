@@ -28,6 +28,7 @@ import {
   type StepResult,
   leafStep,
 } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+import type { SessionInfo } from '../../../skills/delivery/deliver-lead/scripts/worker-record.mts';
 import { REVIEW_TEXT_MAX } from '../../../skills/delivery/deliver/scripts/handover.mts';
 import { commandOf } from '../../../skills/delivery/deliver/scripts/process-host.mts';
 import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resolve-model.mts';
@@ -130,6 +131,8 @@ async function lead(
     layers = [],
     config,
     earlier = false,
+    progress = false,
+    lead: leadSession,
   }: {
     tracker?: object;
     host?: HostScenario;
@@ -140,6 +143,10 @@ async function lead(
     config?: ProjectConfig;
     /** The issue has an open pull request of an earlier run. */
     earlier?: boolean;
+    /** A leaf run of its own: the leaf flow writes `progress` (#1363). */
+    progress?: boolean;
+    /** The lead's own session, as `step.mts --lead` gives it (#1365). */
+    lead?: SessionInfo;
   } = {},
 ) {
   clearFake();
@@ -177,6 +184,8 @@ async function lead(
       layers,
       config,
       gates,
+      progress,
+      lead: leadSession,
     });
   const eventFile = path.join(eventsDir, `${run}.jsonl`);
   const onWait = (timeout: number) => {
@@ -214,6 +223,128 @@ const starts = (actions: Action[]) =>
 const BY_SCRIPT = 'merged by the step script (gate merge-approved: pass)';
 
 describe('leafStep on the pass path', () => {
+  it('writes progress 0/1 at the start and 1/1 at the end of a leaf run of its own (#1363)', async () => {
+    const out = await lead(12, { progress: true });
+    const progress = out.events.filter((e) => e.type === 'progress');
+    expect(progress.map((e) => [e.done, e.total])).toEqual([
+      [0, 1],
+      [1, 1],
+    ]);
+    const types = out.events.map((e) => e.type);
+    expect(types.indexOf('progress')).toBe(types.indexOf('task.started') + 1);
+    expect(types.lastIndexOf('progress')).toBe(types.lastIndexOf('task.finished') + 1);
+    profile.expectRun(out.events);
+    // without the flag (the tree, the loop) the leaf flow writes none
+    expect((await lead(12)).events.some((e) => e.type === 'progress')).toBe(false);
+  });
+
+  it('records the session, model, time and usage of every worker step, and the lead on run.finished (#1365)', async () => {
+    const usage = {
+      input: { value: 1200, basis: 'measured' },
+      output: { value: 300, basis: 'measured' },
+      cache: { value: 9000, basis: 'estimated' },
+      cost: { value: 0.42, basis: 'estimated' },
+    } as const;
+    const out = await lead(12, {
+      progress: true,
+      lead: { harness: 'claude', model: 'fable', session: 'lead-1', usage: { input: usage.input } },
+      host: {
+        implementer: { session: 'sess-impl', harness: 'claude', model: 'opus', usage },
+        reviewer: { session: 'sess-rev' },
+      },
+    });
+    const finished = out.events.filter((e) => e.type === 'step.finished');
+    const workers = Object.fromEntries(
+      finished
+        .filter((e) => (e.deliver as { worker?: unknown } | undefined)?.worker)
+        .map((e) => [(e.step as { name: string }).name, (e.deliver as { worker: any }).worker]),
+    );
+    expect(Object.keys(workers)).toEqual(['implement', 'review-1']);
+    expect(workers.implement).toMatchObject({
+      harness: 'claude',
+      model: 'opus',
+      session: 'sess-impl',
+      usage,
+    });
+    expect(Date.parse(workers.implement.ended)).toBeGreaterThanOrEqual(
+      Date.parse(workers.implement.started),
+    );
+    expect(workers.implement.seconds).toBe(
+      Math.round(
+        (Date.parse(workers.implement.ended) - Date.parse(workers.implement.started)) / 1000,
+      ),
+    );
+    // the merge step is no worker step
+    expect(
+      finished.find((e) => (e.step as { name: string }).name === 'merge')?.deliver,
+    ).not.toHaveProperty('worker');
+    const ended = out.events.filter((e) => e.type === 'run.finished');
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({
+      outcome: 'succeeded',
+      deliver: {
+        lead: {
+          harness: 'claude',
+          model: 'fable',
+          session: 'lead-1',
+          usage: { input: usage.input },
+        },
+      },
+    });
+    profile.expectRun(out.events);
+  });
+
+  it('writes report.md next to the events of a run of its own and names it in the report (#1367)', async () => {
+    const run = uuid7();
+    const out = await lead(12, {
+      progress: true,
+      run,
+      lead: { model: 'fable', usage: { cost: { value: 1.5, basis: 'measured' } } },
+      host: { implementer: { model: 'opus', usage: { cost: { value: 0.5, basis: 'measured' } } } },
+    });
+    const file = path.join(eventsDir, run, 'report.md');
+    expect(out.report.runReport).toBe(file);
+    const text = readFileSync(file, 'utf8');
+    expect(text).toContain('```mermaid');
+    expect(text).toContain('#12');
+    expect(text).toContain('$0.50');
+    expect(text).toContain('cost $1.50');
+    // the event stream is the same file as before: no event names the report
+    expect(existsSync(path.join(eventsDir, `${run}.jsonl`))).toBe(true);
+    // a leaf of a tree run writes none of its own
+    expect((await lead(12)).report.runReport, 'no progress, no report of the leaf').toBeUndefined();
+  });
+
+  it('leaves out the usage and the session the host did not give, and every value that is no measurement (#1365)', async () => {
+    const out = await lead(12, {
+      progress: true,
+      host: {
+        implementer: {},
+        reviewer: {
+          usage: {
+            input: { value: Number.NaN, basis: 'measured' },
+            output: { value: 5, basis: 'guessed' },
+            cache: { value: -1, basis: 'measured' },
+          } as never,
+        },
+      },
+    });
+    const workers = out.events.flatMap((e) =>
+      e.type === 'step.finished' && (e.deliver as { worker?: unknown } | undefined)?.worker
+        ? [(e.deliver as { worker: Record<string, unknown> }).worker]
+        : [],
+    );
+    expect(workers).toHaveLength(2);
+    for (const worker of workers) {
+      expect(worker).not.toHaveProperty('usage');
+      expect(worker).not.toHaveProperty('session');
+      expect(worker).toMatchObject({ harness: 'claude' });
+      expect(typeof worker.model).toBe('string');
+    }
+    // no lead given: run.finished names none
+    expect(out.events.find((e) => e.type === 'run.finished')).not.toHaveProperty('deliver');
+  });
+
   it('delivers a PBI: implemented, reviewed, merged through every gate', async () => {
     const out = await lead(12);
     expect(out.actions.map((a) => a.do)).toEqual([
@@ -322,6 +453,7 @@ describe('leafStep on the pass path', () => {
       'step.finished',
       'deliver.gate',
       'step.started',
+      'deliver.closed',
       'deliver.worker',
       'step.finished',
       'deliver.gate',
@@ -330,6 +462,7 @@ describe('leafStep on the pass path', () => {
       'step.finished',
       'deliver.merged',
       'task.finished',
+      'deliver.closed',
     ]);
     // every result of the three gates, passing ones too (#1244)
     expect(gateResults(out.events)).toEqual([
@@ -417,13 +550,13 @@ describe('leafStep off the pass path', () => {
     const [, review1, fix, review2] = starts(out.actions);
     expect(fix).toMatchObject({
       role: 'implementer',
-      name: 'issue-12-fix-1',
+      name: '#12 fix 1',
       branch: 'feat/12-leaf-step',
     });
     expect(fix!.brief).toContain(`--review-file ${review1!.env.DELIVER_REVIEW_FILE}`);
     // each round a new verdict file and the head the pull request is at then
     expect(review1!.head).toBe('abc123');
-    expect(review2).toMatchObject({ name: 'issue-12-review-2', head: 'fade02' });
+    expect(review2).toMatchObject({ name: '#12 review 2', head: 'fade02' });
     expect(review2!.env.DELIVER_REVIEW_FILE).toMatch(/12\.review-2\.json$/);
     expect(out.merges).toEqual([
       { pull: 112, head: 'fade02', base: 'release/next', title: 'fake #112' },
@@ -559,12 +692,12 @@ describe('leafStep off the pass path', () => {
   it('refuses a third fix round by limits: hand-over with the needs-decision reason', async () => {
     const out = await lead(12, { tracker: SHARED, host: { reviewer: { verdict: 'changes' } } });
     expect(starts(out.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-review-1',
-      'issue-12-fix-1',
-      'issue-12-review-2',
-      'issue-12-fix-2',
-      'issue-12-review-3',
+      '#12 implement',
+      '#12 review 1',
+      '#12 fix 1',
+      '#12 review 2',
+      '#12 fix 2',
+      '#12 review 3',
     ]);
     expect(out.report).toMatchObject({
       outcome: 'ended',
@@ -592,9 +725,9 @@ describe('leafStep off the pass path', () => {
   it('starts a worker that is gone again within limits, and hands over the next time', async () => {
     const again = await lead(12, { host: { implementer: [{ state: 'gone' }, {}] } });
     expect(starts(again.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-implement-try-2',
-      'issue-12-review-1',
+      '#12 implement',
+      '#12 implement try 2',
+      '#12 review 1',
     ]);
     expect(ofType(again.events, 'step.started')[1]).toMatchObject({
       step: { name: 'implement', text: 'one more session after gone' },
@@ -666,10 +799,10 @@ describe('leafStep off the pass path', () => {
       },
     });
     expect(starts(mixed.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-implement-try-2',
-      'issue-12-review-1',
-      'issue-12-review-1-try-2',
+      '#12 implement',
+      '#12 implement try 2',
+      '#12 review 1',
+      '#12 review 1 try 2',
     ]);
     expect(mixed.report).toMatchObject({ class: 'failed', reason: 'review failed: no verdict' });
   });
@@ -677,7 +810,7 @@ describe('leafStep off the pass path', () => {
   it('reviews once more without a verdict, in a new file, and hands over the second time', async () => {
     const again = await lead(12, { host: { reviewer: [{ verdict: 'none' }, {}] } });
     const reviewers = starts(again.actions).filter((a) => a.role === 'reviewer');
-    expect(reviewers.map((a) => a.name)).toEqual(['issue-12-review-1', 'issue-12-review-1-try-2']);
+    expect(reviewers.map((a) => a.name)).toEqual(['#12 review 1', '#12 review 1 try 2']);
     expect(reviewers[1]!.env.DELIVER_REVIEW_FILE).toMatch(/12\.review-1\.2\.json$/);
     expect(again.report).toMatchObject({ outcome: 'merged' });
     profile.expectRun(again.events);
@@ -825,9 +958,9 @@ describe('leafStep bounds what a worker or the lead does (#1212 review)', () => 
     let clock = Date.parse('2026-11-28T12:00:00Z');
     const step = direct(uuid7(), {}, () => clock);
     const start = await step(12);
-    expect(await step(12, { handle: 'hx', name: 'issue-13-implement' })).toEqual(start);
+    expect(await step(12, { handle: 'hx', name: '#13 implement' })).toEqual(start);
     clock += SESSION_BUDGET_S * 1000;
-    expect(await step(12, { handle: 'hx', name: 'issue-13-implement' })).toMatchObject({
+    expect(await step(12, { handle: 'hx', name: '#13 implement' })).toMatchObject({
       do: 'end',
       report: { reason: expect.stringMatching(/^the implementer did not start: no handle/) },
     });
@@ -944,7 +1077,7 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     const [, review1, repair, review2] = starts(out.actions);
     expect(repair).toMatchObject({
       role: 'implementer',
-      name: 'issue-12-fix-1',
+      name: '#12 fix 1',
       branch: 'feat/12-fake',
       base: 'release/next',
     });
@@ -953,7 +1086,7 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     expect(repair!.brief).not.toContain('--review-file');
     // the merge uses the verdict of the repaired head, never the one before the repair
     expect(review1!.head).toBe('abc123');
-    expect(review2).toMatchObject({ name: 'issue-12-review-2', head: 'fade02' });
+    expect(review2).toMatchObject({ name: '#12 review 2', head: 'fade02' });
     expect(out.merges).toEqual([
       { pull: 112, head: 'fade02', base: 'release/next', title: 'fake #112' },
     ]);
@@ -976,12 +1109,12 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
   it('a conflict after two fix rounds hands the issue over', async () => {
     const out = await lead(12, { tracker: SHARED, override: conflictFirst(3) });
     expect(starts(out.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-review-1',
-      'issue-12-fix-1',
-      'issue-12-review-2',
-      'issue-12-fix-2',
-      'issue-12-review-3',
+      '#12 implement',
+      '#12 review 1',
+      '#12 fix 1',
+      '#12 review 2',
+      '#12 fix 2',
+      '#12 review 3',
     ]);
     expect(out.merges).toEqual([]);
     expect(out.report).toMatchObject({
@@ -1004,10 +1137,7 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
       tracker: SHARED, // the first call and its repeat: both answer the conflict
       override: conflictFirst(2, false),
     });
-    expect(starts(out.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-review-1',
-    ]);
+    expect(starts(out.actions).map((a) => a.name)).toEqual(['#12 implement', '#12 review 1']);
     expect(out.actions.filter((a) => a.do === 'wait-any' && a.handles.length === 0)).toMatchObject([
       { why: expect.stringMatching(/^merge-approved: the conflict is gone/) },
     ]);
@@ -1024,10 +1154,10 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
       tracker: { ...SHARED, conflictHeads: ['abc123'] },
     });
     expect(starts(out.actions).map((a) => a.name)).toEqual([
-      'issue-12-implement',
-      'issue-12-review-1',
-      'issue-12-fix-1',
-      'issue-12-fix-1-try-2',
+      '#12 implement',
+      '#12 review 1',
+      '#12 fix 1',
+      '#12 fix 1 try 2',
     ]);
     expect(starts(out.actions).at(-1)!.brief).toContain('conflicts with release/next');
     expect(fixCount(out.events)).toBe(1);
@@ -1156,18 +1286,18 @@ describe('leafStep goes on from the events of its run', () => {
   it('takes a handle only as the answer to the start that waits for it', async () => {
     const step = direct(uuid7());
     const start = await step(12);
-    expect(start).toMatchObject({ do: 'start-worker', name: 'issue-12-implement' });
+    expect(start).toMatchObject({ do: 'start-worker', name: '#12 implement' });
     // another issue's worker of the same run
-    expect(await step(13)).toMatchObject({ do: 'start-worker', name: 'issue-13-implement' });
-    expect(await step(13, { handle: 'h13', name: 'issue-13-implement' })).toMatchObject({
+    expect(await step(13)).toMatchObject({ do: 'start-worker', name: '#13 implement' });
+    expect(await step(13, { handle: 'h13', name: '#13 implement' })).toMatchObject({
       do: 'wait-any',
       handles: ['h13'],
     });
     // a wait result, a foreign name and a handle of another step are no answer to this start
     expect(await step(12, { handle: 'h9', state: 'done' })).toEqual(start);
-    expect(await step(12, { handle: 'h9', name: 'issue-13-implement' })).toEqual(start);
+    expect(await step(12, { handle: 'h9', name: '#13 implement' })).toEqual(start);
     expect(await step(12, { handle: 'h13' })).toEqual(start);
-    expect(await step(12, { handle: 'h12', name: 'issue-12-implement' })).toMatchObject({
+    expect(await step(12, { handle: 'h12', name: '#12 implement' })).toMatchObject({
       do: 'wait-any',
       handles: ['h12'],
     });
@@ -1506,6 +1636,58 @@ describe('leafStep: the review model by risk', () => {
     ).toMatchObject({ deliver: { model, tierFrom: 'risk' } });
   });
 
+  // ADR 0020: the expected risk of the issue is the floor of the pull request
+  describe('the expected risk of the issue', () => {
+    const withRisk = (section: string) => ({
+      repositories: {
+        'fake/repo': {
+          issues: [{ ...ISSUES[0], body: `Tier: strong\n\n${section}` }, ISSUES[1]],
+        },
+      },
+    });
+
+    it('reviews at the floor of the issue when the pull request states less', async () => {
+      const out = await lead(12, {
+        tracker: withRisk('## Risk\n\nLevel: high. A persisted format.\n'),
+        host: { implementer: { risk: 'low' } },
+      });
+      expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
+    });
+
+    it('reviews at the higher level of the two even when the pull request is lowered with a reason', async () => {
+      const out = await lead(12, {
+        tracker: withRisk('## Risk\n\nLevel: high. A persisted format.\n'),
+        host: {
+          implementer: { risk: 'low', riskExtra: 'Lowered: only the docs of it changed.\n' },
+        },
+      });
+      expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
+    });
+
+    it('keeps a level the pull request raised above the issue', async () => {
+      const out = await lead(12, {
+        tracker: withRisk('## Risk\n\nLevel: low. Docs.\n'),
+        host: { implementer: { risk: 'high' } },
+      });
+      expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
+    });
+
+    it('names the expected level in the brief of the implementer', async () => {
+      const out = await lead(12, {
+        tracker: withRisk('## Risk\n\nLevel: medium. A new option.\n'),
+      });
+      const [implementer] = starts(out.actions);
+      expect(implementer!.brief).toContain('The issue expects Level: medium. in its ## Risk');
+      expect(implementer!.brief).toContain('Lowered: <why>');
+    });
+
+    it('says nothing of a level for an issue without the section', async () => {
+      const out = await lead(12);
+      expect(starts(out.actions)[0]!.brief).not.toContain('The issue expects');
+      expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
+    });
+  });
+
   it('reviews with opus a pull request without a level', async () => {
     const out = await lead(12, { host: { implementer: { noRisk: true } } });
     expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
@@ -1659,5 +1841,71 @@ describe('leafStep passes the parent Feature to the review (#1287)', () => {
       step: { name: 'review-1', text: 'review round 1: failed' },
     });
     profile.expectRun(out.events);
+  });
+});
+
+describe('leafStep closes a worker once its report is read (#1364)', () => {
+  const closes = (actions: Action[]) => actions.map((a) => ('close' in a ? a.close : undefined));
+
+  it('names the succeeded worker in the action that follows its report, and the last one at the merge', async () => {
+    const out = await lead(12);
+    // implementer start, wait, review start (closes the implementer), wait, end (closes the reviewer)
+    expect(out.actions.map((a) => a.do)).toEqual([
+      'start-worker',
+      'wait-any',
+      'start-worker',
+      'wait-any',
+      'end',
+    ]);
+    expect(closes(out.actions)).toEqual([
+      undefined,
+      undefined,
+      ['w1-implementer'],
+      undefined,
+      ['w2-reviewer'],
+    ]);
+    expect(ofType(out.events, 'deliver.closed')).toMatchObject([
+      {
+        deliver: { issue: 12, handle: 'w1-implementer', name: '#12 implement', step: 'implement' },
+      },
+      { deliver: { issue: 12, handle: 'w2-reviewer', name: '#12 review 1', step: 'review-1' } },
+    ]);
+    expect(out.report).not.toHaveProperty('open');
+    profile.expectRun(out.events);
+  });
+
+  it('closes the reviewer of a changes verdict when the fix round starts', async () => {
+    const out = await lead(12, {
+      host: { reviewer: [{ verdict: 'changes' }, { verdict: 'approve' }] },
+    });
+    const fix = out.actions.findIndex((a) => a.do === 'start-worker' && a.name === '#12 fix 1');
+    expect(fix).toBeGreaterThan(0);
+    expect(out.actions[fix]).toMatchObject({ close: ['w2-reviewer'] });
+    expect(out.report).not.toHaveProperty('open');
+  });
+
+  it('keeps a worker that reported but whose leaf is handed over, and names it in the report', async () => {
+    const out = await lead(12, { host: { implementer: { noPull: true } } });
+    expect(out.report.open).toEqual([
+      { issue: 12, name: '#12 implement', handle: 'w1-implementer' },
+    ]);
+    expect(closes(out.actions).filter(Boolean)).toEqual([]);
+    expect(ofType(out.events, 'deliver.closed')).toEqual([]);
+  });
+
+  it.each(['implementer', 'reviewer'] as const)('keeps a blocked %s open', async (role) => {
+    const out = await lead(12, { host: { [role]: { blocked: true } } });
+    const blocked = out.report.open!.at(-1)!;
+    expect(blocked).toMatchObject({
+      issue: 12,
+      handle: `w${role === 'implementer' ? 1 : 2}-${role}`,
+    });
+    expect(out.actions.at(-1)).not.toHaveProperty('close');
+  });
+
+  it('keeps a worker that failed open, and names it in the report', async () => {
+    const out = await lead(12, { host: { implementer: [{ state: 'gone' }, { state: 'gone' }] } });
+    expect(out.report.open!.map((w) => w.name)).toEqual(['#12 implement', '#12 implement try 2']);
+    expect(ofType(out.events, 'deliver.closed')).toEqual([]);
   });
 });

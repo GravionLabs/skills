@@ -178,8 +178,10 @@ export function processHost(options: ProcessHostOptions) {
 
   /** A handle the run folder has no session of yet. */
   function handleOf(name: string): string {
+    // the worker name `#<n> <role>` is no file name: the handle names the session files of the run folder
+    const stem = name.replace(/^#/, 'issue-').replace(/[^A-Za-z0-9._-]+/g, '-');
     for (let n = 1; ; n++) {
-      const handle = `${name}.${n}`;
+      const handle = `${stem}.${n}`;
       if (!workers.has(handle) && !existsSync(path.join(runDir, `${handle}.jsonl`))) return handle;
     }
   }
@@ -204,7 +206,7 @@ export function processHost(options: ProcessHostOptions) {
 
     /** `start-worker`: a handle, or `error` with the reason (no worktree, no command, a stop). */
     async startWorker(start: WorkerStart): Promise<VerbResult> {
-      const issue = Number(/^issue-(\d+)-/.exec(start.name)?.[1]);
+      const issue = Number(/^#(\d+) /.exec(start.name)?.[1]);
       const prompt = options.prompt?.(start, issue) ?? commandOf(start.brief);
       if (!prompt) return { error: `no command in the brief of ${start.name}` };
       mkdirSync(runDir, { recursive: true });

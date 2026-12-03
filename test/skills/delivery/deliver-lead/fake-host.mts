@@ -34,10 +34,17 @@ export type WorkerScript = {
   timedOut?: boolean;
   /** Implementer: the level of `## Risk` of the pull request (default `low`; a later one: unchanged). */
   risk?: string;
+  /** Implementer: more lines of `## Risk` (a `Lowered:` sentence). */
+  riskExtra?: string;
   /** Reviewer: the verdict it writes (default `approve`); `none` writes no file. */
   verdict?: 'approve' | 'changes' | 'none';
   /** Reviewer: the review text of its verdict file (`--no-comment`). */
   comment?: string;
+  /** What the host knows of the session: its id, the harness and model it ran and its usage (#1365). */
+  session?: StepResult['session'];
+  harness?: StepResult['harness'];
+  model?: StepResult['model'];
+  usage?: StepResult['usage'];
 };
 /** Per role one script, or one per start of that role (the last one repeats). */
 export type HostScenario = {
@@ -75,9 +82,9 @@ export async function runLead(
   onRepeat?: (action: Action, again: () => Promise<Action>) => Promise<void>,
 ): Promise<{ actions: Action[]; report: Report }> {
   const workers = new Map<string, { start: Start; script: WorkerScript }>();
-  /** The starts of each role, per issue: the host reads the issue from the worker name `issue-<n>-<step>`. */
+  /** The starts of each role, per issue: the host reads the issue from the worker name `#<n> <step>`. */
   const starts = new Map<number, { implementer: number; reviewer: number }>();
-  const issueOf = (start: Start) => Number(/^issue-(\d+)-/.exec(start.name)![1]);
+  const issueOf = (start: Start) => Number(/^#(\d+) /.exec(start.name)![1]);
   const of = (issue: number) => (typeof scenario === 'function' ? scenario(issue) : scenario);
   const actions: Action[] = [];
   let result: StepResult | undefined;
@@ -130,6 +137,10 @@ export async function runLead(
         handle,
         state,
         ...(report && { report }),
+        ...(worker.script.session && { session: worker.script.session }),
+        ...(worker.script.harness && { harness: worker.script.harness }),
+        ...(worker.script.model && { model: worker.script.model }),
+        ...(worker.script.usage && { usage: worker.script.usage }),
         ...(worker.script.failure && { failure: worker.script.failure }),
         ...(worker.script.timedOut && { timedOut: true }),
       };
@@ -158,7 +169,7 @@ function work(
     else if (script.risk !== undefined || implementers === 1)
       writeFileSync(
         path.join(fakeDir, `body-${100 + issue}`),
-        `## Risk\n\nLevel: ${script.risk ?? 'low'}. x. Backout: revert.\n`,
+        `## Risk\n\nLevel: ${script.risk ?? 'low'}. x. Backout: revert.\n${script.riskExtra ?? ''}`,
       );
     return;
   }
