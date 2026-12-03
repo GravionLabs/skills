@@ -1,6 +1,6 @@
 # Objective flow
 
-An `[Objective]`: one lead for the ready PBIs and Bugs of all its repositories, one leaf in flight at a time. `scripts/step.mts objective <owner>/<repo>#<nr>` reads the plan of the Objective again on every call, drives the leaf flow of each leaf itself, in the repository of that leaf, and returns its actions; the lead keeps no list of leaves. The verbs are the contract of [host-verbs.md](../../deliver/references/host-verbs.md).
+An `[Objective]`: one lead for the ready PBIs and Bugs of all its repositories, several leaves in flight at once (see Leaves). `scripts/step.mts objective <owner>/<repo>#<nr>` reads the plan of the Objective again on every call, drives the leaf flow of each leaf itself, in the repository of that leaf, and returns its actions; the lead keeps no list of leaves. The verbs are the contract of [host-verbs.md](../../deliver/references/host-verbs.md).
 
 ## Actions
 
@@ -18,6 +18,7 @@ Every `start-worker` names `repo` (`<owner>/<repo>`): the adapter makes the work
 
 - Gaps of the plan (an open Feature without an open PBI or Bug) end the run before any start: the `report` names them under `gaps`.
 - The next leaf is the first one the plan calls ready: repositories in the start order of the plan, then by number. A leaf labelled `agent:handover`, or merged while its issue is still open, is held. The leaves of a deferred Feature are no work.
+- A new leaf starts while fewer than `deliver.parallel` leaves of its repository (default 1) and fewer than `deliver.maxSessions` leaves of the run (default 3) are in flight; both come from the config of this checkout and are counted from the events on every call. A value that is no whole number from 1 is a usage error before any start. At a limit the step returns one `wait-any` with the handles of all leaves in flight and the shortest timeout; pass the outcome of the first worker with its `handle`. A leaf that ends frees its place in the same call. One leaf merges at a time per repository (the others wait); leaves of two repositories may merge at once.
 - Two leaves with the same number in two repositories are two leaves, each with its own workers and its own result.
 - The `end` of a leaf is not returned: it goes into the report, then the plan is read again. A leaf that is not delivered is not started again in this run.
 - A start the host refused starts no further leaf, in any repository: the run ends with the reason of that leaf.

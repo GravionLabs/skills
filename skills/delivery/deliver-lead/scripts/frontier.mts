@@ -169,13 +169,15 @@ export function frontier(input: FrontierInput) {
         const worker = openWorker(eventsOf(leaf), leaf.number);
         return worker && !worker.handle ? [{ leaf, name: worker.name }] : [];
       });
-      // the name (and the repository, when named) says which start it answers; without one, a known handle is a
-      // repeated answer
-      const to =
-        starting.find(
-          ({ leaf, name }) =>
-            name === given.name && (given.repo === undefined || sameRepo(leaf.repo, given.repo)),
-        ) ?? (owner ? undefined : starting[0]);
+      // a handle a leaf owns is a repeated answer of that leaf, also when another leaf waits for a start of the same
+      // name (the same number in two repositories); else the name (and the repository, when named) says which start
+      // it answers
+      const to = owner
+        ? undefined
+        : (starting.find(
+            ({ leaf, name }) =>
+              name === given.name && (given.repo === undefined || sameRepo(leaf.repo, given.repo)),
+          ) ?? starting[0]);
       if (to) return found.set(keyOf(to.leaf), given);
     }
     if (owner) return found.set(keyOf(ownerOf(owner, flights)), given);

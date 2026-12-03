@@ -2,7 +2,7 @@
 // the plan of the Objective again (`objectivePlan` of the deliver skill) and returns one action, as the tree step does.
 // The next leaf is the first one the plan calls ready, repositories in the start order of the plan, then by number; a
 // leaf labelled `agent:handover` is held, a leaf merged and still open is held, a leaf this run took is never taken
-// again. One leaf is in flight at a time; its leaf flow (`leafStep`) runs in this process with the tracker of its
+// again. Leaves are in flight up to `deliver.parallel` per repository and `deliver.maxSessions` in the run (#1277), counted from the events; each leaf flow (`leafStep`) runs in this process with the tracker of its
 // repository, and every `start-worker` action carries the `repo` of its leaf. A refused start starts no further leaf, in
 // any repository. Gaps of the plan end the run before any start. At the end the Features of the plan whose sub-issues
 // are all closed are closed in their repositories, and the report names per repository what was delivered and what
@@ -44,6 +44,7 @@ import {
   frontier,
   keyOf,
   oneWait,
+  sameRepo,
   withClose,
 } from './frontier.mts';
 import {
@@ -118,7 +119,7 @@ export type ObjectiveInput = Omit<
   /** `<owner>/<repo>#<nr>` of the Objective. */
   ref: string;
   /** The project config of the lead's checkout: it holds for every repository. */
-  config?: ProjectConfig;
+  config?: ProjectConfig & { deliver?: { parallel?: unknown; maxSessions?: unknown } };
   /** The gates of the leaf flow; `guard` and `merge-approved` get `--repo` of the leaf appended. */
   leafGates?: Partial<LeafGates>;
 };
@@ -165,6 +166,13 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
   const limitMinutes = input.config?.deliver?.handoverMinutes ?? HANDOVER_MINUTES;
   if (!Number.isInteger(limitMinutes) || limitMinutes < 0)
     throw new UsageError('deliver.handoverMinutes needs a whole number from 0');
+  // the limits of the loop's Objective run, from the config of the lead's checkout
+  const parallel = Number(input.config?.deliver?.parallel ?? 1);
+  if (!Number.isInteger(parallel) || parallel < 1)
+    throw new UsageError('deliver.parallel needs a whole number from 1');
+  const maxSessions = Number(input.config?.deliver?.maxSessions ?? 3);
+  if (!Number.isInteger(maxSessions) || maxSessions < 1)
+    throw new UsageError('deliver.maxSessions needs a whole number from 1');
 
   const all = readRunEvents(eventsDir, run) ?? [];
   const write = eventWriter(eventsDir, run, all, now);
@@ -274,7 +282,8 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
   const leaves = frontier({
     events: all,
     task: TASK,
-    parallel: 1,
+    // the most leaves in flight in the run: `single` (every result is its leaf's) holds only when that is one
+    parallel: Math.min(maxSessions, parallel * Math.max(1, current.repositories.length)),
     now,
     sessionSeconds: input.sessionSeconds,
     leafInput,
@@ -320,9 +329,13 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
   /** The next ready leaf of the plan that this run has not taken, as the tracker says now. */
   const next = (): (LeafRef & { title: string }) | undefined => {
     fresh();
+    const flying = leaves.inFlight();
+    if (flying.length >= maxSessions) return undefined;
     for (const leaf of planLeaves(current)) {
       if (!leaf.ready || held.has(keyOf(leaf))) continue;
       const repo = canonical(leaf.repo);
+      // a repository at `deliver.parallel` takes no further leaf; the next repository may
+      if (flying.filter((taken) => sameRepo(taken.repo, repo)).length >= parallel) continue;
       if (skip.has(keyOf({ repo, number: leaf.number }))) continue;
       const at = trackerFor(repo);
       const found = at.issue({ repo, number: leaf.number });
@@ -501,7 +514,7 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
         attend(false);
         return withClose(start, result, all);
       }
-      if (actions.length === 0 && refused() === undefined) {
+      if (refused() === undefined) {
         const picked = next();
         if (picked) {
           take(picked);
