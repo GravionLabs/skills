@@ -507,7 +507,7 @@ export function leftOpen(events: RunEvent[], repo?: string, issue?: number): Lef
  * path, and a compound shell command that names it is refused as unverifiable (#1247). So: a draft in the worktree and
  * one plain `mv`, which leaves no draft behind.
  */
-function fileBrief(file: string): string {
+export function fileBrief(file: string): string {
   const draft = `deliver-draft-${path.basename(file)}`;
   return `Never write that path with the file tool: it lies outside your worktree. Write the JSON with the file tool to \`${draft}\` at the root of your worktree, then run there \`mv ${draft} '${file.replaceAll("'", "'\\''")}'\` as a command of its own: nothing chained, piped or redirected, no variable.`;
 }

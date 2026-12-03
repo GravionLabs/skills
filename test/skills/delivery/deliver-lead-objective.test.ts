@@ -41,6 +41,7 @@ const profile = profileValidator(
   'skills/delivery/deliver/schema/deliver-profile.schema.json',
 );
 const REF = 'x/app#1';
+const ANSWER = '<!-- deliver-triage: answer -->';
 const BY_SCRIPT = 'merged by the step script (gate merge-approved: pass)';
 const CLOSED_HERE = 'closed by the tree flow: all its sub-issues are closed';
 
@@ -504,7 +505,9 @@ describe('objectiveStep', () => {
       change('x/app', 11, { labels: ['pbi', 'needs-decision'] });
       const lead = objectiveLead();
       const out = await drive(lead);
-      expect(out.actions.map((a) => a.do)).toEqual(['end']);
+      // no wait for a release; the held leaf is judged by a triage worker, which leaves no result
+      expect(out.actions.map((a) => a.do)).toEqual(['start-worker', 'wait-any', 'end']);
+      expect(started(out.actions)).toEqual(['x/app #11 triage']);
       expect(out.report.reason).toBe(`nothing of ${REF} is ready: 1 held`);
       expect(attentions(lead.written())).toEqual([]);
     });
@@ -523,7 +526,8 @@ describe('objectiveStep', () => {
     change('x/app', 12, { labels: ['pbi', 'needs-decision'] });
     change('x/app', 13, { labels: ['pbi', 'agent:handover'] });
     const out = await drive(objectiveLead());
-    expect(started(out.actions)).toEqual(flow('x/app', 11));
+    // #12 is judged by a triage worker; #13 was handed over by a person and is no case
+    expect(started(out.actions)).toEqual(['x/app #12 triage', ...flow('x/app', 11)]);
     expect(out.report).toMatchObject({ outcome: 'held', partlyReleased: false });
     expect(waiting(out.report)).toEqual([
       ['x/app#12', 'needs-decision'],
@@ -757,6 +761,290 @@ describe('the release of a delivered unit (#1278)', () => {
     ]);
     expect(repoOf(out.report, 'x/lib').units).toMatchObject([{ gate: { result: 'pass' } }]);
     expect(releaseAttentions(lead.written())).toHaveLength(2);
+  });
+});
+
+describe('the triage of a held leaf (#1279)', () => {
+  /** A label that a triage removes is gone from the issue at the next read of the plan. */
+  const follow = () => {
+    const file = path.join(fakeDir, 'scenario.json');
+    const value: Scenario = JSON.parse(readFileSync(file, 'utf8'));
+    value.labelsFollowRemovals = true;
+    writeFileSync(file, JSON.stringify(value));
+  };
+  const decided = (...issues: number[]) => scenario({ 'x/app': [{ work: [11, ...issues] }] });
+  const hold = (...issues: number[]) =>
+    issues.forEach((nr) => change('x/app', nr, { labels: ['pbi', 'needs-decision'] }));
+  /** The triage worker of each issue named in `by`; every other worker does what it does. */
+  const triage = (by: Record<number, HostScenario['triage']>) => (issue: number) =>
+    by[issue] ? { triage: by[issue] } : {};
+  const triageStarts = (actions: ObjectiveAction[]) =>
+    starts(actions).filter((a) => (a.role as string) === 'triage');
+  const doneOf = (written: ProfileEvent[]) =>
+    written
+      .filter((e) => e.type === 'deliver.triage.done')
+      .map((e) => e.deliver as Record<string, unknown>);
+
+  it('starts one worker for a held needs-decision leaf, in its repository, and writes started before the action', async () => {
+    decided(12);
+    hold(12);
+    const lead = objectiveLead();
+    const seen: string[] = [];
+    const out = await drive(
+      lead,
+      triage({
+        12: { result: { action: 'needs-owner', reason: 'which one?', options: ['a', 'b'] } },
+      }),
+      (action) => {
+        if (action.do === 'start-worker' && (action.role as string) === 'triage')
+          seen.push(
+            ...lead
+              .written()
+              .filter((e) => e.type === 'deliver.triage.started')
+              .map((e) => JSON.stringify(e.deliver)),
+          );
+      },
+    );
+    const [worker] = triageStarts(out.actions);
+    expect(worker).toMatchObject({
+      role: 'triage',
+      name: '#12 triage',
+      repo: 'x/app',
+      base: 'release/next',
+    });
+    expect(worker!.env.DELIVER_TRIAGE_FILE).toMatch(
+      /x\/app\/triage-needs-decision-12\.result\.json$/,
+    );
+    expect(worker!.brief).toContain('`/deliver-triage --case ');
+    expect(worker!.brief).toContain('deliver-triage/SKILL.md');
+    expect(new Set(seen)).toEqual(
+      new Set([
+        JSON.stringify({ repo: 'x/app', case: 'needs-decision', issue: 12, objective: REF }),
+      ]),
+    );
+    expect(triageStarts(out.actions)).toHaveLength(1);
+    profile.expectRun(lead.written());
+    expect(doneOf(lead.written())).toMatchObject([
+      { action: 'needs-owner', case: 'needs-decision', issue: 12 },
+    ]);
+  });
+
+  it('answers: comments once, removes the label, and delivers the leaf in the same run', async () => {
+    decided(12);
+    hold(12);
+    follow();
+    const lead = objectiveLead();
+    const out = await drive(
+      lead,
+      triage({
+        12: { result: { action: 'answer', answer: 'Yes, it does.', evidence: ['a.ts:1'] } },
+      }),
+    );
+    expect(started(out.actions)).toEqual(['x/app #12 triage', ...flow('x/app', 11, 12)]);
+    expect(delivered(out.report)).toEqual(['x/app#11', 'x/app#12']);
+    expect(waiting(out.report)).toEqual([]);
+    expect(lines('comments.jsonl').filter((c) => c.marker === ANSWER)).toMatchObject([
+      {
+        id: 12,
+        marker: '<!-- deliver-triage: answer -->',
+        body: expect.stringContaining('Yes, it does.'),
+      },
+    ]);
+    expect(lines('calls.jsonl').filter((c) => c.call === 'removeLabel')).toEqual([
+      { call: 'removeLabel', id: 12, label: 'needs-decision', repo: 'x/app' },
+    ]);
+    expect(out.report.triaged).toEqual(['x/app#12 answered: needs-decision removed']);
+    expect(out.report).not.toHaveProperty('needsYou');
+    expect(out.report).not.toHaveProperty('open');
+    profile.expectRun(lead.written());
+  });
+
+  it('drops the leaf from the report and lists it as dropped by the triage', async () => {
+    decided(12);
+    hold(12);
+    const out = await drive(
+      objectiveLead(),
+      triage({ 12: { result: { action: 'drop', reason: 'duplicate of #11' } } }),
+    );
+    expect(waiting(out.report)).toEqual([]);
+    expect(out.report.triaged).toEqual(['x/app#12 dropped from the run: duplicate of #11']);
+    expect(lines('comments.jsonl').filter((c) => c.marker === ANSWER)).toEqual([]);
+  });
+
+  it('re-runs a CI job once per run and job; the second ask goes to the owner', async () => {
+    decided(12, 13);
+    hold(12, 13);
+    const rerun = { result: { action: 'rerun-ci', job: 7, reason: 'flaky runner' } };
+    const lead = objectiveLead();
+    const out = await drive(lead, triage({ 12: rerun, 13: rerun }));
+    expect(lines('calls.jsonl').filter((c) => c.call === 'rerunJob')).toEqual([
+      { call: 'rerunJob', job: 7, repo: 'x/app' },
+    ]);
+    expect(out.report.triaged).toEqual(['x/app#12 CI job 7 re-run: flaky runner']);
+    expect(out.report.needsYou).toEqual([
+      expect.stringMatching(
+        /^x\/app#13 decide: rerun-ci refused: job 7 was re-run in this run already; the triage proposed: rerun-ci of job 7: flaky runner \(.*triage-needs-decision-13\.md\)$/,
+      ),
+    ]);
+    profile.expectRun(lead.written());
+  });
+
+  it('writes a drafted follow-up and a prepared decision to the run folder and lists them under needsYou', async () => {
+    decided(12, 13);
+    hold(12, 13);
+    const out = await drive(
+      objectiveLead(),
+      triage({
+        12: { result: { action: 'draft-issue', title: '[PBI] feat: more', body: 'Do more.' } },
+        13: { result: { action: 'needs-owner', reason: 'A or B?', options: ['A', 'B'] } },
+      }),
+    );
+    const [draft, decide] = out.report.needsYou!;
+    expect(draft).toMatch(
+      /^x\/app#12 follow-up drafted: \[PBI\] feat: more \(.*triage-needs-decision-12\.md\)$/,
+    );
+    expect(decide).toMatch(/^x\/app#13 decide: A or B\? \(.*triage-needs-decision-13\.md\)$/);
+    expect(readFileSync(/\((.*)\)$/.exec(draft!)![1]!, 'utf8')).toContain('Do more.');
+    expect(readFileSync(/\((.*)\)$/.exec(decide!)![1]!, 'utf8')).toContain('1. A\n2. B');
+    expect(out.report.triaged).toBeUndefined();
+  });
+
+  it('refuses an answer to a handed-over leaf and keeps the triage text for the owner', async () => {
+    decided();
+    const lead = objectiveLead();
+    const out = await drive(lead, () => ({
+      implementer: { blocked: true, question: 'which option?' },
+      triage: { result: { action: 'answer', answer: 'Option b.', evidence: ['x'] } },
+    }));
+    expect(triageStarts(out.actions).map((a) => a.name)).toEqual(['#11 triage']);
+    expect(lines('comments.jsonl').filter((c) => c.marker === ANSWER)).toEqual([]);
+    expect(lines('calls.jsonl').filter((c) => c.call === 'removeLabel')).toEqual([]);
+    expect(out.report.needsYou).toEqual([
+      expect.stringMatching(
+        /^x\/app#11 decide: answer refused: only a needs-decision of an issue is answered; the triage proposed: answer: Option b\./,
+      ),
+    ]);
+    expect(waiting(out.report)[0]![0]).toBe('x/app#11');
+    expect(doneOf(lead.written())).toMatchObject([
+      { action: 'needs-owner', case: 'handover', issue: 11 },
+    ]);
+  });
+
+  it('sends an unreadable result to the owner without quoting it', async () => {
+    decided(12);
+    hold(12);
+    const out = await drive(objectiveLead(), triage({ 12: { result: 'SECRET {not json' } }));
+    expect(out.report.needsYou).toHaveLength(1);
+    expect(out.report.needsYou![0]).toContain('invalid triage result: not JSON');
+    expect(JSON.stringify(out.report)).not.toContain('SECRET');
+  });
+
+  it.each([
+    ['no result file', {}, /invalid triage result: no result file/],
+    ['blocked', { blocked: true }, /triage failed: the worker ended without a result \(blocked\)/],
+    [
+      'error',
+      { state: 'error' as const },
+      /triage failed: the worker ended without a result \(error\)/,
+    ],
+    [
+      'gone',
+      { state: 'gone' as const },
+      /triage failed: the worker ended without a result \(gone\)/,
+    ],
+    ['a session timeout', { state: 'timeout' as const }, /triage failed: session timeout/],
+  ])('gives needs-owner and no second worker for a worker with %s', async (_name, script, why) => {
+    decided(12);
+    hold(12);
+    const lead = objectiveLead({ sessionSeconds: 600 });
+    const out = await drive(lead, triage({ 12: script }));
+    expect(triageStarts(out.actions)).toHaveLength(1);
+    expect(out.report.needsYou).toEqual([expect.stringMatching(why)]);
+    expect(doneOf(lead.written())).toMatchObject([{ action: 'needs-owner' }]);
+    expect(lines('calls.jsonl').filter((c) => c.call === 'removeLabel')).toEqual([]);
+  });
+
+  it('lists a worker that ended without a result as open in the report', async () => {
+    decided(12);
+    hold(12);
+    const out = await drive(objectiveLead(), triage({ 12: { state: 'error' } }));
+    expect(out.report.open).toMatchObject([{ repo: 'x/app', issue: 12, name: '#12 triage' }]);
+  });
+
+  it('judges a leaf whose leaf flow ended as owner-decides, in its repository', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21] }] });
+    const out = await drive(objectiveLead(), (issue) =>
+      issue === 21
+        ? {
+            implementer: { blocked: true },
+            triage: { result: { action: 'needs-owner', reason: 'pick', options: ['a'] } },
+          }
+        : {},
+    );
+    expect(triageStarts(out.actions).map((a) => `${a.repo} ${a.name}`)).toEqual([
+      'x/lib #21 triage',
+    ]);
+    expect(delivered(out.report)).toEqual(['x/app#11']);
+    expect(out.report.needsYou).toEqual([expect.stringMatching(/^x\/lib#21 decide: pick /)]);
+  });
+
+  it('starts no worker for a leaf that ended as owner-merges, nor for a refused start', async () => {
+    scenario({ 'x/app': [{ work: [11] }] });
+    const merges = await drive(objectiveLead(), () => ({ implementer: { risk: 'high' } }));
+    expect(merges.report.repositories[0]!.waiting.map((l) => l.class)).toEqual(['owner-merges']);
+    expect(triageStarts(merges.actions)).toEqual([]);
+    expect(merges.report.needsYou).toBeUndefined();
+
+    scenario({ 'x/app': [{ work: [11] }] });
+    const lead = objectiveLead();
+    const first = (await lead.step()) as Start;
+    const end = (await lead.step({ name: first.name, error: 'declined' })) as {
+      report: ObjectiveReport;
+    };
+    expect(end.report.repositories[0]!.waiting[0]).toMatchObject({ class: 'refused' });
+    expect(lead.written().filter((e) => e.type.startsWith('deliver.triage.'))).toEqual([]);
+  });
+
+  it('never triages a case twice in a run', async () => {
+    decided(12);
+    hold(12);
+    const lead = objectiveLead();
+    await drive(
+      lead,
+      triage({ 12: { result: { action: 'needs-owner', reason: 'r', options: ['a'] } } }),
+    );
+    expect(lead.written().filter((e) => e.type === 'deliver.triage.started')).toHaveLength(1);
+    // the run is over: a call after its end returns the end and starts nothing
+    expect((await lead.step()).do).toBe('end');
+    expect(lead.written().filter((e) => e.type === 'deliver.triage.started')).toHaveLength(1);
+  });
+
+  it('puts a failed apply to the owner and applies nothing half', async () => {
+    decided(12);
+    hold(12);
+    const lead = objectiveLead({
+      trackerOf: (repo, base, milestone) => {
+        const tracker = create({
+          cwd: checkout,
+          base,
+          selection: milestone ? { milestone } : {},
+          trustAuthors: false,
+          repo,
+        });
+        return {
+          ...tracker,
+          commentOnce: () => {
+            throw new Error('HTTP 403');
+          },
+        };
+      },
+    });
+    const out = await drive(
+      lead,
+      triage({ 12: { result: { action: 'answer', answer: 'yes', evidence: ['a'] } } }),
+    );
+    expect(out.report.needsYou).toEqual([expect.stringMatching(/answer not applied: HTTP 403/)]);
+    expect(lines('calls.jsonl').filter((c) => c.call === 'removeLabel')).toEqual([]);
   });
 });
 

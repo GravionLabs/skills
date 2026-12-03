@@ -8,6 +8,11 @@
 // are all closed are closed in their repositories, and the report names per repository what was delivered and what
 // waits, and each Feature. The leaves in flight are the frontier of `frontier.mts`.
 //
+// The triage of a held leaf (#1279): a leaf whose leaf flow ended in this run as `owner-decides` or `failed`, and an
+// open leaf the plan holds for `needs-decision`, is judged by one `deliver-triage` worker before the owner looks, once
+// per case and run (`triage-flow.mts`: its state is the `deliver.triage.*` events, the report lists `triaged` and
+// `needsYou`). `owner-merges` and `refused` get no worker.
+//
 // Events (profile deliver@2), one run file as an Objective run of the loop writes it: every event carries
 // `deliver.objective`; the task `objective` holds `task.started`, per leaf step.started `leaf` (`deliver`: repo, issue,
 // title) and step.finished `leaf` (the reason as the step text; `deliver`: repo, issue, outcome, class, pr, refused),
@@ -28,7 +33,7 @@
 // the wait is read from the events, never kept.
 import path from 'node:path';
 import { runOrigin } from '../../deliver/scripts/event-dir.mts';
-import type { Tone } from '../../deliver/scripts/events.mts';
+import { type Tone, reasonCode } from '../../deliver/scripts/events.mts';
 import { type RunEvent, readRunEvents } from '../../deliver/scripts/gates/limits.mts';
 import { releaseGate } from '../../deliver/scripts/gates/release-gate.mts';
 import { UsageError } from '../../deliver/scripts/gates/result.mts';
@@ -44,6 +49,7 @@ import {
 } from '../../deliver/scripts/objective.mts';
 import { objectiveStream, unitEvents } from '../../deliver/scripts/objective-report.mts';
 import type { Item, Tracker } from '../../deliver/scripts/tracker.mts';
+import type { TriageCase } from '../../deliver/scripts/triage.mts';
 import {
   type FeatureState,
   type LeafRef,
@@ -74,11 +80,13 @@ import {
   leftOpen,
   runFolder,
 } from './leaf.mts';
+import { type TriageStart, triageFlow } from './triage-flow.mts';
 import type { Delivered } from './tree.mts';
 
 /** What the lead executes next: an action of the leaf in flight, a wait for it, or `end`. */
 export type ObjectiveAction =
   | Exclude<Action, { do: 'end' }>
+  | TriageStart
   | { do: 'end'; report: ObjectiveReport; close?: string[] };
 
 /** A leaf that is not delivered, and why; `class` when its leaf flow ended in this run; `title` when it was read. */
@@ -135,6 +143,10 @@ export type ObjectiveReport = {
   open?: (LeftOpen & { repo: string })[];
   /** `report.md` of the run (#1367). */
   runReport?: string;
+  /** What the triage of the run applied: an answer, a leaf dropped from the run, a CI job re-run (#1279). */
+  triaged?: string[];
+  /** The cases the lead may not apply: the triage's prepared decision or drafted follow-up, with its file. */
+  needsYou?: string[];
 };
 
 /** The input of the Objective step: what `leafStep` takes for every leaf, and the Objective. */
@@ -342,6 +354,20 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
   const held = new Map<string, Waiting>();
   /** A leaf ended since the plan was read: the next pick reads it again. */
   let stale = false;
+  const triage = triageFlow({
+    all,
+    emit: (type, body, tone, repo) => stream.emit(type, body, tone, repo),
+    trackerFor,
+    dirOf: (repo) => path.join((runRoot ??= runFolder(cwd, run)), ...repo.split('/')),
+    base,
+    now,
+    sessionSeconds: input.sessionSeconds,
+    layers: input.layers,
+    config: input.config,
+    reviewHarness: input.reviewHarness,
+  });
+  /** The leaves the triage took out of the run (`drop`): the report does not list them as waiting. */
+  const dropped = (leaf: LeafRef) => triage.outcome().dropped.has(keyOf(leaf));
 
   /** The open leaves of the plan in its order: repositories in start order, then by number; none of a deferred Feature. */
   const planLeaves = (plan: ObjectivePlan): PlanLeaf[] => {
@@ -639,6 +665,46 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     }
   };
 
+  /**
+   * The attention cases not triaged yet (#1279): a leaf of this run that ended as `owner-decides` or `failed` and is
+   * still open, and an open leaf of the plan held for `needs-decision` that this run did not take. `owner-merges` and
+   * `refused` are the owner's. Each case starts once per run (`start`), written before its action is returned.
+   */
+  const triageCases = () => {
+    fresh();
+    const cases: TriageCase[] = [];
+    for (const taken of leaves.takes()) {
+      const d = fieldsOf(taken.finished, 'deliver');
+      if (!taken.finished || (d.class !== 'owner-decides' && d.class !== 'failed')) continue;
+      if (
+        trackerFor(taken.repo).issue({ repo: taken.repo, number: taken.number })?.state === 'closed'
+      )
+        continue;
+      const text = oneLine(String(fieldsOf(taken.finished, 'step').text ?? ''));
+      cases.push({
+        kind: 'handover',
+        repo: canonical(taken.repo),
+        issue: taken.number,
+        ...(typeof d.pr === 'string' && { pr: d.pr }),
+        reason: reasonCode(text),
+        text: text.slice(0, 1000),
+      });
+    }
+    for (const leaf of planLeaves(current)) {
+      if (leaf.ready || !leaf.reasons.includes('needs-decision')) continue;
+      const repo = canonical(leaf.repo);
+      if (skip.has(keyOf({ repo, number: leaf.number }))) continue;
+      cases.push({
+        kind: 'needs-decision',
+        repo,
+        issue: leaf.number,
+        reason: 'deliver.needs-decision',
+        text: 'needs-decision: the issue waits for an answer',
+      });
+    }
+    for (const kase of cases) triage.start(kase);
+  };
+
   /** Since when no leaf is in flight, in milliseconds: the end of the last leaf, else the start of the task. */
   const idleSince = (): number => {
     const ends = leaves.takes().map((taken) => Date.parse(String(taken.finished?.ts ?? '')));
@@ -654,7 +720,10 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
   const gaps = leaves.takes().length === 0 ? current.gaps : [];
   if (gaps.length === 0) {
     progress();
-    const results = leaves.route(result);
+    // a result of a triage worker is the triage's, never a leaf's; an answered case may free a leaf
+    const handled = triage.take(result);
+    if (handled.applied) stale = true;
+    const results = leaves.route(handled.taken ? undefined : result);
     /** The action of each leaf this call asked: no leaf is asked twice. */
     const asked = new Map<string, Exclude<Action, { do: 'end' }>>();
     for (;;) {
@@ -673,11 +742,17 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
       }
       progress();
       await checkReleases();
+      triageCases();
       const actions = leaves.inFlight().map((taken) => asked.get(keyOf(taken))!);
       const start = actions.find((action) => action.do === 'start-worker');
       if (start) {
         attend(false);
         return withClose(start, result, all);
+      }
+      const judge = triage.pending();
+      if (judge) {
+        attend(false);
+        return withClose(judge, result, all);
       }
       if (refused() === undefined) {
         const picked = next();
@@ -687,10 +762,11 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
           continue;
         }
       }
-      if (actions.length > 0) {
+      const judging = triage.waits();
+      if (actions.length > 0 || judging.length > 0) {
         attend(false);
         return withClose(
-          oneWait(actions.filter((action) => action.do === 'wait-any')),
+          oneWait([...actions.filter((action) => action.do === 'wait-any'), ...judging]),
           result,
           all,
         );
@@ -763,6 +839,7 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
           );
         continue;
       }
+      if (dropped(leaf)) continue;
       of(repo).waiting.push(
         d.outcome === 'merged'
           ? { ...leaf, reason: MERGED_OPEN }
@@ -772,7 +849,8 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     const refusal = refused();
     for (const leaf of planLeaves(current)) {
       const repo = trackers.has(leaf.repo.toLowerCase()) ? canonical(leaf.repo) : leaf.repo;
-      if (taken.has(keyOf({ repo, number: leaf.number }))) continue;
+      if (taken.has(keyOf({ repo, number: leaf.number })) || dropped({ repo, number: leaf.number }))
+        continue;
       const known = held.get(keyOf(leaf));
       of(repo).waiting.push(
         known ?? {
@@ -819,6 +897,7 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
             );
         if (touched) of(unit.repo).units.push({ unit: unit.name });
       }
+    const judged = triage.outcome();
     const list = [...repositories.values()];
     const waiting = list.reduce((sum, r) => sum + r.waiting.length, 0);
     const openFeatures = list.flatMap((r) => r.features).filter((f) => !f.closed);
@@ -840,6 +919,8 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
       ...(gaps.length > 0 && { gaps }),
       repositories: list,
       ...(stillOpen.length > 0 && { open: stillOpen }),
+      ...(judged.triaged.length > 0 && { triaged: judged.triaged }),
+      ...(judged.needsYou.length > 0 && { needsYou: judged.needsYou }),
     };
   }
 }

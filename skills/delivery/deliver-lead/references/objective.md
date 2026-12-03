@@ -6,11 +6,11 @@ An `[Objective]`: one lead for the ready PBIs and Bugs of all its repositories, 
 
 Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiting, review notes, `close`) and pass its outcome back to `step.mts objective`.
 
-| `do`           | Execute, as in the leaf flow                                                               |
-| :------------- | :----------------------------------------------------------------------------------------- |
-| `start-worker` | start the implementer or reviewer of the leaf in flight in the repository its `repo` names |
-| `wait-any`     | wait for the worker, or `timeout` seconds without `handles` (see `why`)                    |
-| `end`          | nothing: the run is over; report `report`                                                  |
+| `do`           | Execute, as in the leaf flow                                                                                                |
+| :------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| `start-worker` | start the implementer or reviewer of the leaf in flight, or the triage worker of a case, in the repository its `repo` names |
+| `wait-any`     | wait for the worker, or `timeout` seconds without `handles` (see `why`)                                                     |
+| `end`          | nothing: the run is over; report `report`                                                                                   |
 
 Every `start-worker` names `repo` (`<owner>/<repo>`): the adapter makes the worker's worktree in that repository, as host-verbs.md says. An adapter that cannot refuses the start; the run then ends with that reason.
 
@@ -33,6 +33,15 @@ A leaf whose `Requires:` line or blocker of another repository is not released i
 - Each repository with such leaves has one attention `waiting-<owner>/<repo>` (`deliver.waiting-upstream`, `needsYou` true when nothing runs). It is written when its text or `needsYou` changes, never on a repeated call, and resolved (`attention.resolved`) when the release exists.
 - The wait is limited by `deliver.handoverMinutes` of this checkout (default 120, a whole number from 0): that long after the last leaf ended (or the run started) without a leaf in flight, the run ends `held` with the reason `waiting for <release>: yours to release`; with `0` it ends at once. The attention stays open for the owner. The next start goes on from the tracker.
 
+## Triage of a held leaf
+
+A leaf the owner would have to look at is judged first by one `deliver-triage` worker, as in the loop's Objective run. A case is a leaf whose leaf flow ended in this run with the class `owner-decides` or `failed` (kind `handover`), or an open leaf the plan holds for the label `needs-decision` that this run did not take (kind `needs-decision`). The classes `owner-merges` and `refused` are the owner's and get no worker.
+
+- Per case, once per run: the step writes `<run folder>/<owner>/<repo>/triage-<kind>-<nr>.case.json`, the event `deliver.triage.started`, then returns a `start-worker` with `role` `triage`, the `repo` of the case and the model of the role `triage`; the brief names the `SKILL.md` of `deliver-triage` next to the lead with `--case <file> --result <file>`. The worker is named `#<n> triage` and its `env` names the result file (`DELIVER_TRIAGE_FILE`). It never merges and writes no `agent:*` label. Execute it as any worker and pass its outcome back; the lead keeps working the other leaves meanwhile.
+- When the worker is `done` the step reads its result file and applies it as the loop does (`parseTriage`). `answer` on a `needs-decision` case: one answer comment (by its marker) and the label removed; the plan is read again, so the leaf is ready and starts in this run when it was not taken before. `drop`: the leaf leaves the `waiting` list of the report and the `triaged` list says so. `rerun-ci`: the job is re-run once per run and job.
+- `draft-issue`, `needs-owner`, an invalid or missing result (its reason never quotes the file), a worker that ended without a result (`blocked`, `error`, `gone`, a session timeout) and every action the lead may not apply (an `answer` to a hand-over, a second `rerun-ci` of a job, any action but `draft-issue` on a protected-path or merge-risk hand-over, an error while applying) write the prepared text (with the triage's proposal) to `<case>.md` in the run folder and appear in `report.needsYou` with its path. A triage worker gets no second try.
+- Events: `deliver.triage.started` before the action is returned, `deliver.worker` (role `triage`), `deliver.triage.done` with the `action` and the lines `triaged` / `needsYou` the report lists. The step closes a `done` worker (`close`); one that ended without a result stays in `open`.
+
 ## Closing a Feature
 
 At the end the script closes each Feature of the plan that is not deferred and whose sub-issues are all closed, in its repository, as the tree flow does. A run that ends on gaps closes none. A deferred Feature is never closed here.
@@ -52,4 +61,4 @@ There is none: a new lead starts a new run, which reads the plan from the tracke
 
 ## End
 
-`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `partlyReleased` (the only open Features are deferred), `gaps` when the plan has some, `repositories` in start order, each with `delivered` (with `pr` and the `reason` of its leaf flow), `waiting` (each held leaf with the reasons of the plan, or the `class` and `reason` of its leaf flow) and `features` (each with `closed` and its `reason`; a deferred one is marked `deferred`), and `units` (each delivered unit: `unit`, the milestone or `#<feature>`, and for a milestone `gate` with `result`, `reason`, and the `retro` comment or the `retroCommand` still to run), and `open`, the workers left open with their `repo`. `runReport` is the path of `report.md` of the run, a flow per leaf named `<owner>/<repo>#<nr>`; name it. The config of this checkout (`deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.review`, `deliver.handoverMinutes`, `models`) holds for every repository. There is no retro in this flow and no release pull request; the release gate runs per delivered unit (see above); `--retro` is refused.
+`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `partlyReleased` (the only open Features are deferred), `gaps` when the plan has some, `repositories` in start order, each with `delivered` (with `pr` and the `reason` of its leaf flow), `waiting` (each held leaf with the reasons of the plan, or the `class` and `reason` of its leaf flow) and `features` (each with `closed` and its `reason`; a deferred one is marked `deferred`), and `units` (each delivered unit: `unit`, the milestone or `#<feature>`, and for a milestone `gate` with `result`, `reason`, and the `retro` comment or the `retroCommand` still to run), and `open`, the workers left open with their `repo`, `triaged` (what the triage applied) and `needsYou` (the cases for the owner, each with the path of its prepared text) when there are some. `runReport` is the path of `report.md` of the run, a flow per leaf named `<owner>/<repo>#<nr>`; name it. The config of this checkout (`deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.review`, `deliver.handoverMinutes`, `models`) holds for every repository. There is no retro in this flow and no release pull request; the release gate runs per delivered unit (see above); `--retro` is refused.
