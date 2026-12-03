@@ -45,6 +45,7 @@ type RestIssue = {
   state: string;
   state_reason?: string | null;
   closed_at?: string | null;
+  created_at?: string;
   html_url: string;
   repository_url: string;
   body: string | null;
@@ -209,6 +210,7 @@ const tracked = (issue: RestIssue): TrackedIssue => ({
   state: issue.state === 'closed' ? 'closed' : 'open',
   ...(issue.state_reason && { stateReason: issue.state_reason }),
   ...(issue.closed_at && { closedAt: issue.closed_at }),
+  ...(issue.created_at && { createdAt: issue.created_at }),
   ...(issue.milestone && { milestone: issue.milestone.title }),
 });
 
@@ -442,6 +444,13 @@ export function create({
         (m) => ({ title: m.title, closed: m.state === 'closed' }),
       ),
     hasTag: (name, tag) => !!found(`repos/${name}/git/ref/tags/${encodeURIComponent(tag)}`),
+    openObjectives: (owner) => {
+      const q = encodeURIComponent(`user:${owner} label:objective state:open is:issue`);
+      const pages = JSON.parse(
+        gh('api', `search/issues?q=${q}&per_page=100`, '--paginate', '--slurp'),
+      ) as { items: RestIssue[] }[];
+      return pages.flatMap((page) => page.items).map(tracked);
+    },
     blockers: (ref) =>
       list<{ number: number; state: string; state_reason?: string | null; repository_url: string }>(
         `repos/${ref.repo}/issues/${ref.number}/dependencies/blocked_by`,

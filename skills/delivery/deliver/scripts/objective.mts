@@ -381,3 +381,85 @@ export function planObjective(
   }
   return lines;
 }
+
+export type QueueState = 'ready' | 'blocked' | 'waiting' | 'done';
+export type QueueEntry = {
+  /** `<owner>/<repo>#<nr>`. */
+  objective: string;
+  title: string;
+  state: QueueState;
+  /** `blocked`: the open blockers as `<owner>/<repo>#<nr>`. */
+  blockedBy?: string[];
+  /** `waiting`: why a `Requires:` line does not hold. */
+  reason?: string;
+};
+export type ObjectiveQueue = {
+  owner: string;
+  /** The Objective a run takes, or `undefined` when none is `ready`. */
+  current?: QueueEntry;
+  objectives: QueueEntry[];
+  /** Objectives that could not be read (the token has no access to their repository), with the error. */
+  unreadable: { objective: string; reason: string }[];
+};
+
+/** The state of one Objective: `done` (all children closed), `blocked` (open `blocked-by`), `waiting` (`Requires:`), else `ready`. */
+function queueEntry(issue: TrackedIssue, reader: ObjectiveReader): QueueEntry {
+  const ref = { repo: issue.repo, number: issue.number };
+  const entry = { objective: `${issue.repo}#${issue.number}`, title: issue.title };
+  const children = reader.subIssues(ref);
+  if (children.length > 0 && children.every((child) => child.state === 'closed'))
+    return { ...entry, state: 'done' };
+  const open = reader.blockers(ref).filter((blocker) => blocker.state === 'open');
+  if (open.length > 0)
+    return {
+      ...entry,
+      state: 'blocked',
+      blockedBy: open.map((blocker) => `${blocker.repo}#${blocker.number}`),
+    };
+  for (const requirement of parseRequires(issue.body)) {
+    const state = requirementState(requirement, reader);
+    if (state.state === 'waiting') return { ...entry, state: 'waiting', reason: state.reason };
+  }
+  return { ...entry, state: 'ready' };
+}
+
+/**
+ * The open Objectives of the owner with one state each. The order between Objectives is the native `blocked-by` link
+ * between two Objective issues. The current Objective is the `ready` one in `repo`; when none or several are there,
+ * the oldest `ready` one. An Objective that cannot be read is listed in `unreadable`; the others still count.
+ */
+export function objectiveQueue(
+  owner: string,
+  reader: ObjectiveReader,
+  repo?: string,
+): ObjectiveQueue {
+  const issues = reader
+    .openObjectives(owner)
+    .filter((issue) => isKind(issue, 'objective'))
+    .sort(
+      (a, b) =>
+        (Date.parse(a.createdAt ?? '') || 0) - (Date.parse(b.createdAt ?? '') || 0) ||
+        a.repo.localeCompare(b.repo) ||
+        a.number - b.number,
+    );
+  const objectives: QueueEntry[] = [];
+  const ready: TrackedIssue[] = [];
+  const unreadable: ObjectiveQueue['unreadable'] = [];
+  for (const issue of issues) {
+    try {
+      const entry = queueEntry(issue, reader);
+      objectives.push(entry);
+      if (entry.state === 'ready') ready.push(issue);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      unreadable.push({
+        objective: `${issue.repo}#${issue.number}`,
+        reason: message.split('\n')[0] ?? message,
+      });
+    }
+  }
+  const own = ready.filter((issue) => issue.repo.toLowerCase() === repo?.toLowerCase());
+  const pick = own.length === 1 ? own[0] : ready[0];
+  const current = pick && objectives.find((e) => e.objective === `${pick.repo}#${pick.number}`);
+  return { owner, ...(current && { current }), objectives, unreadable };
+}

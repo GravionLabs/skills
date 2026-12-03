@@ -60,7 +60,13 @@ export type Scenario = {
   /** By `owner/repo`: what `readObjective` reads. A release is its milestone and its tag. */
   repositories?: Record<
     string,
-    { issues?: FakeIssue[]; milestones?: { title: string; closed: boolean }[]; tags?: string[] }
+    {
+      issues?: FakeIssue[];
+      milestones?: { title: string; closed: boolean }[];
+      tags?: string[];
+      /** The token cannot read the children and links of its issues: those reads throw. */
+      unreadable?: boolean;
+    }
   >;
   /** One entry per gate() call, the last one repeats. `throw` is a failing tracker call. */
   gates?: (Gate | 'throw')[];
@@ -266,7 +272,18 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
       }
       return undefined;
     },
+    openObjectives: (owner) =>
+      Object.entries(scenario.repositories ?? {}).flatMap(([name, { issues = [] }]) =>
+        name.toLowerCase().startsWith(`${owner.toLowerCase()}/`)
+          ? issues
+              .filter(
+                (i) => (i.state ?? 'open') === 'open' && isKind(tracked(name, i), 'objective'),
+              )
+              .map((i) => tracked(name, i))
+          : [],
+      ),
     subIssues(ref) {
+      if (repository(ref.repo)?.unreadable) throw new Error(`${ref.repo}: HTTP 404`);
       const issue = repository(ref.repo)?.issues?.find((i) => i.number === ref.number);
       return (issue?.subIssues ?? []).flatMap(
         (value) => reader.issue(refOf(ref.repo, value)) ?? [],

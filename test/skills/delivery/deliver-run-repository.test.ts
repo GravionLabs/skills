@@ -105,6 +105,7 @@ describe('runObjective', () => {
         subIssues: ({ number }) => (number === 1 ? [issue(2, '[Feature] f', ['feature'])] : []),
         milestones: () => [],
         hasTag: () => false,
+        openObjectives: () => [],
         blockers: () => [],
       },
       checkouts: {
