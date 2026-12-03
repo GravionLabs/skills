@@ -101,6 +101,13 @@ function change(repo: string, number: number, extra: Partial<FakeIssue>) {
   );
   writeFileSync(file, JSON.stringify(value));
 }
+/** A person releases the milestone `M001` of a repository: it is closed. */
+function release(repo: string) {
+  const file = path.join(fakeDir, 'scenario.json');
+  const value: Scenario = JSON.parse(readFileSync(file, 'utf8'));
+  value.repositories![repo]!.milestones = [{ title: 'M001', closed: true }];
+  writeFileSync(file, JSON.stringify(value));
+}
 
 type Start = Extract<Action, { do: 'start-worker' }>;
 
@@ -134,10 +141,14 @@ function objectiveLead(options: Partial<ObjectiveInput> = {}) {
   return { run, clock, step, written };
 }
 
-/** Runs the lead until it ends; each action is asked twice and must not change nor write. */
+/**
+ * Runs the lead until it ends; each action is asked twice and must not change nor write. `onAction` sees each action
+ * after that, before the host executes it.
+ */
 async function drive(
   lead: ReturnType<typeof objectiveLead>,
   hosts: (issue: number, repo?: string) => HostScenario = () => ({}),
+  onAction: (action: ObjectiveAction) => void = () => {},
 ) {
   const actions: ObjectiveAction[] = [];
   const out = await runLead(
@@ -155,6 +166,7 @@ async function drive(
       const count = lead.written().length;
       expect(await again()).toEqual(action);
       expect(lead.written()).toHaveLength(count);
+      onAction(action as ObjectiveAction);
     },
   );
   return { actions, report: out.report as unknown as ObjectiveReport };
@@ -289,6 +301,125 @@ describe('objectiveStep', () => {
       ['x/app:issue-5', 'succeeded'],
       ['x/lib:issue-5', 'succeeded'],
     ]);
+  });
+
+  describe('the wait for an upstream release (#1276)', () => {
+    const REQUIRES = 'Requires: x/lib@M001 rc';
+    const attentions = (written: ProfileEvent[]) =>
+      written
+        .filter((e) => e.type === 'attention' || e.type === 'attention.resolved')
+        .map((e) =>
+          e.type === 'attention'
+            ? [e.id, e.reason, e.text, e.needsYou, (e.deliver as { repo?: string }).repo]
+            : [e.id, 'resolved'],
+        );
+    type Wait = Extract<ObjectiveAction, { do: 'wait-any' }>;
+    const waits = (actions: ObjectiveAction[]) =>
+      actions.filter((a): a is Wait => a.do === 'wait-any' && a.handles.length === 0);
+
+    it('starts nothing of a repository until the milestone it requires is closed, then in the same run', async () => {
+      scenario({ 'x/app': [{ work: [11], body: REQUIRES }], 'x/lib': [{ work: [21] }] });
+      const lead = objectiveLead();
+      let waited = 0;
+      const out = await drive(lead, undefined, (action) => {
+        // the second wait without handles: a person tags the release
+        if (action.do === 'wait-any' && action.handles.length === 0 && ++waited === 2)
+          release('x/lib');
+      });
+      expect(started(out.actions)).toEqual([...flow('x/lib', 21), ...flow('x/app', 11)]);
+      // x/app#11 starts only after the waits
+      const firstApp = out.actions.findIndex((a) => a.do === 'start-worker' && a.repo === 'x/app');
+      const found = waits(out.actions);
+      expect(found).toHaveLength(2);
+      expect(out.actions.indexOf(found[1]!)).toBeLessThan(firstApp);
+      // the reviewer of x/lib#21 is closed with the first wait
+      const { timeout: first, ...rest } = found[0]!;
+      expect(first).toBe(30);
+      expect(rest).toEqual({
+        do: 'wait-any',
+        handles: [],
+        why: `waiting for x/lib@M001: nothing else of ${REF} can start`,
+        close: ['w2-reviewer'],
+      });
+      expect(found[1]).not.toHaveProperty('close');
+      expect(out.report).toMatchObject({ outcome: 'done', reason: `no open PBI or Bug of ${REF}` });
+      expect(delivered(out.report)).toEqual(['x/lib#21', 'x/app#11']);
+      // once per repository and text: for you once nothing runs, resolved when the release exists
+      const text = 'x/app: upstream x/lib@M001 not released';
+      expect(attentions(lead.written())).toEqual([
+        ['waiting-x/app', 'deliver.waiting-upstream', text, false, 'x/app'],
+        ['waiting-x/app', 'resolved'],
+        ['waiting-x/app', 'deliver.waiting-upstream', text, true, 'x/app'],
+        ['waiting-x/app', 'resolved'],
+      ]);
+      profile.expectRun(lead.written());
+    });
+
+    it('ends held after deliver.handoverMinutes without a leaf in flight and names the release', async () => {
+      scenario({ 'x/app': [{ work: [11], body: REQUIRES }] });
+      const lead = objectiveLead({ config: { deliver: { handoverMinutes: 10 } } });
+      const begin = lead.clock.now;
+      const out = await drive(lead);
+      const found = waits(out.actions);
+      expect(found.length).toBeGreaterThan(1);
+      expect(out.actions.slice(0, found.length)).toEqual(found);
+      for (const wait of found) {
+        expect(wait.timeout).toBeGreaterThanOrEqual(30);
+        expect(wait.timeout).toBeLessThanOrEqual(300);
+      }
+      expect(lead.clock.now - begin).toBeGreaterThanOrEqual(10 * 60_000);
+      const reason = 'waiting for x/lib@M001: yours to release';
+      expect(out.report).toMatchObject({ outcome: 'held', reason });
+      expect(waiting(out.report)).toEqual([['x/app#11', 'upstream x/lib@M001 not released']]);
+      expect(started(out.actions)).toEqual([]);
+      // the attention stays open for the owner and was written once
+      expect(attentions(lead.written())).toEqual([
+        [
+          'waiting-x/app',
+          'deliver.waiting-upstream',
+          'x/app: upstream x/lib@M001 not released',
+          true,
+          'x/app',
+        ],
+      ]);
+      // the next start of the run goes on from the tracker: the end stays the end
+      expect(await lead.step()).toEqual({ do: 'end', report: out.report });
+    });
+
+    it('ends at once with deliver.handoverMinutes 0', async () => {
+      scenario({ 'x/app': [{ work: [11], body: REQUIRES }] });
+      const out = await drive(objectiveLead({ config: { deliver: { handoverMinutes: 0 } } }));
+      expect(out.actions.map((a) => a.do)).toEqual(['end']);
+      expect(out.report).toMatchObject({
+        outcome: 'held',
+        reason: 'waiting for x/lib@M001: yours to release',
+      });
+    });
+
+    it('refuses a deliver.handoverMinutes that is no whole number from 0', async () => {
+      scenario({ 'x/app': [{ work: [11] }] });
+      await expect(
+        objectiveLead({ config: { deliver: { handoverMinutes: -1 } } }).step(),
+      ).rejects.toThrow(/handoverMinutes/);
+    });
+
+    it('does not wait for a leaf that is held by another reason as well', async () => {
+      scenario({ 'x/app': [{ work: [11], body: REQUIRES }] });
+      change('x/app', 11, { labels: ['pbi', 'needs-decision'] });
+      const lead = objectiveLead();
+      const out = await drive(lead);
+      expect(out.actions.map((a) => a.do)).toEqual(['end']);
+      expect(out.report.reason).toBe(`nothing of ${REF} is ready: 1 held`);
+      expect(attentions(lead.written())).toEqual([]);
+    });
+
+    it('drops an invalid Requires: line as the plan does: it blocks nothing', async () => {
+      scenario({ 'x/app': [{ work: [11], body: 'Requires: x/lib@latest released' }] });
+      const out = await drive(objectiveLead());
+      expect(started(out.actions)).toEqual(flow('x/app', 11));
+      expect(waits(out.actions)).toEqual([]);
+      expect(out.report).toMatchObject({ outcome: 'done' });
+    });
   });
 
   it('never starts a leaf the plan does not call ready, nor one handed over, and lists them with their reasons', async () => {

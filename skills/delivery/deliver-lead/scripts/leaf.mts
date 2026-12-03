@@ -244,7 +244,14 @@ export const GATES: LeafGates = {
 };
 
 export type ProjectConfig = {
-  deliver?: { base?: string; tracker?: string; harness?: string; review?: unknown };
+  deliver?: {
+    base?: string;
+    tracker?: string;
+    harness?: string;
+    review?: unknown;
+    /** How long an Objective run waits for an upstream release when nothing runs; default 120, 0 ends at once. */
+    handoverMinutes?: number;
+  };
 };
 
 export type EventView = {

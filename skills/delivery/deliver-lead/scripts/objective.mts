@@ -13,6 +13,13 @@
 // title) and step.finished `leaf` (the reason as the step text; `deliver`: repo, issue, outcome, class, pr, refused),
 // `progress` and `task.finished` with the report. The events of a leaf flow are those of its repository: they carry
 // `deliver.repo`, and their task ids are `<owner>/<repo>:issue-<n>` (`objectiveStream`, `unitEvents`).
+//
+// The wait for an upstream release (#1276): a leaf held only by `upstream … not released` reasons waits. Each
+// repository with such leaves has one attention `waiting-<repo>` (`deliver.waiting-upstream`, `needsYou` when nothing
+// runs), written when its text or `needsYou` changes and resolved when the reason is gone. When nothing is in flight
+// and only such leaves could still start, the step returns a `wait-any` without handles; after `deliver.handoverMinutes`
+// (default 120) since the last leaf ended (or the task started) it ends `held` and names the releases. The start of
+// the wait is read from the events, never kept.
 import path from 'node:path';
 import { runOrigin } from '../../deliver/scripts/event-dir.mts';
 import type { Tone } from '../../deliver/scripts/events.mts';
@@ -41,6 +48,7 @@ import {
 } from './frontier.mts';
 import {
   type Action,
+  BACKOFF_S,
   type EndClass,
   type EventView,
   GATES,
@@ -119,6 +127,10 @@ const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const TASK = 'objective';
 const HANDOVER = 'handed over (agent:handover): a person decides';
 const MERGED_OPEN = 'merged, the issue is still open';
+/** One reason of a leaf that waits for a release of another repository or Feature (`requirementState`, `blockerState`). */
+const UPSTREAM = /^upstream (\S+) not released$/;
+const WAITING = 'deliver.waiting-upstream';
+const HANDOVER_MINUTES = 120;
 
 /**
  * One step of the Objective flow: the next action for the Objective `ref` in `run`. Throws for wrong input (the CLI
@@ -150,6 +162,9 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
   const now = input.now ?? Date.now;
   const cwd = input.cwd ?? process.cwd();
   const base = input.config?.deliver?.base ?? 'release/next';
+  const limitMinutes = input.config?.deliver?.handoverMinutes ?? HANDOVER_MINUTES;
+  if (!Number.isInteger(limitMinutes) || limitMinutes < 0)
+    throw new UsageError('deliver.handoverMinutes needs a whole number from 0');
 
   const all = readRunEvents(eventsDir, run) ?? [];
   const write = eventWriter(eventsDir, run, all, now);
@@ -295,12 +310,16 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     );
   };
 
+  /** The plan as the tracker says now: a leaf ended since the last read. */
+  const fresh = () => {
+    if (!stale) return;
+    current = objectivePlan(ref, tracker);
+    stale = false;
+  };
+
   /** The next ready leaf of the plan that this run has not taken, as the tracker says now. */
   const next = (): (LeafRef & { title: string }) | undefined => {
-    if (stale) {
-      current = objectivePlan(ref, tracker);
-      stale = false;
-    }
+    fresh();
     for (const leaf of planLeaves(current)) {
       if (!leaf.ready || held.has(keyOf(leaf))) continue;
       const repo = canonical(leaf.repo);
@@ -369,6 +388,91 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     emit('progress', { done, total: ids.size, label: 'PBIs' });
   };
 
+  /**
+   * The repositories whose open leaves wait only for an upstream release, by attention id: the releases they wait for
+   * and the text of the attention. A leaf held by any other reason as well, and a leaf this run took, do not count.
+   */
+  const upstream = () => {
+    const found = new Map<string, { repo: string; releases: string[] }>();
+    for (const leaf of planLeaves(current)) {
+      if (leaf.ready) continue;
+      const repo = trackers.has(leaf.repo.toLowerCase()) ? canonical(leaf.repo) : leaf.repo;
+      if (skip.has(keyOf({ repo, number: leaf.number }))) continue;
+      // `blockReason` joins the upstream reasons of several blockers into one
+      const parts = leaf.reasons.flatMap((reason) => reason.split(', '));
+      if (parts.length === 0 || !parts.every((part) => UPSTREAM.test(part))) continue;
+      const id = `waiting-${repo.toLowerCase()}`;
+      const entry = found.get(id) ?? { repo, releases: [] };
+      for (const part of parts) {
+        const release = UPSTREAM.exec(part)![1]!;
+        if (!entry.releases.includes(release)) entry.releases.push(release);
+      }
+      found.set(id, entry);
+    }
+    return new Map(
+      [...found].map(([id, { repo, releases }]) => [
+        id,
+        {
+          repo,
+          releases,
+          text: `${repo}: ${releases.map((r) => `upstream ${r} not released`).join(', ')}`,
+        },
+      ]),
+    );
+  };
+
+  /** The open `deliver.waiting-upstream` attentions of the run, by id, from its events. */
+  const openAttentions = () => {
+    const open = new Map<string, { repo: string; text: string; needsYou: boolean }>();
+    for (const event of all) {
+      const id = String(event.id ?? '');
+      if (!id.startsWith('waiting-')) continue;
+      if (event.type === 'attention.resolved') open.delete(id);
+      else if (event.type === 'attention' && event.reason === WAITING)
+        open.set(id, {
+          repo: String(fieldsOf(event, 'deliver').repo ?? ''),
+          text: String(event.text ?? ''),
+          needsYou: event.needsYou === true,
+        });
+    }
+    return open;
+  };
+
+  /**
+   * Writes the attention of every waiting repository once per text and `needsYou` (`needsYou`: nothing runs), and
+   * resolves the attention of a repository whose reason is gone. A repeated call writes nothing.
+   */
+  const attend = (needsYou: boolean) => {
+    fresh();
+    const waits = upstream();
+    const open = openAttentions();
+    for (const [id, { repo }] of open)
+      if (!waits.has(id)) stream.emit('attention.resolved', { id }, 'neutral', repo);
+    for (const [id, { repo, text }] of waits) {
+      const was = open.get(id);
+      if (was?.text === text && was.needsYou === needsYou) continue;
+      if (was) stream.emit('attention.resolved', { id }, 'neutral', repo);
+      stream.emit(
+        'attention',
+        { id, reason: WAITING, text: text.slice(0, 1000), needsYou },
+        needsYou ? 'warning' : 'info',
+        repo,
+      );
+    }
+    return waits;
+  };
+
+  /** Since when no leaf is in flight, in milliseconds: the end of the last leaf, else the start of the task. */
+  const idleSince = (): number => {
+    const ends = leaves.takes().map((taken) => Date.parse(String(taken.finished?.ts ?? '')));
+    const started = Date.parse(String(ofTask('task.started')[0]?.ts ?? ''));
+    const known = [started, ...ends].filter((time) => Number.isFinite(time));
+    return known.length > 0 ? Math.max(...known) : now();
+  };
+
+  /** The wait ended at `deliver.handoverMinutes`: the reason of the end. */
+  let expired: string | undefined;
+
   /** The plan has gaps: the run ends before any start. */
   const gaps = leaves.takes().length === 0 ? current.gaps : [];
   if (gaps.length === 0) {
@@ -393,7 +497,10 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
       progress();
       const actions = leaves.inFlight().map((taken) => asked.get(keyOf(taken))!);
       const start = actions.find((action) => action.do === 'start-worker');
-      if (start) return withClose(start, result, all);
+      if (start) {
+        attend(false);
+        return withClose(start, result, all);
+      }
       if (actions.length === 0 && refused() === undefined) {
         const picked = next();
         if (picked) {
@@ -402,17 +509,40 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
           continue;
         }
       }
-      if (actions.length > 0)
+      if (actions.length > 0) {
+        attend(false);
         return withClose(
           oneWait(actions.filter((action) => action.do === 'wait-any')),
           result,
           all,
         );
+      }
       break;
     }
-    if (stale) current = objectivePlan(ref, tracker);
+    fresh();
+    // nothing runs and nothing is ready: leaves held only by an upstream release make the run wait for it
+    const releases = [...new Set([...upstream().values()].flatMap((w) => w.releases))];
+    if (refused() === undefined && releases.length > 0) {
+      const waited = (now() - idleSince()) / 1000;
+      if (waited < limitMinutes * 60) {
+        attend(true);
+        const timeout = Math.min(BACKOFF_S.max, Math.max(BACKOFF_S.min, Math.round(waited / 2)));
+        return withClose<ObjectiveAction>(
+          {
+            do: 'wait-any',
+            handles: [],
+            timeout,
+            why: `waiting for ${releases.join(', ')}: nothing else of ${ref} can start`,
+          },
+          result,
+          all,
+        );
+      }
+      expired = `waiting for ${releases.join(', ')}: yours to release`;
+    }
   }
 
+  attend(true);
   const report = endReport(gaps);
   emit(
     'task.finished',
@@ -503,6 +633,7 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
         gaps.length > 0
           ? `the plan of ${ref} has gaps (an open Feature without an open PBI or Bug): ${gaps.join(', ')}`
           : (refusal ??
+            expired ??
             (waiting > 0
               ? `nothing of ${ref} is ready: ${waiting} held`
               : `no open PBI or Bug of ${ref}`)),

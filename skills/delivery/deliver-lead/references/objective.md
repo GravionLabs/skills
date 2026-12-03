@@ -23,6 +23,15 @@ Every `start-worker` names `repo` (`<owner>/<repo>`): the adapter makes the work
 - A start the host refused starts no further leaf, in any repository: the run ends with the reason of that leaf.
 - A plan that cannot be read ends the call with `fail`; no leaf is taken. Report it and stop.
 
+## Waiting for an upstream release
+
+A leaf whose `Requires:` line or blocker of another repository is not released is not ready (its reason reads `upstream <release> not released`) and is never started, also not after a wait. An invalid `Requires:` line is dropped, as in the plan, and holds nothing.
+
+- While a leaf is in flight nothing changes: the next call reads the plan again, so a release tagged meanwhile makes its leaves ready.
+- Nothing is in flight and the only leaves left that could start are held by upstream reasons alone: the step returns `wait-any` without `handles`, with a `timeout` (30 to 300 seconds, half the time waited so far) and a `why` that names the open releases. Wait `timeout` seconds and call the step again; it does not end the run as done. A leaf held by another reason as well (a hold label, an open blocker) makes no wait.
+- Each repository with such leaves has one attention `waiting-<owner>/<repo>` (`deliver.waiting-upstream`, `needsYou` true when nothing runs). It is written when its text or `needsYou` changes, never on a repeated call, and resolved (`attention.resolved`) when the release exists.
+- The wait is limited by `deliver.handoverMinutes` of this checkout (default 120, a whole number from 0): that long after the last leaf ended (or the run started) without a leaf in flight, the run ends `held` with the reason `waiting for <release>: yours to release`; with `0` it ends at once. The attention stays open for the owner. The next start goes on from the tracker.
+
 ## Closing a Feature
 
 At the end the script closes each Feature of the plan that is not deferred and whose sub-issues are all closed, in its repository, as the tree flow does. A run that ends on gaps closes none. A deferred Feature is never closed here.
@@ -33,4 +42,4 @@ There is none: a new lead starts a new run, which reads the plan from the tracke
 
 ## End
 
-`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `partlyReleased` (the only open Features are deferred), `gaps` when the plan has some, `repositories` in start order, each with `delivered` (with `pr` and the `reason` of its leaf flow), `waiting` (each held leaf with the reasons of the plan, or the `class` and `reason` of its leaf flow) and `features` (each with `closed` and its `reason`; a deferred one is marked `deferred`), and `open`, the workers left open with their `repo`. `runReport` is the path of `report.md` of the run, a flow per leaf named `<owner>/<repo>#<nr>`; name it. The config of this checkout (`deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.review`, `models`) holds for every repository. There is no retro and no release gate in this flow; `--retro` is refused.
+`report` holds `ref`, `outcome` (`done`: no leaf is open; else `held`), `reason`, `partlyReleased` (the only open Features are deferred), `gaps` when the plan has some, `repositories` in start order, each with `delivered` (with `pr` and the `reason` of its leaf flow), `waiting` (each held leaf with the reasons of the plan, or the `class` and `reason` of its leaf flow) and `features` (each with `closed` and its `reason`; a deferred one is marked `deferred`), and `open`, the workers left open with their `repo`. `runReport` is the path of `report.md` of the run, a flow per leaf named `<owner>/<repo>#<nr>`; name it. The config of this checkout (`deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.review`, `deliver.handoverMinutes`, `models`) holds for every repository. There is no retro and no release gate in this flow; `--retro` is refused.
