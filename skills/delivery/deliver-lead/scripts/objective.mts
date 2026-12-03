@@ -14,6 +14,12 @@
 // `progress` and `task.finished` with the report. The events of a leaf flow are those of its repository: they carry
 // `deliver.repo`, and their task ids are `<owner>/<repo>:issue-<n>` (`objectiveStream`, `unitEvents`).
 //
+// The release of a delivered unit (#1278): a unit is the milestone of a repository's Features (a Feature without one is
+// a unit of its own). Once its Features are closed and its milestone is not released, `release-gate` runs once per run
+// (step `release-gate` of the task `objective`, read from the events on a later call) and one attention
+// `release-<repo>@<milestone>` (`deliver.release`, `needsYou`) hands the release to the owner. The step opens and
+// merges no release pull request; `units` of each repository in the report lists the gate word and the retro.
+//
 // The wait for an upstream release (#1276): a leaf held only by `upstream … not released` reasons waits. Each
 // repository with such leaves has one attention `waiting-<repo>` (`deliver.waiting-upstream`, `needsYou` when nothing
 // runs), written when its text or `needsYou` changes and resolved when the reason is gone. When nothing is in flight
@@ -24,12 +30,15 @@ import path from 'node:path';
 import { runOrigin } from '../../deliver/scripts/event-dir.mts';
 import type { Tone } from '../../deliver/scripts/events.mts';
 import { type RunEvent, readRunEvents } from '../../deliver/scripts/gates/limits.mts';
+import { releaseGate } from '../../deliver/scripts/gates/release-gate.mts';
 import { UsageError } from '../../deliver/scripts/gates/result.mts';
 import {
   type IssueRef,
   type ObjectivePlan,
+  type PlanFeature,
   type PlanLeaf,
   isKind,
+  milestoneKey,
   objectivePlan,
   parseObjective,
 } from '../../deliver/scripts/objective.mts';
@@ -43,8 +52,10 @@ import {
   fieldsOf,
   frontier,
   keyOf,
+  oneLine,
   oneWait,
   sameRepo,
+  stepName,
   withClose,
 } from './frontier.mts';
 import {
@@ -82,12 +93,31 @@ export type Waiting = {
 /** A Feature of the plan at the end of the run; a deferred one is never closed here. */
 export type ObjectiveFeature = FeatureState & { deferred?: true };
 
+/**
+ * A unit of a repository that is delivered (#1278): the milestone of its Features, or one Feature without a milestone.
+ * A milestone unit has the word of `release-gate`; a Feature without a milestone has none.
+ */
+export type ObjectiveUnit = {
+  /** The milestone, or `#<feature>`. */
+  unit: string;
+  gate?: {
+    result: string;
+    reason: string;
+    /** The retro comment, when there is one. */
+    retro?: string;
+    /** No retro yet: the command an owner runs in a checkout of the repository (named, never run by the lead). */
+    retroCommand?: string;
+  };
+};
+
 export type ObjectiveRepository = {
   repo: string;
   /** The leaves this run started that are delivered. */
   delivered: Delivered[];
   waiting: Waiting[];
   features: ObjectiveFeature[];
+  /** The delivered units: each milestone with the gate word, each Feature without a milestone. */
+  units: ObjectiveUnit[];
 };
 
 export type ObjectiveReport = {
@@ -114,8 +144,10 @@ export type ObjectiveInput = Omit<
 > & {
   /** The tracker of the lead's checkout: it reads the plan of the Objective. */
   tracker: Tracker;
-  /** The tracker of a repository for pull requests into `base`. */
-  trackerOf: (repo: string, base: string) => Tracker | Promise<Tracker>;
+  /** The tracker of a repository for pull requests into `base`; with `milestone` its selection is that milestone (`release-gate`). */
+  trackerOf: (repo: string, base: string, milestone?: string) => Tracker | Promise<Tracker>;
+  /** `release-gate` of a delivered unit; the tests count its calls. */
+  releaseGate?: typeof releaseGate;
   /** `<owner>/<repo>#<nr>` of the Objective. */
   ref: string;
   /** The project config of the lead's checkout: it holds for every repository. */
@@ -132,6 +164,8 @@ const MERGED_OPEN = 'merged, the issue is still open';
 const UPSTREAM = /^upstream (\S+) not released$/;
 const WAITING = 'deliver.waiting-upstream';
 const HANDOVER_MINUTES = 120;
+const RELEASE_STEP = 'release-gate';
+const RELEASE = 'deliver.release';
 
 /**
  * One step of the Objective flow: the next action for the Objective `ref` in `run`. Throws for wrong input (the CLI
@@ -249,6 +283,7 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     leafGates: _gates,
     result: _result,
     trackerOf,
+    releaseGate: _release,
     tracker: _own,
     ...shared
   } = input;
@@ -475,6 +510,135 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     return waits;
   };
 
+  /** A unit of the plan: the milestone of the Features of a repository, or one Feature without a milestone. */
+  type PlanUnit = {
+    repo: string;
+    name: string;
+    milestone?: string;
+    features: Extract<PlanFeature, { deferred: false }>[];
+  };
+  const unitsOfPlan = (): PlanUnit[] => {
+    const units = new Map<string, PlanUnit>();
+    for (const { repo: name, features } of current.repositories) {
+      const repo = trackers.has(name.toLowerCase()) ? canonical(name) : name;
+      for (const feature of features) {
+        if (feature.deferred) continue;
+        const { milestone } = feature;
+        const key = milestone
+          ? `${repo.toLowerCase()}@${milestoneKey(milestone) ?? milestone}`
+          : `${repo.toLowerCase()}#${feature.number}`;
+        const unit = units.get(key) ?? {
+          repo,
+          name: milestone ?? `#${feature.number}`,
+          ...(milestone && { milestone }),
+          features: [],
+        };
+        unit.features.push(feature);
+        units.set(key, unit);
+      }
+    }
+    return [...units.values()];
+  };
+
+  /** The Feature is closed, or all its sub-issues are (the end closes it): read from the tracker of its repository. */
+  const featureDelivered = (repo: string, feature: PlanUnit['features'][number]): boolean => {
+    if (feature.closed) return feature.leaves.length === 0;
+    try {
+      const below = trackerFor(repo).subIssues({ repo: feature.repo, number: feature.number });
+      return below.length > 0 && below.every((issue) => issue.state === 'closed');
+    } catch {
+      return false;
+    }
+  };
+  const unitDelivered = (unit: PlanUnit) =>
+    unit.features.every((feature) => featureDelivered(unit.repo, feature));
+
+  /** The milestone is released: it is closed. A failed read is no release. */
+  const released = (unit: PlanUnit): boolean => {
+    try {
+      return trackerFor(unit.repo)
+        .milestones(unit.repo)
+        .some((m) => m.closed && milestoneKey(m.title) === milestoneKey(unit.milestone ?? ''));
+    } catch {
+      return false;
+    }
+  };
+
+  type Gate = NonNullable<ObjectiveUnit['gate']>;
+  const sameUnit = (event: RunEvent, unit: PlanUnit) => {
+    const d = fieldsOf(event, 'deliver');
+    return d.repo === unit.repo && d.unit === unit.name;
+  };
+  const gateOf = (unit: PlanUnit): Gate | undefined =>
+    fieldsOf(
+      ofTask('step.finished').find(
+        (event) => stepName(event) === RELEASE_STEP && sameUnit(event, unit),
+      ),
+      'deliver',
+    ).release as Gate | undefined;
+
+  /**
+   * `release-gate` of every delivered unit with a milestone, once per run: its result is an event of the run before the
+   * attention that hands the release to the owner, and a later call takes the event. The gate only reads; a failed read
+   * is the `fail` of that unit and ends nothing. Nothing here opens or merges a pull request.
+   */
+  const checkReleases = async () => {
+    fresh();
+    for (const unit of unitsOfPlan()) {
+      if (!unit.milestone || !unitDelivered(unit) || released(unit)) continue;
+      const milestone = unit.milestone;
+      let found = gateOf(unit);
+      if (!found) {
+        let gate: Gate;
+        try {
+          const at = await input.trackerOf(unit.repo, base, milestone);
+          const run = (input.releaseGate ?? releaseGate)({ tracker: at, milestone });
+          const name = /\s/.test(milestone) ? JSON.stringify(milestone) : milestone;
+          const { retroDone, retro } = run.evidence;
+          gate = {
+            result: run.result,
+            reason: run.reason,
+            ...(retro && { retro }),
+            ...(retroDone === false && { retroCommand: `/retro --milestone ${name} --post` }),
+          };
+        } catch (error) {
+          gate = {
+            result: 'fail',
+            reason: `release-gate not read: ${oneLine(String((error as Error)?.message ?? error))}`,
+          };
+        }
+        found = gate;
+        const of = { repo: unit.repo, unit: unit.name };
+        emit('step.started', {
+          task: TASK,
+          step: { name: RELEASE_STEP, text: `release-gate ${unit.repo} ${milestone}` },
+          deliver: of,
+        });
+        emit('step.finished', {
+          task: TASK,
+          step: { name: RELEASE_STEP, text: `release-gate: ${gate.result}` },
+          deliver: { ...of, release: gate },
+        });
+      }
+      const id = `release-${unit.repo.toLowerCase()}@${milestoneKey(milestone) ?? milestone}`;
+      if (all.some((event) => event.type === 'attention' && event.id === id)) continue;
+      stream.emit(
+        'attention',
+        {
+          id,
+          reason: RELEASE,
+          text: `${unit.repo} ${milestone}: delivered, the release is yours (release-gate: ${found.result}, ${found.reason})`.slice(
+            0,
+            1000,
+          ),
+          needsYou: true,
+        },
+        'warning',
+        unit.repo,
+      );
+    }
+  };
+
   /** Since when no leaf is in flight, in milliseconds: the end of the last leaf, else the start of the task. */
   const idleSince = (): number => {
     const ends = leaves.takes().map((taken) => Date.parse(String(taken.finished?.ts ?? '')));
@@ -508,6 +672,7 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
         stale = true;
       }
       progress();
+      await checkReleases();
       const actions = leaves.inFlight().map((taken) => asked.get(keyOf(taken))!);
       const start = actions.find((action) => action.do === 'start-worker');
       if (start) {
@@ -555,6 +720,7 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
     }
   }
 
+  if (gaps.length === 0) await checkReleases();
   attend(true);
   const report = endReport(gaps);
   emit(
@@ -576,7 +742,7 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
       const name = trackers.has(repo.toLowerCase()) ? canonical(repo) : repo;
       const key = name.toLowerCase();
       if (!repositories.has(key))
-        repositories.set(key, { repo: name, delivered: [], waiting: [], features: [] });
+        repositories.set(key, { repo: name, delivered: [], waiting: [], features: [], units: [] });
       return repositories.get(key)!;
     };
     for (const { repo } of current.repositories) of(repo);
@@ -632,6 +798,26 @@ async function objectiveOnce(input: ObjectiveInput): Promise<ObjectiveAction> {
             ? { number, title, closed: issue.state === 'closed', reason: issue.state }
             : { number, title, ...closeFeature(trackerFor(repo), issue) };
         of(repo).features.push(state);
+      }
+    // the delivered units; a Feature without a milestone only when it was open or this run delivered below it
+    if (gaps.length === 0)
+      for (const unit of unitsOfPlan()) {
+        if (!unitDelivered(unit)) continue;
+        if (unit.milestone) {
+          if (released(unit)) continue;
+          const gate = gateOf(unit);
+          of(unit.repo).units.push({ unit: unit.name, ...(gate && { gate }) });
+          continue;
+        }
+        const [feature] = unit.features;
+        const touched =
+          !feature!.closed ||
+          trackerFor(unit.repo)
+            .subIssues({ repo: feature!.repo, number: feature!.number })
+            .some((issue) =>
+              taken.has(keyOf({ repo: canonical(issue.repo), number: issue.number })),
+            );
+        if (touched) of(unit.repo).units.push({ unit: unit.name });
       }
     const list = [...repositories.values()];
     const waiting = list.reduce((sum, r) => sum + r.waiting.length, 0);

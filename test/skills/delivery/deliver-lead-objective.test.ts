@@ -27,6 +27,7 @@ import {
   objectiveStep,
 } from '../../../skills/delivery/deliver-lead/scripts/objective.mts';
 import { stepCli } from '../../../skills/delivery/deliver-lead/scripts/step.mts';
+import { releaseGate } from '../../../skills/delivery/deliver/scripts/gates/release-gate.mts';
 import { treeStep } from '../../../skills/delivery/deliver-lead/scripts/tree.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile.ts';
@@ -115,12 +116,18 @@ type Start = Extract<Action, { do: 'start-worker' }>;
 function objectiveLead(options: Partial<ObjectiveInput> = {}) {
   const run = options.run ?? uuid7();
   const clock = { now: Date.parse('2026-11-28T12:00:00Z') };
-  const tracker = (base: string, repo?: string) =>
-    create({ cwd: checkout, base, selection: {}, trustAuthors: false, ...(repo && { repo }) });
+  const tracker = (base: string, repo?: string, milestone?: string) =>
+    create({
+      cwd: checkout,
+      base,
+      selection: milestone ? { milestone } : {},
+      trustAuthors: false,
+      ...(repo && { repo }),
+    });
   const step = (result?: StepResult) =>
     objectiveStep({
       tracker: tracker('release/next'),
-      trackerOf: (repo, base) => tracker(base, repo),
+      trackerOf: (repo, base, milestone) => tracker(base, repo, milestone),
       events,
       ref: REF,
       run,
@@ -396,6 +403,7 @@ describe('objectiveStep', () => {
     const attentions = (written: ProfileEvent[]) =>
       written
         .filter((e) => e.type === 'attention' || e.type === 'attention.resolved')
+        .filter((e) => String(e.id).startsWith('waiting-'))
         .map((e) =>
           e.type === 'attention'
             ? [e.id, e.reason, e.text, e.needsYou, (e.deliver as { repo?: string }).repo]
@@ -538,6 +546,7 @@ describe('objectiveStep', () => {
       features: [
         { number: 102, title: '[Feature] f', closed: false, reason: 'deferred', deferred: true },
       ],
+      units: [],
     });
     expect(closes()).toEqual(['x/app#11', 'x/app#101']);
   });
@@ -614,6 +623,140 @@ describe('objectiveStep', () => {
         cwd: checkout,
       }),
     ).rejects.toThrow('#1 is an Objective: run step.mts objective x/app#1');
+  });
+});
+
+describe('the release of a delivered unit (#1278)', () => {
+  const gateEvents = (written: ProfileEvent[]) =>
+    written.filter((e) => (e.step as { name?: string } | undefined)?.name === 'release-gate');
+  const repoOfEvent = (e: ProfileEvent) => (e.deliver as { repo: string }).repo;
+  const releaseAttentions = (written: ProfileEvent[]) =>
+    written.filter((e) => e.type === 'attention' && e.reason === 'deliver.release');
+  const counted = () => {
+    const calls: string[] = [];
+    const gate: typeof releaseGate = (input) => {
+      calls.push(`${input.tracker.repo} ${input.milestone}`);
+      return releaseGate(input);
+    };
+    return { calls, gate };
+  };
+  const READY = 'M001 is ready for its release pull request';
+
+  it('checks each delivered milestone once, hands it to the owner once, and lists it per repository', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21] }] });
+    const { calls, gate } = counted();
+    const lead = objectiveLead({ releaseGate: gate });
+    const out = await drive(lead);
+    expect(calls.sort()).toEqual(['x/app M001', 'x/lib M001']);
+    const written = lead.written();
+    // the result is an event before the attention, per repository and unit
+    for (const repo of ['x/app', 'x/lib']) {
+      const own = gateEvents(written).filter((e) => repoOfEvent(e) === repo);
+      expect(own.map((e) => e.type)).toEqual(['step.started', 'step.finished']);
+      expect(own[1]!.deliver).toMatchObject({
+        repo,
+        unit: 'M001',
+        release: { result: 'pass', reason: READY },
+      });
+      const attentions = releaseAttentions(written).filter((e) => repoOfEvent(e) === repo);
+      expect(attentions).toHaveLength(1);
+      expect(attentions[0]).toMatchObject({
+        id: `release-${repo}@1`,
+        needsYou: true,
+        tone: 'warning',
+      });
+      expect(String(attentions[0]!.text)).toContain(`${repo} M001`);
+      expect(own[1]!.seq).toBeLessThan(attentions[0]!.seq as number);
+    }
+    // the gate read the milestone as its selection
+    expect(
+      lines('units.jsonl')
+        .filter((u) => (u.selection as { milestone?: string }).milestone)
+        .map((u) => [u.repo, (u.selection as { milestone: string }).milestone])
+        .sort(),
+    ).toEqual([
+      ['x/app', 'M001'],
+      ['x/lib', 'M001'],
+    ]);
+    // no retro comment yet: the command is named, not run
+    const gateOf = {
+      result: 'pass',
+      reason: READY,
+      retroCommand: '/retro --milestone M001 --post',
+    };
+    expect(repoOf(out.report, 'x/app').units).toEqual([{ unit: 'M001', gate: gateOf }]);
+    expect(repoOf(out.report, 'x/lib').units).toEqual([{ unit: 'M001', gate: gateOf }]);
+    expect(repoOf(out.report, 'x/cli').units).toEqual([]);
+    // a repeated call takes the recorded end and writes nothing
+    const count = written.length;
+    expect(await lead.step()).toEqual({ do: 'end', report: out.report });
+    expect(lead.written()).toHaveLength(count);
+    expect(calls).toHaveLength(2);
+    // no release pull request: only the pull requests of the leaves were merged
+    expect(lines('calls.jsonl').filter((c) => c.call === 'releasePull')).toEqual([]);
+    expect(lines('x.app.merges.jsonl')).toHaveLength(1);
+    profile.expectRun(written);
+  });
+
+  it('checks a unit as soon as it is delivered, while leaves of another repository are in flight', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21, 22, 23] }] });
+    const { calls, gate } = counted();
+    const lead = objectiveLead({ releaseGate: gate });
+    const out = await drive(lead);
+    expect(calls.sort()).toEqual(['x/app M001', 'x/lib M001']);
+    const written = lead.written();
+    const appGate = gateEvents(written).find((e) => repoOfEvent(e) === 'x/app')!;
+    const libLeaves = written.filter(
+      (e) =>
+        e.type === 'step.finished' &&
+        (e.step as { name?: string }).name === 'leaf' &&
+        repoOfEvent(e) === 'x/lib',
+    );
+    expect(libLeaves).toHaveLength(3);
+    expect(appGate.seq).toBeLessThan(libLeaves.at(-1)!.seq as number);
+    expect(out.report.outcome).toBe('done');
+  });
+
+  it('lists a Feature without a milestone as delivered, with no gate', async () => {
+    scenario({ 'x/app': [{ work: [11], milestone: '' }] });
+    const { calls, gate } = counted();
+    const lead = objectiveLead({ releaseGate: gate });
+    const out = await drive(lead);
+    expect(calls).toEqual([]);
+    expect(gateEvents(lead.written())).toEqual([]);
+    expect(releaseAttentions(lead.written())).toEqual([]);
+    expect(repoOf(out.report, 'x/app').units).toEqual([{ unit: '#101' }]);
+  });
+
+  it('runs no gate for a milestone with an open leaf, nor for a released one', async () => {
+    scenario({ 'x/app': [{ work: [11, 12] }], 'x/lib': [{ work: [21] }] });
+    change('x/app', 12, { labels: ['pbi', 'needs-decision'] });
+    release('x/lib');
+    const { calls, gate } = counted();
+    const out = await drive(objectiveLead({ releaseGate: gate }));
+    expect(calls).toEqual([]);
+    expect(repoOf(out.report, 'x/app').units).toEqual([]);
+    expect(repoOf(out.report, 'x/lib').units).toEqual([]);
+  });
+
+  it('names a failed read in the unit and goes on with the other repositories', async () => {
+    scenario({ 'x/app': [{ work: [11] }], 'x/lib': [{ work: [21] }] });
+    const lead = objectiveLead({
+      releaseGate: (input) => {
+        if (input.tracker.repo === 'x/app') throw new Error('HTTP 502\nbad gateway');
+        return releaseGate(input);
+      },
+    });
+    const out = await drive(lead);
+    expect(out.report.outcome).toBe('done');
+    expect(repoOf(out.report, 'x/app').units).toEqual([
+      {
+        unit: 'M001',
+        gate: { result: 'fail', reason: 'release-gate not read: HTTP 502 bad gateway' },
+      },
+    ]);
+    expect(repoOf(out.report, 'x/lib').units).toMatchObject([{ gate: { result: 'pass' } }]);
+    expect(releaseAttentions(lead.written())).toHaveLength(2);
   });
 });
 
