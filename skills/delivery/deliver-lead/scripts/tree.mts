@@ -5,7 +5,8 @@
 // its handle (`deliver.worker`), a start answer to the leaf whose start is open, a `timeout` to every waiting leaf; any
 // other unknown handle throws. No merge starts while another leaf is merging. The `end` of a leaf goes into the tree
 // report, then the gate `next-issue` is asked again. `treeStep` is stateless and holds no list of leaves. A milestone
-// whose tree is done runs `release-gate` once per run.
+// whose tree is done runs `release-gate` once per run. The leaves in flight (takes, leaf calls, routing, waits, `close`,
+// the merge rule, closing Features) are the frontier of `frontier.mts`, used here with the tree's one repository.
 //
 // Events (profile deliver@2), the task `tree` only: `task.started`; per leaf
 // step.started `leaf` (`deliver`: repo, issue, title) and step.finished `leaf` (the reason as the step text,
@@ -20,25 +21,33 @@ import { type RunEvent, readRunEvents } from '../../deliver/scripts/gates/limits
 import { UsageError } from '../../deliver/scripts/gates/result.mts';
 import { runOrigin } from '../../deliver/scripts/event-dir.mts';
 import { isKind } from '../../deliver/scripts/objective.mts';
-import type { Leaf, TrackedIssue, Tracker } from '../../deliver/scripts/tracker.mts';
+import type { Leaf, Tracker } from '../../deliver/scripts/tracker.mts';
+import {
+  type FeatureState,
+  features,
+  fieldsOf,
+  frontier,
+  keyOf,
+  oneLine,
+  oneWait,
+  sameRepo,
+  stepName,
+  withClose,
+} from './frontier.mts';
 import {
   type Action,
-  BACKOFF_S,
   type EndClass,
   type LeafGates,
   type LeafInput,
   type LeftOpen,
   type ProjectConfig,
-  SESSION_BUDGET_S,
-  type StepResult,
   eventWriter,
   finishRun,
-  isMerging,
-  leafStep,
   leftOpen,
-  openWorker,
   runFolder,
 } from './leaf.mts';
+
+export type { FeatureState };
 
 /** What the lead executes next: an action of a leaf in flight, a wait for them, or `end`. */
 export type TreeAction =
@@ -53,9 +62,6 @@ export type Held = Named & { reason: string; class?: EndClass };
 
 /** A delivered leaf: its pull request and the reason of its leaf flow, when this run delivered it. */
 export type Delivered = Named & { pr?: string; reason?: string };
-
-/** A Feature of the tree at the end: whether it is closed, and why (not). */
-export type FeatureState = { number: number; title: string; closed: boolean; reason: string };
 
 export type TreeReport = {
   ref: string;
@@ -125,19 +131,6 @@ const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const TREE = 'tree';
 
 type Body = Record<string, unknown>;
-const fieldsOf = (event: RunEvent | undefined, key: string): Body =>
-  (event?.[key] && typeof event[key] === 'object' ? event[key] : {}) as Body;
-const stepName = (event: RunEvent): string => String(fieldsOf(event, 'step').name ?? '');
-const seqOf = (event: RunEvent | undefined): number => Number(event?.seq) || 0;
-const oneLine = (text: string): string =>
-  text
-    .replace(/[\u0000-\u001f\u007f-\u009f`<>]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 300);
-
-/** A leaf this run took, from its step `leaf`: `finished` once its leaf flow ended. */
-type Taken = { issue: number; title: string; started: RunEvent; finished?: RunEvent };
 
 /**
  * One step of the tree flow: the next action for the tree below `ref` in `run`. Throws for wrong input (the CLI
@@ -170,6 +163,7 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
   const now = input.now ?? Date.now;
   const cwd = input.cwd ?? process.cwd();
   const repo = tracker.repo;
+  const same = (other: string | undefined) => sameRepo(other ?? repo, repo);
   const root = number === undefined ? undefined : tracker.issue({ repo, number });
   // an Objective adds the order across repositories, which this flow does not cover (#1143)
   if (root && isKind(root, 'objective'))
@@ -201,24 +195,27 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
 
   const ended = ofTask(TREE, 'task.finished').at(-1);
   if (ended)
-    return withClose({ do: 'end', report: fieldsOf(ended, 'deliver').report as TreeReport });
+    return withClose<TreeAction>(
+      { do: 'end', report: fieldsOf(ended, 'deliver').report as TreeReport },
+      result,
+      all,
+    );
 
-  /** The leaves this run took, the newest take of each, in the order of their first one. */
-  const takes = (): Taken[] => {
-    const found = new Map<number, Taken>();
-    for (const event of ofTask(TREE, 'step.started').concat(ofTask(TREE, 'step.finished'))) {
-      if (stepName(event) !== 'leaf') continue;
-      const d = fieldsOf(event, 'deliver');
-      const issue = Number(d.issue);
-      if (event.type === 'step.started')
-        found.set(issue, { issue, title: String(d.title ?? ''), started: event });
-      else {
-        const taken = found.get(issue);
-        if (taken && seqOf(event) > seqOf(taken.started)) taken.finished = event;
-      }
-    }
-    return [...found.values()];
-  };
+  /** `leafStep` writes the run file too: the events are read again after it. */
+  const reload = () => all.splice(0, all.length, ...(readRunEvents(input.events!, run) ?? []));
+  const { ref: _ref, gates: _gates, leafGates, result: _result, ...shared } = input;
+  // one repository: every leaf gets the input of the tree, its tasks are `issue-<n>`
+  const leaves = frontier({
+    events: all,
+    task: TREE,
+    parallel,
+    now,
+    sessionSeconds: input.sessionSeconds,
+    leafInput: () => ({ ...shared, gates: leafGates }),
+    reload,
+  });
+  /** The leaves this run took, as numbers of the tree's repository. */
+  const takes = () => leaves.takes().filter((taken) => same(taken.repo));
 
   /** What the tracker says about a leaf now. */
   const stateOf = (issue: number): 'delivered' | 'merged' | 'dropped' | 'open' => {
@@ -251,37 +248,10 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
       outcome === 'merged' ? 'success' : 'warning',
     );
 
-  /** `leafStep` writes the run file too: the events are read again after it. */
-  const reload = () => all.splice(0, all.length, ...(readRunEvents(input.events!, run) ?? []));
-
-  /**
-   * The next call of the leaf flow of a leaf in flight. The first call after its take gets no result (that one
-   * belongs to another leaf): it is the start of the leaf, which reads the tracker.
-   */
-  const drive = async (taken: Taken, given: StepResult | undefined): Promise<Action> => {
-    const { issue } = taken;
-    const { ref: _ref, gates: _gates, leafGates, result: _result, ...shared } = input;
-    const action = await leafStep({
-      ...shared,
-      issue,
-      gates: leafGates,
-      result: isFirst(taken) ? undefined : given,
-      merging: () =>
-        inFlight().find((other) => other.issue !== issue && isMerging(all, other.issue))?.issue,
-    });
-    reload();
-    return action;
-  };
-
-  const inFlight = () => takes().filter((taken) => !taken.finished);
-  /** No call of the leaf flow since the take. */
-  const isFirst = ({ issue, started }: Taken) =>
-    !all.some((event) => event.task === `issue-${issue}` && seqOf(event) > seqOf(started));
   /** Merged and still open (merged by someone else, or a failed close): never started, held in the report. */
   const merged: Held[] = [];
   /** The leaves this run took: none is taken a second time. */
-  const skip = new Set<number>(takes().map((taken) => taken.issue));
-  const same = (other: string | undefined) => (other ?? repo).toLowerCase() === repo.toLowerCase();
+  const skip = new Set<number>(takes().map((taken) => taken.number));
   /** The tracker as `next-issue` reads it, without the leaves this lead has taken already. */
   const view: Parameters<typeof nextIssue>[0]['tracker'] = {
     repo,
@@ -318,66 +288,12 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
     return found && String(fieldsOf(found.finished, 'step').text);
   };
 
-  /** One leaf in flight at `deliver.parallel` 1: every result is its own. */
-  const single = () => parallel === 1 && inFlight().length === 1;
-
-  /**
-   * Which leaf in flight gets which result. A `single` leaf: that one, whatever the result says.
-   * Else by the handle; throws for a handle no leaf of the run owns and no open start can take.
-   */
-  const route = (given: StepResult | undefined): Map<number, StepResult> => {
-    const flights = inFlight();
-    const found = new Map<number, StepResult>();
-    if (!given) return found;
-    if (single()) return found.set(flights[0]!.issue, given);
-    const { handle } = given;
-    const owner = all.find(
-      (event) =>
-        event.type === 'deliver.worker' &&
-        handle !== undefined &&
-        fieldsOf(event, 'deliver').handle === handle,
-    );
-    const unknown = () => new Error(`result for an unknown handle: ${oneLine(String(handle))}`);
-    if (given.state === 'timeout') {
-      if (handle !== undefined && !owner) throw unknown();
-      // every leaf decides by its own clock
-      for (const { issue } of flights) {
-        const worker = openWorker(all, issue);
-        if (worker?.handle) found.set(issue, { handle: worker.handle, state: 'timeout' });
-      }
-      return found;
-    }
-    if (given.state === undefined && given.report === undefined) {
-      const starting = flights.flatMap(({ issue }) => {
-        const worker = openWorker(all, issue);
-        return worker && !worker.handle ? [{ issue, name: worker.name }] : [];
-      });
-      // the name says which start it answers; without one, a known handle is a repeated answer
-      const to =
-        starting.find(({ name }) => name === given.name) ?? (owner ? undefined : starting[0]);
-      if (to) return found.set(to.issue, given);
-    }
-    if (owner) return found.set(Number(fieldsOf(owner, 'deliver').issue), given);
-    // a refusal repeated after its leaf ended names no handle
-    if (handle !== undefined) throw unknown();
-    return found;
-  };
-
-  /** The wait for a running worker no result concerns: from the events, as its leaf flow would end a late one. */
-  const running = (taken: Taken): Action | undefined => {
-    if (single() || isFirst(taken)) return undefined;
-    const worker = openWorker(all, taken.issue);
-    if (!worker?.handle) return undefined;
-    const left = (input.sessionSeconds ?? SESSION_BUDGET_S) - (now() - worker.since!) / 1000;
-    return { do: 'wait-any', handles: [worker.handle], timeout: Math.max(60, Math.ceil(left)) };
-  };
-
   /**
    * The core `progress` event (#1363): `done` leaves this run took that ended, `total` the leaves of the tree now
    * (read again on every call: a tree that grows carries the new value). Written only when a count changed.
    */
   const progress = () => {
-    const ids = new Set(takes().map((taken) => taken.issue));
+    const ids = new Set(takes().map((taken) => taken.number));
     for (const leaf of tracker.leaves(ref) ?? []) if (same(leaf.repo)) ids.add(leaf.id);
     const done = takes().filter((taken) => taken.finished).length;
     const last = all
@@ -388,37 +304,29 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
   };
 
   progress();
-  const results = route(result);
+  const results = leaves.route(result);
   /** The action of each leaf this call asked: no leaf is asked twice. */
-  const asked = new Map<number, Exclude<Action, { do: 'end' }>>();
+  const asked = new Map<string, Exclude<Action, { do: 'end' }>>();
   let waiting: Held[] = [];
   for (;;) {
-    // a merging leaf goes first: the end of its merge lets the next one start in this call
-    const due = inFlight()
-      .filter((taken) => !asked.has(taken.issue))
-      .sort((a, b) => Number(isMerging(all, b.issue)) - Number(isMerging(all, a.issue)));
-    for (const leaf of due) {
-      const given = results.get(leaf.issue);
-      const action = (!given && running(leaf)) || (await drive(leaf, given));
+    for (const leaf of leaves.due(new Set(asked.keys()))) {
+      const action = await leaves.ask(leaf, results);
       if (action.do !== 'end') {
-        asked.set(leaf.issue, action);
+        asked.set(keyOf(leaf), action);
         continue;
       }
       const { outcome, reason, pr, class: endClass } = action.report;
-      const finished = all
-        .filter((event) => event.task === `issue-${leaf.issue}` && event.type === 'task.finished')
-        .at(-1);
-      record(leaf.issue, outcome, reason, {
+      record(leaf.number, outcome, reason, {
         ...(endClass && { class: endClass }),
         ...(pr && { pr }),
-        ...(fieldsOf(finished, 'deliver').refused === true && { refused: true }),
+        ...(fieldsOf(leaves.finishedTask(leaf), 'deliver').refused === true && { refused: true }),
       });
     }
     progress();
-    const actions = inFlight().map((taken) => asked.get(taken.issue)!);
+    const actions = leaves.inFlight().map((taken) => asked.get(keyOf(taken))!);
     // the first open start in the order of the takes (as `route` answers them), before any wait
     const start = actions.find((action) => action.do === 'start-worker');
-    if (start) return withClose(start);
+    if (start) return withClose(start, result, all);
     if (actions.length < parallel && refused() === undefined) {
       const picked = next();
       if (picked.found) {
@@ -429,7 +337,7 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
       waiting = picked.waiting;
     }
     if (actions.length > 0)
-      return withClose(oneWait(actions.filter((action) => action.do === 'wait-any')));
+      return withClose(oneWait(actions.filter((action) => action.do === 'wait-any')), result, all);
     break;
   }
 
@@ -437,7 +345,7 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
     (tracker.leaves(ref) ?? []).filter((leaf) => same(leaf.repo)).map((leaf) => leaf.id),
   );
   const delivered: Delivered[] = [];
-  for (const { issue, title, finished } of takes()) {
+  for (const { number: issue, title, finished } of takes()) {
     const d = fieldsOf(finished, 'deliver');
     const reason = String(fieldsOf(finished, 'step').text ?? '');
     const leaf = { repo, number: issue, title };
@@ -467,7 +375,11 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
         : `no open PBI or Bug below ${ref}`,
     delivered,
     waiting,
-    features: features(takes().map((taken) => taken.issue)),
+    features: features(
+      tracker,
+      root,
+      takes().map((taken) => ({ repo, number: taken.number })),
+    ),
     ...(stillOpen.length > 0 && { open: stillOpen }),
   };
   if (number === undefined && waiting.length === 0) report.release = release();
@@ -501,72 +413,7 @@ async function treeOnce(input: TreeInput): Promise<TreeAction> {
     },
     waiting.length ? 'warning' : 'success',
   );
-  return withClose({ do: 'end', report });
-
-  /**
-   * The action with the worker whose report this call's result carries, once a leaf flow closed it (`deliver.closed`,
-   * written by `leafStep`): a repeated call of the same result returns the same `close`.
-   */
-  function withClose<T extends TreeAction>(action: T): T {
-    const handle = result?.state === 'done' ? result.handle : undefined;
-    const closed =
-      handle !== undefined &&
-      all.some(
-        (event) => event.type === 'deliver.closed' && fieldsOf(event, 'deliver').handle === handle,
-      );
-    return closed ? { ...action, close: [handle] } : action;
-  }
-
-  /** One wait for all leaves in flight: every handle, the shortest timeout. */
-  function oneWait(waits: Extract<Action, { do: 'wait-any' }>[]): TreeAction {
-    if (waits.length === 1) return waits[0]!;
-    const why = waits.flatMap((wait) => wait.why ?? []).join('; ');
-    return {
-      do: 'wait-any',
-      handles: waits.flatMap((wait) => wait.handles),
-      timeout: Math.min(...waits.map((wait) => wait.timeout)),
-      ...(why && { why }),
-    };
-  }
-
-  /** The Features of the tree (never an Epic), each closed here when that is due (#1260). */
-  function features(leaves: number[]): FeatureState[] {
-    const found = new Map<number, TrackedIssue>();
-    const add = (issue: TrackedIssue | undefined) => {
-      if (issue && same(issue.repo) && isKind(issue, 'feature')) found.set(issue.number, issue);
-    };
-    add(root);
-    if (root && isKind(root, 'epic')) tracker.subIssues(root).forEach(add);
-    for (const leaf of leaves) add(tracker.parent({ repo, number: leaf }));
-    return [...found.values()].map((feature) => ({
-      number: feature.number,
-      title: feature.title,
-      ...closeFeature(feature),
-    }));
-  }
-
-  /**
-   * Closes a Feature whose sub-issues are all closed; a closed one is left as it is. A failed read or write is named
-   * and never ends the run.
-   */
-  function closeFeature(feature: TrackedIssue): Pick<FeatureState, 'closed' | 'reason'> {
-    const open = (reason: string) => ({ closed: false, reason });
-    if (feature.state === 'closed') return { closed: true, reason: 'closed' };
-    try {
-      const below = tracker.subIssues(feature);
-      if (below.length === 0) return open('open: it has no sub-issue');
-      const left = below.filter((issue) => issue.state !== 'closed');
-      if (left.length > 0) {
-        const names = left.map((i) => (same(i.repo) ? `#${i.number}` : `${i.repo}#${i.number}`));
-        return open(`open sub-issues: ${names.join(', ')}`);
-      }
-      const { number: id, title, url, labels, body } = feature;
-      tracker.closeIssue({ id, title, url, labels, body });
-      return { closed: true, reason: 'closed by the tree flow: all its sub-issues are closed' };
-    } catch (error) {
-      return open(`not closed: ${oneLine(String((error as Error)?.message ?? error))}`);
-    }
-  }
+  return withClose<TreeAction>({ do: 'end', report }, result, all);
 
   /** `release-gate`, once per run: a later call or lead takes the result recorded in the events. */
   function release(): NonNullable<TreeReport['release']> {
