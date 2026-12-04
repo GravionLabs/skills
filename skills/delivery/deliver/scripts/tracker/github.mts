@@ -611,6 +611,18 @@ export function create({
       }
     },
 
+    issueMark(nr: number) {
+      const issue = api<Issue>(`repos/${repo}/issues/${nr}`);
+      const comments = list<{ id: number; body: string | null; author_association: string }>(
+        `repos/${repo}/issues/${nr}/comments?per_page=100`,
+      ).map((c) => ({ id: c.id, body: c.body ?? '', authorAssociation: c.author_association }));
+      return { body: issue.body ?? '', labels: issue.labels.map((l) => l.name), comments };
+    },
+
+    labelPull(pull: Pull, label: string): void {
+      gh('api', '-X', 'POST', `repos/${repo}/issues/${pull.id}/labels`, '-f', `labels[]=${label}`);
+    },
+
     rerunJob(job: number, env: Record<string, string>): void {
       if (!Number.isSafeInteger(job) || job < 1) throw new Error(`invalid job id: ${job}`);
       gh('api', '-X', 'POST', `repos/${repo}/actions/jobs/${job}/rerun`, env);

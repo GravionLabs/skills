@@ -340,6 +340,7 @@ describe('GitHub tracker: labels', () => {
       'needs-refinement',
       'needs-decision',
       'interactive',
+      'risk-raised',
     ]);
     const creates = calls.filter((c) => c[1] === 'create');
     expect(creates.every((c) => c.includes('--color') && c.includes('--description'))).toBe(true);
@@ -358,8 +359,9 @@ describe('GitHub tracker: labels', () => {
       'needs-refinement',
       'needs-decision',
       'interactive',
+      'risk-raised',
     ]);
-    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(5);
+    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(6);
   });
 });
 

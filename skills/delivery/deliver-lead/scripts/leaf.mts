@@ -85,6 +85,7 @@ import {
   riskOfBody,
   writeFeatureFile,
 } from '../../deliver/scripts/review.mts';
+import { RISK_RAISED } from '../../deliver/scripts/sync-labels.mts';
 import { promptPath } from '../../deliver/scripts/process.mts';
 import { issueTier, sessionModels } from '../../deliver/scripts/session-models.mts';
 import type { Stage } from '../../deliver/scripts/stage.mts';
@@ -1031,7 +1032,25 @@ async function stepOnce(input: LeafInput): Promise<Action> {
           // a failing comment never undoes the merge
         }
       }
-      emit('deliver.merged', { deliver: { repo, issue, pr, ...(risk && { risk }) } }, 'success');
+      // the merge gate passed a ready issue above its level (#1427): the pull request and the event say so
+      const raised = history().some(
+        (event) =>
+          event.type === 'step.finished' &&
+          stepName(event) === 'merge' &&
+          fieldsOf(event, 'deliver').raised === true,
+      );
+      if (raised && prNumber) {
+        try {
+          tracker.labelPull?.({ id: prNumber, title: '', url: pr ?? '', branch: '' }, RISK_RAISED);
+        } catch {
+          // a failing label never undoes the merge
+        }
+      }
+      emit(
+        'deliver.merged',
+        { deliver: { repo, issue, pr, ...(risk && { risk }), ...(raised && { raised }) } },
+        'success',
+      );
     }
     // only the step.finished of a merge this script performed names the commit: the report says who merged (#1248)
     const performed = history().some(
@@ -1730,7 +1749,9 @@ async function stepOnce(input: LeafInput): Promise<Action> {
     {
       task,
       step: { name: 'merge', text: merge.reason },
-      ...(performed && { deliver: { merged: head } }),
+      ...(performed && {
+        deliver: { merged: head, ...(merge.evidence.raised === true && { raised: true }) },
+      }),
     },
     'success',
   );

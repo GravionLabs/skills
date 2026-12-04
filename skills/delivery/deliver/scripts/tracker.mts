@@ -156,6 +156,17 @@ export interface Tracker extends ObjectiveReader {
   syncStageLabels(): string[];
   /** Removes the label from the item (a hold label such as `needs-decision`); never an `agent:*` label: that throws. */
   removeLabel(item: Item, label: string): void;
+  /**
+   * What the ready mark of issue `nr` is judged by (`planner` `ready-mark.mts`, #1370): its body, labels and the
+   * comments with the association of their author. Optional: a tracker without it has no ready issue.
+   */
+  issueMark?(nr: number): {
+    body: string;
+    labels: string[];
+    comments: { id: number; body: string; authorAssociation: string }[];
+  };
+  /** Adds a label to the pull request (`risk-raised`, #1427); optional, a tracker without it records nothing. */
+  labelPull?(pull: Pull, label: string): void;
   /** Re-runs one CI job by its numeric id. `env` is the environment of the session token. */
   rerunJob(job: number, env: Record<string, string>): void;
   /** Comments `body` on the item unless a comment of the login of the loop already starts with `marker`. */

@@ -40,6 +40,9 @@ const STARTS: [string, string][] = [
 // a hand-over reason may follow the note of a conflict repair
 const PARTS: [string, string][] = [
   ['changes protected paths', 'protected-paths'],
+  // the guard of a ready issue (#1427)
+  ['protected path not named in the ready issue', 'protected-paths'],
+  ['workflow change', 'protected-paths'],
   ['more than one open pull request', 'multiple-pulls'],
   ['pushed after the review', 'pushed-after-review'],
 ];

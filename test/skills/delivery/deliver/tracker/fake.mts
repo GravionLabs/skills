@@ -52,6 +52,8 @@ export type Scenario = {
     feature?: number;
     /** Labels of the item beside `pbi`: an `agent:*` stage an earlier run left. */
     labels?: string[];
+    /** Comments of the issue, as `issueMark` reads them (the ready mark, #1370). */
+    comments?: { body: string; authorAssociation: string }[];
   }[];
   /** By `owner/repo`: what `readObjective` reads. A release is its milestone and its tag. */
   repositories?: Record<
@@ -423,6 +425,17 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
       if (label.startsWith('agent:')) throw new Error(`refused: ${label}`);
       record({ call: 'removeLabel', id: item.id, label, repo: named });
     },
+    issueMark: (nr: number) => {
+      const item = scenario.items.find((i) => i.id === nr);
+      if (!item) throw new Error(`no issue #${nr}`);
+      return {
+        body: item.body ?? 'body of the issue',
+        labels: ['pbi', ...(item.labels ?? [])],
+        comments: (item.comments ?? []).map((c, at) => ({ id: at + 1, ...c })),
+      };
+    },
+    labelPull: (pull: Pull, label: string) =>
+      record({ call: 'labelPull', pull: pull.id, label, repo: named }),
     rerunJob: (job: number) => record({ call: 'rerunJob', job, repo: named }),
     commentOnce: (item: Item, marker: string, body: string) =>
       appendFileSync(
