@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.14.0] — 2026-12-04
+
+### Features
+- **github-release**: The release pull request lists the risks above plan (#1428)
+
+
 ## [6.13.0] — 2026-12-04
 
 ### Features
