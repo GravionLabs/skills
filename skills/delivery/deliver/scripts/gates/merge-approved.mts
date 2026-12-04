@@ -46,7 +46,7 @@ export type MergeApprovedInput = {
  * say at which commit). `retry`: checks pending or not reported (`evidence.reported`),
  * a failing tracker read (`evidence.error`). `owner`: a verdict that is not `pass` or whose `evidence.head` is not
  * `sha`, a head other than `sha`, a
- * guard that does not pass. A merge the guard passed with `raised` (a ready issue, #1427) carries `raised: true`. `fail`: closed, conflict (`evidence.conflict`), red, merge refused (`evidence.refused`).
+ * guard that does not pass. A merge the guard passed with `raised` (a ready issue, #1427) carries `raised: true`. `fail`: closed, conflict (`evidence.conflict`), red (`evidence.red`: the names of the checks), merge refused (`evidence.refused`).
  */
 export async function mergeApproved(input: MergeApprovedInput): Promise<GateResult> {
   const { tracker, pull, sha, verdict, guard, unreportedOk = false, checkpoint } = input;
@@ -86,7 +86,7 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
     return { result: 'pass', reason: 'already merged', evidence: { pr } };
   if (gate.state === 'closed') return fail(CLOSED);
   if (gate.state === 'conflict') return fail(gate.detail, { conflict: true });
-  if (gate.state === 'red') return fail(`red: ${gate.detail}`);
+  if (gate.state === 'red') return fail(`red: ${gate.detail}`, { red: gate.detail.split(', ') });
   // checks register a moment after the pull request opens: nothing reported is not green yet
   if (gate.state === 'pending') return retry('checks pending', { reported: gate.reported });
   if (gate.state !== 'ready') return fail(`unknown gate state ${String(gate.state)}`);

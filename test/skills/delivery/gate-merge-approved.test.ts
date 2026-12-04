@@ -159,7 +159,7 @@ describe('mergeApproved', () => {
   it.each([
     [{ state: 'closed' }, CLOSED, {}],
     [{ state: 'conflict', detail: 'conflict with main' }, 'conflict with main', { conflict: true }],
-    [{ state: 'red', detail: 'ci' }, 'red: ci', {}],
+    [{ state: 'red', detail: 'ci, lint' }, 'red: ci, lint', { red: ['ci', 'lint'] }],
   ] as [Gate, string, object][])('fails a %o gate', async (gate, reason, evidence) => {
     const t = fake(gate);
     await expect(mergeApproved(t.input())).resolves.toMatchObject({
