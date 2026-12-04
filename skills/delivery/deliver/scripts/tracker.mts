@@ -84,6 +84,8 @@ export type TrackerContext = {
   selection: Selection;
   /** Deliver items of any author. Default: only authors with write access, whose text nobody else can change. */
   trustAuthors: boolean;
+  /** `deliver.requireReady`: only leaves with a verified ready mark can start (`readyReason`). Default: no. */
+  requireReady?: boolean;
   /** The `stop` file of the run folder: a rate-limit wait ends when it exists. */
   stopFile?: string;
   /** Called when a wait saw the stop request (the tracker call blocks, so the loop cannot see it itself). */
@@ -122,7 +124,12 @@ export interface ObjectiveReader {
   blockers(ref: {
     repo: string;
     number: number;
-  }): { repo: string; number: number; state: string }[];
+  }): { repo: string; number: number; state: string; stateReason?: string }[];
+  /**
+   * Set only when `deliver.requireReady` is on: why the issue has no valid ready mark (`not ready`, or `not ready:
+   * changed since its acceptance`), else nothing.
+   */
+  readyReason?(ref: { repo: string; number: number }): string | undefined;
 }
 
 export interface Tracker extends ObjectiveReader {

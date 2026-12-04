@@ -296,6 +296,10 @@
           "description": "The highest risk level of the implementer result the loop merges (default medium); a pull request above it is handed over. --merge-risk wins.",
           "enum": ["low", "medium", "high"]
         },
+        "requireReady": {
+          "description": "Only leaves whose ready mark verifies (label ready and a marker with the hash of the current body, planner refine) start; every other open leaf waits as not ready (default false).",
+          "type": "boolean"
+        },
         "protectedPaths": {
           "description": "A pull request that changes one of these paths is not merged by the loop; replaces the default list.",
           "type": "array",

@@ -129,6 +129,7 @@ const config: {
     protectedPaths?: string[];
     handoverMinutes?: number;
     mergeRisk?: unknown;
+    requireReady?: unknown;
     parallel?: unknown;
     maxSessions?: unknown;
     review?: unknown;
@@ -309,6 +310,7 @@ const events = makeEvents();
 const trackerName = opt.tracker ?? config.deliver?.tracker ?? 'github';
 const trackerContext = {
   trustAuthors: opt['trust-authors'],
+  requireReady: config.deliver?.requireReady === true,
   stopFile: path.join(runDir, 'stop'),
   onStop: signal.request,
   onExhausted: (error: Error) => {
