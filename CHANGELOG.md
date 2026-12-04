@@ -5,7 +5,22 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [6.7.1] — 2026-12-04
+## [6.9.0] — 2026-12-04
+
+### Bug Fixes
+- **github-issue**: Checked is a plan marker, never passed as a label (#1369)
+
+
+### Documentation
+- **github-issue**: Keep create-from-plan within 60 lines (#1369)
+
+
+### Features
+- **github-issue**: The readiness labels are created by sync-labels (#1369)
+- **github-issue**: The readiness labels are created by sync-labels (#1369) (#1432)
+
+
+## [6.8.0] — 2026-12-04
 
 ### Documentation
 - **adr**: Ready is the acceptance and the loop merges what stays within the ready issue (#1426)
