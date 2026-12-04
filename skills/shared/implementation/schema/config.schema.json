@@ -282,6 +282,11 @@
           "type": "integer",
           "minimum": 0
         },
+        "waitMinutes": {
+          "description": "How long a run waits for the blockers of open leaves to close, reading the tracker every 60 s (default 120); 0 ends the run at once. Leaves held by needs-decision or interactive alone do not keep it waiting.",
+          "type": "integer",
+          "minimum": 0
+        },
         "parallel": {
           "description": "How many role sessions (implementer, review, repair) deliver-loop runs at once per repository (per base branch), each issue in its own worktree; merges stay one at a time (default 3; 1: one issue after the other). --parallel wins.",
           "type": "integer",

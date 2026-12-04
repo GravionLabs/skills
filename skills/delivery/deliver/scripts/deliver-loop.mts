@@ -72,6 +72,7 @@ const parsed = (() => {
         'session-minutes': { type: 'string', default: '90' },
         'merge-minutes': { type: 'string', default: '30' },
         'handover-minutes': { type: 'string' },
+        'wait-minutes': { type: 'string' },
         'merge-risk': { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
         'ignore-blockers': { type: 'boolean', default: false },
@@ -84,7 +85,7 @@ const parsed = (() => {
     // an unknown option or a missing value: one line, no stack trace
     const message = (error as Error).message.split('\n')[0];
     console.error(
-      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --merge-risk, --dry-run, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
+      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --merge-risk, --dry-run, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
     );
     process.exit(1);
   }
@@ -144,6 +145,7 @@ const config: {
     tracker?: string;
     protectedPaths?: string[];
     handoverMinutes?: number;
+    waitMinutes?: number;
     mergeRisk?: unknown;
     requireReady?: unknown;
     parallel?: unknown;
@@ -164,6 +166,10 @@ const config: {
 const HANDOVER_MINUTES = Number(opt['handover-minutes'] ?? config.deliver?.handoverMinutes ?? 120);
 if (!Number.isInteger(HANDOVER_MINUTES) || HANDOVER_MINUTES < 0)
   fail('--handover-minutes (deliver.handoverMinutes) needs a whole number from 0', 64);
+// How long a run waits for the blockers of open leaves to close: the flag, then the config, else 120; 0 ends at once.
+const WAIT_MINUTES = Number(opt['wait-minutes'] ?? config.deliver?.waitMinutes ?? 120);
+if (!Number.isInteger(WAIT_MINUTES) || WAIT_MINUTES < 0)
+  fail('--wait-minutes (deliver.waitMinutes) needs a whole number from 0', 64);
 // The highest risk level the loop merges, checked before the run starts; the merge gate reads deliver.mergeRisk at the
 // merge base of each pull request. A level above it is handed over.
 const MERGE_RISK = String(opt['merge-risk'] ?? config.deliver?.mergeRisk ?? 'medium');
@@ -428,6 +434,7 @@ const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issue
   sessionMinutes: SESSION_MINUTES,
   mergeMinutes: MERGE_MINUTES,
   handoverMinutes: HANDOVER_MINUTES,
+  waitMinutes: WAIT_MINUTES,
   harnessName,
   harness,
   review: REVIEW,

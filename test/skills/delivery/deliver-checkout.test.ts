@@ -192,6 +192,7 @@ describe('a run whose root is a cached clone', () => {
         sessionMinutes: 90,
         mergeMinutes: 1,
         handoverMinutes: 0,
+        waitMinutes: 0,
         mergeRisk: 'medium',
         harnessName: 'claude',
         harness: HARNESSES.claude,
