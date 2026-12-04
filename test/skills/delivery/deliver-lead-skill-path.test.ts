@@ -46,7 +46,7 @@ describe('skill files of the lead installation', () => {
     const brief = skillBrief(
       'deliver',
       '/deliver 7 --base main',
-      ['implementation', 'github-pull-request', 'lessons'],
+      ['implementation', 'lessons'],
       lead,
     );
     const text = brief.join('\n');
