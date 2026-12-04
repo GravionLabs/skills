@@ -14,12 +14,38 @@ const git = (cwd: string, ...args: string[]): string =>
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
 
+/**
+ * A squash merge leaves local commits that no remote ref contains (and a pruned branch leaves none to compare).
+ * The work has landed when every file the worktree changed since the merge base has the same content on a remote ref.
+ */
+function landed(dir: string): boolean {
+  const refs = git(dir, 'for-each-ref', '--format=%(refname)', 'refs/remotes')
+    .split('\n')
+    .filter(Boolean);
+  for (const ref of refs) {
+    if (ref.endsWith('/HEAD')) continue;
+    try {
+      const mergeBase = git(dir, 'merge-base', ref, 'HEAD');
+      const files = git(dir, 'diff', '--name-only', '-z', mergeBase, 'HEAD')
+        .split('\0')
+        .filter(Boolean);
+      if (files.length === 0) continue; // only empty commits: nothing proves they landed
+      git(dir, 'diff', '--quiet', ref, 'HEAD', '--', ...files);
+      return true;
+    } catch {
+      // differs on this ref, or no merge base: try the next one
+    }
+  }
+  return false;
+}
+
 /** Why a worktree must stay (uncommitted changes, commits on no remote, unreadable), else `undefined`. */
 export function unsafeReason(dir: string): string | undefined {
   try {
     if (git(dir, 'status', '--porcelain')) return 'uncommitted changes';
     const unpushed = Number(git(dir, 'rev-list', '--count', 'HEAD', '--not', '--remotes'));
-    if (unpushed > 0) return `${unpushed} unpushed commit${unpushed === 1 ? '' : 's'}`;
+    if (unpushed > 0 && !landed(dir))
+      return `${unpushed} unpushed commit${unpushed === 1 ? '' : 's'}`;
     return undefined;
   } catch {
     // when the state cannot be read, nothing is deleted

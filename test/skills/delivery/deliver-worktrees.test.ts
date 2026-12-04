@@ -97,6 +97,31 @@ describe('sweepWorktrees', () => {
     expect(existsSync(dir)).toBe(false);
   });
 
+  it('removes a worktree whose work was squash-merged and whose branch is gone', () => {
+    const dir = add('9');
+    writeFileSync(path.join(dir, 'f.txt'), 'x');
+    git(dir, 'add', '.');
+    git(
+      dir,
+      '-c',
+      'user.email=t@example.com',
+      '-c',
+      'user.name=t',
+      'commit',
+      '--quiet',
+      '-m',
+      'wip',
+    );
+    // the squash commit on main carries the same content; the branch itself was never pushed or was pruned
+    writeFileSync(path.join(root, 'f.txt'), 'x');
+    git(root, 'add', '.');
+    git(root, 'commit', '--quiet', '-m', 'squash');
+    git(root, 'push', '--quiet', 'origin', 'HEAD:main');
+    git(root, 'fetch', '--quiet', 'origin');
+    expect(sweepWorktrees(root)[0]).toMatchObject({ removed: true });
+    expect(existsSync(dir)).toBe(false);
+  });
+
   it('lists and removes nothing with dryRun', () => {
     const dir = add('6');
     const results = sweepWorktrees(root, { dryRun: true });
