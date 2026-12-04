@@ -36,7 +36,7 @@ Other keys of `deliver` (`roles`, `loopThreshold`, `sessionTimeoutMinutes`) are 
 
 - `tiers.<harness>.{fast,standard,strong}`: the model, harness `claude` or `copilot`. Defaults: claude `haiku`, `sonnet`, `opus`; copilot `claude-haiku-5.5`, `claude-sonnet-5.5`, `claude-opus-5.5`. A model name is one token of letters, digits and `. _ : / -`, optionally with a suffix like `[1m]`: it ends up in a command line.
 - `roles.<role>`: `fast`, `standard`, `strong` or `tier` (the tier of the issue); `review` also `risk`. Defaults: `orchestrator`, `triage` and `planner` `strong`; `review` `risk`; `implement` `tier`; `retro` and `release` `standard`.
-- `reviewByRisk.{low,medium,high}`: the review tier per risk level when `review` is `risk`. Defaults: `standard`, `standard`, `strong`.
+- `reviewByRisk.{low,medium,high}`: the review tier per risk level when `review` is `risk`. Defaults: `fast`, `standard`, `strong`; a `low` review on the `fast` tier gets a light brief (criteria met, tests present).
 - `effort.{fast,standard,strong}`: the reasoning effort of the implementer and fix sessions of a tier (`deliver-loop` and `deliver-lead`). Default: `fast` `low`, the others the default of the harness. Values: claude `low`, `medium`, `high`, `xhigh`, `max`; copilot also `none` and `minimal`. The review takes `deliver.review.effort` instead. A host adapter that cannot set an effort ignores it.
 
 ```json

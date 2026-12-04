@@ -588,6 +588,11 @@ function startAction(issue: number, started: RunEvent, config: ProjectConfig): A
         `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)}${feature} --no-comment`,
         ['code-review', 'implementation', 'lessons'],
       ),
+      ...(d.tier === 'fast' && d.tierFrom === 'risk'
+        ? [
+            'Light review (fast tier, chosen by the risk level): check only that every acceptance criterion is met and that tests for the change are present; read the diff for that and for an obvious defect, no deeper audit. Anything else is a note, not a finding.',
+          ]
+        : []),
       `Write the verdict as JSON to ${file} (DELIVER_REVIEW_FILE), with \`head\` the commit you reviewed.`,
       'Post no comment: put the review text into the `comment` field of that same JSON; the step script posts it.',
       fileBrief(file),

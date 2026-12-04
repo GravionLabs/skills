@@ -377,8 +377,8 @@ describe('leafStep on the pass path', () => {
     expect(reviewer).toMatchObject({
       role: 'reviewer',
       head: 'abc123',
-      model: 'sonnet',
-      tier: 'standard',
+      model: 'haiku',
+      tier: 'fast',
       tierFrom: 'risk',
     });
     expect(reviewer!.brief).toContain(
@@ -1671,7 +1671,7 @@ describe('leafStep: the review model by risk', () => {
     sizes.map((n, i) => ({ path: `src/${i}.ts`, lines: n, characters: 20 }));
 
   it.each([
-    ['low', 'sonnet'],
+    ['low', 'haiku'],
     ['medium', 'sonnet'],
     ['high', 'opus'],
   ])('reviews risk %s with %s', async (risk, model) => {
@@ -1682,6 +1682,16 @@ describe('leafStep: the review model by risk', () => {
         (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'review-1',
       ),
     ).toMatchObject({ deliver: { model, tierFrom: 'risk' } });
+  });
+
+  it('gives the light brief to a low risk review on the fast tier only', async () => {
+    const brief = async (risk: string) =>
+      starts((await lead(12, { host: { implementer: { risk } } })).actions)
+        .filter((a) => a.role === 'reviewer')
+        .map((a) => String(a.brief));
+    expect((await brief('low'))[0]).toContain('Light review (fast tier');
+    expect((await brief('medium'))[0]).not.toContain('Light review');
+    expect((await brief('high'))[0]).not.toContain('Light review');
   });
 
   // ADR 0020: the expected risk of the issue is the floor of the pull request
@@ -1732,7 +1742,7 @@ describe('leafStep: the review model by risk', () => {
     it('says nothing of a level for an issue without the section', async () => {
       const out = await lead(12);
       expect(starts(out.actions)[0]!.brief).not.toContain('The issue expects');
-      expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
+      expect(reviews(out.actions)).toEqual([['haiku', 'risk']]);
     });
   });
 
@@ -1755,10 +1765,10 @@ describe('leafStep: the review model by risk', () => {
     expect(reviews(out.actions)).toEqual([['opus', 'floor']]);
   });
 
-  it('keeps sonnet at 400 lines in 15 unprotected files', async () => {
+  it('keeps the light haiku at 400 lines in 15 unprotected files', async () => {
     const diff = lines(386, ...Array<number>(14).fill(1));
     const out = await lead(12, { tracker: { diff } });
-    expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
+    expect(reviews(out.actions)).toEqual([['haiku', 'risk']]);
   });
 
   it('reads the protected list of the floor from the config at the merge base', async () => {
@@ -1783,9 +1793,9 @@ describe('leafStep: the review model by risk', () => {
       },
     });
     expect(reviews(out.actions)).toEqual([
-      ['sonnet', 'risk'],
+      ['haiku', 'risk'],
       ['opus', 'risk'],
-      ['sonnet', 'risk'],
+      ['haiku', 'risk'],
     ]);
   });
 
@@ -1809,7 +1819,7 @@ describe('leafStep: the review model by risk', () => {
       deliver: { review: { harness: 'copilot', model: 'copilot-only', effort: 'minimal' } },
     };
     const out = await lead(12, { config });
-    expect(reviews(out.actions)).toEqual([['sonnet', 'risk']]);
+    expect(reviews(out.actions)).toEqual([['haiku', 'risk']]);
     expect(starts(out.actions).find((a) => a.role === 'reviewer')!.effort).toBeUndefined();
   });
 });
