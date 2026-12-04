@@ -139,6 +139,7 @@ appendFileSync(
     at,
     run: process.env.DELIVER_RUN ?? null,
     ghToken: process.env.GH_TOKEN ?? null,
+    workerProbe: process.env.WORKER_PROBE ?? null,
     hasSessionTokenVariable: 'DELIVER_SESSION_TOKEN' in process.env,
     // the variables that mint a token: none may reach a session
     mintingVariables: Object.keys(process.env).filter((name) => /^DELIVER_(MIN_)?APP_/.test(name)),

@@ -13,6 +13,7 @@ import { mergeBase } from './gates/merge-base.mts';
 import { type Report, finishReport, programStatus } from './program-status.mts';
 import { HARNESSES } from './harness.mts';
 import { adoptLegacyEnv, unknownConfigKeys } from './legacy.mts';
+import { workerEnv } from './worker-env.mts';
 import { protectedList } from './protected-paths.mts';
 import { objectiveBlockers, objectiveQueue, parseObjective, planObjective } from './objective.mts';
 import { objectiveFolders, objectiveStatus, objectiveStream } from './objective-report.mts';
@@ -146,6 +147,7 @@ const config: {
     mergeRisk?: unknown;
     requireReady?: unknown;
     parallel?: unknown;
+    workerEnv?: unknown;
     maxSessions?: unknown;
     review?: unknown;
     retro?: unknown;
@@ -190,6 +192,12 @@ if (stepRefused.length)
     `--${stepRefused.join(', --')} is not read: set models (and deliver.mergeRisk) in .agents/config.json`,
     64,
   );
+// the environment every worker session gets; a name that would change the gates ends the run before it starts
+try {
+  workerEnv(config.deliver);
+} catch (error) {
+  fail((error as Error).message, 64);
+}
 for (const warning of legacyWarnings) log(warning, 'warn');
 const configWarning = unknownConfigKeys(config.deliver);
 if (configWarning) log(configWarning, 'warn');
