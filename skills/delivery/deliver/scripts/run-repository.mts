@@ -1482,21 +1482,22 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   // its verbs as child processes. Labels, events, gates, limits, hand-over and merge happen in `leafStep`; the loop
   // around the driver keeps the frontier, the stop request, the slots and the output of the run.
   // deliver.workerEnv of this repository: a refused name is wrong input (UsageError), before any session starts
-  const WORKER_ENV = workerEnv(
-    (() => {
-      try {
-        return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8')).deliver;
-      } catch {
-        return undefined; // no project config
-      }
-    })(),
-  );
+  const PROJECT_DELIVER = (() => {
+    try {
+      return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8')).deliver;
+    } catch {
+      return undefined; // no project config
+    }
+  })();
+  const WORKER_ENV = workerEnv(PROJECT_DELIVER);
+  // `deliver.review.issueNote`: the summary of a review round on the issue, off by default (#1456)
+  const ISSUE_NOTE = PROJECT_DELIVER?.review?.issueNote === true;
   const leafConfig: ProjectConfig = {
     deliver: {
       base: BASE,
       tracker: tracker.name,
       harness: harnessName,
-      review: { harness: REVIEW.harnessName, model: REVIEW.model },
+      review: { harness: REVIEW.harnessName, model: REVIEW.model, issueNote: ISSUE_NOTE },
       workerEnv: WORKER_ENV,
     },
   };

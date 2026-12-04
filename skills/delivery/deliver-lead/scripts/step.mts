@@ -20,7 +20,7 @@ import { sessionOf } from './worker-record.mts';
 import { MILESTONE, type TreeAction, treeStep } from './tree.mts';
 
 const USAGE =
-  'usage: step.mts leaf <issue>|tree <issue|M<nnn>> --run <run> [--result <file>] [--lead <file>] [--retro]';
+  'usage: step.mts leaf <issue>|tree <issue|M<nnn>> --run <run> [--result <file>] [--lead <file>] [--retro] [--report]';
 
 function readJsonObject(flag: string, file: string): Record<string, unknown> {
   let value: unknown;
@@ -46,6 +46,7 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
       result: { type: 'string' },
       lead: { type: 'string' },
       retro: { type: 'boolean' },
+      report: { type: 'boolean' },
     },
   });
   const [flow, ref = '', ...rest] = positionals;
@@ -98,6 +99,7 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
     run: values.run,
     result: values.result === undefined ? undefined : readResultFile(values.result),
     cwd: root,
+    report: values.report === true,
     config,
     layers,
     // the lead's own session and usage, for `run.finished` (#1365)
