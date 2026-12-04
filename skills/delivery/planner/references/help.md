@@ -28,7 +28,7 @@ Plans an issue one level down with blockers and sizes, grills the open decisions
 - A split of an L-sized PBI is created only after your approval
 - Milestones: created PBIs get none (set at merge); for Features created from an Epic or Objective plan you are asked once for a milestone (optional)
 - Non-interactive (a workflow subagent): no questions, no issues; the plan with `questions[]` is returned as data
-- Protected paths: the files of every PBI are checked against `deliver.protectedPaths`; a hit needs the label `interactive`, else it is not ready and not created
+- Protected paths: the files of every PBI are checked against `deliver.protectedPaths`; a hit needs its file named in the Technical Notes (no label), a `.github/workflows/` change is its own PBI, else it is not ready and not created
 - `help` (also `--help`, `-h`): print this file
 
 ## Examples
