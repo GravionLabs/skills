@@ -12,8 +12,8 @@ import { UsageError, gateMain } from './result.mts';
 
 const USAGE = 'objective-plan <owner>/<repo>#<nr> [--json]';
 
-/** The tracker of the checkout (`deliver.tracker`), reading for the repository of the Objective. */
-async function trackerOf(repo: string): Promise<Tracker> {
+/** The tracker of the checkout (`deliver.tracker`), reading for `repo` (default: the repository of the checkout). */
+export async function trackerOf(repo?: string): Promise<Tracker> {
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -34,7 +34,7 @@ async function trackerOf(repo: string): Promise<Tracker> {
   const name = config.deliver?.tracker ?? 'github';
   return loadTracker(name, {
     cwd: root,
-    repo,
+    ...(repo && { repo }),
     // the plan depends on neither a base nor a selection
     base: '',
     selection: {},
