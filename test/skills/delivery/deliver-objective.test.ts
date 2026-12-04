@@ -168,41 +168,55 @@ describe('requirementState', () => {
 describe('blockers in another repository', () => {
   it.each([
     [1, undefined],
-    [2, 'upstream o/b#30 not released'],
+    [2, undefined],
     [3, undefined],
-  ])('item %i waits for the release of the blocker’s Feature', (id, reason) => {
+  ])('item %i is not held by a closed blocker of another repository', (id, reason) => {
     expect(tracker.waitReason({ id } as Item)).toBe(reason);
   });
 });
 
 // the fake gh is a POSIX shell wrapper
 describe.skipIf(process.platform === 'win32')('the GitHub tracker', () => {
-  it('waits for a closed blocker of another repository until its Feature is released', () => {
+  const reasonOf = (blockerReason: string, featureBody = '') => {
     const fake = createFakeGh(
       dir,
       `(call) => {
         if (call.args[0] === 'repo') return { rest: 'o/a' };
         const issue = (repo, number, title, more = {}) => ({ number, title, state: 'closed', body: '',
           labels: [], html_url: 'u', repository_url: 'https://api.github.com/repos/' + repo, ...more });
-        const pbi = issue('o/b', 12, '[PBI] last', { state_reason: 'completed',
-          closed_at: '2026-02-01', milestone: { title: 'M002 (1.1.0)' } });
+        // closed, no milestone, its Feature is not released
+        const blocker = issue('o/b', 12, '[PBI] last', { state_reason: '${blockerReason}' });
         const route = call.args[1].split('?')[0];
         const data = {
-          'repos/o/a/issues/4/dependencies/blocked_by': [pbi],
-          'repos/o/b/issues/12': pbi,
-          'repos/o/b/issues/12/parent': issue('o/b', 10, '[Feature] out'),
-          'repos/o/b/issues/10': issue('o/b', 10, '[Feature] out'),
-          'repos/o/b/issues/10/sub_issues': [pbi],
+          'repos/o/a/issues/4/dependencies/blocked_by': [blocker],
+          'repos/o/a/issues/4': issue('o/a', 4, '[PBI] leaf', { state: 'open' }),
+          'repos/o/a/issues/4/parent': issue('o/a', 2, '[Feature] f', { state: 'open', body: ${JSON.stringify(featureBody)} }),
+          'repos/o/b/milestones': [{ title: 'M009 (2.0.0)', state: 'open' }],
+          'repos/o/b/issues/12': blocker,
+          'repos/o/b/issues/12/parent': issue('o/b', 10, '[Feature] out', { state: 'open' }),
         };
         if (route in data) return { rest: call.args.includes('--slurp') ? [data[route]] : data[route] };
         throw new Error('gh: Not Found (HTTP 404)');
       }`,
     );
     vi.stubEnv('PATH', fake.env().PATH as string);
-    const github = createGithub({ ...context, trustAuthors: true });
-    expect(github.waitReason({ id: 4, labels: [] } as unknown as Item)).toBe(
-      'upstream o/b#10 not released',
+    return createGithub({ ...context, trustAuthors: true }).waitReason({
+      id: 4,
+      labels: [],
+    } as unknown as Item);
+  };
+
+  it('starts a leaf whose cross-repository blocker is closed as completed, whatever its Feature', () => {
+    expect(reasonOf('completed')).toBeUndefined();
+  });
+
+  it('holds a leaf whose cross-repository blocker is closed as not planned', () => {
+    expect(reasonOf('not_planned')).toBe('blocked by o/b#12 (closed as not planned)');
+  });
+
+  it('waits for the milestone of a Requires line of the Feature', () => {
+    expect(reasonOf('completed', 'Requires: o/b@M009 released')).toBe(
+      'upstream o/b@M009 not released',
     );
-    expect(fake.calls().at(-1)?.args[1]).toBe('repos/o/b/git/ref/tags/1.1.0');
   });
 });

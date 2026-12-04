@@ -9,6 +9,10 @@ Adapted from `to-tickets` in [mattpocock/skills](https://github.com/mattpocock/s
 - Slice by behavior, not by layer. "Add column", "add endpoint", "add UI" as three items is a horizontal split; one item per user-visible behavior is the target.
 - Order by risk and dependency: unknowns and shared foundations first, each `blocked_by` only what it truly needs, so independent items can run in parallel.
 
+## Cross-repository prerequisites
+
+A native `blocked-by` is enough when another repository's issue only has to be done: it holds once the blocker is closed as completed. Write a `Requires: <owner>/<repo>@M<n> released|rc` or `Requires: <owner>/<repo>#<feature>` line only when the work consumes a published release of another repository (a crate, a package, a pinned binary).
+
 ## Test seams
 
 Adapted from `tdd` and `to-spec` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT License, Matt Pocock). Reworded for this hub.

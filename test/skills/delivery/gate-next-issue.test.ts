@@ -152,6 +152,11 @@ const HANDLER = `(call) => {
     ]] };
   if (route.includes('o/up/milestones')) return { rest: [[{ title: 'M001', state: 'open' }]] };
   if (route.includes('dependencies/blocked_by')) return { rest: [[]] };
+  const parent = /^repos\\/(o\\/\\w+)\\/issues\\/\\d+\\/parent$/.exec(route);
+  if (parent)
+    return { rest: parent[1] === 'o/up' ? issue('o/up', 4, 'feature') : issue('o/r', 3, 'feature', { body: 'Requires: o/up@M001 released' }) };
+  const own = /^repos\\/(o\\/\\w+)\\/issues\\/(\\d+)$/.exec(route);
+  if (own) return { rest: issue(own[1], Number(own[2]), 'pbi') };
   throw new Error('unexpected ' + call.args.join(' '));
 }`;
 
