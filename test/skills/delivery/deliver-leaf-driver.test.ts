@@ -15,6 +15,7 @@ import {
 import { driveLeaf } from '../../../skills/delivery/deliver/scripts/leaf-driver.mts';
 import {
   commandOf,
+  lightReviewOf,
   processHost,
   resultLine,
 } from '../../../skills/delivery/deliver/scripts/process-host.mts';
@@ -246,5 +247,9 @@ describe('the child-process host', () => {
     expect(commandOf('Review it: run `/deliver-review 5 --base main --pr u`.')).toBe(
       '/deliver-review 5 --base main --pr u',
     );
+    expect(
+      lightReviewOf('Review: run `/x`.\nLight review (fast tier): only criteria.\nWrite it.'),
+    ).toBe('Light review (fast tier): only criteria.');
+    expect(lightReviewOf('Review: run `/x`.\nWrite it.')).toBeUndefined();
   });
 });

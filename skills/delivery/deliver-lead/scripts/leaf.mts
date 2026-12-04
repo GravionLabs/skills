@@ -590,7 +590,7 @@ function startAction(issue: number, started: RunEvent, config: ProjectConfig): A
       ),
       ...(d.tier === 'fast' && d.tierFrom === 'risk'
         ? [
-            'Light review (risk low): check only that every acceptance criterion is met and that tests for the change are present; read the diff for that and for an obvious defect, no deeper audit. Anything else is a note, not a finding.',
+            'Light review (fast tier, chosen by the risk level): check only that every acceptance criterion is met and that tests for the change are present; read the diff for that and for an obvious defect, no deeper audit. Anything else is a note, not a finding.',
           ]
         : []),
       `Write the verdict as JSON to ${file} (DELIVER_REVIEW_FILE), with \`head\` the commit you reviewed.`,

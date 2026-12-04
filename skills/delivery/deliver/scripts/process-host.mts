@@ -127,6 +127,11 @@ export function commandOf(brief: string): string | undefined {
   return /\brun `(\/[^`]+)`/.exec(brief)?.[1];
 }
 
+/** The light-review line of a reviewer brief (#1444), which the command alone does not carry. */
+export function lightReviewOf(brief: string): string | undefined {
+  return brief.split('\n').find((line) => line.startsWith('Light review'));
+}
+
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const tryGit = (cwd: string, ...args: string[]) => {

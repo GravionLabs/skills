@@ -1689,7 +1689,7 @@ describe('leafStep: the review model by risk', () => {
       starts((await lead(12, { host: { implementer: { risk } } })).actions)
         .filter((a) => a.role === 'reviewer')
         .map((a) => String(a.brief));
-    expect((await brief('low'))[0]).toContain('Light review (risk low)');
+    expect((await brief('low'))[0]).toContain('Light review (fast tier');
     expect((await brief('medium'))[0]).not.toContain('Light review');
     expect((await brief('high'))[0]).not.toContain('Light review');
   });
