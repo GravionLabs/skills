@@ -47,9 +47,9 @@ describe('skill descriptions', () => {
     expect(retro).toContain('run or session');
   });
 
-  it('implementation asks for one full run before the pull request', () => {
+  it('implementation leaves the full run to CI in a deliver session', () => {
     expect(read('skills/shared/implementation/SKILL.md')).toContain(
-      'one full run before the pull request',
+      'CI is the full run',
     );
   });
 });
