@@ -206,7 +206,7 @@
           }
         },
         "reviewByRisk": {
-          "description": "The review tier per risk level of the pull request when roles.review is risk (default standard, standard, strong); a protected path, a large, binary or unreadable diff always gets strong.",
+          "description": "The review tier per risk level of the pull request when roles.review is risk (default fast, standard, strong); a protected path, a large, binary or unreadable diff always gets strong.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

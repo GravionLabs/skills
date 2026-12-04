@@ -37,10 +37,10 @@ describe('deliver loop: the review model by risk', () => {
       ({ model, tier, tierFrom }) => [model, tier, tierFrom],
     );
   }
-  const sonnet = ['sonnet', 'standard', 'risk'];
+  const haiku = ['haiku', 'fast', 'risk'];
 
-  it('reviews a low risk with sonnet and a high one with opus', async () => {
-    expect(await run(601, { risks: { 601: 'low' } })).toEqual([sonnet]);
+  it('reviews a low risk with haiku and a high one with opus', async () => {
+    expect(await run(601, { risks: { 601: 'low' } })).toEqual([haiku]);
     expect(await run(602, { risks: { 602: 'high' } })).toEqual([['opus', 'strong', 'risk']]);
   });
 
@@ -51,7 +51,7 @@ describe('deliver loop: the review model by risk', () => {
 
   it('reviews again with opus after a fix round that raises the risk to high', async () => {
     expect(await run(604, { risks: { 604: ['low', 'high'] }, verdicts: ['changes'] })).toEqual([
-      sonnet,
+      haiku,
       ['opus', 'strong', 'risk'],
     ]);
   });

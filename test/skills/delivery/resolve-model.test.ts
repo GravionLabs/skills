@@ -101,7 +101,7 @@ describe('resolveModel', () => {
   });
 
   it.each([
-    ['low', 'standard', 'sonnet'],
+    ['low', 'fast', 'haiku'],
     ['medium', 'standard', 'sonnet'],
     ['high', 'strong', 'opus'],
     ['huge', 'strong', 'opus'],
@@ -247,7 +247,7 @@ describe('resolve-model.mts', () => {
   });
 
   it('prints the review model of a risk level, strong without --risk', () => {
-    expect(run('repo', 'review', '--risk', 'low').stdout).toBe('mine\n');
+    expect(run('repo', 'review', '--risk', 'medium').stdout).toBe('mine\n');
     expect(run('repo', 'review').stdout).toBe('opus\n');
   });
 

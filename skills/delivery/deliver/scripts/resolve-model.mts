@@ -18,7 +18,7 @@ export const ROLE_TIERS = [...TIERS, 'tier'] as const;
 export const RISK_LEVELS = ['low', 'medium', 'high'];
 /** The review tier per risk level when the role `review` is `risk` (`models.reviewByRisk`). */
 export const DEFAULT_REVIEW_BY_RISK: Record<string, Tier> = {
-  low: 'standard',
+  low: 'fast',
   medium: 'standard',
   high: 'strong',
 };
