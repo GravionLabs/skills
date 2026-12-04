@@ -116,6 +116,8 @@ The loop writes one label, `agent:handover`, on an issue that waits for a person
 
 Only the owner sets `ready`, and with it the owner accepts the scope, decisions and risks of the issue. The loop then merges the pull request of a ready issue, whatever its risk level, when its review approves it and its checks are green. A protected path the ready issue names is merged, while an unnamed one and every change under `.github/workflows/` go to you ([ADR 0022](https://github.com/GravionLabs/skills/blob/main/docs/adr/0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md)).
 
+With `deliver.requireReady: true` a run starts only ready issues. A run on one issue that is not ready (no mark, or its text changed after the acceptance) ends before any worker starts with `not ready` and the next step `planner refine <nr>`; it writes no label and no comment, and an open pull request of the issue is not reviewed or merged until the issue is refined again. A run over a milestone or Feature does not pick such an issue and lists it as held with the same reason.
+
 ## Gates
 
 | Gate            | Holds when                                                                       | Then                                                    |

@@ -153,7 +153,11 @@ const mergedBefore = (number: number) =>
 type Start = Extract<Action, { do: 'start-worker' }>;
 
 /** A tree lead of one run: its own clock and the step with a fresh tracker per call. */
-function treeLead(ref: string, options: Partial<TreeInput> = {}) {
+function treeLead(
+  ref: string,
+  options: Partial<TreeInput> = {},
+  { requireReady = false }: { requireReady?: boolean } = {},
+) {
   const run = options.run ?? uuid7();
   const clock = { now: Date.parse('2026-11-28T12:00:00Z') };
   const gateCalls: string[] = [];
@@ -163,6 +167,7 @@ function treeLead(ref: string, options: Partial<TreeInput> = {}) {
       base,
       selection: ref.startsWith('M') ? { milestone: ref } : {},
       trustAuthors: false,
+      requireReady,
     });
   const step = (result?: StepResult) => {
     // as step.mts: one tracker per call, also for pull requests into the base
@@ -347,6 +352,14 @@ describe('treeStep', () => {
       [32, 'blocked by fake/repo#31'],
     ]);
     expect(featureStates(out.report)).toEqual([[6, false, 'open sub-issues: #31, #32']]);
+  });
+
+  it('names an unready leaf with its reason under waiting and starts no worker for it (#1372)', async () => {
+    change(33, { ready: 'changed' });
+    change(31, { ready: 'marked' });
+    const out = await drive(treeLead('6', {}, { requireReady: true }));
+    expect(out.actions.filter((a) => a.do === 'start-worker')).toEqual([]);
+    expect(held(out.report)).toContainEqual([33, 'not ready: changed since its acceptance']);
   });
 
   it('names every succeeded worker of the leaves in a close and leaves none open (#1364)', async () => {
