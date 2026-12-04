@@ -5,6 +5,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.13.0] — 2026-12-04
+
+### Features
+- **deliver**: The guard merges a ready issue's pull request within its plan and records a raised risk (#1427)
+- **deliver**: The guard merges a ready issue's pull request within its plan and records a raised risk (#1427) (#1460)
+
+
 ## [6.12.0] — 2026-12-04
 
 ### Features
