@@ -5,6 +5,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.12.0] — 2026-12-04
+
+### Features
+- **deliver**: Next-issue returns only leaves with a valid ready mark (#1371)
+- **deliver**: Next-issue returns only leaves with a valid ready mark (#1371) (#1436)
+
+
 ## [6.11.0] — 2026-12-04
 
 ### Features
