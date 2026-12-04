@@ -19,7 +19,8 @@ Input: `/deliver <nr> [--base <branch>] [--issue-file <path>] [--review-file <pa
    - Title: the issue title without its `[Level]` prefix, then ` (#<nr>)`. Its type must match the commits (a `feat` commit needs a `feat` title).
    - Write the body to a file below `$TMPDIR`: `## Summary`, `## Changes`, `## Verification`, `## Risk` (`Level: low|medium|high.`, at least the level of the issue's `## Risk`, `risk` of the implementer result) and `## Visual proof` (`visual_proof` of the result, `implementation`, `references/runner-contract.md`); never invent them, short, no review notes. The gates read the level from `## Risk`: without it a person merges.
    - Create or update the pull request with `node scripts/open-pull-request.mts --issue <nr> --base <base> --body-file <file> [--issue-file <path>]` (no skill, no forked context). It sets the title, adds `Closes #<nr>` and, when `DELIVER_RUN` is set, `Run: <value>`, updates the open pull request of the branch instead of opening a second one, requests no reviewer, and refuses a body without a level or below the issue's level without a `Lowered: <why>` line, with the reason: fix the body and run it again.
-5. End here. Do not review your own diff: `deliver-review` does that in a session of its own. The caller merges.
+
+5. End here, as soon as the pull request is open and pushed. Never wait for its checks (no `gh pr checks --watch`, no polling): the merge gate waits for them. Do not review your own diff: `deliver-review` does that in a session of its own. The caller merges.
 
 An open pull request for the issue already exists (found in step 2, not by the exact branch name): check out its branch, run `git merge origin/<base>` when it is behind, read its checks and its merge state, fix what is wrong (a check that is red because of this change, a conflict with `<base>`), push and end.
 
