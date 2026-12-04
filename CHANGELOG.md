@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.16.1] — 2026-12-04
+
+### Bug Fixes
+- **deliver**: Default parallel is 2 sessions per repository (#1491)
+
+
 ## [6.16.0] — 2026-12-04
 
 ### Documentation
