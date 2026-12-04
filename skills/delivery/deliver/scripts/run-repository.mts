@@ -55,6 +55,7 @@ import { type HarnessName, type Tier, readLayers } from './resolve-model.mts';
 import type { Pick, sessionModels } from './session-models.mts';
 import { type StageEvent, stageAfter } from './stage.mts';
 import { createScratch, sweepScratch } from './scratch.mts';
+import { sweepWorktrees } from './worktrees.mts';
 import type { StopSignal } from './stop-signal.mts';
 import {
   type BaseState,
@@ -869,8 +870,10 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
 
   function cleanup(item: Item, pull: Pull): void {
     const worktree = path.join(path.dirname(root), `${path.basename(root)}-wt-${item.id}`);
-    attempt('git', ['worktree', 'remove', '--force', worktree], root);
-    attempt('git', ['branch', '-D', pull.branch], root);
+    // an issue is merged: its worktrees go, unless one holds work that is not pushed (kept and named)
+    const kept = sweepWorktrees(root, { want: (nr) => nr === item.id }).filter((r) => !r.removed);
+    for (const r of kept) log(`#${item.id} worktree kept: ${r.dir} (${r.reason})`, 'warn');
+    if (kept.length === 0) attempt('git', ['branch', '-D', pull.branch], root);
     tracker.dropBranch(pull);
   }
 
@@ -1144,6 +1147,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   // handed over by rule (the guard): a person merges the pull request, it is no failure
   const handedOver = new Map<number, string>();
   const handedPulls = new Map<number, { item: Item; pull: Pull }>();
+  // the issues this run started a session for: its worktrees are swept at the end
+  const worked = new Set<number>();
   // handed-over pull requests a person merged during the wait: nothing is left to look at
   const mergedByPerson = new Set<number>();
   const merged: string[] = [];
@@ -1494,6 +1499,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       },
     });
     const worktree = path.join(path.dirname(root), `${path.basename(root)}-wt-${item.id}`);
+    worked.add(item.id);
     // what the loop knows and the step script does not: the worktree of the issue, and the repository of a unit
     // (the gate CLIs read it from the checkout of the process)
     const inRepo = UNIT ? ['--repo', UNIT.repo] : [];
@@ -2098,6 +2104,14 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
             : 'waiting for a handed-over PR: merge it, then run /deliver again',
       status === 'done' ? 'ok' : status === 'blocked' || status === 'failed' ? 'bad' : 'warn',
     );
+  }
+  if (!dryRun) {
+    // the worktrees of this run, except those of handed-over issues; what stays is named with its reason
+    const swept = sweepWorktrees(root, {
+      want: (nr) => nr !== undefined && worked.has(nr) && !handedOver.has(nr),
+    });
+    for (const r of swept) if (!r.removed) log(`worktree kept: ${r.dir} (${r.reason})`, 'warn');
+    for (const nr of handedOver.keys()) log(`#${nr} worktree kept: handed over`, 'dim');
   }
   appendFileSync(
     path.join(runDir, 'results.jsonl'),
