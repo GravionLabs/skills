@@ -101,3 +101,43 @@ describe('planner ready mark (#1370)', () => {
     );
   });
 });
+
+describe('planner refine shows one summary and sets ready on the answer (#1420)', () => {
+  const summary = section('Ready summary');
+  const help = fs.readFileSync(path.join(dir, 'references/help.md'), 'utf-8');
+  const questions = fs.readFileSync(path.join(dir, 'references/questions.md'), 'utf-8');
+
+  it('shows per passing leaf the id, title, risk cause and protected paths, failing leaves below', () => {
+    expect(summary).toMatch(/one summary/);
+    expect(summary).toMatch(/id, title, `Level:` with the cause sentence[\s\S]*protected paths/);
+    expect(summary).toMatch(/fail are listed below with their gaps and get no `ready`/);
+  });
+
+  it('notes that the merge of a .github/workflows/ leaf goes to the owner', () => {
+    expect(summary).toMatch(/`\.github\/workflows\/`[\s\S]*"the merge goes to you"/);
+  });
+
+  it('asks all, these or none and sets the mark on the chosen leaves only', () => {
+    expect(summary).toMatch(/\*\*all\*\*[\s\S]*\*\*these\*\*[\s\S]*\*\*none\*\*/);
+    expect(summary).toMatch(/`ready-mark\.mts set <nr>` runs for the chosen leaves only/);
+    expect(summary).toMatch(/`refine <nr>` of a single PBI or Bug shows the same summary/);
+    expect(refine).toMatch(/all, these or none[\s\S]*chosen leaf only/);
+  });
+
+  it('sets no label and no marker without an answer', () => {
+    expect(summary).toMatch(
+      /non-interactive[\s\S]*one `questions\[\]` entry[\s\S]*no label and no marker/,
+    );
+    expect(refine).toMatch(
+      /Non-interactive: return the summary as one `questions\[\]` entry and set nothing/,
+    );
+    expect(refine).not.toMatch(/accepted by the owner: `node/);
+  });
+
+  it('names the owner as the one who sets ready in ready.md, help.md and questions.md', () => {
+    expect(section('Ready mark')).toContain("only after the owner's answer");
+    expect(help).toMatch(/`ready` is set only by your answer/);
+    expect(help).toContain('the merge goes to you');
+    expect(questions).toContain('## Ready answer');
+  });
+});

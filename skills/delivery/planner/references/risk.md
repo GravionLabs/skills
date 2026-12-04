@@ -24,4 +24,4 @@ Ask what could break, and for whom. Levels as in `github-pull-request` `referenc
 
 ## Accepted high risk
 
-A high risk is handed to a person at the merge. A person who accepts it at refinement adds the line `Merge: lead.` to the `## Risk` of the PBI; the lead then merges. Never add it on your own: it records a decision of a person. It has no effect below `Level: high.`, and protected paths still hand over.
+The owner accepts a risk with the answer that sets `ready` (`ready.md`, `## Ready summary`, [ADR 0022](https://github.com/GravionLabs/skills/blob/main/docs/adr/0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md)): the summary shows the cause sentence of `## Risk` per leaf. `Merge: lead.` is superseded for a ready issue; an issue without a valid ready mark keeps the rule of ADR 0020: a high risk is handed to a person at the merge, and a line `Merge: lead.` is a decision of a person, never added on your own.
