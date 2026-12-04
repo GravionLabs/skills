@@ -80,6 +80,7 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
     // `release-gate` reads the milestone of the selection
     selection: milestone ? { milestone: ref } : {},
     trustAuthors: false,
+    requireReady: config.deliver?.requireReady === true,
     log: (text: string) => console.error(text),
   });
   const layers = readLayers(root);

@@ -154,6 +154,8 @@ export type Report = {
   reason: string;
   /** Every end without a merge: whose turn it is, or what went wrong. */
   class?: EndClass;
+  /** The next step of a person, when the end names one (`planner refine <nr>` for an unready leaf). */
+  next?: string;
   pr?: string;
   /** The gate whose word ended the flow, and that word; `merge-approved` `pass` when the step script merged. */
   gate?: string;
@@ -240,7 +242,13 @@ export const GATES: LeafGates = {
 };
 
 export type ProjectConfig = {
-  deliver?: { base?: string; tracker?: string; harness?: string; review?: unknown };
+  deliver?: {
+    base?: string;
+    tracker?: string;
+    harness?: string;
+    review?: unknown;
+    requireReady?: boolean;
+  };
 };
 
 export type EventView = {
@@ -600,6 +608,7 @@ function reportOf(issue: number, finished: RunEvent): Report {
     outcome: finished.outcome === 'succeeded' ? 'merged' : 'ended',
     reason: String(finished.text ?? ''),
     ...(str(d.class) && { class: d.class as EndClass }),
+    ...(str(d.next) && { next: str(d.next) }),
     ...(str(d.pr) && { pr: str(d.pr) }),
     ...(str(d.gate) && { gate: str(d.gate) }),
     ...(str(d.result) && { result: str(d.result) }),
@@ -836,12 +845,20 @@ async function stepOnce(input: LeafInput): Promise<Action> {
       word,
       merged = false,
       endClass,
-    }: { gate?: string; word?: string; merged?: boolean; endClass?: EndClass } = {},
+      next,
+    }: {
+      gate?: string;
+      word?: string;
+      merged?: boolean;
+      endClass?: EndClass;
+      next?: string;
+    } = {},
   ): Action => {
     const deliver = {
       repo,
       issue,
       ...(endClass && { class: endClass }),
+      ...(next && { next }),
       ...(pr && { pr }),
       ...(gate && { gate }),
       ...(word && { result: word }),
@@ -1152,6 +1169,13 @@ async function stepOnce(input: LeafInput): Promise<Action> {
     // a start reads the tracker alone (#1312); a `retry` of its gates comes back here
     const found = tracker.issue({ repo, number: issue });
     if (!found) throw new UsageError(`#${issue} not found in ${repo}`);
+    // `deliver.requireReady`: an issue without a valid ready mark ends the run before any worker starts, an open pull
+    // request of it included. The issue never was in work: no label, no comment (#1372).
+    const unready = tracker.readyReason?.({ repo, number: issue });
+    if (unready) {
+      startRun(found);
+      return finish(unready, { endClass: 'owner-decides', next: `planner refine ${issue}` });
+    }
     // the issue was read once: the gates apply their rule to it
     return fromTracker(found, { repo, issue: () => found } as unknown as Tracker);
   }

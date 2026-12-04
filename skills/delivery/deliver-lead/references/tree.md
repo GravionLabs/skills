@@ -16,7 +16,7 @@ Execute an action of a leaf as [leaf.md](leaf.md) says (starting a worker, waiti
 
 - The `end` of a leaf is not returned: a merged leaf goes under `delivered` (with `pr` and the `reason` of its leaf flow, which names what was not closed), one without a merge under `waiting` with its `class` ([leaf.md](leaf.md), End) and that `reason`. Then `next-issue` is asked again. A leaf that is not delivered is not started again in this run.
 - A start the host refused starts no further leaf, as the next start would be refused as well: the run ends with the reason of that leaf, which is under `waiting`. A new run starts it again.
-- A leaf in `agent:handover` or of another repository is held.
+- A leaf in `agent:handover` or of another repository is held. With `deliver.requireReady` a leaf without a valid ready mark is held too, under `waiting` with the reason `not ready` or `not ready: changed since its acceptance`.
 
 ## Parallel leaves
 

@@ -133,6 +133,7 @@ async function lead(
     earlier = false,
     progress = false,
     lead: leadSession,
+    requireReady = false,
   }: {
     tracker?: object;
     host?: HostScenario;
@@ -147,6 +148,8 @@ async function lead(
     progress?: boolean;
     /** The lead's own session, as `step.mts --lead` gives it (#1365). */
     lead?: SessionInfo;
+    /** `deliver.requireReady`: the tracker judges the ready mark. */
+    requireReady?: boolean;
   } = {},
 ) {
   clearFake();
@@ -155,7 +158,7 @@ async function lead(
     path.join(fakeDir, 'scenario.json'),
     JSON.stringify({ items: [], repositories: { 'fake/repo': { issues: ISSUES } }, ...tracker }),
   );
-  const context = { cwd: repo, selection: {}, trustAuthors: false };
+  const context = { cwd: repo, selection: {}, trustAuthors: false, requireReady };
   const fake = create({ ...context, base: 'release/next' });
   const record = (call: Record<string, unknown>) =>
     writeFileSync(path.join(fakeDir, 'calls.jsonl'), `${JSON.stringify(call)}\n`, { flag: 'a' });
@@ -1443,6 +1446,8 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     ['`review failed: ${checked.reason}`', 'failed'],
     ['`review failed: ${feature.problem}`', 'failed'],
     ["'needs-decision'", 'owner-decides'],
+    // `deliver.requireReady`: `not ready` or `not ready: changed since its acceptance` (#1372)
+    ['unready', 'owner-decides'],
     ["'session ended without a pull request'", 'failed'],
     ['`the pull request goes into ${target}, not into ${base}`', 'failed'],
     // a person merges: by the rule, or by the word of guard and merge-approved
@@ -1930,5 +1935,50 @@ describe('leafStep closes a worker once its report is read (#1364)', () => {
     const out = await lead(12, { host: { implementer: [{ state: 'gone' }, { state: 'gone' }] } });
     expect(out.report.open!.map((w) => w.name)).toEqual(['#12 implement', '#12 implement try 2']);
     expect(ofType(out.events, 'deliver.closed')).toEqual([]);
+  });
+  describe('deliver.requireReady (#1372)', () => {
+    const issues = (ready?: 'marked' | 'changed') => [{ ...ISSUES[0]!, ...(ready && { ready }) }];
+    const run = (ready: 'marked' | 'changed' | undefined, extra: object = {}) =>
+      lead(12, {
+        requireReady: true,
+        tracker: { repositories: { 'fake/repo': { issues: issues(ready) } } },
+        ...extra,
+      });
+
+    it('ends an unready leaf before any worker starts: owner-decides, no label, no comment', async () => {
+      const out = await run(undefined);
+      expect(starts(out.actions)).toEqual([]);
+      expect(out.report).toMatchObject({
+        outcome: 'ended',
+        class: 'owner-decides',
+        reason: 'not ready',
+        next: 'planner refine 12',
+      });
+      expect(out.stages).toEqual([]);
+      expect(out.comments).toEqual([]);
+      expect(out.merges).toEqual([]);
+      profile.expectRun(out.events);
+    });
+
+    it('names a changed leaf as changed since its acceptance, an open pull request is no exception', async () => {
+      const out = await run('changed', { earlier: true });
+      expect(starts(out.actions)).toEqual([]);
+      expect(out.report).toMatchObject({
+        class: 'owner-decides',
+        reason: 'not ready: changed since its acceptance',
+      });
+      expect(out.merges).toEqual([]);
+      expect(out.stages).toEqual([]);
+    });
+
+    it('delivers a marked leaf as before', async () => {
+      const out = await run('marked');
+      expect(out.report).toMatchObject({ outcome: 'merged' });
+    });
+
+    it('delivers an unmarked leaf without the setting', async () => {
+      const out = await lead(12);
+      expect(out.report).toMatchObject({ outcome: 'merged' });
+    });
   });
 });

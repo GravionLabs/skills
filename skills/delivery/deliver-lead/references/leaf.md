@@ -42,6 +42,10 @@ A worker that ended without a result (`error`, `gone`, `timedOut`, a `failure: "
 
 A `blocked` worker (its own question, or a permission dialog of the harness) ends the leaf: the script hands the issue over with `needs-decision: the <role> asks: "<question>"`. Send the worker no text and answer nothing.
 
+## Ready mark
+
+With `deliver.requireReady: true` the first call verifies the ready mark of the issue (label `ready` and a marker with the hash of its text, set by the owner through `planner`). Without a valid one the script ends at once, before any worker: class `owner-decides`, reason `not ready` (`not ready: changed since its acceptance` when the text changed after the acceptance), `next` `planner refine <nr>` in the report. It writes no label and no comment: the issue was never in work. An open pull request of the issue is no exception: it is not reviewed or merged until the issue is refined again. Without the setting nothing changes. A run never sets the mark.
+
 ## Review notes
 
 A reviewer posts no comment (`--no-comment` in its brief; permission mode auto can deny a worker's `gh pr comment`): it puts its review text into the `comment` of the verdict file. The script posts it on the pull request as data (a code block, at most 20 000 characters, no HTML comment), without a `comment` the findings and unmet criteria, once per verdict file (`<!-- deliver-review-text: <round> <sha> <digest> -->`).
