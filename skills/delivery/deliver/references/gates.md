@@ -16,25 +16,25 @@ Workers share the executor's OS user and login (ADR 0013): a pull request commen
 
 ## Scripts
 
-| Script             | Input                                         | Words                                                                        | Who acts                 |
-| :----------------- | :-------------------------------------------- | :--------------------------------------------------------------------------- | :----------------------- |
-| `verify-verdict`   | `<file> <pr> [--head]`                        | `pass` approve at the reviewed head; `fail` changes, bad file, other head    | review step              |
-| `guard`            | `<pr> [--head] [--merge-risk] [--paths-only]` | `owner` protected path, risk, unreadable; `pass`                             | leaf flow, merge         |
-| `merge-approved`   | `<pr> <sha> --verdict <file>`                 | `pass` merged; `retry` checks pending; `owner`; `fail` closed, conflict, red | merge step               |
-| `merge-base`       | `<issue> [--base]`                            | `pass` base in evidence; `usage`; `fail` unreadable                          | start                    |
-| `merged-meanwhile` | `<workspace> --base --issue [--run]`          | `pass` with commits and files; `retry` fetch failed                          | before the implementer   |
-| `stage`            | `get\|set <issue> <stage>`                    | `pass`; `retry` rate limit; `fail`                                           | loop (`agent:handover`)  |
-| `app-token`        | `<owner>/<name> --out <file>`                 | `pass` token in file; `retry` 5xx; `fail` 401, 404; `usage`                  | loop, per repository     |
-| `limits`           | `<run> <issue> <kind> [<step>]`               | `pass` below the limit; `owner` reached; `usage`                             | before a counted session |
-| `release-gate`     | `<o/r> --milestone --base`                    | `retry` open, publishing; `fail`; `owner`; `pass`                            | release step             |
-| `next-issue`       | `<issue\|milestone> [--trust-authors]`        | `pass` with `issue` or `null` and `waiting`; `usage`                         | frontier                 |
-| `objective-plan`   | `<o>/<r>#<nr>`                                | `pass` plan; `usage`; `fail`                                                 | `--objective --dry-run`  |
-| `objective-next`   | `[--owner] [--repo]`                          | `pass` `current`; `fail` none ready                                          | bare `--objective`       |
+| Script             | Input                                  | Words                                                                        | Who acts                 |
+| :----------------- | :------------------------------------- | :--------------------------------------------------------------------------- | :----------------------- |
+| `verify-verdict`   | `<file> <pr> [--head]`                 | `pass` approve at the reviewed head; `fail` changes, bad file, other head    | review step              |
+| `guard`            | `<pr> [--head] [--paths-only]`         | `owner` protected path, no risk level, unreadable; `pass`                    | leaf flow, merge         |
+| `merge-approved`   | `<pr> <sha> --verdict <file>`          | `pass` merged; `retry` checks pending; `owner`; `fail` closed, conflict, red | merge step               |
+| `merge-base`       | `<issue> [--base]`                     | `pass` base in evidence; `usage`; `fail` unreadable                          | start                    |
+| `merged-meanwhile` | `<workspace> --base --issue [--run]`   | `pass` with commits and files; `retry` fetch failed                          | before the implementer   |
+| `stage`            | `get\|set <issue> <stage>`             | `pass`; `retry` rate limit; `fail`                                           | loop (`agent:handover`)  |
+| `app-token`        | `<owner>/<name> --out <file>`          | `pass` token in file; `retry` 5xx; `fail` 401, 404; `usage`                  | loop, per repository     |
+| `limits`           | `<run> <issue> <kind> [<step>]`        | `pass` below the limit; `owner` reached; `usage`                             | before a counted session |
+| `release-gate`     | `<o/r> --milestone --base`             | `retry` open, publishing; `fail`; `owner`; `pass`                            | release step             |
+| `next-issue`       | `<issue\|milestone> [--trust-authors]` | `pass` with `issue` or `null` and `waiting`; `usage`                         | frontier                 |
+| `objective-plan`   | `<o>/<r>#<nr>`                         | `pass` plan; `usage`; `fail`                                                 | `--objective --dry-run`  |
+| `objective-next`   | `[--owner] [--repo]`                   | `pass` `current`; `fail` none ready                                          | bare `--objective`       |
 
 Details that matter for a caller:
 
 - `verify-verdict`: evidence `findings`, `unmet` for `changes`; `reviewedHead`, `prHead` for another head.
-- `guard`: the level is the `Level:` of `## Risk`, at least the issue's (`judgeRisk`); no known level is `owner` whatever `--merge-risk` says. `protectedPaths` and `mergeRisk` come from `.agents/config.json` at the merge base. A ready issue (#1427) is merged within its plan: level hands nothing over, a protected path its Technical Notes name passes, an unnamed one or `.github/workflows/` is `owner`; the pass carries `ready` and `raised`. The loop calls `guardCheck` in-process.
+- `guard`: the level is the `Level:` of `## Risk`, at least the issue's (`judgeRisk`); no known level is `owner`, a known one hands nothing over (#1459). `protectedPaths` comes from `.agents/config.json` at the merge base. A ready issue (#1427) is merged within its plan: a protected path its Technical Notes name passes, an unnamed one or `.github/workflows/` is `owner`; the pass carries `ready` and `raised`. The loop calls `guardCheck` in-process.
 - `merge-approved`: one attempt, only of `<sha>`, no lock, no wait: call it under the merge lock and back off on `retry`. The verdict file must name `<sha>` as `head`. `--unreported-ok` accepts no reported checks once the executor waited. `owner` also for a base that changed since it was read; a push after the read is refused by the tracker. The loop calls `mergeApproved` in-process.
 - `merge-base`: `--base`, else `main` for a Bug labeled `hotfix` (evidence `branch`, `backmerge`), else `deliver.base`, else `release/next`.
 - `merged-meanwhile`: evidence `commits`, `files`, `file` (`<git-common-dir>/deliver/<run>/<issue>.merged-meanwhile.md`, never committed).

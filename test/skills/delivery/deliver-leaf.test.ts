@@ -947,24 +947,15 @@ describe('leafStep bounds what a worker or the lead does (#1212 review)', () => 
     });
   });
 
-  it.each([
-    ['states a higher level', { risk: 'medium' }, /^risk medium/],
-    ['removes the level', { noRisk: true }, /^no risk level in ## Risk/],
-  ])(
-    'a fix round that %s in the pull request goes to the owner to merge',
-    async (_name, fix, why) => {
-      const out = await lead(12, {
-        tracker: {
-          ...SHARED,
-          projectConfig: { base: JSON.stringify({ deliver: { mergeRisk: 'low' } }) },
-        },
-        host: { reviewer: [{ verdict: 'changes' }, {}], implementer: [{}, fix] },
-      });
-      expect(out.report).toMatchObject({ class: 'owner-merges', gate: 'guard', result: 'owner' });
-      expect(out.report.reason).toMatch(why);
-      expect(out.merges).toEqual([]);
-    },
-  );
+  it('a fix round that removes the level in the pull request goes to the owner to merge', async () => {
+    const out = await lead(12, {
+      tracker: SHARED,
+      host: { reviewer: [{ verdict: 'changes' }, {}], implementer: [{}, { noRisk: true }] },
+    });
+    expect(out.report).toMatchObject({ class: 'owner-merges', gate: 'guard', result: 'owner' });
+    expect(out.report.reason).toMatch(/^no risk level in ## Risk/);
+    expect(out.merges).toEqual([]);
+  });
 
   it('waits out a longer session budget before it hands over (#1228)', async () => {
     let clock = Date.parse('2026-11-28T12:00:00Z');
@@ -1798,16 +1789,6 @@ describe('leafStep: the review model by risk', () => {
       expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
     });
 
-    it('reviews at the higher level of the two even when the pull request is lowered with a reason', async () => {
-      const out = await lead(12, {
-        tracker: withRisk('## Risk\n\nLevel: high. A persisted format.\n'),
-        host: {
-          implementer: { risk: 'low', riskExtra: 'Lowered: only the docs of it changed.\n' },
-        },
-      });
-      expect(reviews(out.actions)).toEqual([['opus', 'risk']]);
-    });
-
     it('keeps a level the pull request raised above the issue', async () => {
       const out = await lead(12, {
         tracker: withRisk('## Risk\n\nLevel: low. Docs.\n'),
@@ -1822,7 +1803,8 @@ describe('leafStep: the review model by risk', () => {
       });
       const [implementer] = starts(out.actions);
       expect(implementer!.brief).toContain('The issue expects Level: medium. in its ## Risk');
-      expect(implementer!.brief).toContain('Lowered: <why>');
+      expect(implementer!.brief).toContain('never state a lower level');
+      expect(implementer!.brief).not.toContain('Lowered');
     });
 
     it('says nothing of a level for an issue without the section', async () => {

@@ -32,7 +32,6 @@ describe('deliver loop events', () => {
         { id: 12, title: '[PBI] feat: second' },
       ],
       risks: { 11: 'high' },
-      projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' },
     });
     expect(out.status).toBe(0);
     const merged = of(out, 'deliver.merged');

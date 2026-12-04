@@ -1138,7 +1138,6 @@ describe('deliver loop', () => {
         { id: 93, title: '[PBI] feat: low' },
       ],
       risks: { 91: 'medium', 92: 'high' },
-      projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' },
     });
     expect(out.status).toBe(0);
     expect(out.results.map((r) => r.risk)).toEqual(['medium', 'high', 'low']);

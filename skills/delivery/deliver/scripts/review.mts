@@ -105,8 +105,6 @@ export { RISK_LEVELS };
 
 const RISK_HEADING = /^##\s+risk\s*#*\s*$/i;
 const RISK_LINE = /^\s*Level:\s*(low|medium|high)(?=[\s.,;]|$)/;
-const MERGE_LEAD = /^\s*Merge:\s*lead(?=[\s.,;]|$)/i;
-const LOWERED = /^\s*Lowered:\s*\S+(?:\s+\S+){2,}/i;
 
 /**
  * The lines of the `## Risk` section of a body. The body is the claim of an agent: text in a code fence or an HTML
@@ -144,16 +142,13 @@ export function riskOfBody(body: string): string | undefined {
 
 /** What the `## Risk` of the pull request and the expected risk of its issue add up to (ADR 0020). */
 export type RiskJudgment = {
-  /** The level the gates (`guard`, `merge-approved`) judge; `undefined` without a level in the pull request. */
+  /**
+   * The level of the change: the higher of the pull request's and its issue's; `undefined` without a level in the
+   * pull request. The gates (`guard`) only ask whether there is one; the review tier uses it.
+   */
   level?: string;
-  /** The level the review tier uses: the higher of the two, a lowered pull request included. */
-  review?: string;
   /** The expected level of the issue, the floor. */
   expected?: string;
-  /** The pull request states a level below the floor and gives a sentence for it (`Lowered: <why>`). */
-  lowered: boolean;
-  /** The issue accepts its high risk: `Level: high.` and `Merge: lead.` in its `## Risk`; the lead merges. */
-  accepted: boolean;
   /** The pull request states a level above the expected level of its issue (#1427: recorded at the merge). */
   raised: boolean;
 };
@@ -162,31 +157,19 @@ const higher = (a: string | undefined, b: string | undefined): string | undefine
   RISK_LEVELS.indexOf(a ?? '') >= RISK_LEVELS.indexOf(b ?? '') ? (a ?? b) : b;
 
 /**
- * The risk of a pull request with the expected risk of its issue as the floor: the level of the pull request counts
- * when it is at least the floor, or lower with a sentence of its own (`Lowered: <why>` in its `## Risk`); else the
- * floor counts. Without a level in the pull request there is none (a person merges), and without one in the issue
- * the pull request counts alone. The review tier takes the higher level whatever the pull request says. The marker
- * `Merge: lead.` is read from the issue only: the pull request is written by the implementer.
+ * The risk of a pull request with the expected risk of its issue as the floor: the higher of the two counts (#1459:
+ * a lower level of the pull request is never taken). Without a level in the pull request there is none (a person
+ * merges), and without one in the issue the pull request counts alone.
  */
 export function judgeRisk(prBody: string, issueBody = ''): RiskJudgment {
   const stated = riskOfBody(prBody);
   const expected = riskOfBody(issueBody);
   const rank = (level: string | undefined) => RISK_LEVELS.indexOf(level ?? '');
-  const lowered =
-    stated !== undefined &&
-    expected !== undefined &&
-    rank(stated) < rank(expected) &&
-    riskLines(prBody).some((line) => LOWERED.test(line));
-  const accepted =
-    expected === 'high' && riskLines(issueBody).some((line) => MERGE_LEAD.test(line));
-  if (stated === undefined) return { expected, lowered: false, accepted, raised: false };
+  if (stated === undefined) return { ...(expected && { expected }), raised: false };
   const raised = expected !== undefined && rank(stated) > rank(expected);
   return {
-    level: lowered ? stated : higher(stated, expected),
-    review: higher(stated, expected),
+    level: higher(stated, expected),
     ...(expected && { expected }),
-    lowered,
-    accepted,
     raised,
   };
 }

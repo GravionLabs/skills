@@ -209,7 +209,16 @@ const ENDS: Record<
   201: [0, null, 1, 0, 0, 1, 'merged'],
   202: [0, null, 1, 0, 1, 2, 'merged'],
   203: [0, null, 1, 0, 0, 1, 'merged'],
-  204: [3, 'handover', 0, 1, 0, 1, 'aside', 'risk high, merge it yourself'],
+  204: [
+    3,
+    'handover',
+    0,
+    1,
+    0,
+    1,
+    'aside',
+    'no risk level in ## Risk of the pull request, merge it yourself',
+  ],
   205: [
     2,
     'handover',
@@ -292,7 +301,7 @@ describe('deliver loop: the leaf flow (#1194)', () => {
       203,
       (id) => pbi(id, { gates: [{ state: 'pending', reported: true }, READY] }),
     ],
-    ['a hand-over for the risk level', 204, (id) => pbi(id, { risks: { [id]: 'high' } })],
+    ['a hand-over for the risk level', 204, (id) => pbi(id, { risks: { [id]: 'none' } })],
     [
       'the limit of fix rounds',
       205,
@@ -495,7 +504,6 @@ describe('deliver loop: the leaf flow (#1194)', () => {
   });
 
   it.each([
-    ['--merge-risk', 'high'],
     ['--model', 'opus'],
     ['--review-model', 'opus'],
   ])('refuses %s before any session (exit 64)', async (flag, value) => {

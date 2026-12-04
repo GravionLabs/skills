@@ -1,4 +1,4 @@
-// Gate `guard` of a ready issue (#1427): within the plan the ready mark accepted, the level hands nothing over,
+// Gate `guard` of a ready issue (#1427, #1459): within the plan the ready mark accepted, no level hands over,
 // a protected path the Technical Notes name passes and a workflow change never does.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,10 +29,13 @@ const compare: Compare = {
 const ready = (...named: string[]) => ({ named });
 
 describe('guardCheck of a ready issue', () => {
-  it('passes a level above mergeRisk without reading Merge: lead', () => {
-    expect(
-      guardCheck({ files: ['src/a.ts'], risk: 'high', mergeRisk: 'medium', ready: ready() }),
-    ).toEqual({ result: 'pass', reason: 'ready issue', evidence: { ready: true, risk: 'high' } });
+  it('passes every level: the level hands nothing over (#1459)', () => {
+    for (const risk of ['low', 'medium', 'high'])
+      expect(guardCheck({ files: ['src/a.ts'], risk, merge: true, ready: ready() })).toEqual({
+        result: 'pass',
+        reason: 'ready issue',
+        evidence: { ready: true, risk },
+      });
   });
 
   it('passes a level above the issue and says raised', () => {
@@ -41,7 +44,7 @@ describe('guardCheck of a ready issue', () => {
         files: ['src/a.ts'],
         risk: 'high',
         raised: true,
-        mergeRisk: 'medium',
+        merge: true,
         ready: ready(),
       }),
     ).toMatchObject({ result: 'pass', evidence: { ready: true, risk: 'high', raised: true } });
@@ -77,9 +80,10 @@ describe('guardCheck of a ready issue', () => {
   });
 
   it('still hands a pull request without a level over', () => {
-    expect(guardCheck({ files: [], mergeRisk: 'high', ready: ready() })).toMatchObject({
+    expect(guardCheck({ files: [], merge: true, ready: ready() })).toEqual({
       result: 'owner',
       reason: 'no risk level in ## Risk of the pull request, merge it yourself',
+      evidence: { risk: null, ready: true },
     });
   });
 
@@ -150,20 +154,24 @@ describe('guard CLI of a ready issue', () => {
     files,
     notes = 'src/a.ts',
     marked = true,
+    extra = '',
   }: {
     risk: string;
     files?: string[];
     notes?: string;
     marked?: boolean;
+    /** More lines of `## Risk` of the pull request. */
+    extra?: string;
   }) => {
     const body = `## Risk\n\nLevel: medium. Why.\n\n## Technical notes\n\nFiles: \`${notes}\`.\n`;
-    writeFileSync(path.join(fake, 'body-7'), `## Risk\n\nLevel: ${risk}. x.\n`);
+    writeFileSync(path.join(fake, 'body-7'), `## Risk\n\nLevel: ${risk}. x.\n${extra}`);
     const mark = { body: markComment(bodyHash(body), '2026-12-04'), authorAssociation: 'OWNER' };
     writeFileSync(
       path.join(fake, 'scenario.json'),
       JSON.stringify({
         items: [{ id: 7, title: 'x', body, labels: ['ready'], comments: marked ? [mark] : [] }],
-        projectConfig: { base: JSON.stringify({ deliver: { mergeRisk: 'medium' } }) },
+        // a key the guard no longer reads (#1459)
+        projectConfig: { base: JSON.stringify({ deliver: { mergeRisk: 'low' } }) },
         ...(files && { files }),
       }),
     );
@@ -173,7 +181,7 @@ describe('guard CLI of a ready issue', () => {
     });
   };
 
-  it('passes a raised level above mergeRisk and says raised', async () => {
+  it('passes a raised level and says raised', async () => {
     await expect(run({ risk: 'high' })).resolves.toMatchObject({
       result: 'pass',
       evidence: { pr: 7, ready: true, risk: 'high', raised: true },
@@ -191,10 +199,25 @@ describe('guard CLI of a ready issue', () => {
     });
   });
 
-  it('judges as today without a valid mark', async () => {
-    await expect(run({ risk: 'high', marked: false })).resolves.toMatchObject({
+  it('takes the level of the issue for a lower one, a Lowered line or Merge: lead of the pull request', async () => {
+    const extra = 'Lowered: only the docs of the format changed.\nMerge: lead.\n';
+    await expect(run({ risk: 'low', extra })).resolves.toMatchObject({
+      result: 'pass',
+      evidence: { ready: true, risk: 'medium' },
+    });
+  });
+
+  it('honours no named protected path without a valid mark', async () => {
+    await expect(
+      run({
+        risk: 'medium',
+        files: ['pnpm-workspace.yaml'],
+        notes: 'pnpm-workspace.yaml',
+        marked: false,
+      }),
+    ).resolves.toMatchObject({
       result: 'owner',
-      reason: 'risk high, merge it yourself',
+      reason: expect.stringMatching(/^changes protected paths \(pnpm-workspace\.yaml/),
     });
   });
 });

@@ -52,11 +52,13 @@ describe('open-pull-request', () => {
     expect(f.calls).toEqual([]);
   });
 
-  it('refuses a level below the issue without Lowered:, accepts it with', () => {
-    expect(refusal(body('Level: low.'), issueText)).toMatch(/below the medium/);
-    expect(
-      refusal(body('Level: low.\nLowered: only docs changed here'), issueText),
-    ).toBeUndefined();
+  it('refuses a level below the issue, with or without a Lowered line (#1459)', () => {
+    expect(refusal(body('Level: low.'), issueText)).toBe(
+      '## Risk states low, below the medium of the issue: state at least medium',
+    );
+    expect(refusal(body('Level: low.\nLowered: only docs changed here'), issueText)).toMatch(
+      /below the medium/,
+    );
     expect(refusal(body('Level: high.'), issueText)).toBeUndefined();
   });
 

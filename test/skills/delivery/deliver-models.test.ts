@@ -25,10 +25,7 @@ describe('deliver loop: models (fake harness)', () => {
     try {
       // pull requests at the highest level: the review model is the strong one
       const risks = Object.fromEntries(items.map(({ id }) => [id, 'high']));
-      return await loop(
-        { items, risks, projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' } },
-        { args },
-      );
+      return await loop({ items, risks }, { args });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

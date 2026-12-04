@@ -20,7 +20,7 @@ import { objectiveFolders, objectiveStatus, objectiveStream } from './objective-
 import { type Unit, runObjective, unitName } from './objective-run.mts';
 import { MergeLocks, Slots } from './parallel.mts';
 import { triageRun } from './triage.mts';
-import { RISK_LEVELS, type ReviewSettings, retroSettings, reviewSettings } from './review.mts';
+import { type ReviewSettings, retroSettings, reviewSettings } from './review.mts';
 import { type HarnessName, readLayers } from './resolve-model.mts';
 import {
   type EventSink,
@@ -75,7 +75,6 @@ const parsed = (() => {
         'merge-minutes': { type: 'string', default: '30' },
         'handover-minutes': { type: 'string' },
         'wait-minutes': { type: 'string' },
-        'merge-risk': { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
         clean: { type: 'boolean', default: false },
         'ignore-blockers': { type: 'boolean', default: false },
@@ -88,7 +87,7 @@ const parsed = (() => {
     // an unknown option or a missing value: one line, no stack trace
     const message = (error as Error).message.split('\n')[0];
     console.error(
-      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --merge-risk, --dry-run, --clean, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
+      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --dry-run, --clean, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
     );
     process.exit(1);
   }
@@ -159,7 +158,6 @@ const config: {
     protectedPaths?: string[];
     handoverMinutes?: number;
     waitMinutes?: number;
-    mergeRisk?: unknown;
     requireReady?: unknown;
     parallel?: unknown;
     workerEnv?: unknown;
@@ -183,17 +181,9 @@ if (!Number.isInteger(HANDOVER_MINUTES) || HANDOVER_MINUTES < 0)
 const WAIT_MINUTES = Number(opt['wait-minutes'] ?? config.deliver?.waitMinutes ?? 120);
 if (!Number.isInteger(WAIT_MINUTES) || WAIT_MINUTES < 0)
   fail('--wait-minutes (deliver.waitMinutes) needs a whole number from 0', 64);
-// The highest risk level the loop merges, checked before the run starts; the merge gate reads deliver.mergeRisk at the
-// merge base of each pull request. A level above it is handed over.
-const MERGE_RISK = String(opt['merge-risk'] ?? config.deliver?.mergeRisk ?? 'medium');
-if (!RISK_LEVELS.includes(MERGE_RISK))
-  fail(
-    `--merge-risk (deliver.mergeRisk) is one of ${RISK_LEVELS.join(', ')}, not "${MERGE_RISK}"`,
-    2,
-  );
 // How many role sessions run at once per repository (and base branch): the flag, then the config, else 3. `1` works
 // one issue after the other.
-const PARALLEL = Number(opt.parallel ?? config.deliver?.parallel ?? 3);
+const PARALLEL = Number(opt.parallel ?? config.deliver?.parallel ?? 2);
 if (!Number.isInteger(PARALLEL) || PARALLEL < 1)
   fail('--parallel (deliver.parallel) needs a whole number from 1', 64);
 // The cap of an Objective run across its repositories: the flag, then the config, else 3. A run of one repository
@@ -201,16 +191,11 @@ if (!Number.isInteger(PARALLEL) || PARALLEL < 1)
 const MAX_SESSIONS = Number(opt['max-sessions'] ?? config.deliver?.maxSessions ?? 3);
 if (isObjectiveRun && (!Number.isInteger(MAX_SESSIONS) || MAX_SESSIONS < 1))
   fail('--max-sessions (deliver.maxSessions) needs a whole number from 1', 64);
-// the step script takes the models from the config layers and its gates read deliver.mergeRisk at the merge base
-// (no flag raises it): a flag that would change them is refused rather than ignored
-const stepRefused = ['model', 'review-model', 'merge-risk'].filter(
-  (name) => opt[name as 'model'] !== undefined,
-);
+// the step script takes the models from the config layers: a flag that would change them is refused rather than
+// ignored
+const stepRefused = ['model', 'review-model'].filter((name) => opt[name as 'model'] !== undefined);
 if (stepRefused.length)
-  fail(
-    `--${stepRefused.join(', --')} is not read: set models (and deliver.mergeRisk) in .agents/config.json`,
-    64,
-  );
+  fail(`--${stepRefused.join(', --')} is not read: set models in .agents/config.json`, 64);
 // the environment every worker session gets; a name that would change the gates ends the run before it starts
 try {
   workerEnv(config.deliver);
