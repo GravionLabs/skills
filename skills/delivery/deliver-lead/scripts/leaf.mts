@@ -1442,16 +1442,18 @@ async function stepOnce(input: LeafInput): Promise<Action> {
 
   /**
    * A check that is red on the head of the pull request: a fix round whose review file holds the failed job log, unless
-   * the same check is red on the base too (not caused by this change: no round, the gate's word stands) or the base
+   * every red check is red on the base too (not caused by this change: no round, the gate's word stands) or the base
    * cannot be read. The new head goes to a review round of its own once the checks are green.
    */
   async function redFix(merge: GateResult): Promise<Action | undefined> {
-    const red = Array.isArray(merge.evidence.red) ? (merge.evidence.red as string[]) : [];
+    const allRed = Array.isArray(merge.evidence.red) ? (merge.evidence.red as string[]) : [];
+    let red: string[];
     let theirs: { name: string; log: string }[];
     try {
       const onBase = new Set(at.baseState().failed.map((f) => f.name));
-      if (red.length === 0 || red.some((name) => onBase.has(name))) return undefined;
-      theirs = at.failedChecks(pull);
+      red = allRed.filter((name) => !onBase.has(name));
+      if (red.length === 0) return undefined;
+      theirs = at.failedChecks(pull).filter((c) => !onBase.has(c.name));
     } catch {
       // a failing read is no verdict on the change: the gate's word stands
       return undefined;

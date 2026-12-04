@@ -1166,6 +1166,23 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     expect(fixCount(out.events)).toBe(0);
   });
 
+  it('a check of its own red next to one red on the base too still gets a fix round, listing only its own (#1440)', async () => {
+    const MIXED = { result: 'fail', reason: 'red: ci, lint', evidence: { red: ['ci', 'lint'] } };
+    let calls = 0;
+    const out = await lead(12, {
+      tracker: { ...SHARED, base: ['red'] }, // `ci` is red on the base
+      override: {
+        mergeApproved: async (args) =>
+          (calls += 1) > 1 ? GATES.mergeApproved(args) : (MIXED as never),
+      },
+    });
+    const fix = starts(out.actions).find((x) => x.name === '#12 fix 1')!;
+    const file = /--review-file (\S+\.red-1\.json)/.exec(fix.brief)![1]!;
+    const { findings } = JSON.parse(readFileSync(file, 'utf8'));
+    expect(findings.map((f: { file: string }) => f.file)).toEqual(['lint']);
+    expect(fixCount(out.events)).toBe(1);
+  });
+
   it('a conflict gone when the gate is read again: the same reviewed head is merged, no repair session', async () => {
     const out = await lead(12, {
       tracker: SHARED, // the first call and its repeat: both answer the conflict
