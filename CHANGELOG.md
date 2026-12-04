@@ -5,6 +5,34 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.16.0] — 2026-12-04
+
+### Documentation
+- **adr**: Deliver-loop is the one executor, deliver-lead is removed (#1454) (#1480)
+- **deliver**: Loop.md and gates.md are cut to tables (#1458) (#1484)
+
+
+### Features
+- **deliver**: Deliver.parallel defaults to 3 (#1439) (#1467)
+- **deliver**: No worker session waits for CI (#1442) (#1471)
+- **deliver**: Worker worktrees start with warm build caches (#1441) (#1468)
+- **deliver**: The result of an issue records the minutes per phase (#1445) (#1473)
+- **deliver**: --milestone next goes on with the following milestone (#1448) (#1474)
+- **deliver**: A run waits for blockers instead of ending blocked (#1447) (#1475)
+- **deliver**: The start of a run prints what waits and why (#1451) (#1477)
+- **deliver**: Worker worktrees are removed after the merge and at the end of a run (#1450) (#1476)
+- **deliver**: The optional steps of a run are off by default (#1456) (#1479)
+- **deliver**: The review depth follows the risk level (#1444) (#1481)
+- **deliver**: The implementer runs the gate and targeted tests, the full suite runs in CI only (#1440) (#1469)
+- **deliver**: A red or unfinished check of a pull request is rerun once before the hand-over (#1449) (#1482)
+- **deliver**: The pull request of a delivered issue is created by a script (#1443) (#1472)
+
+
+### Refactoring
+- **deliver**: Deliver-lead and the Orca and Claude Code adapters are removed, the leaf flow moves into deliver (#1461) (#1483)
+- **deliver**: RunRepository and stepOnce are split into named steps (#1457) (#1485)
+
+
 ## [6.15.0] — 2026-12-04
 
 ### Features
