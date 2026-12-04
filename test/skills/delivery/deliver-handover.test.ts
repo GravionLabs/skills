@@ -217,8 +217,8 @@ describe('deliver skill: feature pull requests are transport', () => {
 
   it('states the rule and creates the pull request without review notes or reviewer', () => {
     expect(text).toContain('Feature pull requests are transport');
-    expect(text).toContain('pass no `review_notes`');
-    expect(text).toContain('pass no `add_reviewer`');
+    expect(text).toContain('no review notes');
+    expect(text).toContain('requests no reviewer');
   });
 });
 

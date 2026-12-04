@@ -46,7 +46,7 @@ export function startAction(issue: number, started: RunEvent, config: ProjectCon
         `Deliver issue #${issue} in this worktree.`,
         GUARD_BRIEF,
         SCRATCH_BRIEF,
-        ...skillBrief('deliver', command, ['implementation', 'github-pull-request', 'lessons']),
+        ...skillBrief('deliver', command, ['implementation', 'lessons']),
         conflict
           ? `Its open pull request conflicts with ${base}: merge ${base} into the branch ${String(d.branch)}, resolve the conflict and push; never merge it.`
           : reviewFile
