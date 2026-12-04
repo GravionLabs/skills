@@ -85,3 +85,19 @@ describe('planner refine of an Objective (#542)', () => {
     expect(refine).toMatch(/Objective[\s\S]*## Objective[\s\S]*grill-me[\s\S]*## Decisions/);
   });
 });
+
+describe('planner ready mark (#1370)', () => {
+  it('Refine sets the mark with ready-mark.mts and removes ready on a gap', () => {
+    expect(refine).toMatch(/ready-mark\.mts set <nr>/);
+    expect(refine).toMatch(/`ready` removed/);
+  });
+
+  it('ready.md describes the mark, the marker comment and who sets it; help.md names it', () => {
+    const mark = section('Ready mark');
+    expect(mark).toContain('<!-- ready: sha256=<hash> -->');
+    expect(mark).toMatch(/Who may set it/);
+    expect(fs.readFileSync(path.join(dir, 'references/help.md'), 'utf-8')).toContain(
+      'ready-mark.mts',
+    );
+  });
+});
