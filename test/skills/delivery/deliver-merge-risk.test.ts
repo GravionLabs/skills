@@ -108,4 +108,23 @@ describe('deliver loop: merge risk', () => {
     expect(out.stderr).toContain('--merge-risk (deliver.mergeRisk) is one of low, medium, high');
     expect(out.sessions).toEqual([]);
   });
+
+  // deliver.workerEnv (#1441)
+  it('gives every session the variables of deliver.workerEnv', async () => {
+    config({ workerEnv: { WORKER_PROBE: 'warm' } });
+    const out = await loop({ items: items(910), risks: { 910: 'low' } });
+    expect(out.status).toBe(0);
+    expect(out.sessions.length).toBeGreaterThan(0);
+    expect(out.sessions.every((s) => (s as { workerProbe?: string }).workerProbe === 'warm')).toBe(
+      true,
+    );
+  });
+
+  it('exits 64 before any session when deliver.workerEnv names a gate variable', async () => {
+    config({ workerEnv: { GITHUB_TOKEN: 'x' } });
+    const out = await loop({ items: items(911) });
+    expect(out.status).toBe(64);
+    expect(out.stderr).toContain('GITHUB_TOKEN is refused');
+    expect(out.sessions).toEqual([]);
+  });
 });

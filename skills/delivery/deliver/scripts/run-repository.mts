@@ -25,6 +25,7 @@ import {
 } from '../../deliver-lead/scripts/leaf.mts';
 import type { tokenSource as makeSource } from './app-token.mts';
 import type { Origin } from './event-dir.mts';
+import { workerEnv } from './worker-env.mts';
 import { type Emit, reasonCode } from './events.mts';
 import {
   BASE_REPAIRS,
@@ -1370,12 +1371,23 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   // The leaf flow (#1194): the step script of deliver-lead orders the flow of each item, the driver runs
   // its verbs as child processes. Labels, events, gates, limits, hand-over and merge happen in `leafStep`; the loop
   // around the driver keeps the frontier, the stop request, the slots and the output of the run.
+  // deliver.workerEnv of this repository: a refused name is wrong input (UsageError), before any session starts
+  const WORKER_ENV = workerEnv(
+    (() => {
+      try {
+        return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8')).deliver;
+      } catch {
+        return undefined; // no project config
+      }
+    })(),
+  );
   const leafConfig: ProjectConfig = {
     deliver: {
       base: BASE,
       tracker: tracker.name,
       harness: harnessName,
       review: { harness: REVIEW.harnessName, model: REVIEW.model },
+      workerEnv: WORKER_ENV,
     },
   };
   const leafTrackers = new Map<string, Promise<Tracker>>();
