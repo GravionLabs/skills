@@ -135,6 +135,7 @@ async function lead(
     report = false,
     lead: leadSession,
     requireReady = false,
+    repeat = true,
   }: {
     tracker?: object;
     host?: HostScenario;
@@ -153,6 +154,8 @@ async function lead(
     lead?: SessionInfo;
     /** `deliver.requireReady`: the tracker judges the ready mark. */
     requireReady?: boolean;
+    /** False: a gate that answers by its call count is not asked again for the idempotency check. */
+    repeat?: boolean;
   } = {},
 ) {
   clearFake();
@@ -201,12 +204,14 @@ async function lead(
   const outcome = await runLead(
     step,
     { fakeDir, scenario: host, onWait },
-    async (action, again) => {
-      const written = lines(eventFile).length;
-      // idempotent: the same state and result give the same action and write nothing
-      expect(await again()).toEqual(action);
-      expect(lines(eventFile)).toHaveLength(written);
-    },
+    repeat === false
+      ? undefined
+      : async (action, again) => {
+          const written = lines(eventFile).length;
+          // idempotent: the same state and result give the same action and write nothing
+          expect(await again()).toEqual(action);
+          expect(lines(eventFile)).toHaveLength(written);
+        },
   );
   const events = lines(eventFile) as ProfileEvent[];
   return {
@@ -1164,8 +1169,36 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     };
   };
 
+  it('reruns a red check once before the fix round; green after the rerun merges (#1449)', async () => {
+    const out = await lead(12, {
+      tracker: { ...SHARED, base: ['green'] },
+      override: redFirst(1),
+      repeat: false,
+    });
+    expect(starts(out.actions).map((a) => a.name)).toEqual(['#12 implement', '#12 review 1']);
+    expect(out.calls.filter((c) => c.call === 'rerunChecks')).toHaveLength(1);
+    expect(ofType(out.events, 'deliver.rerun')).toHaveLength(1);
+    expect(fixCount(out.events)).toBe(0);
+    expect(out.merges).toHaveLength(1);
+    profile.expectRun(out.events);
+  });
+
+  it('a second red does not rerun again: fix round (#1449)', async () => {
+    const out = await lead(12, {
+      tracker: { ...SHARED, base: ['green'] },
+      override: redFirst(2),
+      repeat: false,
+    });
+    expect(out.calls.filter((c) => c.call === 'rerunChecks')).toHaveLength(1);
+    expect(fixCount(out.events)).toBe(1);
+  });
+
   it('a check red on the pull request only (#1440): a fix round with the failed log as review file, then reviewed again', async () => {
-    const out = await lead(12, { tracker: { ...SHARED, base: ['green'] }, override: redFirst(1) });
+    const out = await lead(12, {
+      tracker: { ...SHARED, base: ['green'] },
+      override: redFirst(2),
+      repeat: false,
+    });
     const [, , fix, review2] = starts(out.actions);
     expect(fix).toMatchObject({ role: 'implementer', name: '#12 fix 1' });
     expect(fix!.brief).toMatch(/--review-file \S+\.red-1\.json/);
@@ -1181,7 +1214,11 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
   });
 
   it('a check red on the base too is no reason for a fix round (#1440)', async () => {
-    const out = await lead(12, { tracker: { ...SHARED, base: ['red'] }, override: redFirst(1) });
+    const out = await lead(12, {
+      tracker: { ...SHARED, base: ['red'] },
+      override: redFirst(2),
+      repeat: false,
+    });
     expect(starts(out.actions).map((a) => a.name)).toEqual(['#12 implement', '#12 review 1']);
     expect(fixCount(out.events)).toBe(0);
   });
@@ -1193,8 +1230,9 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
       tracker: { ...SHARED, base: ['red'] }, // `ci` is red on the base
       override: {
         mergeApproved: async (args) =>
-          (calls += 1) > 1 ? GATES.mergeApproved(args) : (MIXED as never),
+          (calls += 1) > 2 ? GATES.mergeApproved(args) : (MIXED as never),
       },
+      repeat: false,
     });
     const fix = starts(out.actions).find((x) => x.name === '#12 fix 1')!;
     const file = /--review-file (\S+\.red-1\.json)/.exec(fix.brief)![1]!;
