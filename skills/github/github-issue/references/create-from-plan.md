@@ -23,9 +23,7 @@ blocked-by links. Link calls and their gotchas: `sub-issues.md`.
 
 There is no `task` level: no `[Task]` issue is created.
 
-Each entry of `items[].labels` is added with one more `--label` (`interactive`: create the label with `gh label create` when the repository lacks it).
-
-A `pbi` gets `needs-refinement` too, unless its `items[].labels` hold `checked` (the plan item passed the ready check of `planner`). Never `ready`: `planner refine` sets it once the issue is checked (`SKILL.md`, "Labels").
+Each entry of `items[].labels` is added with one more `--label` (`interactive`: create the label with `gh label create` when the repository lacks it). A `pbi` gets `needs-refinement` too, unless its `items[].labels` hold `checked` (passed the ready check of `planner`); never `ready` (`SKILL.md`, "Labels").
 
 A `pbi` body (and a `bug` split) carries `## Current behavior`, `## Desired behavior`, `## Risk` and `## Out of scope` (templates `pbi.md`, `bug_report.md`); symbols and interfaces are named, never line numbers. A body without them is not created: add them first. `## Risk` is `Level: low|medium|high.` and a reason (`planner` `references/risk.md`); it is the floor of the pull request's `## Risk`, and `Merge: lead.` in it, a decision of a person, lets the lead merge a high risk (ADR 0020).
 
