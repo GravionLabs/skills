@@ -1179,6 +1179,29 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     expect(ofType(out.events, 'deliver.merged')).toMatchObject([{ deliver: { risk: 'low' } }]);
   });
 
+  it('records a merge above the level of a ready issue: raised on the event, risk-raised on the pull request (#1427)', async () => {
+    const out = await lead(12, {
+      override: {
+        mergeApproved: async (args) => {
+          const merged = await GATES.mergeApproved(args);
+          return { ...merged, evidence: { ...merged.evidence, raised: true } };
+        },
+      },
+    });
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    expect(ofType(out.events, 'deliver.merged')).toMatchObject([{ deliver: { raised: true } }]);
+    expect(out.calls.filter((c) => c.call === 'labelPull')).toMatchObject([
+      { label: 'risk-raised' },
+    ]);
+    profile.expectRun(out.events);
+  });
+
+  it('records no raised for a merge the guard did not pass above the issue', async () => {
+    const out = await lead(12);
+    expect(ofType(out.events, 'deliver.merged')[0]!.deliver).not.toHaveProperty('raised');
+    expect(out.calls.filter((c) => c.call === 'labelPull')).toEqual([]);
+  });
+
   // #1229: a repair session checks out the branch, its protected paths too: leafStep starts none and hands over
   it('an earlier pull request with protected paths in conflict: handed over, no session, no repair counted', async () => {
     const out = await lead(12, {

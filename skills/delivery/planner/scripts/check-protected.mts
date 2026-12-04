@@ -13,50 +13,14 @@ import type * as Rules from '../../deliver/scripts/protected-paths.mts';
 
 type Item = { id: string; body?: string; files?: string[]; labels?: string[] };
 
-const WORKFLOWS = '.github/workflows/';
-const HEADING = /^##[ \t]+Technical Notes[ \t]*$/im;
-const DECLARED = /^[ \t]*(?:[-*][ \t]+)?Dependency-only:(.*)$/i;
-
 function stop(message: string): never {
   console.error(`check-protected: ${message}`);
   process.exit(64);
 }
 
-/** Start and end of the text of `## Technical Notes`, nothing when the body has none. */
-function notesRange(body: string): [number, number] | undefined {
-  const heading = HEADING.exec(body);
-  if (!heading) return undefined;
-  const start = heading.index + heading[0].length;
-  const next = /^##?[ \t]/m.exec(body.slice(start));
-  return [start, next ? start + next.index : body.length];
-}
-
-const clean = (file: string) =>
-  file
-    .trim()
-    .replace(/^`+|`+$/g, '')
-    .replace(/^(\.\/)+/, '');
-const words = (line: string) =>
-  line
-    .split(/[\s,;()`]+/)
-    .map((word) => clean(word.replace(/[.:]+$/, '')))
-    .filter(Boolean);
-
-/** What the Technical Notes of a body say: the files declared dependency-only and the other words (file names). */
-function readNotes(body: string): { declared: Set<string>; named: Set<string> } {
-  const declared = new Set<string>();
-  const named = new Set<string>();
-  const range = notesRange(body);
-  for (const line of range ? body.slice(...range).split(/\r?\n/) : []) {
-    const match = DECLARED.exec(line);
-    for (const word of words(match ? match[1]! : line)) (match ? declared : named).add(word);
-  }
-  return { declared, named };
-}
-
 /** The body with `line` at the end of its Technical Notes; the section is added before the Definition of Done. */
 function addNote(body: string, line: string): string {
-  const range = notesRange(body);
+  const range = rules.notesRange(body);
   const done = /^##[ \t]+Definition of Done/im.exec(body);
   const at = range ? range[1] : (done?.index ?? body.length);
   const head = body.slice(0, at).trimEnd();
@@ -98,6 +62,10 @@ const rulesFile = candidates
 if (!rulesFile)
   stop('the `deliver` skill (scripts/protected-paths.mts) is not installed or outdated');
 const rules: typeof Rules = await import(pathToFileURL(rulesFile).href);
+if (typeof rules.technicalNotes !== 'function')
+  stop('the `deliver` skill (scripts/protected-paths.mts) is not installed or outdated');
+const { WORKFLOWS } = rules;
+const clean = rules.cleanName;
 
 let config: { deliver?: { protectedPaths?: string[] } } = {};
 try {
@@ -124,7 +92,7 @@ for (const item of plan.level === 'feature' ? [] : plan.items) {
     console.log(`warning: ${item.id}: no files listed, protected paths not checked`);
     continue;
   }
-  const { declared, named } = readNotes(item.body ?? '');
+  const { declared, named } = rules.technicalNotes(item.body ?? '');
   const hits = rules
     .protectedHits(files, list)
     .filter((file) => !(declared.has(file) && rules.exceptedManifest(file, list)));

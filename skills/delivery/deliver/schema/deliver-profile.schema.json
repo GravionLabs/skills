@@ -148,7 +148,8 @@
         "repo": { "$ref": "#/$defs/repo" },
         "issue": { "$ref": "#/$defs/issue" },
         "pr": { "$ref": "#/$defs/url" },
-        "risk": { "enum": ["low", "medium", "high"] }
+        "risk": { "enum": ["low", "medium", "high"] },
+        "raised": { "const": true }
       }
     },
     "setAside": {

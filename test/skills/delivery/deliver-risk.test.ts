@@ -54,7 +54,17 @@ describe('judgeRisk: the expected risk of the issue is the floor (ADR 0020)', ()
   });
 
   it('keeps a raised level', () => {
-    expect(judgeRisk(pr('high'), pbi('low'))).toMatchObject({ level: 'high', review: 'high' });
+    expect(judgeRisk(pr('high'), pbi('low'))).toMatchObject({
+      level: 'high',
+      review: 'high',
+      raised: true,
+    });
+  });
+
+  it('says raised only for a level above the floor (#1427)', () => {
+    expect(judgeRisk(pr('medium'), pbi('medium')).raised).toBe(false);
+    expect(judgeRisk(pr('low'), pbi('high')).raised).toBe(false);
+    expect(judgeRisk('## Summary\n\nx\n', pbi('low')).raised).toBe(false);
   });
 
   it('holds a lower level at the floor without a sentence', () => {
@@ -93,8 +103,9 @@ describe('judgeRisk: the expected risk of the issue is the floor (ADR 0020)', ()
       review: 'low',
       lowered: false,
       accepted: false,
+      raised: false,
     });
-    expect(judgeRisk(pr('high'))).toMatchObject({ level: 'high', accepted: false });
+    expect(judgeRisk(pr('high'))).toMatchObject({ level: 'high', accepted: false, raised: false });
   });
 
   it('has no level without one in the pull request, whatever the issue says', () => {

@@ -3,7 +3,9 @@
 // check every executor calls in-process; the CLI below wraps it:
 //   node scripts/gates/guard.mts <pr> [--head <sha>] [--merge-risk <level>] [--paths-only] [--tracker <name>]
 // The risk level is read from the `## Risk` section of the pull request with the expected risk of its issue as the
-// floor (`judgeRisk`, ADR 0020); no flag sets it.
+// floor (`judgeRisk`, ADR 0020); no flag sets it. An issue with a valid ready mark (`planner` `ready-mark.mts`, #1370)
+// is merged within its plan (#1427): the level hands nothing over, a protected path its Technical Notes name passes,
+// a workflow change never does.
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -12,17 +14,26 @@ import { parseArgs } from 'node:util';
 import { cargoTomlKeys } from '../cargo-toml.mts';
 import { directoryPackagesPropsKeys } from '../directory-packages-props.mts';
 import { goModKeys } from '../go-mod.mts';
-import { MANIFESTS, exceptedManifest, protectedHits, protectedList } from '../protected-paths.mts';
+import {
+  MANIFESTS,
+  WORKFLOWS,
+  exceptedManifest,
+  protectedHits,
+  protectedList,
+  technicalNotes,
+} from '../protected-paths.mts';
 import { pyprojectTomlKeys } from '../pyproject-toml.mts';
 import { pnpmWorkspaceKeys } from '../pnpm-workspace.mts';
 import { RISK_LEVELS, issueOfBranch, judgeRisk } from '../review.mts';
-import { loadTracker } from '../tracker.mts';
+import { type Tracker, loadTracker } from '../tracker.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
 /** The end of every reason the owner decides on: the loop hands the pull request over. */
 export const HANDS_OFF = ', merge it yourself';
 /** The reason without a level: the highest one is assumed, so a person merges. */
 export const NO_RISK = 'no risk level in ## Risk of the pull request';
+/** The ready mark of `planner` (#1370), a sibling skill: loaded when needed, missing means no ready issue. */
+const READY_MARK = new URL('../../../planner/scripts/ready-mark.mts', import.meta.url).href;
 /** How often the changed files are read before the guard gives up and hands over. */
 export const GUARD_READS = 3;
 
@@ -118,27 +129,31 @@ const COMPARATORS: Record<(typeof MANIFESTS)[number], Comparator> = {
   'directory.packages.props': parsed(directoryPackagesPropsKeys),
 };
 
+/** A protected hit: the file and how the reason names it (a manifest with the parts that differ). */
+type Hit = { file: string; text: string };
+
 /** The protected hits, a `package.json`, `Cargo.toml`, `pnpm-workspace.yaml`, `pyproject.toml`, `go.mod` or `Directory.Packages.props` that differs only in its dependencies dropped, the others named with their parts. */
-function judgeHits(files: string[], compare: Compare, list: string[]): string[] {
+function judgeHits(files: string[], compare: Compare, list: string[]): Hit[] {
   const hits = protectedHits(files, list);
+  const plain = (file: string): Hit => ({ file, text: file });
   if (
     !hits.some((file) =>
       (MANIFESTS as readonly string[]).includes(path.posix.basename(file.toLowerCase())),
     )
   )
-    return hits;
+    return hits.map(plain);
   let refs: Refs;
   try {
     refs = compare.refs();
   } catch {
-    return hits;
+    return hits.map(plain);
   }
-  const out: string[] = [];
+  const out: Hit[] = [];
   for (const file of hits) {
     // the case-folded name matches the manifest; the file itself is read under its own name
     const manifest = exceptedManifest(file, list);
     if (!manifest) {
-      out.push(file);
+      out.push(plain(file));
       continue;
     }
     let keys: string[] | undefined;
@@ -147,11 +162,21 @@ function judgeHits(files: string[], compare: Compare, list: string[]): string[] 
     } catch {
       keys = undefined;
     }
-    if (keys === undefined) out.push(file);
-    else if (keys.length > 0) out.push(`${file}: ${keys.join(', ')}`);
+    if (keys === undefined) out.push(plain(file));
+    else if (keys.length > 0) out.push({ file, text: `${file}: ${keys.join(', ')}` });
   }
   return out;
 }
+
+/** A change under `.github/workflows/` (the directory itself too, as a symlink): always merged by a person. */
+const isWorkflow = (file: string): boolean => {
+  const name = file.toLowerCase();
+  return name.startsWith(WORKFLOWS) || name === WORKFLOWS.slice(0, -1);
+};
+
+/** At most three names, then `…`. */
+const firstThree = (names: string[]): string =>
+  `${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''}`;
 
 /** The changed files of a pull request, or why they could not be read. */
 export type ChangedFiles = string[] | { error: string };
@@ -190,6 +215,14 @@ export type GuardInput = {
   accepted?: boolean;
   /** The highest level that is merged; without it the risk is not checked. */
   mergeRisk?: string;
+  /**
+   * The issue has a valid ready mark (#1427): the file names of its Technical Notes (`technicalNotes`). Then the
+   * level does not hand over (`mergeRisk` and `accepted` are not read), a named protected path passes and a
+   * workflow change is always `owner`.
+   */
+  ready?: { named: Iterable<string> };
+  /** The pull request states a level above its issue's (`judgeRisk`); a ready pass carries it as `raised`. */
+  raised?: boolean;
 };
 
 const NO_COMPARE: Compare = {
@@ -212,6 +245,8 @@ export function guardCheck({
   risk,
   accepted = false,
   mergeRisk,
+  ready,
+  raised = false,
 }: GuardInput): GateResult {
   if (files !== undefined) {
     if (!Array.isArray(files))
@@ -220,7 +255,16 @@ export function guardCheck({
         reason: `could not read the changed files (${files.error})${HANDS_OFF}`,
         evidence: { error: files.error },
       };
-    let hits: string[];
+    if (ready) {
+      const workflows = files.filter(isWorkflow);
+      if (workflows.length > 0)
+        return {
+          result: 'owner',
+          reason: `workflow change (${firstThree(workflows)})${HANDS_OFF}`,
+          evidence: { workflows, ready: true },
+        };
+    }
+    let hits: Hit[];
     try {
       hits = judgeHits(files, compare, list);
     } catch (error) {
@@ -232,12 +276,38 @@ export function guardCheck({
         evidence: { error: message },
       };
     }
-    if (hits.length > 0)
+    if (ready) {
+      // the same name match as `check-protected.mts` of `planner`: the file as the Technical Notes write it
+      const named = new Set(ready.named);
+      const unnamed = hits.filter((hit) => !named.has(hit.file)).map((hit) => hit.text);
+      if (unnamed.length > 0)
+        return {
+          result: 'owner',
+          reason: `protected path not named in the ready issue: ${firstThree(unnamed)}${HANDS_OFF}`,
+          evidence: { hits: unnamed, ready: true },
+        };
+    } else if (hits.length > 0) {
+      const texts = hits.map((hit) => hit.text);
       return {
         result: 'owner',
-        reason: `changes protected paths (${hits.slice(0, 3).join(', ')}${hits.length > 3 ? ', …' : ''})${HANDS_OFF}`,
-        evidence: { hits },
+        reason: `changes protected paths (${firstThree(texts)})${HANDS_OFF}`,
+        evidence: { hits: texts },
       };
+    }
+  }
+  if (ready) {
+    // the plan was accepted: no level hands over, only an unknown one (the body breaks the contract)
+    if (mergeRisk !== undefined && risk === undefined)
+      return {
+        result: 'owner',
+        reason: `${NO_RISK}${HANDS_OFF}`,
+        evidence: { risk: null, ready: true },
+      };
+    return {
+      result: 'pass',
+      reason: raised ? `ready issue, risk ${risk} raised above the issue` : 'ready issue',
+      evidence: { ready: true, ...(risk && { risk }), ...(raised && { raised: true }) },
+    };
   }
   if (mergeRisk !== undefined) {
     if (risk === undefined)
@@ -301,6 +371,41 @@ export function trackerDirOutside(root: string): void {
   const rel = path.relative(real(root), real(trackerDir));
   if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${path.sep}`))
     throw new UsageError('DELIVER_TRACKER_DIR must not be inside the repository');
+}
+
+/** The tracker reads the ready mark needs (`Tracker.issueMark`). */
+type MarkReader = { issueMark?: Tracker['issueMark'] };
+
+/**
+ * The Technical Notes names of issue `nr` when it has a valid ready mark (`verifyMark` of `planner`
+ * `ready-mark.mts`, #1370), else `undefined`: a tracker without `issueMark`, a missing `planner` skill and a failed
+ * read count as no mark, so the guard judges as it does without one.
+ */
+export async function readyOf(
+  tracker: MarkReader,
+  nr: number,
+): Promise<{ named: string[] } | undefined> {
+  if (!tracker.issueMark) return undefined;
+  try {
+    const { verifyMark } = (await import(
+      READY_MARK
+    )) as typeof import('../../../planner/scripts/ready-mark.mts');
+    const state = tracker.issueMark(nr);
+    const refused = () => {
+      throw new Error('the guard only reads the ready mark');
+    };
+    const port = {
+      issue: () => state,
+      addLabel: refused,
+      removeLabel: refused,
+      postComment: refused,
+      editComment: refused,
+    };
+    if (verifyMark(port, nr).result !== 'pass') return undefined;
+    return { named: [...technicalNotes(state.body).named] };
+  } catch {
+    return undefined;
+  }
 }
 
 /** The arguments of the guard CLI; a wrong one throws a `UsageError`. */
@@ -397,15 +502,24 @@ export async function guardCli(args: string[]): Promise<GateResult> {
   const files = await readChangedFiles(() => tracker.changedFiles(pull), {
     pause: () => new Promise((done) => setTimeout(done, 5 * TICK_MS)),
   });
+  // the issue of the pull request and whether it is ready; an unreadable mark is no mark (today's guard)
+  let nr: number | undefined;
+  let ready: GuardInput['ready'];
+  try {
+    nr = issueOfBranch(tracker.pullRequest(id).pull.branch);
+  } catch (error) {
+    if (!values['paths-only'])
+      return owner(`could not read the risk of the pull request (${firstLine(error)})`, { head });
+  }
+  if (nr) ready = await readyOf(tracker, nr);
   // the risk the pull request states for itself, read while its head is the judged one
   let risk: string | undefined;
   let accepted = false;
+  let raised = false;
   if (!values['paths-only']) {
     try {
-      const { branch } = tracker.pullRequest(id).pull;
-      const nr = issueOfBranch(branch);
       const issueBody = nr ? (tracker.issue({ repo: tracker.repo, number: nr })?.body ?? '') : '';
-      ({ level: risk, accepted } = judgeRisk(tracker.pullBody(pull), issueBody));
+      ({ level: risk, accepted, raised } = judgeRisk(tracker.pullBody(pull), issueBody));
     } catch (error) {
       return owner(`could not read the risk of the pull request (${firstLine(error)})`, { head });
     }
@@ -429,6 +543,8 @@ export async function guardCli(args: string[]): Promise<GateResult> {
     protectedList: protectedList(config.deliver?.protectedPaths),
     risk,
     accepted,
+    ready,
+    raised,
     // before a session only the paths count (the risk is judged at the merge)
     ...(!values['paths-only'] && { mergeRisk }),
   });

@@ -46,7 +46,7 @@ export type MergeApprovedInput = {
  * say at which commit). `retry`: checks pending or not reported (`evidence.reported`),
  * a failing tracker read (`evidence.error`). `owner`: a verdict that is not `pass` or whose `evidence.head` is not
  * `sha`, a head other than `sha`, a
- * guard that does not pass. `fail`: closed, conflict (`evidence.conflict`), red, merge refused (`evidence.refused`).
+ * guard that does not pass. A merge the guard passed with `raised` (a ready issue, #1427) carries `raised: true`. `fail`: closed, conflict (`evidence.conflict`), red, merge refused (`evidence.refused`).
  */
 export async function mergeApproved(input: MergeApprovedInput): Promise<GateResult> {
   const { tracker, pull, sha, verdict, guard, unreportedOk = false, checkpoint } = input;
@@ -117,7 +117,13 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
   } catch (error) {
     return fail(`merge refused: ${firstLine(error)}`, { refused: true });
   }
-  return { result: 'pass', reason: `merged ${sha}`, evidence: { pr, sha } };
+  // a ready issue merged above its level (#1427): the loop records it on the event and the pull request
+  const raised = guarded.evidence.raised === true;
+  return {
+    result: 'pass',
+    reason: `merged ${sha}`,
+    evidence: { pr, sha, ...(raised && { raised }) },
+  };
 }
 
 const USAGE =

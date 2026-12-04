@@ -66,6 +66,20 @@ describe('mergeApproved', () => {
     expect(t.guards).toEqual([SHA]);
   });
 
+  it('carries raised of a guard that passed a ready issue above its level (#1427)', async () => {
+    const t = fake();
+    const guard = () => ({
+      result: 'pass' as const,
+      reason: 'ready issue',
+      evidence: { raised: true },
+    });
+    await expect(mergeApproved(t.input({ guard }))).resolves.toEqual({
+      result: 'pass',
+      reason: `merged ${SHA}`,
+      evidence: { pr: 7, sha: SHA, raised: true },
+    });
+  });
+
   it('passes an already merged pull request without merging', async () => {
     const t = fake({ state: 'merged' });
     await expect(mergeApproved(t.input())).resolves.toMatchObject({ result: 'pass' });

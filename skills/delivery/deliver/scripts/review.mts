@@ -154,6 +154,8 @@ export type RiskJudgment = {
   lowered: boolean;
   /** The issue accepts its high risk: `Level: high.` and `Merge: lead.` in its `## Risk`; the lead merges. */
   accepted: boolean;
+  /** The pull request states a level above the expected level of its issue (#1427: recorded at the merge). */
+  raised: boolean;
 };
 
 const higher = (a: string | undefined, b: string | undefined): string | undefined =>
@@ -177,13 +179,15 @@ export function judgeRisk(prBody: string, issueBody = ''): RiskJudgment {
     riskLines(prBody).some((line) => LOWERED.test(line));
   const accepted =
     expected === 'high' && riskLines(issueBody).some((line) => MERGE_LEAD.test(line));
-  if (stated === undefined) return { expected, lowered: false, accepted };
+  if (stated === undefined) return { expected, lowered: false, accepted, raised: false };
+  const raised = expected !== undefined && rank(stated) > rank(expected);
   return {
     level: lowered ? stated : higher(stated, expected),
     review: higher(stated, expected),
     ...(expected && { expected }),
     lowered,
     accepted,
+    raised,
   };
 }
 
