@@ -25,7 +25,7 @@ async function trackerOf(repo: string): Promise<Tracker> {
     if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${path.sep}`))
       throw new UsageError('DELIVER_TRACKER_DIR must not be inside the repository');
   }
-  let config: { deliver?: { tracker?: string } } = {};
+  let config: { deliver?: { tracker?: string; requireReady?: boolean } } = {};
   try {
     config = JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8'));
   } catch (error) {
@@ -39,6 +39,7 @@ async function trackerOf(repo: string): Promise<Tracker> {
     base: '',
     selection: {},
     trustAuthors: false,
+    requireReady: config.deliver?.requireReady === true,
     log: (text) => console.error(text),
   }).catch((error: Error) => {
     throw new UsageError(`tracker: ${error.message}`);

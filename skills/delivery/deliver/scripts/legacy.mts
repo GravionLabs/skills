@@ -9,6 +9,7 @@ export const CONFIG_KEYS = [
   'protectedPaths',
   'handoverMinutes',
   'mergeRisk',
+  'requireReady',
   'parallel',
   'maxSessions',
   'review',

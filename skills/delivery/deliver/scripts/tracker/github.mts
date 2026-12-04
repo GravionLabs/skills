@@ -5,6 +5,7 @@ import { LABEL_PREFIX, labelOf } from '../stage.mts';
 import type { Executor } from '../handover.mts';
 import { type ReviewMark, type Verdict, markBody, parseMark } from '../review.mts';
 import { DEFERRED, HOLD_LABELS, blockReason, isKind, objectiveLeaves } from '../objective.mts';
+import { verifyMark } from '../../../planner/scripts/ready-mark.mts';
 import { syncLabels } from '../sync-labels.mts';
 import type {
   BaseState,
@@ -262,6 +263,7 @@ export function create({
   base,
   selection,
   trustAuthors,
+  requireReady,
   stopFile,
   onStop,
   onExhausted,
@@ -449,6 +451,38 @@ export function create({
         state: b.state,
         ...(b.state_reason && { stateReason: b.state_reason }),
       })),
+    ...(requireReady && {
+      readyReason: (ref: { repo: string; number: number }) => {
+        // the check of `ready-mark.mts verify`, read-only: the label, the marker of a trusted author, the body hash
+        const issue = api<RestIssue>(`repos/${ref.repo}/issues/${ref.number}`);
+        const comments = list<{ id: number; body: string | null; author_association: string }>(
+          `repos/${ref.repo}/issues/${ref.number}/comments?per_page=100`,
+        ).map((c) => ({
+          id: c.id,
+          body: c.body ?? '',
+          authorAssociation: c.author_association,
+        }));
+        const refused = () => {
+          throw new Error('the ready mark is only read here');
+        };
+        const verdict = verifyMark(
+          {
+            issue: () => ({
+              body: issue.body ?? '',
+              labels: issue.labels.map((l) => l.name),
+              comments,
+            }),
+            addLabel: refused,
+            removeLabel: refused,
+            postComment: refused,
+            editComment: refused,
+          },
+          ref.number,
+        );
+        if (verdict.result === 'pass') return undefined;
+        return verdict.evidence?.recorded ? 'not ready: changed since its acceptance' : 'not ready';
+      },
+    }),
   };
 
   const checksOf = (id: number): Check[] => {
@@ -654,10 +688,12 @@ export function create({
       if (!trustAuthors && !TRUSTED.includes(author)) {
         return `author has no write access (${author.toLowerCase()}), --trust-authors delivers it`;
       }
-      return blockReason(
-        { repo: own, number: item.id },
-        reader.blockers({ repo: own, number: item.id }),
-        reader,
+      return (
+        blockReason(
+          { repo: own, number: item.id },
+          reader.blockers({ repo: own, number: item.id }),
+          reader,
+        ) ?? reader.readyReason?.({ repo: own, number: item.id })
       );
     },
 

@@ -327,7 +327,7 @@ export function objectivePlan(ref: string, reader: ObjectiveReader): ObjectivePl
       // `blocked` repeats a `Requires:` line of the Feature
       const reasons = [
         ...new Set(
-          [hold, ...shared, ...featureWaits, blocked].filter(
+          [hold, ...shared, ...featureWaits, blocked, reader.readyReason?.(itemRef)].filter(
             (reason): reason is string => reason !== undefined,
           ),
         ),

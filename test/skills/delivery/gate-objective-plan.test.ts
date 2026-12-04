@@ -101,6 +101,25 @@ describe('objective-plan', () => {
     });
   });
 
+  it('lists a leaf without a ready mark as not ready with deliver.requireReady', async () => {
+    mkdirSync(path.join(repo, '.agents'));
+    writeFileSync(
+      path.join(repo, '.agents/config.json'),
+      JSON.stringify({ deliver: { requireReady: true } }),
+    );
+    try {
+      const { evidence } = await run(['x/app#1']);
+      const leaf = (evidence as any).repositories[0].features[0].leaves[0];
+      expect(leaf.reasons).toEqual([
+        'needs-decision',
+        'upstream x/lib@M001 not released',
+        'not ready',
+      ]);
+    } finally {
+      rmSync(path.join(repo, '.agents'), { recursive: true });
+    }
+  });
+
   it.each([
     ['no reference', []],
     ['a reference without a number', ['x/app']],
