@@ -95,6 +95,37 @@ type Session = {
 type Retro = { url?: string; failed?: string };
 export type Tone = 'ok' | 'bad' | 'warn' | 'info' | 'dim' | 'bold';
 
+export const PHASES = ['implement', 'fix', 'review', 'checks', 'other'] as const;
+export type Phase = (typeof PHASES)[number];
+type SessionRole = 'implement' | 'fix' | 'review';
+
+/** The role of a worker of the leaf flow: `#<n> implement`, `#<n> fix <round>`, `#<n> review <round>`. */
+export const roleOfWorker = (name: string, host: 'implementer' | 'reviewer'): SessionRole => {
+  if (host === 'reviewer') return 'review';
+  return /^#\d+ fix\b/.test(name) ? 'fix' : 'implement';
+};
+
+/**
+ * The minutes per phase of an issue that took `minutes`: the sessions by role, the wait at the merge gate (`checks`),
+ * the rest `other`. Whole minutes that add up to `minutes`: a sum above it is taken from the largest phase.
+ */
+export function phaseMinutes(
+  minutes: number,
+  parts: Partial<Record<Exclude<Phase, 'other'>, number>>,
+): Record<Phase, number> {
+  const phases = { implement: 0, fix: 0, review: 0, checks: 0, other: 0 } as Record<Phase, number>;
+  for (const phase of PHASES.slice(0, 4))
+    phases[phase] = Math.max(0, Math.round(parts[phase as 'implement'] ?? 0));
+  let over = PHASES.slice(0, 4).reduce((sum, phase) => sum + phases[phase], 0) - minutes;
+  while (over > 0) {
+    const largest = PHASES.slice(0, 4).reduce((a, b) => (phases[b] > phases[a] ? b : a));
+    phases[largest] -= 1;
+    over -= 1;
+  }
+  phases.other = minutes - PHASES.slice(0, 4).reduce((sum, phase) => sum + phases[phase], 0);
+  return phases;
+}
+
 export const run = (cmd: string, args: string[], cwd?: string): string =>
   execFileSync(cmd, args, {
     cwd,
@@ -1116,6 +1147,11 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   // handed-over pull requests a person merged during the wait: nothing is left to look at
   const mergedByPerson = new Set<number>();
   const merged: string[] = [];
+  /** The minutes per phase of the issues that ended in this run. */
+  const phaseTotals = Object.fromEntries(PHASES.map((phase) => [phase, 0])) as Record<
+    Phase,
+    number
+  >;
   let waiting: string[] = [];
   let total = 0;
 
@@ -1461,6 +1497,8 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     // what the loop knows and the step script does not: the worktree of the issue, and the repository of a unit
     // (the gate CLIs read it from the checkout of the process)
     const inRepo = UNIT ? ['--repo', UNIT.repo] : [];
+    // the time the merge gate spends (waiting for the checks of the pull request), summed over its calls
+    let checksMs = 0;
     const leafGates: Partial<LeafGates> = {
       // what was merged since the worktree of the issue was created; a new one has nothing to name
       mergedMeanwhile: (input) =>
@@ -1469,13 +1507,19 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           : { result: 'pass', reason: 'new worktree', evidence: { commits: [], files: [] } },
       guard: (args) => guardCli([...args, ...inRepo]),
       // a stop request that came in during a read of the gate stops the merge
-      mergeApproved: (args) =>
-        mergeApprovedCli([...args, ...inRepo], async () => {
-          await seeStop();
-          return signal.stopped
-            ? { result: 'retry', reason: 'stopped', evidence: { stopped: true } }
-            : undefined;
-        }),
+      mergeApproved: async (args) => {
+        const begun = Date.now();
+        try {
+          return await mergeApprovedCli([...args, ...inRepo], async () => {
+            await seeStop();
+            return signal.stopped
+              ? { result: 'retry', reason: 'stopped', evidence: { stopped: true } }
+              : undefined;
+          });
+        } finally {
+          checksMs += Date.now() - begun;
+        }
+      },
     };
     // the first step is the start of the item: it reads the tracker, whatever `agent:*` stage it is in (#1312)
     const step = (result: StepResult | undefined) =>
@@ -1654,6 +1698,17 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       const found = /^review round (\d+): (approve|changes|failed)$/.exec(text);
       return found ? [{ round: Number(found[1]), verdict: found[2] as Review['verdict'] }] : [];
     });
+    const hostSessions = host.sessions();
+    const sessionMs = (s: { startedAt: number; endedAt?: number }) =>
+      Math.max(0, (s.endedAt ?? Date.now()) - s.startedAt);
+    const minutes = Math.round((Date.now() - started) / 60_000);
+    const byRole: Partial<Record<'implement' | 'fix' | 'review', number>> = {};
+    for (const s of hostSessions) {
+      const role = roleOfWorker(s.name, s.role);
+      byRole[role] = (byRole[role] ?? 0) + sessionMs(s) / 60_000;
+    }
+    const phases = phaseMinutes(minutes, { ...byRole, checks: checksMs / 60_000 });
+    for (const phase of PHASES) phaseTotals[phase] += phases[phase];
     appendFileSync(
       path.join(runDir, 'results.jsonl'),
       `${JSON.stringify({
@@ -1663,13 +1718,16 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         outcome: !reason ? 'merged' : reason === 'stopped' ? 'stopped' : 'aside',
         reason,
         pr: pull?.url,
-        minutes: Math.round((Date.now() - started) / 60_000),
+        minutes,
+        phases,
         reviews,
-        sessions: host.sessions().map(({ role, model, effort, tier, tierFrom, exit }) => {
+        sessions: hostSessions.map((session) => {
+          const { role, model, effort, tier, tierFrom, exit } = session;
           // the loop passes the review effort itself, the step script the implementer's
           const passed = role === 'reviewer' ? REVIEW.effort : effort;
           return {
-            ...(role === 'reviewer' && { role: 'review' }),
+            role: roleOfWorker(session.name, role),
+            minutes: Math.round(sessionMs(session) / 60_000),
             model,
             // the step script names the tier of a review only
             ...(role === 'reviewer'
@@ -1985,6 +2043,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     if (dependents.length) waitingFor.set(nr, dependents);
   }
   say('');
+  say(`minutes per phase: ${PHASES.map((phase) => `${phase} ${phaseTotals[phase]}`).join(', ')}`);
   say(
     `merged (${merged.length}):${merged.map((line) => `\n  ${line}`).join('')}`,
     merged.length ? 'ok' : undefined,
