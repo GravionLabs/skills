@@ -5,6 +5,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.15.0] — 2026-12-04
+
+### Features
+- **deliver**: A leaf run refuses an issue that is not ready (#1372)
+- **deliver**: A leaf run refuses an issue that is not ready (#1372) (#1466)
+
+
 ## [6.14.0] — 2026-12-04
 
 ### Features
