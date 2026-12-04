@@ -260,6 +260,7 @@ describe('GitHub tracker: requireReady (fake gh)', () => {
       }]] };
     if (route === 'repos/o/r/issues/8') return { rest: issue(8) };
     if (route.includes('dependencies/blocked_by')) return { rest: [[]] };
+    if (route.endsWith('/parent')) throw new Error('gh: Not Found (HTTP 404)');
     throw new Error('unexpected ' + call.args.join(' '));
   }`;
   const reasonWith = (labels: string[], recorded?: string, requireReady = true) => {
