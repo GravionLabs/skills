@@ -59,7 +59,7 @@ Name the milestone `M<nnn>` (`M004`): the lookup finds the open `M004` and, afte
 
 With `--milestone`, once no PBI or Bug of the milestone is open (none set aside or waiting), the loop opens the release pull request from the base into the default branch and prints its URL. It never merges it. An open `release-test` issue is never started: it is listed as needs you. An open pull request into the base that is not of the milestone is listed there too, to merge, close or retarget first. A missing `release/next` (the release merge deletes it) is cut from the default branch.
 
-Before that pull request the loop runs the [retro](learn-from-runs.md#after-a-milestone) of the milestone in a session of its own and links its comment in the pull request body (`Retro: <url>`). A failed or timed-out retro is reported as `retro failed` and never blocks the release. `--no-retro` or `deliver.retro.enabled: false` turns it off.
+With the retro switched on (`deliver.retro.enabled: true`; off by default) the loop runs the [retro](learn-from-runs.md#after-a-milestone) of the milestone in a session of its own and links its comment in the pull request body (`Retro: <url>`). A failed or timed-out retro is reported as `retro failed` and never blocks the release. `--no-retro` or `deliver.retro.enabled: false` turns it off.
 
 ## The review
 
@@ -170,7 +170,7 @@ The loop writes one label, `agent:handover`, on an issue it sets aside or hands 
 
 ## Comments on the issue
 
-Feature pull requests are transport; read the issue. After every review round with a verdict the loop comments the verdict, the number of blocking findings and unmet criteria and the pull request (the findings stay in the pull request comment). When it hands an issue over or sets it aside, and after it merged a pull request of risk `high` (`mergeRisk: high`), it comments the reason, the pull request and your next step. Each comment starts with a marker (`<!-- deliver-handover: <reason> <sha> -->`) and is posted once per reason and commit, also when you run the loop again.
+Feature pull requests are transport; read the issue. The review text is on the pull request only; with `deliver.review.issueNote: true` every review round with a verdict is also summarized on the issue. When it hands an issue over or sets it aside, and after it merged a pull request of risk `high` (`mergeRisk: high`), it comments the reason, the pull request and your next step. Each comment starts with a marker (`<!-- deliver-handover: <reason> <sha> -->`) and is posted once per reason and commit, also when you run the loop again.
 
 ## Progress events
 

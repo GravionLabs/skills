@@ -14,7 +14,7 @@ One PBI or Bug: implemented, reviewed, guarded and merged. `scripts/step.mts` ru
 
 A worker outcome may add what the host knows of the session, all optional: `session` (poimen `get_terminal`, the Claude Code agent id; on the `start-worker` outcome too), `harness`, `model`, and `usage` (`{ input, output, cache, cost }`, each `{ "value": <number>, "basis": "measured" | "estimated" }`, from agentlens by session id or the harness). Leave out what you do not know, never guess it: the script records the rest on `step.finished` as `deliver.worker`. Pass `--lead <file>` to the step call (`{ "harness", "model", "session", "usage" }` of your own session, the same fields) and the script records it on `run.finished`.
 
-At its end a run writes `report.md` next to its events (`<events>/<run>/report.md`): a Mermaid flow per leaf (implement, review and fix rounds, then merge, hand-over or stop; per worker the role, model, minutes, tokens and cost of the records above, `n/a` when not measured, `~` for an estimate) and the totals per role, per leaf and for the run with the lead's own cost and, when `--lead` gave `usage.context`, its peak context. The `end` report names it as `runReport`. `node scripts/run-report.mts --run <run> [--events <dir>]` renders it again from the events alone, also for an old run.
+With `--report` (a `step.mts` flag; off by default, #1456) a run writes at its end `report.md` next to its events (`<events>/<run>/report.md`): a Mermaid flow per leaf (implement, review and fix rounds, then merge, hand-over or stop; per worker the role, model, minutes, tokens and cost of the records above, `n/a` when not measured, `~` for an estimate) and the totals per role, per leaf and for the run with the lead's own cost and, when `--lead` gave `usage.context`, its peak context. The `end` report names it as `runReport`. `node scripts/run-report.mts --run <run> [--events <dir>]` renders it again from the events alone, also for an old run.
 
 Every outcome of a verb that concerns a worker names its `handle`: an outcome without it is not read.
 
@@ -50,7 +50,7 @@ With `deliver.requireReady: true` the first call verifies the ready mark of the 
 
 A reviewer posts no comment (`--no-comment` in its brief; permission mode auto can deny a worker's `gh pr comment`): it puts its review text into the `comment` of the verdict file. The script posts it on the pull request as data (a code block, at most 20 000 characters, no HTML comment), without a `comment` the findings and unmet criteria, once per verdict file (`<!-- deliver-review-text: <round> <sha> <digest> -->`).
 
-Each review round with a verdict comments it on the issue, once per marker, as the loop does (`<!-- deliver-review-summary: <round> <verdict> <sha> -->`). A repeated call writes no second note.
+Only with `deliver.review.issueNote: true` (default off, #1456) does each review round with a verdict comment on the issue, once per marker (`<!-- deliver-review-summary: <round> <verdict> <sha> -->`). A repeated call writes no second note.
 
 ## Closing the issue
 

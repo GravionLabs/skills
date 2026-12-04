@@ -299,6 +299,8 @@ export type LeafInput = {
    * or a tree run) with the end of the run.
    */
   lead?: SessionInfo;
+  /** `--report`: write `report.md` of the run at its end (#1456); off by default. */
+  report?: boolean;
 };
 
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -680,19 +682,26 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   return action;
 }
 
+const issueNote = (review: unknown): boolean =>
+  typeof review === 'object' &&
+  review !== null &&
+  (review as { issueNote?: unknown }).issueNote === true;
+
 /**
  * Closes the run with `run.finished`, once: the outcome, and the lead's own session id and usage when the lead named
  * them (`lead`, #1365). A run that finished already is left as it is. Then writes `report.md` of the run (#1367) and
  * returns its path; a report that cannot be written is no failure of the run: `undefined`.
  */
 export function finishRun(
-  input: Pick<LeafInput, 'events' | 'run' | 'now' | 'lead'>,
+  input: Pick<LeafInput, 'events' | 'run' | 'now' | 'lead' | 'report'>,
   succeeded: boolean,
   text: string,
 ): string | undefined {
   const events = readRunEvents(input.events!, input.run) ?? [];
   if (!events.some((event) => event.type === 'run.finished'))
     writeFinished(input, events, succeeded, text);
+  // `report.md` only with `--report` (#1456)
+  if (!input.report) return undefined;
   try {
     return writeReport(input.events!, input.run);
   } catch {
@@ -1607,7 +1616,8 @@ async function stepOnce(input: LeafInput): Promise<Action> {
       postReview(Number(round), review, head, content!);
       recordMark(head, review);
       // before the event, as the mark: a lead that dies in between writes the same marker again
-      noteRound(Number(round), review, head, String(cd.pr));
+      // the summary on the issue only with `deliver.review.issueNote` (#1456)
+      if (issueNote(config.deliver?.review)) noteRound(Number(round), review, head, String(cd.pr));
     }
     // the record of the session (#1365): the host's own word for its harness, model and session wins over the step's
     const known = fieldsOf(worker, 'deliver');
