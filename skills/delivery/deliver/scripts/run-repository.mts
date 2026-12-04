@@ -1086,13 +1086,26 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     );
   }
 
-  if (dryRun) {
-    try {
-      for (const item of tracker.items()) {
+  /** The plan: the startable items in order, then every waiting one with its reason. Throws when the tracker fails. */
+  const planLines = (): { lines: string[]; startable: number } => {
+    const rows = [...inPickOrder(tracker.items(), (i) => tracker.waitReason(i))].map(
+      ({ item, reason }) => {
         // where a milestone or a Feature selection took the item from
         const from = item.feature ? ` (Feature #${item.feature})` : milestone ? ' (milestone)' : '';
-        console.log(`#${item.id} ${tracker.waitReason(item) ?? 'ready'}${from}: ${item.title}`);
-      }
+        return { reason, line: `#${item.id} ${reason ?? 'ready'}${from}: ${item.title}` };
+      },
+    );
+    const ready = rows.filter((row) => !row.reason);
+    const held = rows.filter((row) => row.reason);
+    return {
+      lines: [...ready, ...held].map((row) => row.line),
+      startable: ready.length,
+    };
+  };
+
+  if (dryRun) {
+    try {
+      for (const line of planLines().lines) console.log(line);
     } catch (error) {
       return ended(64, `tracker: ${firstLine(error)}`);
     }
@@ -1816,6 +1829,14 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       waiting.some((line) => line.startsWith(`#${id} `));
     return tracker.items().filter((item) => !known(item.id));
   };
+  // The plan before the first session: what starts, and what waits and why
+  try {
+    const plan = planLines();
+    log(`plan: ${plan.startable} startable, ${plan.lines.length - plan.startable} waiting`, 'info');
+    for (const line of plan.lines) log(`  ${line}`, 'info');
+  } catch {
+    // the frontier below reads the tracker again and sets the failure aside
+  }
   // A milestone can grow during the run: before its release gate it is read again, and new items are worked first.
   for (let first = true; ; first = false) {
     try {
