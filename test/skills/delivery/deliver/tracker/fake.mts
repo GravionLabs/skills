@@ -40,6 +40,8 @@ export type FakeIssue = Partial<Omit<TrackedIssue, 'repo' | 'url'>> & {
   blockedBy?: (number | string)[];
   /** Not an item of a unit before the item of this number is closed: an issue added during the run. */
   addedAfter?: number;
+  /** The ready mark with `requireReady`: `marked` verifies, `changed` has a marker of another body hash; unset: none. */
+  ready?: 'marked' | 'changed';
 };
 
 export type Scenario = {
@@ -145,7 +147,7 @@ export type Scenario = {
   shared?: boolean;
 };
 
-export function create({ selection, repo: named, base }: TrackerContext): Tracker {
+export function create({ selection, repo: named, base, requireReady }: TrackerContext): Tracker {
   const dir = String(process.env.FAKE_DIR);
   // a unit of an Objective run names its repository: its items come from `repositories`
   const repo = named ?? 'fake/repo';
@@ -285,6 +287,13 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
         return { ...blocker, state: reader.issue(blocker)?.state ?? 'open' };
       });
     },
+    ...(requireReady && {
+      readyReason(ref: { repo: string; number: number }) {
+        const mark = repository(ref.repo)?.issues?.find((i) => i.number === ref.number)?.ready;
+        if (mark === 'marked') return undefined;
+        return mark === 'changed' ? 'not ready: changed since its acceptance' : 'not ready';
+      },
+    }),
   };
 
   const isWork = (issue: FakeIssue) =>
@@ -379,7 +388,11 @@ export function create({ selection, repo: named, base }: TrackerContext): Tracke
       if (!named && own && !scenario.items.some((i) => i.id === item.id)) {
         const held = item.labels.find((label) => HOLD_LABELS.includes(label));
         const blocked = { repo: item.repo ?? repo, number: item.id };
-        return held ?? blockReason(blocked, reader.blockers(blocked), reader);
+        return (
+          held ??
+          blockReason(blocked, reader.blockers(blocked), reader) ??
+          reader.readyReason?.(blocked)
+        );
       }
       const blockers = scenario.items.find((i) => i.id === item.id)?.blockedBy ?? [];
       const open = blockers.filter((id) => typeof id === 'number' && !closed.has(id));

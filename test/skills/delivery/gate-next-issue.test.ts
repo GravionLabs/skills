@@ -1,11 +1,12 @@
 // The gate `next-issue`: the next ready PBI or Bug below a Feature, Epic, Objective or milestone.
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextIssue } from '../../../skills/delivery/deliver/scripts/gates/next-issue.mts';
 import { runGate } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 import { create as github } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
+import { bodyHash } from '../../../skills/delivery/planner/scripts/ready-mark.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
 import { type FakeIssue, type Scenario, create } from './deliver/tracker/fake.mts';
 
@@ -95,6 +96,60 @@ describe('nextIssue', () => {
     });
   });
 
+  describe('with deliver.requireReady', () => {
+    const scenario = (ready: Record<number, 'marked' | 'changed'>) => {
+      const s = JSON.parse(readFileSync(path.join(dir, 'scenario.json'), 'utf8')) as Scenario;
+      s.repositories!['fake/repo']!.issues = ISSUES.map((i) =>
+        ready[i.number] ? { ...i, ready: ready[i.number] } : i,
+      );
+      writeFileSync(path.join(dir, 'scenario.json'), JSON.stringify(s));
+    };
+    const strict = (ref: string) =>
+      nextIssue({
+        tracker: create({
+          cwd: dir,
+          base: 'release/next',
+          selection: {},
+          trustAuthors: false,
+          requireReady: true,
+        }),
+        ref,
+      });
+    // Feature #4 holds #12 (blocked by the held #11) and #13
+
+    it('skips a leaf without the mark and returns the next verified one', () => {
+      scenario({ 13: 'marked' });
+      expect(strict('4')).toMatchObject({ evidence: { issue: { number: 13 } } });
+    });
+
+    it('lists a leaf without the mark as not ready', () => {
+      scenario({});
+      expect(strict('4')).toMatchObject({
+        evidence: { issue: null, waiting: [{ number: 12 }, { number: 13, reason: 'not ready' }] },
+      });
+    });
+
+    it('lists a leaf whose body changed since its acceptance', () => {
+      scenario({ 13: 'changed' });
+      expect(strict('4')).toMatchObject({
+        evidence: {
+          issue: null,
+          waiting: [
+            { number: 12 },
+            { number: 13, reason: 'not ready: changed since its acceptance' },
+          ],
+        },
+      });
+    });
+
+    it('still names a hold label before the mark', () => {
+      scenario({});
+      expect(strict('6')).toMatchObject({
+        evidence: { waiting: [{ number: 15, reason: 'interactive' }] },
+      });
+    });
+  });
+
   it.each(['13', '99', 'M999'])('refuses %s, which names no tree', (ref) => {
     expect(() => next(ref)).toThrow(`${ref} is no Feature, Epic, Objective or milestone`);
   });
@@ -176,5 +231,62 @@ describe('GitHub tracker: leaves of a tree (fake gh)', () => {
       repo: 'o/up',
       number: 9,
     });
+  });
+});
+
+describe('GitHub tracker: requireReady (fake gh)', () => {
+  const body = 'Tier: strong — hard';
+  const hashOf = (text: string) => bodyHash(text);
+  const handler = (labels: string[], recorded?: string) => `(call) => {
+    const route = call.args[1];
+    const issue = (number, extra = {}) => ({
+      number, title: '[PBI] x', state: 'open', html_url: 'https://example.test/o/r/' + number,
+      body: ${JSON.stringify(body)}, author_association: 'OWNER', labels: ${JSON.stringify(labels.map((name) => ({ name })))},
+      repository_url: 'https://api.github.com/repos/o/r', ...extra,
+    });
+    if (route === 'repos/o/r/issues/7')
+      return { rest: issue(7, { labels: [{ name: 'feature' }] }) };
+    if (route.includes('o/r/issues/7/sub_issues')) return { rest: [[issue(8)]] };
+    if (route.includes('o/r/issues/8/comments'))
+      return { rest: [[${
+        recorded
+          ? `{ id: 1, body: '<!-- ready: sha256=${recorded} -->', author_association: 'OWNER' }`
+          : ''
+      }]] };
+    if (route === 'repos/o/r/issues/8') return { rest: issue(8) };
+    if (route.includes('dependencies/blocked_by')) return { rest: [[]] };
+    throw new Error('unexpected ' + call.args.join(' '));
+  }`;
+  const reasonWith = (labels: string[], recorded?: string, requireReady = true) => {
+    const gh = createFakeGh(dir, handler(labels, recorded));
+    for (const [k, v] of Object.entries(gh.env())) if (v !== undefined) vi.stubEnv(k, v);
+    const tracker = github({
+      cwd: dir,
+      repo: 'o/r',
+      base: 'release/next',
+      selection: {},
+      trustAuthors: false,
+      requireReady,
+    });
+    // reading the leaves records the author of each
+    return tracker.waitReason(tracker.leaves('7')![0]!);
+  };
+
+  it('accepts the label with a marker of the current body', () => {
+    expect(reasonWith(['pbi', 'ready'], hashOf(body))).toBeUndefined();
+  });
+  it.each([
+    ['no label', ['pbi'], hashOf(body)],
+    ['no marker', ['pbi', 'ready'], undefined],
+  ])('waits as not ready: %s', (_, labels, recorded) => {
+    expect(reasonWith(labels, recorded)).toBe('not ready');
+  });
+  it('waits as changed since its acceptance for another hash', () => {
+    expect(reasonWith(['pbi', 'ready'], hashOf('other'))).toBe(
+      'not ready: changed since its acceptance',
+    );
+  });
+  it('does not read the mark without the key', () => {
+    expect(reasonWith(['pbi'], undefined, false)).toBeUndefined();
   });
 });

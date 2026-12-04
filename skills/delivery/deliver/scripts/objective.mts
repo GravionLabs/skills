@@ -324,7 +324,8 @@ export function objectivePlan(ref: string, reader: ObjectiveReader): ObjectivePl
       const itemRef = { repo: item.repo, number: item.number };
       const hold = item.labels.find((label) => HOLD_LABELS.includes(label));
       const blocked = blockReason(itemRef, reader.blockers(itemRef), reader);
-      const reasons = [hold, ...shared, ...featureWaits, blocked].filter(
+      const unmarked = reader.readyReason?.(itemRef);
+      const reasons = [hold, ...shared, ...featureWaits, blocked, unmarked].filter(
         (reason): reason is string => reason !== undefined,
       );
       return { ...itemRef, ready: reasons.length === 0, reasons };
