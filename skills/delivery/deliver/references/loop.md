@@ -16,7 +16,7 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 | `--tracker`                  | `tracker`         | `github`               | `scripts/tracker/<name>.mts`                  |
 | `--harness`                  | `harness`         | `claude`               | `claude` or `copilot`                         |
 | `--max`                      |                   | 0 (no cap)             | most issues of the run                        |
-| `--parallel`                 | `parallel`        | 3                      | sessions at once per repository and base      |
+| `--parallel`                 | `parallel`        | 2                      | sessions at once per repository and base      |
 | `--max-sessions`             | `maxSessions`     | 3                      | cap across the repositories of an Objective   |
 | `--model`, `--review-model`  |                   |                        | refused (exit 64): set `models`               |
 | `--review-harness`           | `review`          | the implementer's      | `{ model, harness, effort, issueNote }`       |

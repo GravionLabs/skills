@@ -183,7 +183,7 @@ if (!Number.isInteger(WAIT_MINUTES) || WAIT_MINUTES < 0)
   fail('--wait-minutes (deliver.waitMinutes) needs a whole number from 0', 64);
 // How many role sessions run at once per repository (and base branch): the flag, then the config, else 3. `1` works
 // one issue after the other.
-const PARALLEL = Number(opt.parallel ?? config.deliver?.parallel ?? 3);
+const PARALLEL = Number(opt.parallel ?? config.deliver?.parallel ?? 2);
 if (!Number.isInteger(PARALLEL) || PARALLEL < 1)
   fail('--parallel (deliver.parallel) needs a whole number from 1', 64);
 // The cap of an Objective run across its repositories: the flag, then the config, else 3. A run of one repository
