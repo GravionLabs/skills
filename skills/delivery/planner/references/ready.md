@@ -71,6 +71,16 @@ A PBI or Bug that passes its list, has no open decision and was accepted by the 
 
 - Marker comment: `<!-- ready: sha256=<hash> -->`, then one line (date, "accepted by the owner"). `<hash>` is the SHA-256 of the issue body as it stands after the refinement, so it covers `## Risk` and the merge marker: any edit, also of the accepted risk, voids the mark.
 - `node <skill-dir>/scripts/ready-mark.mts hash|set|verify <nr>` (the hash is never computed by the model). `set` adds the label, removes `needs-refinement` and `needs-decision`, and writes the comment, or edits the one it finds; an unchanged issue is left as it is (one comment, not two). `verify` is a gate (`pass`, or `fail` with the `reason`): the label is present and the hash of the current body equals the marker of an owner, member or collaborator.
-- Who may set it: `refine`, after the owner accepted, or the owner by hand. A label without a matching marker counts as not ready.
+- Who may set it: `refine`, only after the owner's answer (`## Ready summary`), or the owner by hand. A label without a matching marker counts as not ready.
 - A check that fails (`refine`) removes `ready`, deletes nothing else and reports the gaps. `refine --check` is read-only: it reports `ready: true|false`.
 - Not marked: Objectives, Epics, Features. Nothing reads the mark yet (executors are out of scope).
+
+## Ready summary
+
+`ready` is set by the owner's answer, never by `refine` alone: the answer is the acceptance of scope, decisions and risks ([ADR 0022](https://github.com/GravionLabs/skills/blob/main/docs/adr/0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md)).
+
+- Scope: `refine` of a Feature, an Epic or a milestone checks every open leaf (PBI, Bug) as before, then shows **one summary**; `refine <nr>` of a single PBI or Bug shows the same summary for that one leaf.
+- Per leaf that passes: id, title, `Level:` with the cause sentence of its `## Risk`, and the protected paths its Technical notes name. A leaf that touches `.github/workflows/` carries the note "the merge goes to you".
+- Leaves that fail are listed below with their gaps and get no `ready`.
+- One question: **all**, **these** (a list of ids) or **none**. `ready-mark.mts set <nr>` runs for the chosen leaves only; none sets nothing. Run it after the last body edit, since any edit voids the mark.
+- No answer, no mark: the non-interactive mode (a workflow subagent) returns the summary as one `questions[]` entry (options `all`, `these`, `none`; recommended `none`; `blocks` the leaf ids) and writes no label and no marker.
