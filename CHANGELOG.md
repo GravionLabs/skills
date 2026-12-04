@@ -9,6 +9,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Features
 - **github-release**: The release pull request lists the risks above plan (#1428)
+- **deliver**: The loop changes of release/next move to main, the lead changes are dropped (#1464) (#1465)
 
 
 ## [6.13.0] — 2026-12-04
