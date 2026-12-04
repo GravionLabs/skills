@@ -23,7 +23,9 @@ export type Result = {
   outcome: string;
   reason?: string;
   risk?: string;
-  sessions?: { role?: string; model: string; tier: string; tierFrom?: string }[];
+  minutes?: number;
+  phases?: Record<string, number>;
+  sessions?: { role?: string; minutes?: number; model: string; tier: string; tierFrom?: string }[];
 };
 
 export type Scenario = {
