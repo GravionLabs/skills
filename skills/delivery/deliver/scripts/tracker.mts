@@ -122,7 +122,7 @@ export interface ObjectiveReader {
   blockers(ref: {
     repo: string;
     number: number;
-  }): { repo: string; number: number; state: string }[];
+  }): { repo: string; number: number; state: string; stateReason?: string }[];
 }
 
 export interface Tracker extends ObjectiveReader {

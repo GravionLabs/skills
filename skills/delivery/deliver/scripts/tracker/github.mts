@@ -441,12 +441,13 @@ export function create({
       ),
     hasTag: (name, tag) => !!found(`repos/${name}/git/ref/tags/${encodeURIComponent(tag)}`),
     blockers: (ref) =>
-      list<{ number: number; state: string; repository_url: string }>(
+      list<{ number: number; state: string; state_reason?: string | null; repository_url: string }>(
         `repos/${ref.repo}/issues/${ref.number}/dependencies/blocked_by`,
       ).map((b) => ({
         repo: b.repository_url.split('/repos/')[1] as string,
         number: b.number,
         state: b.state,
+        ...(b.state_reason && { stateReason: b.state_reason }),
       })),
   };
 

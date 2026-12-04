@@ -45,7 +45,7 @@ Drawn from the orchestrated run of GravionLabs/helix#1204. Fill the `<…>` part
 Orchestrate the run of the Objective <owner>/<repo>#<nr>.
 
 Scope: <repositories>. Not in this run: <issues>.
-Order: waves; a repository starts after the releases it requires. Re-read each milestone before its release.
+Order: waves; a repository starts after the releases it requires. A native `blocked-by` into another repository holds until the blocker is closed as completed; only a `Requires:` line waits for a release. Re-read each milestone before its release.
 Work: deliver-loop per milestone; interactive PBIs, reviews, releases and planning in sessions you start.
 Log: one comment on the Objective, first line <!-- objective-run: <repo>#<nr> -->, edited after each step:
 waves with status, log, "Needs the owner".
