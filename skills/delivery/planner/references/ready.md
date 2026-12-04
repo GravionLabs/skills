@@ -64,3 +64,13 @@ node <skill-dir>/scripts/check-protected.mts --plan <plan.json> --root <reposito
 ## Milestone
 
 `refine M<nnn>`: read the open PBIs and Bugs of the milestone (`github-milestone` `Get-Milestones.ps1 -Mode issues`). Per item without a `Tier:` line add `Tier: <tier> — <reason>` (tier table of `plan-schema.md`; without a clear match the size fallback: S fast, M standard, L strong), then report `#<nr> Tier: <tier> — <reason>` for each changed item and `unchanged` for the rest.
+
+## Ready mark
+
+A PBI or Bug that passes its list, has no open decision and was accepted by the owner gets the mark (#1370): the label `ready` and one marker comment.
+
+- Marker comment: `<!-- ready: sha256=<hash> -->`, then one line (date, "accepted by the owner"). `<hash>` is the SHA-256 of the issue body as it stands after the refinement, so it covers `## Risk` and the merge marker: any edit, also of the accepted risk, voids the mark.
+- `node <skill-dir>/scripts/ready-mark.mts hash|set|verify <nr>` (the hash is never computed by the model). `set` adds the label, removes `needs-refinement` and `needs-decision`, and writes the comment, or edits the one it finds; an unchanged issue is left as it is (one comment, not two). `verify` is a gate (`pass`, or `fail` with the `reason`): the label is present and the hash of the current body equals the marker of an owner, member or collaborator.
+- Who may set it: `refine`, after the owner accepted, or the owner by hand. A label without a matching marker counts as not ready.
+- A check that fails (`refine`) removes `ready`, deletes nothing else and reports the gaps. `refine --check` is read-only: it reports `ready: true|false`.
+- Not marked: Objectives, Epics, Features. Nothing reads the mark yet (executors are out of scope).
