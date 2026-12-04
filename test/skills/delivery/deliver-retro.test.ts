@@ -100,7 +100,7 @@ describe('retro settings', () => {
     expect(
       retroSettings({ disabled: true, config: { enabled: true }, defaultModel: 'opus' }).enabled,
     ).toBe(false);
-    // the string form is the setting of deliver-lead: only `off` stops the loop's retro
+    // the string form: only `off` stops the loop's retro
     expect(retroSettings({ config: 'off', defaultModel: 'opus' }).enabled).toBe(false);
     expect(retroSettings({ config: 'always', defaultModel: 'opus' }).enabled).toBe(true);
     expect(() => retroSettings({ config: { model: '--x' }, defaultModel: 'opus' })).toThrow(

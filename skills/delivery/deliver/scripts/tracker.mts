@@ -213,9 +213,8 @@ export interface Tracker extends ObjectiveReader {
   /** Merges exactly the commit `head`: a merge commit into the default branch, a squash into every other base. Throws an Error whose message is the reason when the tracker refuses. */
   merge(pull: Pull, head: string): void;
   /**
-   * Closes the issue as completed; a closed one keeps its reason. For the issue a merge of the executor delivered
-   * (`deliver-lead`), and there for a Feature whose sub-issues are all closed (its tree flow). A failed read or write
-   * throws.
+   * Closes the issue as completed; a closed one keeps its reason. For the issue a merge of the leaf flow delivered.
+   * A failed read or write throws.
    */
   closeIssue(item: Item): void;
   /** Removes the branch of a merged pull request on the remote. */
@@ -226,6 +225,11 @@ export interface Tracker extends ObjectiveReader {
   baseState(): BaseState;
   /** Reruns the failed jobs of the last red `baseState()`. `env` is the environment of the session token. */
   rerunFailed(env: Record<string, string>): void;
+  /**
+   * Reruns the failed and cancelled jobs of the workflow runs of the pull request's head (one call per run); returns
+   * the number of runs rerun. Throws when no run can be rerun.
+   */
+  rerunChecks(pull: Pull): number;
   /** The open Bug about a red base (marker `<!-- deliver-base-red -->`), reused, else filed without a milestone. */
   reportBaseRed(failed: BaseState['failed'], env: Record<string, string>): Item;
   /** The paths the pull request changes, a rename with both names. */

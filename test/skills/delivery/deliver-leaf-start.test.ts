@@ -1,4 +1,4 @@
-// deliver-lead: a start reads the state from the tracker (#1312). A call of `leafStep` without a result in a run of
+// deliver: a start of the leaf flow reads the state from the tracker (#1312). A call of `leafStep` without a result in a run of
 // its own goes on from GitHub alone, whatever `agent:*` label the issue has: a merged pull request ends as delivered,
 // no open pull request starts the implementer, an open one goes to review at its head. No verdict, mark or event of
 // an earlier run decides; the risk level is the one the pull request states (ADR 0018). `leafStep` runs in-process
@@ -21,11 +21,11 @@ import {
   GATES,
   type LeafGates,
   leafStep,
-} from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+} from '../../../skills/delivery/deliver/scripts/leaf.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { markBody } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile.ts';
-import { type HostScenario, runLead } from './deliver-lead/fake-host.mts';
+import { type HostScenario, runLead } from './deliver/fake-host.mts';
 import { FAKE_LOGIN, create } from './deliver/tracker/fake.mts';
 
 const trackerDir = path.resolve(__dirname, 'deliver/tracker');
@@ -63,7 +63,7 @@ const lines = (file: string): Record<string, unknown>[] =>
     : [];
 
 beforeAll(() => {
-  dir = mkdtempSync(path.join(tmpdir(), 'deliver-lead-start-'));
+  dir = mkdtempSync(path.join(tmpdir(), 'deliver-leaf-start-'));
   const origin = path.join(dir, 'origin.git');
   repo = path.join(dir, 'repo');
   fakeDir = path.join(dir, 'fake');

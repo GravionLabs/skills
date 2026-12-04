@@ -1,27 +1,27 @@
-// The skill files of the installation this lead runs from (#1243). A worker cannot invoke `deliver`,
-// `deliver-review` or `deliver-lead` (they set `disable-model-invocation`), and a brief is not expanded as a slash
-// command, so the brief names the absolute `SKILL.md` of each skill next to the lead: a worker never picks another,
-// older copy it finds on disk. A missing skill stops the step (`fail`) before a worker starts. Two layouts: a checkout (`skills/<group>/<name>/`) and a flat installation
-// (`<root>/<name>/`).
+// The skill files of the installation the leaf flow runs from (#1243). A worker cannot invoke `deliver` or
+// `deliver-review` (they set `disable-model-invocation`), and a brief is not expanded as a slash command, so the brief
+// names the absolute `SKILL.md` of each skill next to `deliver`: a worker never picks another, older copy it finds on
+// disk. A missing skill stops the step (`fail`) before a worker starts. Two layouts: a checkout
+// (`skills/<group>/<name>/`) and a flat installation (`<root>/<name>/`).
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** The directory of the skill `deliver-lead` (this file is `<it>/scripts/skill-path.mts`). */
-export const LEAD_SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** The directory of the skill `deliver` (this file is `<it>/scripts/skill-path.mts`). */
+export const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Where the skills next to `leadDir` live: the folder of a skill `<name>` is `<root>/<name>` or `<root>/<group>/<name>`. */
-export function skillLayout(leadDir = LEAD_SKILL_DIR): { root: string; grouped: boolean } {
-  const parent = path.dirname(leadDir);
+/** Where the skills next to `ownDir` live: the folder of a skill `<name>` is `<root>/<name>` or `<root>/<group>/<name>`. */
+export function skillLayout(ownDir = SKILL_DIR): { root: string; grouped: boolean } {
+  const parent = path.dirname(ownDir);
   const grand = path.dirname(parent);
   // a checkout keeps the group folder `delivery` between the skills root and the skill
   const grouped = path.basename(parent) === 'delivery' && existsSync(path.join(grand, 'shared'));
   return { root: grouped ? grand : parent, grouped };
 }
 
-/** The absolute `SKILL.md` of the skill `name` of the installation of `leadDir`; undefined when it has none. */
-export function skillFile(name: string, leadDir = LEAD_SKILL_DIR): string | undefined {
-  const { root, grouped } = skillLayout(leadDir);
+/** The absolute `SKILL.md` of the skill `name` of the installation of `ownDir`; undefined when it has none. */
+export function skillFile(name: string, ownDir = SKILL_DIR): string | undefined {
+  const { root, grouped } = skillLayout(ownDir);
   const direct = path.join(root, name, 'SKILL.md');
   if (!grouped) return existsSync(direct) ? direct : undefined;
   for (const group of readdirSync(root, { withFileTypes: true })) {
@@ -32,8 +32,8 @@ export function skillFile(name: string, leadDir = LEAD_SKILL_DIR): string | unde
 }
 
 /** The folders a skill folder `<name>` sits in: the root of a flat installation, each group folder of a checkout. */
-export function skillFolders(leadDir = LEAD_SKILL_DIR): string[] {
-  const { root, grouped } = skillLayout(leadDir);
+export function skillFolders(ownDir = SKILL_DIR): string[] {
+  const { root, grouped } = skillLayout(ownDir);
   if (!grouped) return [root];
   return readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -50,16 +50,16 @@ export function skillBrief(
   name: string,
   command: string,
   uses: string[],
-  leadDir = LEAD_SKILL_DIR,
+  ownDir = SKILL_DIR,
 ): string[] {
-  const files = [name, ...uses].map((skill) => [skill, skillFile(skill, leadDir)] as const);
+  const files = [name, ...uses].map((skill) => [skill, skillFile(skill, ownDir)] as const);
   const missing = files.filter(([, file]) => !file).map(([skill]) => skill);
   if (missing.length > 0)
     throw new Error(
-      `the installation of deliver-lead (${path.dirname(leadDir)}) lacks the skill ${missing.join(', ')}: install it next to deliver-lead, then call the step again`,
+      `the installation of deliver (${path.dirname(ownDir)}) lacks the skill ${missing.join(', ')}: install it next to deliver, then call the step again`,
     );
   const [, own] = files[0]!;
-  const folders = skillFolders(leadDir)
+  const folders = skillFolders(ownDir)
     .map((folder) => `\`${folder}\``)
     .join(', ');
   return [

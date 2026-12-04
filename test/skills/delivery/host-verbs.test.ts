@@ -18,16 +18,24 @@ const adapters = readdirSync(delivery, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && entry.name.startsWith('host-'))
   .map((entry) => entry.name);
 
-describe('deliver references/host-verbs.md', () => {
-  const reference = read('deliver/references/host-verbs.md');
+describe('host-poimen references/host-verbs.md', () => {
+  const reference = read('host-poimen/references/host-verbs.md');
 
   it('names the two verbs in the verb table, in this order', () => {
     expect(rowIds(section(reference, 'Verbs'))).toEqual(VERBS);
   });
 
   it('is linked from the loop and the orchestration reference', () => {
-    expect(read('deliver/references/loop.md')).toContain('](host-verbs.md)');
-    expect(read('deliver/references/orchestration.md')).toContain('](host-verbs.md)');
+    expect(read('deliver/references/loop.md')).toContain(
+      '](../../host-poimen/references/host-verbs.md)',
+    );
+    expect(read('deliver/references/orchestration.md')).toContain(
+      '](../../host-poimen/references/host-verbs.md)',
+    );
+  });
+
+  it('has host-poimen as its one adapter (#1461)', () => {
+    expect(adapters).toEqual(['host-poimen']);
   });
 
   it('has a mapping row per verb id and a Check section in every host adapter', () => {

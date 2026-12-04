@@ -1,26 +1,25 @@
 #!/usr/bin/env node
-// The step script of deliver-lead (ADR 0012): `node step.mts leaf <issue> --run <run> [--result <file>]`, or
-// `tree <issue|M<nnn>>` with the same flags, in the lead's checkout prints the one action the lead executes next
-// (leaf.mts, tree.mts), as one JSON line, exit 0. `--result` is a JSON file with the outcome of the previous verb. A
-// call without it is a start: it reads the tracker, and its run id is new (the lead creates one per start, #1312).
+// The step script of the leaf flow: `node step.mts leaf <issue> --run <run> [--result <file>]` in a checkout prints
+// the one action its caller executes next (leaf.mts), as one JSON line, exit 0. The loop drives the same flow
+// in-process (leaf-driver.mts); this CLI runs one step by hand. `--result` is a JSON file with the outcome of the
+// previous verb. A call without it is a start: it reads the tracker, and its run id is new (#1312).
 // Wrong arguments or config print a gate result (`usage`, exit 64), any other error `fail` (exit 1), as the gate
 // scripts do (`emit` of `deliver/scripts/gates/result.mts`).
 import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { eventsDirectory } from '../../deliver/scripts/event-dir.mts';
-import { checkoutRoot, trackerDirOutside } from '../../deliver/scripts/gates/guard.mts';
-import { UsageError, emit } from '../../deliver/scripts/gates/result.mts';
-import { readRunEvents } from '../../deliver/scripts/gates/limits.mts';
-import { readLayers, resolveModel } from '../../deliver/scripts/resolve-model.mts';
-import { loadTracker } from '../../deliver/scripts/tracker.mts';
+import { eventsDirectory } from './event-dir.mts';
+import { checkoutRoot, trackerDirOutside } from './gates/guard.mts';
+import { UsageError, emit } from './gates/result.mts';
+import { readRunEvents } from './gates/limits.mts';
+import { readLayers, resolveModel } from './resolve-model.mts';
+import { loadTracker } from './tracker.mts';
 import { type Action, type ProjectConfig, type StepResult, leafStep } from './leaf.mts';
 import { sessionOf } from './worker-record.mts';
-import { MILESTONE, type TreeAction, treeStep } from './tree.mts';
 
 const USAGE =
-  'usage: step.mts leaf <issue>|tree <issue|M<nnn>> --run <run> [--result <file>] [--lead <file>] [--retro] [--report]';
+  'usage: step.mts leaf <issue> --run <run> [--result <file>] [--lead <file>] [--report]';
 
 function readJsonObject(flag: string, file: string): Record<string, unknown> {
   let value: unknown;
@@ -37,7 +36,7 @@ function readJsonObject(flag: string, file: string): Record<string, unknown> {
 const readResultFile = (file: string): StepResult => readJsonObject('--result', file) as StepResult;
 
 /** The action of one step; throws `UsageError` for wrong input. */
-export async function stepCli(args: string[]): Promise<Action | TreeAction> {
+export async function stepCli(args: string[]): Promise<Action> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -45,16 +44,13 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
       run: { type: 'string' },
       result: { type: 'string' },
       lead: { type: 'string' },
-      retro: { type: 'boolean' },
       report: { type: 'boolean' },
     },
   });
   const [flow, ref = '', ...rest] = positionals;
-  const issue = /^[1-9]\d*$/.test(ref);
-  const milestone = flow === 'tree' && MILESTONE.test(ref);
   if (
-    (flow !== 'leaf' && flow !== 'tree') ||
-    !(issue || milestone) ||
+    flow !== 'leaf' ||
+    !/^[1-9]\d*$/.test(ref) ||
     rest.length > 0 ||
     !values.run ||
     !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(values.run)
@@ -78,8 +74,7 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
   const context = (base: string) => ({
     cwd: root,
     base,
-    // `release-gate` reads the milestone of the selection
-    selection: milestone ? { milestone: ref } : {},
+    selection: {},
     trustAuthors: false,
     requireReady: config.deliver?.requireReady === true,
     log: (text: string) => console.error(text),
@@ -102,12 +97,10 @@ export async function stepCli(args: string[]): Promise<Action | TreeAction> {
     report: values.report === true,
     config,
     layers,
-    // the lead's own session and usage, for `run.finished` (#1365)
+    // the caller's own session and usage, for `run.finished` (#1365)
     lead: values.lead === undefined ? undefined : sessionOf(readJsonObject('--lead', values.lead)),
   };
   const trackerAt = (at: string) => (at === base ? tracker : loadTracker(name, context(at)));
-  if (flow === 'tree') return treeStep({ ...input, trackerAt, ref, retro: values.retro });
-  if (values.retro) throw new UsageError('--retro is for a Feature, Epic or milestone (tree)');
   return leafStep({ ...input, trackerAt, issue: Number(ref), progress: true });
 }
 
