@@ -19,7 +19,7 @@ Input: `/deliver <nr> [--base <branch>] [--issue-file <path>] [--review-file <pa
    - Title: the issue title without its `[Level]` prefix, then ` (#<nr>)`. Its type must match the commits (a `feat` commit needs a `feat` title).
    - Create it with `github-pull-request` and pass it `risk` (at least the level of the issue's `## Risk`) and `visual_proof` from the implementer result (`implementation`, `references/runner-contract.md`), so `## Risk` and `## Visual proof` are filled; never invent them. The gates read the level from `## Risk`: without it a person merges.
    - Body, short: what changed (`## Summary`, `## Changes`), the test result (`## Verification`), `## Risk`, `## Visual proof`, a line `Closes #<nr>`, and, when the environment variable `DELIVER_RUN` is set, a line `Run: <value>`. No review notes (pass no `review_notes`) and no reviewer (pass no `add_reviewer`).
-5. End here. Do not review your own diff: `deliver-review` does that in a session of its own. The caller merges.
+5. End here, as soon as the pull request is open and pushed. Never wait for its checks (no `gh pr checks --watch`, no polling): the merge gate waits for them. Do not review your own diff: `deliver-review` does that in a session of its own. The caller merges.
 
 An open pull request for the issue already exists (found in step 2, not by the exact branch name): check out its branch, run `git merge origin/<base>` when it is behind, read its checks and its merge state, fix what is wrong (a check that is red because of this change, a conflict with `<base>`), push and end.
 
