@@ -4,33 +4,24 @@
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { STAGES, STAGE_LABELS, labelOf } from './stage.mts';
+import { READINESS_LABELS, STAGES, STAGE_LABELS, labelOf } from './stage.mts';
 
 /** Runs `gh` with these arguments and returns its output. */
 export type Gh = (...args: string[]) => string;
 
-/** Returns the names of the labels it created. */
+/** Returns the names of the labels it created: the `agent:*` ones, then the readiness labels. */
 export function syncLabels(gh: Gh, repo: string): string[] {
-  // gh prints nothing (exit 0) when no label matches the search
-  const output = gh(
-    'label',
-    'list',
-    '--repo',
-    repo,
-    '--search',
-    'agent:',
-    '--limit',
-    '100',
-    '--json',
-    'name',
-  );
+  // gh prints nothing (exit 0) when the repository has no label
+  const output = gh('label', 'list', '--repo', repo, '--limit', '500', '--json', 'name');
   const list = (output.trim() ? JSON.parse(output) : []) as { name: string }[];
   const present = new Set(list.map((label) => label.name.toLowerCase()));
   const created: string[] = [];
-  for (const stage of STAGES) {
-    const name = labelOf(stage);
-    if (present.has(name)) continue;
-    const { color, description } = STAGE_LABELS[stage];
+  const missing = [
+    ...STAGES.map((stage) => ({ name: labelOf(stage), ...STAGE_LABELS[stage] })),
+    ...Object.entries(READINESS_LABELS).map(([name, meta]) => ({ name, ...meta })),
+  ];
+  for (const { name, color, description } of missing) {
+    if (present.has(name.toLowerCase())) continue;
     try {
       gh('label', 'create', name, '--repo', repo, '--color', color, '--description', description);
       created.push(name);

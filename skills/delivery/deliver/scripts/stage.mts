@@ -29,3 +29,21 @@ export const stageOf = (labels: string[]): Stage | undefined => {
   const names = labels.map((name) => name.toLowerCase());
   return STAGES.find((stage) => names.includes(labelOf(stage)));
 };
+
+// The readiness labels of an issue (#1369): set by people and by `planner refine`, read by `next-issue` and the loop.
+// `sync-labels` creates the missing ones with this color and description; an existing label is left unchanged.
+export const READINESS_LABELS: Record<string, { color: string; description: string }> = {
+  ready: {
+    color: '0e8a16',
+    description: 'Accepted for unattended work; valid for the recorded text',
+  },
+  'needs-refinement': {
+    color: 'fbca04',
+    description: 'Not ready: planner refine checks the issue',
+  },
+  'needs-decision': {
+    color: 'd93f0b',
+    description: 'Open decision: a person answers the question first',
+  },
+  interactive: { color: '1d76db', description: 'A person does this work, not the unattended loop' },
+};

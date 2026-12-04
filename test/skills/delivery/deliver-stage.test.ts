@@ -162,7 +162,7 @@ describe('deliver loop: resume by label (fake gh)', () => {
     expect(merge).toBeGreaterThan(review);
     expect(merged).toBe(true);
     expect(out.results[0]?.risk).toBe('low');
-    expect(calls.filter((c) => c.startsWith('label create'))).toHaveLength(STAGES.length);
+    expect(calls.filter((c) => c.startsWith('label create agent:'))).toHaveLength(STAGES.length);
     // the label of the earlier version is removed
     expect(calls.some((c) => c.includes('DELETE') && c.includes('agent%3Aapproved'))).toBe(true);
   });
@@ -326,17 +326,23 @@ describe('GitHub tracker: labels', () => {
     ]);
   });
 
-  it('syncLabels creates the handover label once, with color and description, and no other', () => {
+  it('syncLabels creates the missing agent and readiness labels once, with color and description', () => {
     const calls: string[][] = [];
-    const existing = [{ name: 'agent:review' }];
+    const existing = [{ name: 'agent:review' }, { name: 'Ready' }];
     const gh = (...args: string[]) => {
       calls.push(args);
       if (args[1] === 'list') return JSON.stringify(existing);
       existing.push({ name: args[2] as string });
       return '';
     };
-    expect(syncLabels(gh, 'o/r')).toEqual(['agent:handover']);
-    expect(calls[1]).toEqual(expect.arrayContaining(['--color', '--description']));
+    expect(syncLabels(gh, 'o/r')).toEqual([
+      'agent:handover',
+      'needs-refinement',
+      'needs-decision',
+      'interactive',
+    ]);
+    const creates = calls.filter((c) => c[1] === 'create');
+    expect(creates.every((c) => c.includes('--color') && c.includes('--description'))).toBe(true);
     expect(syncLabels(gh, 'o/r')).toEqual([]);
   });
 
@@ -346,8 +352,14 @@ describe('GitHub tracker: labels', () => {
       calls.push(args);
       return '';
     };
-    expect(syncLabels(gh, 'o/r')).toEqual(['agent:handover']);
-    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(1);
+    expect(syncLabels(gh, 'o/r')).toEqual([
+      'agent:handover',
+      'ready',
+      'needs-refinement',
+      'needs-decision',
+      'interactive',
+    ]);
+    expect(calls.filter((c) => c[1] === 'create')).toHaveLength(5);
   });
 });
 
