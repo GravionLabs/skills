@@ -5,6 +5,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.11.0] — 2026-12-04
+
+### Features
+- **planner**: Refine shows one summary per list and sets ready on the owner's answer (#1420)
+- **planner**: Refine shows one summary per list and sets ready on the owner's answer (#1420) (#1437)
+
+
 ## [6.10.0] — 2026-12-04
 
 ### Bug Fixes
