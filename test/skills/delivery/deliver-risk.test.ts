@@ -46,19 +46,15 @@ const pbi = (level: string, extra = '') =>
 
 describe('judgeRisk: the expected risk of the issue is the floor (ADR 0020)', () => {
   it('keeps the level of the pull request when it is at the floor', () => {
-    expect(judgeRisk(pr('medium'), pbi('medium'))).toMatchObject({
+    expect(judgeRisk(pr('medium'), pbi('medium'))).toEqual({
       level: 'medium',
-      review: 'medium',
-      lowered: false,
+      expected: 'medium',
+      raised: false,
     });
   });
 
   it('keeps a raised level', () => {
-    expect(judgeRisk(pr('high'), pbi('low'))).toMatchObject({
-      level: 'high',
-      review: 'high',
-      raised: true,
-    });
+    expect(judgeRisk(pr('high'), pbi('low'))).toMatchObject({ level: 'high', raised: true });
   });
 
   it('says raised only for a level above the floor (#1427)', () => {
@@ -67,58 +63,29 @@ describe('judgeRisk: the expected risk of the issue is the floor (ADR 0020)', ()
     expect(judgeRisk('## Summary\n\nx\n', pbi('low')).raised).toBe(false);
   });
 
-  it('holds a lower level at the floor without a sentence', () => {
-    expect(judgeRisk(pr('low'), pbi('high'))).toMatchObject({
-      level: 'high',
-      review: 'high',
-      lowered: false,
-    });
+  it('holds a lower level at the floor', () => {
+    expect(judgeRisk(pr('low'), pbi('high')).level).toBe('high');
   });
 
-  it('lets a lower level stand with a Lowered sentence, the review tier still uses the higher', () => {
+  it('reads no Lowered line and no Merge: lead (#1459)', () => {
     const body = pr(
       'medium',
       'Lowered: only the docs of the format changed, no file is written.\n',
     );
-    expect(judgeRisk(body, pbi('high'))).toMatchObject({
-      level: 'medium',
-      review: 'high',
-      lowered: true,
+    expect(judgeRisk(body, pbi('high', 'Merge: lead.\n'))).toEqual({
+      level: 'high',
+      expected: 'high',
+      raised: false,
     });
-  });
-
-  it('does not take a Lowered line without a sentence', () => {
-    expect(judgeRisk(pr('low', 'Lowered: ok\n'), pbi('high')).level).toBe('high');
-  });
-
-  it('does not take a Lowered line in the issue as the pull request', () => {
-    expect(judgeRisk(pr('low'), pbi('high', 'Lowered: a sentence of four words.\n')).level).toBe(
-      'high',
-    );
   });
 
   it('behaves as today without the section in the issue', () => {
-    expect(judgeRisk(pr('low'), '## What\n\nx\n')).toEqual({
-      level: 'low',
-      review: 'low',
-      lowered: false,
-      accepted: false,
-      raised: false,
-    });
-    expect(judgeRisk(pr('high'))).toMatchObject({ level: 'high', accepted: false, raised: false });
+    expect(judgeRisk(pr('low'), '## What\n\nx\n')).toEqual({ level: 'low', raised: false });
+    expect(judgeRisk(pr('high'))).toEqual({ level: 'high', raised: false });
   });
 
   it('has no level without one in the pull request, whatever the issue says', () => {
-    expect(judgeRisk('## Summary\n\nx\n', pbi('low'))).toMatchObject({ expected: 'low' });
-    expect(judgeRisk('## Summary\n\nx\n', pbi('low')).level).toBeUndefined();
-    expect(judgeRisk('## Summary\n\nx\n', pbi('low')).review).toBeUndefined();
-  });
-
-  it('accepts a high risk only from the issue with Level high and Merge: lead', () => {
-    expect(judgeRisk(pr('high'), pbi('high', 'Merge: lead.\n')).accepted).toBe(true);
-    expect(judgeRisk(pr('high'), pbi('high')).accepted).toBe(false);
-    expect(judgeRisk(pr('high'), pbi('medium', 'Merge: lead.\n')).accepted).toBe(false);
-    expect(judgeRisk(pr('high', 'Merge: lead.\n'), pbi('high')).accepted).toBe(false);
+    expect(judgeRisk('## Summary\n\nx\n', pbi('low'))).toEqual({ expected: 'low', raised: false });
   });
 });
 

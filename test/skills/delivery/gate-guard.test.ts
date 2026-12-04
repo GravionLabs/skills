@@ -90,40 +90,19 @@ describe('guardCheck', () => {
     );
   });
 
-  it('hands a pull request above mergeRisk, or without a level, to the owner', () => {
-    expect(guardCheck({ risk: 'high', mergeRisk: 'medium' })).toEqual({
+  it('hands a pull request without a level to the owner at the merge, not before a session', () => {
+    expect(guardCheck({ merge: true })).toEqual({
       result: 'owner',
-      reason: 'risk high, merge it yourself',
-      evidence: { risk: 'high', mergeRisk: 'medium' },
+      reason: 'no risk level in ## Risk of the pull request, merge it yourself',
+      evidence: { risk: null },
     });
-    expect(guardCheck({ mergeRisk: 'high' }).reason).toBe(
-      'no risk level in ## Risk of the pull request, merge it yourself',
-    );
-    expect(guardCheck({ risk: 'high', mergeRisk: 'high' }).result).toBe('pass');
-  });
-
-  it('lets the lead merge a high risk the issue accepted, never one without a level', () => {
-    expect(guardCheck({ risk: 'high', accepted: true, mergeRisk: 'medium' }).result).toBe('pass');
-    expect(guardCheck({ accepted: true, mergeRisk: 'medium' }).result).toBe('owner');
-  });
-
-  it('hands protected paths over although the issue accepted its risk', () => {
-    expect(
-      guardCheck({
-        files: ['.claude/x'],
-        protectedList: LIST,
-        risk: 'high',
-        accepted: true,
-        mergeRisk: 'medium',
-      }).result,
-    ).toBe('owner');
+    expect(guardCheck({}).result).toBe('pass');
   });
 
   it('checks the paths before the risk', () => {
-    expect(
-      guardCheck({ files: ['.claude/x'], protectedList: LIST, risk: 'high', mergeRisk: 'low' })
-        .reason,
-    ).toBe('changes protected paths (.claude/x), merge it yourself');
+    expect(guardCheck({ files: ['.claude/x'], protectedList: LIST, merge: true }).reason).toBe(
+      'changes protected paths (.claude/x), merge it yourself',
+    );
   });
 
   it('hands changed files that cannot be read to the owner', () => {
@@ -264,23 +243,17 @@ describe('guard CLI', () => {
     });
   });
 
-  it('reads deliver.protectedPaths and deliver.mergeRisk of the config at the merge base', async () => {
-    await expect(
-      run(['7'], { risk: 'high', deliver: { protectedPaths: ['src/'], mergeRisk: 'high' } }),
-    ).resolves.toMatchObject({
+  it('reads deliver.protectedPaths of the config at the merge base', async () => {
+    await expect(run(['7'], { deliver: { protectedPaths: ['src/'] } })).resolves.toMatchObject({
       result: 'owner',
       reason: 'changes protected paths (src/a.ts), merge it yourself',
     });
-    await expect(
-      run(['7'], { risk: 'high', deliver: { mergeRisk: 'high' } }),
-    ).resolves.toMatchObject({ result: 'pass' });
   });
 
   it('ignores a config the pull request and the checkout bring', async () => {
     const out = await run(['7'], {
-      risk: 'high',
       scenario: { files: ['.github/workflows/x.yml'] },
-      head: { protectedPaths: [], mergeRisk: 'high', tracker: 'other' },
+      head: { protectedPaths: [], tracker: 'other' },
     });
     expect(out).toMatchObject({
       result: 'owner',
@@ -306,96 +279,17 @@ describe('guard CLI', () => {
     });
   });
 
-  it('hands a risk of ## Risk above --merge-risk to the owner', async () => {
-    await expect(run(['7'], { risk: 'high' })).resolves.toMatchObject({
-      result: 'owner',
-      reason: 'risk high, merge it yourself',
-    });
-    await expect(run(['7', '--merge-risk', 'low'], { risk: 'medium' })).resolves.toMatchObject({
-      result: 'owner',
-      reason: 'risk medium, merge it yourself',
-    });
-  });
-
-  describe('with the expected risk of the issue', () => {
-    /** The issue #7 of the pull request #7 (branch `feat/7-fake`) with its `## Risk`. */
-    const issue = (risk: string | undefined, extra = '') => ({
-      items: [
-        {
-          id: 7,
-          title: 'x',
-          body: risk ? `## What\n\nx\n\n## Risk\n\nLevel: ${risk}. Why.\n${extra}` : 'x\n',
-        },
-      ],
-    });
-    const pr = (risk: string, extra = '') => `## Risk\n\nLevel: ${risk}. x.\n${extra}`;
-
-    it('raises a lower level of the pull request to the floor', async () => {
-      await expect(run(['7'], { scenario: issue('high'), risk: 'low' })).resolves.toMatchObject({
-        result: 'owner',
-        reason: 'risk high, merge it yourself',
-      });
-    });
-
-    it('keeps a raised level', async () => {
-      await expect(run(['7'], { scenario: issue('low'), risk: 'high' })).resolves.toMatchObject({
-        result: 'owner',
-        reason: 'risk high, merge it yourself',
-      });
-    });
-
-    it('takes a lower level with a sentence of the pull request', async () => {
-      const body = pr('low', 'Lowered: the format stays as it is, only its docs changed.\n');
-      await expect(run(['7'], { scenario: issue('high'), body })).resolves.toMatchObject({
-        result: 'pass',
-      });
-    });
-
-    it('passes a high risk the issue accepted with Merge: lead', async () => {
-      await expect(
-        run(['7'], { scenario: issue('high', 'Merge: lead.\n'), risk: 'high' }),
-      ).resolves.toMatchObject({ result: 'pass' });
-    });
-
-    it('does not take Merge: lead from the pull request', async () => {
-      await expect(
-        run(['7'], { scenario: issue('high'), body: pr('high', 'Merge: lead.\n') }),
-      ).resolves.toMatchObject({ result: 'owner', reason: 'risk high, merge it yourself' });
-    });
-
-    it('hands a protected path over although the risk was accepted', async () => {
-      const scenario = { ...issue('high', 'Merge: lead.\n'), files: ['.github/workflows/x.yml'] };
-      await expect(run(['7'], { scenario, risk: 'high' })).resolves.toMatchObject({
-        result: 'owner',
-        reason: expect.stringMatching(/^changes protected paths/),
-      });
-    });
-
-    it('behaves as today for an issue without the section', async () => {
-      await expect(run(['7'], { scenario: issue(undefined), risk: 'low' })).resolves.toMatchObject({
-        result: 'pass',
-      });
-      await expect(run(['7'], { scenario: issue(undefined), risk: 'high' })).resolves.toMatchObject(
-        {
-          result: 'owner',
-        },
-      );
-    });
-  });
-
   it('hands a pull request without a level to the owner', async () => {
-    await expect(
-      run(['7'], { body: '## Summary\n\nx\n', deliver: { mergeRisk: 'high' } }),
-    ).resolves.toMatchObject({
+    await expect(run(['7'], { body: '## Summary\n\nx\n' })).resolves.toMatchObject({
       result: 'owner',
       reason: 'no risk level in ## Risk of the pull request, merge it yourself',
     });
   });
 
   it('judges the paths and no risk with --paths-only (before a session, #1194)', async () => {
-    await expect(
-      run(['7', '--paths-only'], { deliver: { mergeRisk: 'low' } }),
-    ).resolves.toMatchObject({ result: 'pass' });
+    await expect(run(['7', '--paths-only'], { body: '## Summary\n\nx\n' })).resolves.toMatchObject({
+      result: 'pass',
+    });
     await expect(
       run(['7', '--paths-only'], { scenario: { files: ['.github/workflows/x.yml'] } }),
     ).resolves.toMatchObject({
@@ -416,9 +310,8 @@ describe('guard CLI', () => {
     ['a pull request that is no number', ['abc']],
     ['an unknown flag', ['7', '--nope']],
     ['a risk flag', ['7', '--risk', 'low']],
-    ['a merge risk that is no level', ['7', '--merge-risk', 'huge']],
     ['a result file', ['7', '--result-file', 'x.json']],
-    ['a merge risk with --paths-only', ['7', '--paths-only', '--merge-risk', 'low']],
+    ['the removed merge risk (#1459)', ['7', '--merge-risk', 'high']],
   ])('reports %s as usage', async (_name, args) => {
     await expect(run(args)).resolves.toMatchObject({ result: 'usage' });
   });

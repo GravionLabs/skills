@@ -80,9 +80,9 @@ describe('deliver loop: review session (#1013)', () => {
       risks: { 312: 'high' },
       riskOnce: true,
     });
-    // handed over for the level of the first session
-    expect(out.results[0]).toMatchObject({ outcome: 'aside', risk: 'high' });
-    expect(out.merges).toEqual([]);
+    // merged at the level of the first session, which the person is told of (#1459: no level hands over)
+    expect(out.results[0]).toMatchObject({ outcome: 'merged', risk: 'high' });
+    expect(out.merges).toHaveLength(1);
     expect(out.stdout).toContain('#312 risk high');
   });
 

@@ -21,8 +21,7 @@ When changes of several levels meet, the highest level wins.
 The issue (PBI or Bug) may carry its own `## Risk` with `Level: <level>.`, the level planning expected ([ADR 0020](https://github.com/GravionLabs/skills/blob/main/docs/adr/0020-a-pbi-carries-an-expected-risk-that-is-the-floor-of-its-pull-request.md)). It is the floor of this section:
 
 - Write at least that level: the higher of the issue's level and the input `level`.
-- A lower level needs one more line in the section: `Lowered: <why>`, a sentence of at least three words. Without it the gates take the level of the issue; the review tier takes the higher of the two either way.
-- Never copy `Merge: lead.` from the issue into the pull request: it counts only in the issue.
+- Never state a lower level: the gates and the review tier take the higher of the two.
 - An issue without `## Risk`: nothing changes.
 
 ## Visual proof

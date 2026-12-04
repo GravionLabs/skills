@@ -19,7 +19,6 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 | `--parallel`                 | `parallel`        | 3                      | sessions at once per repository and base      |
 | `--max-sessions`             | `maxSessions`     | 3                      | cap across the repositories of an Objective   |
 | `--model`, `--review-model`  |                   |                        | refused (exit 64): set `models`               |
-| `--merge-risk`               | `mergeRisk`       | `medium`               | highest risk merged; the flag is refused      |
 | `--review-harness`           | `review`          | the implementer's      | `{ model, harness, effort, issueNote }`       |
 | `--session-minutes`          |                   | 90                     | one session (below 60 with an app token)      |
 | `--merge-minutes`            |                   | 30                     | wait for checks, then `checks did not finish` |
@@ -38,7 +37,7 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 ¹ `release/next` for `--milestone` and `--feature`, else the default branch.
 
 - `review.issueNote` (default `false`) writes the review summary on the issue too. `review.model` defaults to the role `review`.
-- `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `mergeRisk` and `protectedPaths` are read from the config at the merge base.
+- `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` is read from the config at the merge base.
 - `localFullSuite` (default `false`) is read by `/deliver`: `true` runs the full suite before the pull request.
 - Unknown `deliver` keys are ignored with a warning; `DELIVER_MIN_*` is read as `DELIVER_*` with a warning.
 - Rust: `workerEnv: { "RUSTC_WRAPPER": "sccache" }`, never a shared `CARGO_TARGET_DIR`.
@@ -77,8 +76,8 @@ An end without a merge has a `class`, the start of the hand-over comment: `owner
 
 ## Risk and labels
 
-- Level: `Level:` of `## Risk` of the pull request, at least the issue's (ADR 0020; lower needs `Lowered: <why>`). None: `high`.
-- Above `mergeRisk`: handed over; `Merge: lead.` with `Level: high.` in the issue lets the loop merge it.
+- Level: `Level:` of `## Risk` of the pull request, at least the issue's (ADR 0020). None: handed over.
+- No level hands over (ADR 0022, #1459): it sets the review tier and `risk-raised`; a merge at `high` gets a comment.
 - Ready issue: merged within its plan (#1427); a level above the issue's adds `risk-raised`.
 - Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, 400 lines, 15 files, 40,000 characters); `low` on `fast` is a light review.
 - Only the loop writes `agent:handover` (ADR 0017). A mark never authorizes a merge (ADR 0013).

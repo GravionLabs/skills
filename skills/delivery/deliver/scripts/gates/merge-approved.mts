@@ -149,9 +149,8 @@ const verdictHead = (content: string): unknown => {
 
 /**
  * The CLI. Settings never come from the checkout: the base branch (required checks, merge method) and the title are
- * read from the pull request; protected paths, `mergeRisk` and the tracker check from the config at its merge base
- * (the guard CLI, no flag can raise `mergeRisk`). The guard reads the risk level from `## Risk` of the pull request;
- * without one nothing is merged. The verdict file must name `head` equal to `<sha>`: an approval of
+ * read from the pull request; protected paths and the tracker check from the config at its merge base (the guard
+ * CLI). The guard reads the risk level from `## Risk` of the pull request; without one nothing is merged. The verdict file must name `head` equal to `<sha>`: an approval of
  * another commit is no approval of this one.
  */
 export async function mergeApprovedCli(

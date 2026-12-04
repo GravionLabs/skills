@@ -234,7 +234,11 @@ describe('mergeApproved', () => {
     let calls = 0;
     const out = await mergeApproved(
       t.input({
-        guard: () => ({ result: 'owner', reason: 'risk high, merge it yourself', evidence: {} }),
+        guard: () => ({
+          result: 'owner',
+          reason: 'changes protected paths (x), merge it yourself',
+          evidence: {},
+        }),
         checkpoint: () => (++calls === 2 ? stop : undefined),
       }),
     );
@@ -369,26 +373,18 @@ describe('merge-approved CLI', () => {
     ['no ## Risk section', '## Summary\n\nLevel: low.\n'],
     ['an unknown word', '## Risk\n\nLevel: tiny. x.\n'],
     ['not assessed', '## Risk\n\nRisk: not assessed\n'],
-  ])('merges nothing of a pull request with %s, whatever the merge risk', async (_name, body) => {
-    await expect(
-      run(withVerdict('7', SHA), { body, deliver: { mergeRisk: 'high' } }),
-    ).resolves.toMatchObject({
+  ])('merges nothing of a pull request with %s', async (_name, body) => {
+    await expect(run(withVerdict('7', SHA), { body })).resolves.toMatchObject({
       result: 'owner',
       reason: 'no risk level in ## Risk of the pull request, merge it yourself',
     });
     expect(merges()).toEqual([]);
   });
 
-  it('has no --merge-risk: the limit of the base config holds', async () => {
+  it('has no --merge-risk', async () => {
     await expect(
-      run(withVerdict('7', SHA, '--merge-risk', 'high'), {
-        risk: 'high',
-        deliver: { mergeRisk: 'low' },
-      }),
+      run(withVerdict('7', SHA, '--merge-risk', 'high'), { risk: 'high' }),
     ).resolves.toMatchObject({ result: 'usage' });
-    await expect(
-      run(withVerdict('7', SHA), { risk: 'medium', deliver: { mergeRisk: 'low' } }),
-    ).resolves.toMatchObject({ result: 'owner', reason: 'risk medium, merge it yourself' });
     expect(merges()).toEqual([]);
   });
 
@@ -405,7 +401,7 @@ describe('merge-approved CLI', () => {
   it('runs the guard with the config at the merge base, not the one of the checkout', async () => {
     const out = await run(withVerdict('7', SHA), {
       scenario: { files: ['.github/workflows/x.yml'] },
-      head: { protectedPaths: [], mergeRisk: 'high' },
+      head: { protectedPaths: [] },
     });
     expect(out).toMatchObject({
       result: 'owner',
@@ -413,15 +409,6 @@ describe('merge-approved CLI', () => {
       evidence: { guard: { head: SHA, base: 'base-sha' } },
     });
     expect(merges()).toEqual([]);
-  });
-
-  it('hands a risk above the merge risk of the base config to the owner', async () => {
-    await expect(
-      run(withVerdict('7', SHA), { risk: 'high', head: { mergeRisk: 'high' } }),
-    ).resolves.toMatchObject({ result: 'owner', reason: 'risk high, merge it yourself' });
-    await expect(
-      run(withVerdict('7', SHA), { risk: 'high', deliver: { mergeRisk: 'high' } }),
-    ).resolves.toMatchObject({ result: 'pass' });
   });
 
   it('merges nothing when the pull request is retargeted during the attempt', async () => {

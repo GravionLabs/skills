@@ -26,4 +26,4 @@ Ask what could break, and for whom. Levels as in `github-pull-request` `referenc
 
 ## Accepted high risk
 
-The owner accepts a risk with the answer that sets `ready` (`ready.md`, `## Ready summary`, [ADR 0022](https://github.com/GravionLabs/skills/blob/main/docs/adr/0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md)): the summary shows the cause sentence of `## Risk` per leaf. `Merge: lead.` is superseded for a ready issue; an issue without a valid ready mark keeps the rule of ADR 0020: a high risk is handed to a person at the merge, and a line `Merge: lead.` is a decision of a person, never added on your own.
+The owner accepts a risk with the answer that sets `ready` (`ready.md`, `## Ready summary`, [ADR 0022](https://github.com/GravionLabs/skills/blob/main/docs/adr/0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md)): the summary shows the cause sentence of `## Risk` per leaf. No level hands a pull request over (#1459).

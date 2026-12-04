@@ -147,7 +147,6 @@ describe('deliver loop: issue comments', () => {
     const out = await loop({
       items: [{ id: 704, title: '[PBI] feat: told' }],
       risks: { 704: 'high' },
-      projectConfig: { base: '{"deliver":{"mergeRisk":"high"}}' },
     });
     expect(out.comments.at(-1)?.marker).toBe('<!-- deliver-handover: high-risk abc123 -->');
   });
