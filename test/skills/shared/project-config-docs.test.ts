@@ -31,9 +31,7 @@ describe('site/usage/project-config.md', () => {
   it('implementation Before commit has separate targeted and full-run items', () => {
     const s = read('skills/shared/implementation/SKILL.md');
     expect(s).toMatch(/^- \[ \] Build passes .*never the full suite\)$/m);
-    expect(s).toMatch(
-      /^- \[ \] Full suite: one full run before the pull request; after a fix round again only when the fix touched code outside the files the fast checks and targeted tests cover/m,
-    );
+    expect(s).toMatch(/^- \[ \] Full suite: not run in a `deliver` session/m);
   });
   it('skills link the override doc by full URL, not a relative site/ path', () => {
     const f = read('skills/shared/implementation/references/format.md');

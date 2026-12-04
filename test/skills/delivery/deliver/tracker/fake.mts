@@ -638,7 +638,12 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
         failed: state === 'red' ? [{ name: 'ci', url: 'https://example.test/runs/1' }] : [],
       };
     },
+    failedChecks: () => [{ name: 'ci', log: 'FAILED test x' }],
     rerunFailed: () => record({ call: 'rerun' }),
+    rerunChecks: () => {
+      record({ call: 'rerunChecks' });
+      return 1;
+    },
     reportBaseRed(): Item {
       record({ call: 'baseBug' });
       baseBug = {
