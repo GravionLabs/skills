@@ -5,7 +5,7 @@
 import type { Action, Report, StepResult } from './leaf.mts';
 import type { VerbResult, WorkerStart } from './process-host.mts';
 
-/** The verbs of references/host-verbs.md, as a host implements them. */
+/** The verbs of host-verbs.md of `host-poimen`, as a host implements them. */
 export type DriverHost = {
   startWorker(start: WorkerStart): Promise<VerbResult>;
   waitAny(handles: string[], timeout: number): Promise<VerbResult>;
