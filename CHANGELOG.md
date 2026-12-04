@@ -5,6 +5,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.7.1] — 2026-12-04
+
+### Documentation
+- **adr**: Ready is the acceptance and the loop merges what stays within the ready issue (#1426)
+- **adr**: Ready is the acceptance and the loop merges what stays within the ready issue (#1426) (#1430)
+
+
+### Features
+- **planner**: Interactive marks only work that needs a person, a named protected path needs no label (#1429)
+- **planner**: Interactive marks only work that needs a person, a named protected path needs no label (#1429) (#1431)
+
+
 ## [6.7.0] — 2026-12-03
 
 ### Features

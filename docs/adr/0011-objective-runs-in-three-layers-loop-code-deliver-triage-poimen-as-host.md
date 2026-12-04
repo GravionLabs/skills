@@ -4,6 +4,7 @@
 - Date: 2026-11-27
 - Issues: #1081, #1041, #1114
 - Builds on: [ADR 0009](0009-deliver-loop-runs-role-sessions-and-keeps-the-stage-in-labels.md)
+- Amended by: [ADR 0022](0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md): a protected path named in a ready issue is merged; an unnamed one and `.github/workflows/` go to the owner
 
 ## Context
 

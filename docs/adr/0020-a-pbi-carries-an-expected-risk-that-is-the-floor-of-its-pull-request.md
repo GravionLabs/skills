@@ -4,6 +4,7 @@
 - Date: 2026-12-02
 - Issues: #1366 (Feature #1362, decision D2)
 - Amends: [ADR 0018](0018-the-risk-level-is-read-from-the-pull-request.md): the level is read from the pull request and from its issue
+- Amended by: [ADR 0022](0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md): the expected risk stays the floor of the review tier; `Merge: lead.` is superseded
 
 ## Context
 

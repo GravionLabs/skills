@@ -34,25 +34,34 @@ const notes = (text: string) => `## Overview\n\nx\n\n## Technical Notes\n\n${tex
 const manifest = 'projects/lint/package.json';
 
 describe('check-protected', () => {
-  it('passes a labeled hit that the Technical Notes name', () => {
-    const r = run([
-      { id: 'p1', files: [manifest], labels: ['interactive'], body: notes(`\`${manifest}\`.`) },
-    ]);
+  it('passes a hit the Technical Notes name, without a label', () => {
+    const r = run([{ id: 'p1', files: ['package.json'], body: notes('`package.json` scripts.') }]);
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain(`hit: p1: ${manifest} (interactive)`);
+    expect(r.stdout).toContain('hit: p1: package.json');
   });
 
-  it('fails an unlabeled hit and a body that does not name the file', () => {
+  it('fails a hit the Technical Notes do not name', () => {
     // the root manifest is not the nested one
     const r = run([{ id: 'p1', files: [manifest, 'src/a.ts'], body: notes('package.json') }]);
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain(
-      `error: p1: changes protected paths (${manifest}) without the label interactive`,
-    );
     expect(r.stdout).toContain(`error: p1: Technical Notes do not name ${manifest}`);
+    expect(r.stdout).not.toContain('label');
   });
 
-  it('--fix labels the item and names the file, then the check passes', () => {
+  it('passes a workflow change that is its own item, without a label', () => {
+    const file = '.github/workflows/ci.yml';
+    const r = run([{ id: 'p1', files: [file], body: notes(`\`${file}\``) }]);
+    expect(r.status).toBe(0);
+  });
+
+  it('fails a workflow change mixed with other files', () => {
+    const file = '.github/workflows/ci.yml';
+    const r = run([{ id: 'p1', files: [file, 'src/a.ts'], body: notes(`\`${file}\``) }]);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('own PBI');
+  });
+
+  it('--fix names the file and adds no label, then the check passes', () => {
     const body = 'Parent Feature: #1\n\n## Definition of Done\n\n- done\n';
     const r = run(
       [
@@ -63,7 +72,7 @@ describe('check-protected', () => {
     );
     expect(r.status).toBe(0);
     const [first, second] = r.read().items;
-    expect(first.labels).toEqual(['pbi', 'interactive']);
+    expect(first.labels).toEqual(['pbi']);
     expect(first.body).toMatch(
       /## Technical Notes\n\nProtected paths[^\n]*`\.github\/workflows\/ci\.yml`\n\n## Definition of Done/,
     );
@@ -106,7 +115,7 @@ describe('check-protected', () => {
       config: { deliver: { protectedPaths: ['infra/'] } },
     });
     expect(r.status).toBe(1);
-    expect(r.stdout).toContain('(infra/main.tf)');
+    expect(r.stdout).toContain('do not name infra/main.tf');
   });
 
   it('skips a plan of Features', () => {

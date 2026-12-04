@@ -1,7 +1,8 @@
 // Matches the planned files of every item of a plan against the protected paths of `deliver`.
 // Usage: node scripts/check-protected.mts --plan <plan.json> [--root <repository>] [--deliver-dir <dir>] [--fix]
-// A hit without the label `interactive`, or one the Technical Notes of the body do not name, is an error (exit 1);
-// `--fix` adds both to the plan file. A manifest the Technical Notes declare as `Dependency-only: <path>` is no hit.
+// A hit the Technical Notes of the body do not name is an error (exit 1); a protected path needs no label.
+// An item that changes `.github/workflows/` and any other file is an error too: the workflow change is its own PBI.
+// `--fix` names the unnamed files in the plan file. A manifest the Technical Notes declare as `Dependency-only: <path>` is no hit.
 // An item without files is a warning. Exit 64: wrong usage or unreadable input.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -12,7 +13,7 @@ import type * as Rules from '../../deliver/scripts/protected-paths.mts';
 
 type Item = { id: string; body?: string; files?: string[]; labels?: string[] };
 
-const LABEL = 'interactive';
+const WORKFLOWS = '.github/workflows/';
 const HEADING = /^##[ \t]+Technical Notes[ \t]*$/im;
 const DECLARED = /^[ \t]*(?:[-*][ \t]+)?Dependency-only:(.*)$/i;
 
@@ -128,30 +129,31 @@ for (const item of plan.level === 'feature' ? [] : plan.items) {
     .protectedHits(files, list)
     .filter((file) => !(declared.has(file) && rules.exceptedManifest(file, list)));
   if (hits.length === 0) continue;
-  const unlabeled = !item.labels?.includes(LABEL);
   const unnamed = hits.filter((file) => !named.has(file));
-  if (!unlabeled && unnamed.length === 0) {
-    console.log(`hit: ${item.id}: ${hits.join(', ')} (${LABEL})`);
+  const mixed =
+    files.some((file) => file.toLowerCase().startsWith(WORKFLOWS)) &&
+    files.some((file) => !file.toLowerCase().startsWith(WORKFLOWS));
+  if (unnamed.length === 0 && !mixed) {
+    console.log(`hit: ${item.id}: ${hits.join(', ')}`);
     continue;
   }
-  if (values.fix) {
-    if (unlabeled) item.labels = [...(item.labels ?? []), LABEL];
-    if (unnamed.length > 0)
-      item.body = addNote(
-        item.body ?? '',
-        `Protected paths (a person merges): ${unnamed.map((file) => `\`${file}\``).join(', ')}`,
-      );
-    fixed++;
-    console.log(`fixed: ${item.id}: ${hits.join(', ')} (${LABEL})`);
-    continue;
-  }
-  errors++;
-  if (unlabeled)
-    console.log(
-      `error: ${item.id}: changes protected paths (${hits.join(', ')}) without the label ${LABEL}`,
+  if (unnamed.length > 0 && values.fix) {
+    item.body = addNote(
+      item.body ?? '',
+      `Protected paths (a person merges): ${unnamed.map((file) => `\`${file}\``).join(', ')}`,
     );
-  if (unnamed.length > 0)
+    fixed++;
+    console.log(`fixed: ${item.id}: ${unnamed.join(', ')}`);
+  }
+  if (mixed) {
+    errors++;
+    console.log(
+      `error: ${item.id}: changes ${WORKFLOWS} and other files, cut the workflow change into its own PBI`,
+    );
+  } else if (unnamed.length > 0 && !values.fix) {
+    errors++;
     console.log(`error: ${item.id}: Technical Notes do not name ${unnamed.join(', ')}`);
+  }
 }
 if (fixed > 0) writeFileSync(values.plan, `${JSON.stringify(plan, null, 2)}\n`);
 process.exitCode = errors > 0 ? 1 : 0;

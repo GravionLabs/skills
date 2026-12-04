@@ -5,6 +5,7 @@
 - Issues: #1308, #1319
 - Supersedes: [ADR 0013](0013-a-resume-never-merges-on-a-review-mark-workers-share-the-executors-login.md) in part: `Marks only raise the risk level`
 - Amended by: [ADR 0020](0020-a-pbi-carries-an-expected-risk-that-is-the-floor-of-its-pull-request.md): the expected risk of the issue is the floor
+- Amended by: [ADR 0022](0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md): the risk level of the pull request no longer decides the merge of a ready issue
 - Builds on: [ADR 0016](0016-a-deliver-lead-start-reads-the-tracker-not-the-events-of-an-earlier-run.md), [ADR 0017](0017-one-stage-label-two-limits-and-four-classes-of-ends.md)
 
 ## Context
