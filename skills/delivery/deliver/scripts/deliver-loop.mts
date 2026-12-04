@@ -172,9 +172,9 @@ if (!RISK_LEVELS.includes(MERGE_RISK))
     `--merge-risk (deliver.mergeRisk) is one of ${RISK_LEVELS.join(', ')}, not "${MERGE_RISK}"`,
     2,
   );
-// How many role sessions run at once per repository (and base branch): the flag, then the config, else 1, which
-// works one issue after the other.
-const PARALLEL = Number(opt.parallel ?? config.deliver?.parallel ?? 1);
+// How many role sessions run at once per repository (and base branch): the flag, then the config, else 3. `1` works
+// one issue after the other.
+const PARALLEL = Number(opt.parallel ?? config.deliver?.parallel ?? 3);
 if (!Number.isInteger(PARALLEL) || PARALLEL < 1)
   fail('--parallel (deliver.parallel) needs a whole number from 1', 64);
 // The cap of an Objective run across its repositories: the flag, then the config, else 3. A run of one repository

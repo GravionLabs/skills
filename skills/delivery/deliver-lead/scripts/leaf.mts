@@ -559,6 +559,7 @@ function startAction(issue: number, started: RunEvent, config: ProjectConfig): A
               `The issue expects Level: ${String(d.risk)}. in its ## Risk: that is the floor of ## Risk of the pull request. Raise it when the change is riskier; to state a lower level, add a line \`Lowered: <why>\` to ## Risk.`,
             ]
           : []),
+        'Never wait for the checks of the pull request (no `gh pr checks --watch`, no polling): end once it is open and pushed; the merge gate waits for them.',
         'End with a final report: the outcome, the pull request URL and the files you changed.',
       ].join('\n'),
       branch: String(d.branch),
@@ -589,6 +590,7 @@ function startAction(issue: number, started: RunEvent, config: ProjectConfig): A
       'Post no comment: put the review text into the `comment` field of that same JSON; the step script posts it.',
       fileBrief(file),
       'Read-only: never edit (that draft is the one exception), push, merge, comment or label.',
+      'Read no check state of the pull request and run no full suite: never wait for the checks; the merge gate waits for them.',
       'End with a final report: the verdict and the file.',
     ].join('\n'),
     branch: String(d.branch),

@@ -1,4 +1,4 @@
-// deliver: up to `deliver.parallel` role sessions at once (default 1), each issue in its own worktree, merges one at a
+// deliver: up to `deliver.parallel` role sessions at once (default 3), each issue in its own worktree, merges one at a
 // time per base branch (#1121). The limits themselves: parallel.mts.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -118,14 +118,15 @@ describe('Slots and MergeLocks', () => {
 });
 
 describe('deliver loop: parallel sessions', () => {
-  it('runs one session at a time without config', async () => {
+  it('runs up to three sessions at once without the flag and the key', async () => {
     const out = await loop(
-      { items: [item(31), item(32)], sessionMs: 150 },
+      { items: [item(31), item(32), item(35)], sessionMs: 400 },
       { parallel: 'default' },
     );
     expect(out.status).toBe(0);
-    expect(peak(out.spans)).toBe(1);
-    expect(out.log).toContain('parallel: up to 1 sessions at once');
+    expect(peak(out.spans)).toBe(3);
+    expect(out.merges.map((m) => m.pull).sort()).toEqual([131, 132, 135]);
+    expect(out.log).toContain('parallel: up to 3 sessions at once');
   });
 
   it('keeps two sessions with deliver.parallel 2', async () => {
