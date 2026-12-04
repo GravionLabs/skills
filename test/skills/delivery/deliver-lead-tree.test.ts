@@ -188,6 +188,7 @@ function treeLead(
           return releaseGate(input);
         },
       },
+      report: true,
       ...options,
     });
   };
@@ -561,8 +562,10 @@ describe('treeStep', () => {
     expect(out.report.release).toEqual({
       result: 'pass',
       reason: 'M001 is ready for its release pull request',
+      retroCommand: '/retro --milestone M001 --post',
     });
-    expect(out.report.retro?.command).toMatch(/^\/retro --run \S+ --milestone M001 --post$/);
+    // the retro is off by default (#1456)
+    expect(out.report.retro).toBeUndefined();
     // a repeated call takes the recorded result
     expect(await lead.step()).toEqual({ do: 'end', report: out.report });
     expect(lead.gateCalls).toEqual(['M001']);
@@ -577,9 +580,10 @@ describe('treeStep', () => {
     const off = { config: { deliver: { retro: 'off' } } };
     const always = { config: { deliver: { retro: 'always' } } };
 
-    it('resolves the mode: the flag wins, then deliver.retro, default milestone', () => {
-      expect(retroMode(undefined, undefined)).toBe('milestone');
-      expect(retroMode(undefined, { enabled: false })).toBe('milestone');
+    it('resolves the mode: the flag wins, then deliver.retro, default off', () => {
+      expect(retroMode(undefined, undefined)).toBe('off');
+      expect(retroMode(undefined, { enabled: false })).toBe('off');
+      expect(retroMode(undefined, 'milestone')).toBe('milestone');
       expect(retroMode(undefined, 'off')).toBe('off');
       expect(retroMode(undefined, 'always')).toBe('always');
       expect(retroMode(true, 'off')).toBe('always');
@@ -612,7 +616,8 @@ describe('treeStep', () => {
       const named = await retroOf('M001', off);
       expect(named.retro).toBeUndefined();
       expect(named.release?.retroCommand).toBe('/retro --milestone M001 --post');
-      for (const options of [{}, always]) {
+      const milestone = { config: { deliver: { retro: 'milestone' } } };
+      for (const options of [milestone, always]) {
         const report = await retroOf('M001', options);
         expect(report.retro?.command).toMatch(/--milestone M001 --post$/);
         expect(report.release?.retroCommand).toBeUndefined();

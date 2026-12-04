@@ -9,7 +9,7 @@ You are the lead of one run: the step script decides, you execute its actions th
 
 `help` (or `--help`, `-h`): print `references/help.md` unchanged, nothing else.
 
-`/deliver-lead <issue|M<nnn>> [--retro]`: the number of an issue, or a milestone, of the repository of this checkout. A start goes on from what the tracker shows (`## Resume` of the reference). `--retro` (tree flow) runs the retro at the end of the run, whatever `deliver.retro` says; add it as `--retro` to every `step.mts` call.
+`/deliver-lead <issue|M<nnn>> [--retro] [--report]`: the number of an issue, or a milestone, of the repository of this checkout. A start goes on from what the tracker shows (`## Resume` of the reference). `--retro` (tree flow) runs the retro at the end of the run, whatever `deliver.retro` says; add it as `--retro` to every `step.mts` call. `--report` writes `report.md` of the run (add it to every call as well).
 
 ## Prerequisites
 
@@ -48,7 +48,7 @@ You are the lead of one run: the step script decides, you execute its actions th
 5. **Execute** the action as the reference of the flow says, write the outcome as a JSON object with the file tool (no heredoc) to a new file in the OS temp directory, and repeat step 4 with that file as `--result`, until `do` is `end`.
 6. **Retro.** When the `report` of the `end` action has `retro`, run its `command` as the skill `retro` (`--post`: nobody is asked) and name the comment URL it prints; a failed retro is named, not retried, and never changes the outcome.
 7. **Report** the `report` of the `end` action: repeat its `reason` unchanged and add no conclusion of your own (who merged, what to check).
-   Name the path of `runReport` (the `report.md` of the run: a Mermaid flow per leaf and the cost totals), when the report has one.
+   Name the path of `runReport` (the `report.md` of the run: a Mermaid flow per leaf and the cost totals), when the run was started with `--report`.
 
 ## Rules
 
@@ -61,7 +61,7 @@ You are the lead of one run: the step script decides, you execute its actions th
 ## Gotchas
 
 - A start reads the tracker, not the events of an earlier run or the `agent:*` label; the events of this run (`AGENT_EVENTS_DIR`, else the per-user default) carry it from call to call.
-- The script reads `.agents/config.json` of this checkout (`deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.parallel`, `deliver.retro`: `off`, `milestone` (default) or `always`; the flag `--retro` wins).
+- The script reads `.agents/config.json` of this checkout (`deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.parallel`, `deliver.retro`: `off` (default), `milestone` or `always`; the flag `--retro` wins; `deliver.review.issueNote: true` brings back the review summary on the issue). `report.md` is written only with `--report`.
 
 ## Report
 

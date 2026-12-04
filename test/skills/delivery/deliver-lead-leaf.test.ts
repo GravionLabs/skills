@@ -132,6 +132,7 @@ async function lead(
     config,
     earlier = false,
     progress = false,
+    report = false,
     lead: leadSession,
     requireReady = false,
   }: {
@@ -146,6 +147,8 @@ async function lead(
     earlier?: boolean;
     /** A leaf run of its own: the leaf flow writes `progress` (#1363). */
     progress?: boolean;
+    /** `--report`: write `report.md` (#1456). */
+    report?: boolean;
     /** The lead's own session, as `step.mts --lead` gives it (#1365). */
     lead?: SessionInfo;
     /** `deliver.requireReady`: the tracker judges the ready mark. */
@@ -188,6 +191,7 @@ async function lead(
       config,
       gates,
       progress,
+      report,
       lead: leadSession,
     });
   const eventFile = path.join(eventsDir, `${run}.jsonl`);
@@ -301,6 +305,7 @@ describe('leafStep on the pass path', () => {
     const run = uuid7();
     const out = await lead(12, {
       progress: true,
+      report: true,
       run,
       lead: { model: 'fable', usage: { cost: { value: 1.5, basis: 'measured' } } },
       host: { implementer: { model: 'opus', usage: { cost: { value: 0.5, basis: 'measured' } } } },
@@ -316,6 +321,9 @@ describe('leafStep on the pass path', () => {
     expect(existsSync(path.join(eventsDir, `${run}.jsonl`))).toBe(true);
     // a leaf of a tree run writes none of its own
     expect((await lead(12)).report.runReport, 'no progress, no report of the leaf').toBeUndefined();
+    // without --report no report.md is written (#1456)
+    const plain = await lead(12, { progress: true, run: uuid7() });
+    expect(plain.report.runReport).toBeUndefined();
   });
 
   it('leaves out the usage and the session the host did not give, and every value that is no measurement (#1365)', async () => {
@@ -692,6 +700,21 @@ describe('leafStep off the pass path', () => {
     expect(lines(out.eventFile)).toHaveLength(after.length);
   });
 
+  it('writes the summary of each review round on the issue with deliver.review.issueNote (#1456)', async () => {
+    const out = await lead(12, {
+      tracker: SHARED,
+      host: { reviewer: { verdict: 'changes' } },
+      config: { deliver: { review: { issueNote: true } } },
+    });
+    const notes = out.comments.filter((c) => !String(c.marker).includes('deliver-review-text'));
+    expect(notes.map((c) => c.marker)).toEqual([
+      '<!-- deliver-review-summary: 1 changes abc123 -->',
+      '<!-- deliver-review-summary: 2 changes fade02 -->',
+      '<!-- deliver-review-summary: 3 changes fade03 -->',
+      '<!-- deliver-handover: changes-remain fade03 -->',
+    ]);
+  });
+
   it('refuses a third fix round by limits: hand-over with the needs-decision reason', async () => {
     const out = await lead(12, { tracker: SHARED, host: { reviewer: { verdict: 'changes' } } });
     expect(starts(out.actions).map((a) => a.name)).toEqual([
@@ -709,12 +732,9 @@ describe('leafStep off the pass path', () => {
       result: 'owner',
       reason: 'needs-decision: review still asks for changes after 2 fix rounds (src/a.ts: bug)',
     });
-    // a note for each review round, then the hand-over
+    // no summary of a review round on the issue by default (#1456), only the hand-over
     const notes = out.comments.filter((c) => !String(c.marker).includes('deliver-review-text'));
     expect(notes.map((c) => c.marker)).toEqual([
-      '<!-- deliver-review-summary: 1 changes abc123 -->',
-      '<!-- deliver-review-summary: 2 changes fade02 -->',
-      '<!-- deliver-review-summary: 3 changes fade03 -->',
       '<!-- deliver-handover: changes-remain fade03 -->',
     ]);
     expect(ofType(out.events, 'deliver.aside')).toMatchObject([

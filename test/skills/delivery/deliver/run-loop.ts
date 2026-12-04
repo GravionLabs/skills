@@ -23,7 +23,9 @@ export type Result = {
   outcome: string;
   reason?: string;
   risk?: string;
-  sessions?: { role?: string; model: string; tier: string; tierFrom?: string }[];
+  minutes?: number;
+  phases?: Record<string, number>;
+  sessions?: { role?: string; minutes?: number; model: string; tier: string; tierFrom?: string }[];
 };
 
 export type Scenario = {
@@ -44,6 +46,7 @@ export type Scenario = {
   gates?: unknown[];
   files?: string[];
   filesLater?: string[];
+  closeBlockersAfterWaitReasons?: number;
   /** The diff the review model is picked from (`diffOf`). */
   diff?: { path: string; previousPath?: string; lines: number; characters?: number }[] | 'throw';
   required?: string[];
@@ -221,6 +224,7 @@ export function loop(
               : ['--issues', issues]),
         // no wait for handed-over pull requests unless a test asks for one
         ...(options.args?.includes('--handover-minutes') ? [] : ['--handover-minutes', '0']),
+        ...(options.args?.includes('--wait-minutes') ? [] : ['--wait-minutes', '0']),
         // the cases are written for one issue after the other unless a test asks for parallel sessions
         ...(options.parallel === 'default' ? [] : ['--parallel', String(options.parallel ?? 1)]),
         ...(options.args ?? []),
