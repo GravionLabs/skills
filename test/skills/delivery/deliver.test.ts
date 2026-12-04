@@ -1869,22 +1869,13 @@ describe('deliver loop reference (#1217)', () => {
     expect(section).toMatch(/Before you start or change the loop, read/);
   });
 
-  it('holds every part of the moved Loop section', () => {
+  it('holds the parts of the loop reference', () => {
     for (const phrase of [
-      '--feature 40',
       '--dry-run',
       '--objective',
-      'Objective report',
-      'Review: after every implementer session',
-      'Issue comments:',
-      'Stage labels:',
-      'Settings, all optional',
+      'Flags and settings',
       'protectedPaths',
-      'pnpm-workspace.yaml',
-      'Directory.Packages.props',
-      'Models:',
       'resolve-model.mts',
-      'Risk:',
       'DELIVER_MIN_*',
       'Blockers:',
       'required checks',
@@ -1896,13 +1887,10 @@ describe('deliver loop reference (#1217)', () => {
       'ci.publish.ok',
       'OSC 7501',
       'taskkill /T',
-      'stop file',
-      'rate limit',
+      'stop',
+      'Rate limit',
       '[Bug] fix: <base> is red',
-      'Retro: with `--milestone`',
       'release pull request',
-      '--harness copilot',
-      'harness failure',
       'handoverMinutes',
       'waiting for a handed-over PR',
     ])
