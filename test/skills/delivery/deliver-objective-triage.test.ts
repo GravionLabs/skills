@@ -111,7 +111,7 @@ describe('deliver-loop --objective: triage of attention cases', () => {
     const out = await run({
       ...objective({ 'x/lib': [{ work: [53] }], 'x/cli': [{ work: [54] }] }),
       twoPulls: [53],
-      risks: { 54: 'high' },
+      risks: { 54: 'none' },
       triage: {
         handover: { action: 'draft-issue', title: '[PBI] feat: follow-up', body: '## Overview\nx' },
         'handover 54': { action: 'drop', reason: 'not needed now' },
@@ -123,7 +123,7 @@ describe('deliver-loop --objective: triage of attention cases', () => {
     expect(readFileSync(drafted![1]!, 'utf8')).toMatch(
       /^# \[PBI\] feat: follow-up\n[\s\S]*## Overview/,
     );
-    // a hand-over of risk high is the owner's: the loop applies the draft, never a drop or an answer
+    // a hand-over without a risk level is the owner's: the loop applies the draft, never a drop or an answer
     expect(callsOf(out, 'merge')).toEqual([]);
     expect(out.triages.find((t) => t.case.issue === 54)?.case).toMatchObject({
       kind: 'handover',

@@ -27,16 +27,16 @@ Feature pull requests are transport: the issue and the release pull request are 
 
 ## Gates
 
-| Gate                                                       | Effect or override                                        |
-| :--------------------------------------------------------- | :-------------------------------------------------------- |
-| a base without required checks                             | refused; `--allow-no-required-checks`                     |
-| issues of authors without write access                     | refused; `--trust-authors`                                |
-| a red base after one re-run                                | a Bug is filed and delivered first                        |
-| a review verdict `changes`                                 | at most 2 fix rounds, then set aside                      |
-| a pull request on protected paths                          | handed over: merge it yourself                            |
-| an approved pull request above the merge risk (`high`)     | handed over; `deliver.mergeRisk: high` merges every level |
-| the release pull request                                   | opened, never merged                                      |
-| a failed publish run, or no tag or release after the merge | `github-release finish` leaves the milestone open         |
+| Gate                                                       | Effect or override                                |
+| :--------------------------------------------------------- | :------------------------------------------------ |
+| a base without required checks                             | refused; `--allow-no-required-checks`             |
+| issues of authors without write access                     | refused; `--trust-authors`                        |
+| a red base after one re-run                                | a Bug is filed and delivered first                |
+| a review verdict `changes`                                 | at most 2 fix rounds, then set aside              |
+| a pull request on protected paths                          | handed over: merge it yourself                    |
+| an approved pull request without a risk level              | handed over; every stated level is merged         |
+| the release pull request                                   | opened, never merged                              |
+| a failed publish run, or no tag or release after the merge | `github-release finish` leaves the milestone open |
 
 Details: [what the loop refuses](guides/deliver.md#what-the-loop-refuses), [publish gate](guides/release.md#publish-gate).
 
@@ -46,7 +46,7 @@ The loop starts `/deliver` (implement), `/deliver-review` (review) and, with `--
 
 `deliver-loop --objective <owner>/<repo>#<nr>` runs every repository of an Objective as one run: one run folder `deliver/<run>/<owner>/<repo>/` in the events directory with a `results.jsonl` per repository, one events run whose events carry `objective` and `repo` (a repository that waits for an upstream release raises `deliver.waiting-upstream`), a terminal state with the running and waiting repositories, and a summary per repository (merged, set aside, waiting, deferred, needs you). It ends `partly released` when only `deferred` Features are open.
 
-Settings: `deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.handoverMinutes`, `deliver.mergeRisk`, `deliver.review`, `deliver.protectedPaths` ([project config](usage/project-config.md#deliver)). The tracker contract is `scripts/tracker.mts` in the skill, GitHub is `scripts/tracker/github.mts`; the agent CLIs are in `scripts/harness.mts`.
+Settings: `deliver.base`, `deliver.tracker`, `deliver.harness`, `deliver.handoverMinutes`, `deliver.review`, `deliver.protectedPaths` ([project config](usage/project-config.md#deliver)). The tracker contract is `scripts/tracker.mts` in the skill, GitHub is `scripts/tracker/github.mts`; the agent CLIs are in `scripts/harness.mts`.
 
 ## Release pull request
 

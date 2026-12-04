@@ -109,7 +109,7 @@ Why the roles are separate: [ADR 0009](https://github.com/GravionLabs/skills/blo
 
 The loop writes one label, `agent:handover`, on an issue that waits for a person. State lives in GitHub, so the same command resumes after a stop: an issue with an open pull request goes on from it. A label alone authorizes nothing ([stage labels](../guides/deliver.md#stage-labels)).
 
-- **Hand-over:** the pull request is ready but yours to merge (protected paths, risk above the merge risk, a push after the review). The loop waits for your merge and goes on with independent issues.
+- **Hand-over:** the pull request is ready but yours to merge (protected paths, no risk level, a push after the review). The loop waits for your merge and goes on with independent issues.
 - **Set-aside:** the issue cannot continue in this run (an open question, failed review or checks, a session timeout). The reason is written on the issue.
 
 ## Ready is the acceptance
@@ -126,7 +126,7 @@ With `deliver.requireReady: true` a run starts only ready issues. A run on one i
 | Review          | The verdict is `changes`                                                         | Fix rounds, then set aside                              |
 | Required checks | A required check is red or missing; a base without required checks is refused    | Set aside, or the run stops                             |
 | Protected paths | The pull request changes CI, agent settings or manifests beyond dependencies     | Hand-over                                               |
-| Risk            | The risk is above `deliver.mergeRisk` (default `medium`, so `high` is held)      | Hand-over                                               |
+| Risk            | The pull request states no risk level in `## Risk`                               | Hand-over                                               |
 | Release         | Always: the release pull request                                                 | A person merges it                                      |
 | Publish run     | After the release merge a workflow run fails, or the tag or GitHub Release lacks | `ci.publish.failed`; `finish` leaves the milestone open |
 

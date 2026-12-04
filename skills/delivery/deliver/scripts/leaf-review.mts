@@ -69,7 +69,7 @@ function reviewModel(s: LeafState, at: Tracker, pull: Pull, head: string, body: 
   });
   let stated: string | undefined;
   try {
-    stated = judgeRisk(at.pullBody(pull), body).review;
+    stated = judgeRisk(at.pullBody(pull), body).level;
   } catch {
     // unreadable is unknown
   }

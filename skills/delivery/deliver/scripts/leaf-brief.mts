@@ -62,7 +62,7 @@ export function startAction(issue: number, started: RunEvent, config: ProjectCon
           : []),
         ...(str(d.risk)
           ? [
-              `The issue expects Level: ${String(d.risk)}. in its ## Risk: that is the floor of ## Risk of the pull request. Raise it when the change is riskier; to state a lower level, add a line \`Lowered: <why>\` to ## Risk.`,
+              `The issue expects Level: ${String(d.risk)}. in its ## Risk: that is the floor of ## Risk of the pull request. Raise it when the change is riskier; never state a lower level.`,
             ]
           : []),
         'Never wait for the checks of the pull request (no `gh pr checks --watch`, no polling): end once it is open and pushed; the merge gate waits for them.',

@@ -19,7 +19,7 @@ Create a PR from the current branch. No dialogue — tool calls only. On Claude 
 - `not_delivered` (default: empty): acceptance-criterion text this PR leaves open; the PR body lists no task numbers
 - `review_notes` (default: empty): lines `file:line title — <why>` for findings not fixed (declined, deferred, advisory)
 - `spec_notes` (default: empty): lines `no spec change needed: <spec> — <reason>`, from the implementer notes
-- `risk` (default: none): `level` low|medium|high, `what` could break and for whom, `backout` how to undo it; levels in `references/risk-and-proof.md`. The `## Risk` of the issue (step 1) is the floor: the level written is at least that one; lower only with a `Lowered: <why>` line
+- `risk` (default: none): `level` low|medium|high, `what` could break and for whom, `backout` how to undo it; levels in `references/risk-and-proof.md`. The `## Risk` of the issue (step 1) is the floor: the level written is at least that one, never lower
 - `visual_proof` (default: none): lines `before: <path or text>`, `after: <path or text>`, or `N/A: <reason>`
 - `auto_merge` (default: false)
 - `add_reviewer` (default: false)

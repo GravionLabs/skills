@@ -1,11 +1,11 @@
 // Gate `guard`: the merge guard of delivery (ADR 0012, references/gates.md). A pull request that changes a protected
-// path, or whose risk is above `mergeRisk`, is handed to the owner; the loop never merges it. `guardCheck` is the
-// check every executor calls in-process; the CLI below wraps it:
-//   node scripts/gates/guard.mts <pr> [--head <sha>] [--merge-risk <level>] [--paths-only] [--tracker <name>]
+// path, or that states no risk level, is handed to the owner; the loop never merges it. `guardCheck` is the check
+// every executor calls in-process; the CLI below wraps it:
+//   node scripts/gates/guard.mts <pr> [--head <sha>] [--paths-only] [--tracker <name>]
 // The risk level is read from the `## Risk` section of the pull request with the expected risk of its issue as the
-// floor (`judgeRisk`, ADR 0020); no flag sets it. An issue with a valid ready mark (`planner` `ready-mark.mts`, #1370)
-// is merged within its plan (#1427): the level hands nothing over, a protected path its Technical Notes name passes,
-// a workflow change never does.
+// floor (`judgeRisk`, ADR 0020); no level hands over (ADR 0022, #1459), it sets the review tier and `raised`. An
+// issue with a valid ready mark (`planner` `ready-mark.mts`, #1370) is merged within its plan (#1427): a protected
+// path its Technical Notes name passes, a workflow change never does.
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,7 @@ import {
 } from '../protected-paths.mts';
 import { pyprojectTomlKeys } from '../pyproject-toml.mts';
 import { pnpmWorkspaceKeys } from '../pnpm-workspace.mts';
-import { RISK_LEVELS, issueOfBranch, judgeRisk } from '../review.mts';
+import { issueOfBranch, judgeRisk } from '../review.mts';
 import { type Tracker, loadTracker } from '../tracker.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
@@ -209,16 +209,13 @@ export type GuardInput = {
   compare?: Compare;
   /** `deliver.protectedPaths` (`protectedList`). */
   protectedList?: string[];
-  /** The risk level of the pull request (`judgeRisk`); without one a person merges, whatever `mergeRisk` says. */
+  /** The risk level of the pull request (`judgeRisk`); without one a person merges. */
   risk?: string;
-  /** The issue accepts its high risk (`Merge: lead`): a level above `mergeRisk` does not hand over. */
-  accepted?: boolean;
-  /** The highest level that is merged; without it the risk is not checked. */
-  mergeRisk?: string;
+  /** The merge is judged (not `--paths-only`): a pull request without a risk level is `owner`. */
+  merge?: boolean;
   /**
-   * The issue has a valid ready mark (#1427): the file names of its Technical Notes (`technicalNotes`). Then the
-   * level does not hand over (`mergeRisk` and `accepted` are not read), a named protected path passes and a
-   * workflow change is always `owner`.
+   * The issue has a valid ready mark (#1427): the file names of its Technical Notes (`technicalNotes`). Then a named
+   * protected path passes and a workflow change is always `owner`.
    */
   ready?: { named: Iterable<string> };
   /** The pull request states a level above its issue's (`judgeRisk`); a ready pass carries it as `raised`. */
@@ -243,8 +240,7 @@ export function guardCheck({
   compare = NO_COMPARE,
   protectedList: list = [],
   risk,
-  accepted = false,
-  mergeRisk,
+  merge = false,
   ready,
   raised = false,
 }: GuardInput): GateResult {
@@ -295,49 +291,28 @@ export function guardCheck({
       };
     }
   }
-  if (ready) {
-    // the plan was accepted: no level hands over, only an unknown one (the body breaks the contract)
-    if (mergeRisk !== undefined && risk === undefined)
-      return {
-        result: 'owner',
-        reason: `${NO_RISK}${HANDS_OFF}`,
-        evidence: { risk: null, ready: true },
-      };
+  // no level hands over (ADR 0022, #1459), only an unknown one: the body breaks the contract
+  if (merge && risk === undefined)
+    return {
+      result: 'owner',
+      reason: `${NO_RISK}${HANDS_OFF}`,
+      evidence: { risk: null, ...(ready && { ready: true }) },
+    };
+  if (ready)
     return {
       result: 'pass',
       reason: raised ? `ready issue, risk ${risk} raised above the issue` : 'ready issue',
       evidence: { ready: true, ...(risk && { risk }), ...(raised && { raised: true }) },
     };
-  }
-  if (mergeRisk !== undefined) {
-    if (risk === undefined)
-      return {
-        result: 'owner',
-        reason: `${NO_RISK}${HANDS_OFF}`,
-        evidence: { risk: null, mergeRisk },
-      };
-    if (!accepted && RISK_LEVELS.indexOf(risk) > RISK_LEVELS.indexOf(mergeRisk))
-      return {
-        result: 'owner',
-        reason: `risk ${risk}${HANDS_OFF}`,
-        evidence: { risk, mergeRisk },
-      };
-  }
-  return { result: 'pass', reason: 'no protected path, risk within mergeRisk', evidence: {} };
+  return { result: 'pass', reason: 'no protected path', evidence: {} };
 }
 
 // Tests only: the length of one second of waiting, as in the loop.
 const TICK_MS = Number(process.env.DELIVER_TICK_MS ?? 1000);
 
-const level = (value: string | undefined, flag: string): string | undefined => {
-  if (value !== undefined && !RISK_LEVELS.includes(value))
-    throw new UsageError(`${flag} is one of ${RISK_LEVELS.join(', ')}, not "${value}"`);
-  return value;
-};
-
 /** The project config as the guard reads it: from the merge base of the pull request, never from its head. */
 type ProjectConfig = {
-  deliver?: { tracker?: unknown; protectedPaths?: string[]; mergeRisk?: unknown };
+  deliver?: { tracker?: unknown; protectedPaths?: string[] };
 };
 const CONFIG_FILE = '.agents/config.json';
 
@@ -415,7 +390,6 @@ export function guardArgs(args: string[]) {
     allowPositionals: true,
     options: {
       head: { type: 'string' },
-      'merge-risk': { type: 'string' },
       'paths-only': { type: 'boolean' },
       tracker: { type: 'string' },
       repo: { type: 'string' },
@@ -424,17 +398,14 @@ export function guardArgs(args: string[]) {
   const [pr, ...rest] = positionals;
   if (!pr || rest.length > 0 || !/^[1-9]\d*$/.test(pr))
     throw new UsageError(
-      'usage: guard <pr> [--head <sha>] [--merge-risk <level>] [--paths-only] [--tracker <name>] [--repo <owner/name>]',
+      'usage: guard <pr> [--head <sha>] [--paths-only] [--tracker <name>] [--repo <owner/name>]',
     );
-  if (values['paths-only'] && values['merge-risk'] !== undefined)
-    throw new UsageError('--paths-only judges no risk: no --merge-risk');
-  level(values['merge-risk'], '--merge-risk');
   return { pr, values, trackerName: values.tracker ?? 'github' };
 }
 
 /**
- * The CLI: loads the tracker (`--tracker`, default github), reads `deliver.protectedPaths` and `deliver.mergeRisk` of
- * the project config at the merge base of the pull request and runs `guardCheck` on its current head. The reviewed
+ * The CLI: loads the tracker (`--tracker`, default github), reads `deliver.protectedPaths` of the project
+ * config at the merge base of the pull request and runs `guardCheck` on its current head. The reviewed
  * pull request never chooses its own guard: a config it changes counts from the next pull request on.
  */
 export async function guardCli(args: string[]): Promise<GateResult> {
@@ -494,11 +465,6 @@ export async function guardCli(args: string[]): Promise<GateResult> {
     throw new UsageError(
       `the base config names tracker ${JSON.stringify(configured)}: run with --tracker ${String(configured)}`,
     );
-  const mergeRisk = level(
-    values['merge-risk'] ?? (config.deliver?.mergeRisk as string | undefined) ?? 'medium',
-    '--merge-risk (deliver.mergeRisk)',
-  ) as string;
-
   const files = await readChangedFiles(() => tracker.changedFiles(pull), {
     pause: () => new Promise((done) => setTimeout(done, 5 * TICK_MS)),
   });
@@ -514,12 +480,11 @@ export async function guardCli(args: string[]): Promise<GateResult> {
   if (nr) ready = await readyOf(tracker, nr);
   // the risk the pull request states for itself, read while its head is the judged one
   let risk: string | undefined;
-  let accepted = false;
   let raised = false;
   if (!values['paths-only']) {
     try {
       const issueBody = nr ? (tracker.issue({ repo: tracker.repo, number: nr })?.body ?? '') : '';
-      ({ level: risk, accepted, raised } = judgeRisk(tracker.pullBody(pull), issueBody));
+      ({ level: risk, raised } = judgeRisk(tracker.pullBody(pull), issueBody));
     } catch (error) {
       return owner(`could not read the risk of the pull request (${firstLine(error)})`, { head });
     }
@@ -542,11 +507,10 @@ export async function guardCli(args: string[]): Promise<GateResult> {
     compare: { refs: () => refs, fileAt: (sha, file) => tracker.fileAt(sha, file) },
     protectedList: protectedList(config.deliver?.protectedPaths),
     risk,
-    accepted,
     ready,
     raised,
     // before a session only the paths count (the risk is judged at the merge)
-    ...(!values['paths-only'] && { mergeRisk }),
+    merge: !values['paths-only'],
   });
   result.evidence = { pr: id, head, base: refs.base, ...result.evidence };
   return result;

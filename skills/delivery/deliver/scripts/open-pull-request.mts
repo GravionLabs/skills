@@ -44,10 +44,9 @@ export function refusal(body: string, issueText: string): string | undefined {
   const stated = riskOfBody(body);
   if (!stated)
     return `## Risk of the body has no "Level: ${RISK_LEVELS.join('|')}." line: the gates would hand the pull request to a person`;
-  const risk = judgeRisk(body, issueText);
-  const expected = risk.expected;
-  if (expected && RISK_LEVELS.indexOf(stated) < RISK_LEVELS.indexOf(expected) && !risk.lowered)
-    return `## Risk states ${stated}, below the ${expected} of the issue: state at least ${expected}, or add "Lowered: <why>" with a reason of three words or more`;
+  const expected = judgeRisk(body, issueText).expected;
+  if (expected && RISK_LEVELS.indexOf(stated) < RISK_LEVELS.indexOf(expected))
+    return `## Risk states ${stated}, below the ${expected} of the issue: state at least ${expected}`;
   return undefined;
 }
 

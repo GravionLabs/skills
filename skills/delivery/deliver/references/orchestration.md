@@ -66,7 +66,7 @@ Start deliver-loop without --model and --review-model unless you mean to overrid
 
 ## Leaf driver
 
-The loop delivers each PBI or Bug through the leaf flow of `scripts/leaf.mts` (`leafStep`, imported in-process; [loop.md](loop.md), `## Leaf flow`), in an Objective run too. `--model`, `--review-model` and `--merge-risk` end the run with exit 64 (`usage`) before a session starts: the leaf flow takes the models from the config layers and its gates read `deliver.mergeRisk` at the merge base. In an Objective run the driver gives the leaf flow a view of the shared events (its repository only, task ids unqualified), names the repository to the tracker and the gates, and reads the model layers of the checkout of the run.
+The loop delivers each PBI or Bug through the leaf flow of `scripts/leaf.mts` (`leafStep`, imported in-process; [loop.md](loop.md), `## Leaf flow`), in an Objective run too. `--model` and `--review-model` end the run with exit 64 (`usage`) before a session starts: the leaf flow takes the models from the config layers. In an Objective run the driver gives the leaf flow a view of the shared events (its repository only, task ids unqualified), names the repository to the tracker and the gates, and reads the model layers of the checkout of the run.
 
 The driver (`scripts/leaf-driver.mts`) only asks for the next action and executes it:
 

@@ -20,7 +20,6 @@ describe('config schema: deliver', () => {
           tracker: 'github',
           harness: 'copilot',
           handoverMinutes: 30,
-          mergeRisk: 'high',
           parallel: 3,
           maxSessions: 5,
           protectedPaths: ['.github/'],
@@ -35,7 +34,8 @@ describe('config schema: deliver', () => {
     { base: '' },
     { protectedPaths: 'x' },
     { handoverMinutes: -1 },
-    { mergeRisk: 'critical' },
+    // removed with the ready rollout (#1459)
+    { mergeRisk: 'high' },
     { handoverMinutes: 1.5 },
     { parallel: 0 },
     { parallel: 1.5 },
