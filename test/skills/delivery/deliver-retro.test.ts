@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,7 @@ import { unknownConfigKeys } from '../../../skills/delivery/deliver/scripts/lega
 import { retroSettings } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { create, withRetroLine } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
-import { RED, fixture, loop } from './deliver/run-loop';
+import { RED, fixture, loop, repo } from './deliver/run-loop';
 
 fixture();
 
@@ -15,7 +15,17 @@ const URL = 'https://example.test/issues/7#issuecomment-1';
 const one = { items: [{ id: 31, title: '[PBI] feat: last' }] };
 const milestone = { milestone: true };
 
+const config = () => path.join(repo, '.agents', 'config.json');
+const retroConfig = (retro: unknown) => {
+  mkdirSync(path.dirname(config()), { recursive: true });
+  writeFileSync(config(), JSON.stringify({ deliver: { retro } }));
+};
+
 describe('retro after a milestone (fake harness)', () => {
+  // the retro is off by default (#1456): these tests switch it on
+  beforeEach(() => retroConfig({ enabled: true }));
+  afterEach(() => rmSync(config(), { force: true }));
+
   it('runs after the last merge, before the release pull request, and links its comment', async () => {
     const out = await loop(one, milestone);
     expect(out.status).toBe(0);
@@ -70,17 +80,27 @@ describe('retro after a milestone (fake harness)', () => {
   });
 });
 
+describe('retro default off (#1456)', () => {
+  it('runs no retro without config', async () => {
+    const out = await loop(one, milestone);
+    expect(out.status).toBe(0);
+    expect(out.retros).toEqual([]);
+  });
+});
+
 describe('retro settings', () => {
-  it('defaults to enabled with the model of the role; config and --no-retro change it', () => {
+  it('defaults to disabled with the model of the role; config and --no-retro change it', () => {
     expect(retroSettings({ config: undefined, defaultModel: 'opus' })).toEqual({
-      enabled: true,
+      enabled: false,
       model: 'opus',
     });
     expect(
-      retroSettings({ config: { enabled: false, model: 'haiku' }, defaultModel: 'opus' }),
-    ).toEqual({ enabled: false, model: 'haiku' });
-    expect(retroSettings({ disabled: true, config: {}, defaultModel: 'opus' }).enabled).toBe(false);
-    // the string form is the setting of deliver-lead: only `off` stops the loop's retro
+      retroSettings({ config: { enabled: true, model: 'haiku' }, defaultModel: 'opus' }),
+    ).toEqual({ enabled: true, model: 'haiku' });
+    expect(
+      retroSettings({ disabled: true, config: { enabled: true }, defaultModel: 'opus' }).enabled,
+    ).toBe(false);
+    // the string form: only `off` stops the loop's retro
     expect(retroSettings({ config: 'off', defaultModel: 'opus' }).enabled).toBe(false);
     expect(retroSettings({ config: 'always', defaultModel: 'opus' }).enabled).toBe(true);
     expect(() => retroSettings({ config: { model: '--x' }, defaultModel: 'opus' })).toThrow(

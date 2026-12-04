@@ -206,7 +206,7 @@
           }
         },
         "reviewByRisk": {
-          "description": "The review tier per risk level of the pull request when roles.review is risk (default standard, standard, strong); a protected path, a large, binary or unreadable diff always gets strong.",
+          "description": "The review tier per risk level of the pull request when roles.review is risk (default fast, standard, strong); a protected path, a large, binary or unreadable diff always gets strong.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -237,7 +237,7 @@
           "enum": ["claude", "copilot"]
         },
         "retro": {
-          "description": "The retro of a run. A string tells deliver-lead when a tree run ends with it: off, milestone (default: a milestone run) or always (a Feature or Epic run too); --retro wins. An object sets the retro session of deliver-loop after the last merge of a milestone.",
+          "description": "The retro session of deliver-loop after the last merge of a milestone. The string form is kept for older configs: off stops the retro, milestone or always turns it on. An object sets enabled and model.",
           "oneOf": [
             { "enum": ["off", "milestone", "always"] },
             {
@@ -282,8 +282,13 @@
           "type": "integer",
           "minimum": 0
         },
+        "waitMinutes": {
+          "description": "How long a run waits for the blockers of open leaves to close, reading the tracker every 60 s (default 120); 0 ends the run at once. Leaves held by needs-decision or interactive alone do not keep it waiting.",
+          "type": "integer",
+          "minimum": 0
+        },
         "parallel": {
-          "description": "How many role sessions (implementer, review, repair) deliver-loop runs at once per repository (per base branch), each issue in its own worktree; merges stay one at a time (default 1: one issue after the other). --parallel wins.",
+          "description": "How many role sessions (implementer, review, repair) deliver-loop runs at once per repository (per base branch), each issue in its own worktree; merges stay one at a time (default 3; 1: one issue after the other). --parallel wins.",
           "type": "integer",
           "minimum": 1
         },

@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   releaseGate,
   retroMarker,
@@ -10,7 +10,7 @@ import { runGate } from '../../../skills/delivery/deliver/scripts/gates/result.m
 import type { Item, Tracker } from '../../../skills/delivery/deliver/scripts/tracker.mts';
 import { create } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
-import { fixture, loop, skill } from './deliver/run-loop';
+import { fixture, loop, repo, skill } from './deliver/run-loop';
 
 const item = (id: number): Item => ({ id, title: 't', url: 'u', labels: [], body: '' });
 const pull = { id: 5, title: 'p', url: 'https://x/pull/5', branch: 'feat/5-x' };
@@ -267,6 +267,11 @@ describe('retro once per release (loop)', () => {
 
   it('does not run it again and links the posted comment', async () => {
     const scenario = { items: [{ id: 31, title: '[PBI] feat: last' }] };
+    // the retro is off by default (#1456)
+    const config = path.join(repo, '.agents', 'config.json');
+    mkdirSync(path.dirname(config), { recursive: true });
+    writeFileSync(config, JSON.stringify({ deliver: { retro: { enabled: true } } }));
+    onTestFinished(() => rmSync(config, { force: true }));
     const first = await loop(scenario, { milestone: true });
     expect(first.retros).toHaveLength(1);
     const again = await loop(

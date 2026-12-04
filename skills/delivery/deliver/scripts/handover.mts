@@ -35,10 +35,10 @@ export const reasonKind = (reason: string): string => {
 /** Who wrote a note when it is not the legacy loop: the name in the text and the command that starts it again. */
 export type Executor = { name: string; next: string };
 
-/** The step script of deliver-lead for one issue (`leafStep`), the executor of its notes: a start reads the tracker. */
-export const leadExecutor = (issue: number): Executor => ({
-  name: 'deliver-lead',
-  next: `/deliver-lead ${issue}`,
+/** The leaf flow for one issue (`leafStep`), the executor of its notes: a start reads the tracker. */
+export const leafExecutor = (issue: number): Executor => ({
+  name: 'deliver-loop',
+  next: `deliver-loop --issues ${issue}`,
 });
 
 const NEXT: Record<string, (again: string) => string> = {

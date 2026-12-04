@@ -116,6 +116,8 @@ export type Scenario = {
   stopInChangedFiles?: boolean;
   /** A merged item stays listed (and keeps blocking) for this many items() calls, as a tracker that closes late. */
   closeAfterCalls?: number;
+  /** Blockers that are no item of the scenario close once waitReason() was called this many times. */
+  closeBlockersAfterWaitReasons?: number;
   /** Open release-test issues of the milestone. */
   releaseTests?: number[];
   /** Commits of the base branch beyond the default branch, default 1. */
@@ -173,6 +175,7 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
     appendFileSync(path.join(dir, 'calls.jsonl'), `${JSON.stringify(call)}\n`);
   const merged = new Set<number>();
   const closed = new Set<number>();
+  let waitReasonCalls = 0;
   // a second run of an Objective on the same $FAKE_DIR: what an earlier run merged stays closed, and the stages it
   // wrote are the labels of the items
   const earlier = (file: string): Record<string, unknown>[] =>
@@ -419,8 +422,17 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
           reader.readyReason?.(blocked)
         );
       }
+      waitReasonCalls += 1;
+      const outside =
+        scenario.closeBlockersAfterWaitReasons !== undefined &&
+        waitReasonCalls > scenario.closeBlockersAfterWaitReasons;
       const blockers = scenario.items.find((i) => i.id === item.id)?.blockedBy ?? [];
-      const open = blockers.filter((id) => typeof id === 'number' && !closed.has(id));
+      const open = blockers.filter(
+        (id) =>
+          typeof id === 'number' &&
+          !closed.has(id) &&
+          !(outside && !scenario.items.some((i) => i.id === id)),
+      );
       if (open.length > 0) return `blocked by ${open.map((id) => `#${id}`).join(', ')}`;
       for (const value of blockers.filter((b) => typeof b === 'string')) {
         const state = blockerState(parseObjective(value), reader);
@@ -626,7 +638,12 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
         failed: state === 'red' ? [{ name: 'ci', url: 'https://example.test/runs/1' }] : [],
       };
     },
+    failedChecks: () => [{ name: 'ci', log: 'FAILED test x' }],
     rerunFailed: () => record({ call: 'rerun' }),
+    rerunChecks: () => {
+      record({ call: 'rerunChecks' });
+      return 1;
+    },
     reportBaseRed(): Item {
       record({ call: 'baseBug' });
       baseBug = {

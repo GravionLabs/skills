@@ -1,4 +1,4 @@
-// The child-process host of the leaf driver (#1194): the two verbs of references/host-verbs.md, implemented in-process
+// The child-process host of the leaf driver (#1194): the two verbs of host-verbs.md of `host-poimen`, implemented in-process
 // for headless harness sessions, wake kind `block`. A worker is one harness process in a worktree of its own; its
 // handle is the session id of the run folder (`<runDir>/<handle>.jsonl` holds its output). The host decides nothing:
 // it starts and waits. The wait carries the report; a session that ends without a `result:` line is `error`, and
@@ -86,6 +86,11 @@ export type Session = {
   exit: number | null;
   /** Ended by the host at the session timeout. */
   timedOut?: boolean;
+  /** The name of the worker (`#<n> implement`, `#<n> fix <round>`, `#<n> review <round>`). */
+  name: string;
+  /** Epoch milliseconds of the start and of the end; `endedAt` is absent while it runs. */
+  startedAt: number;
+  endedAt?: number;
 };
 
 type Worker = Session & {
@@ -120,6 +125,11 @@ export function resultLine(line: string): string | undefined {
 /** The slash command of a brief: the first code span after `run`. */
 export function commandOf(brief: string): string | undefined {
   return /\brun `(\/[^`]+)`/.exec(brief)?.[1];
+}
+
+/** The light-review line of a reviewer brief (#1444), which the command alone does not carry. */
+export function lightReviewOf(brief: string): string | undefined {
+  return brief.split('\n').find((line) => line.startsWith('Light review'));
 }
 
 const git = (cwd: string, ...args: string[]) =>
@@ -191,10 +201,25 @@ export function processHost(options: ProcessHostOptions) {
     /** The workers started so far. */
     sessions: (): Session[] =>
       [...workers.values()].map((worker) => {
-        const { handle, role, model, effort, tier, tierFrom, exit, timedOut } = worker;
+        const {
+          handle,
+          role,
+          model,
+          effort,
+          tier,
+          tierFrom,
+          exit,
+          timedOut,
+          name,
+          startedAt,
+          endedAt,
+        } = worker;
         return {
           handle,
           role,
+          name,
+          startedAt,
+          ...(endedAt !== undefined && { endedAt }),
           model,
           ...(effort && { effort }),
           ...(tier && { tier }),
@@ -242,7 +267,18 @@ export function processHost(options: ProcessHostOptions) {
       const handle = handleOf(start.name);
       const log = path.join(runDir, `${handle}.jsonl`);
       const { role, model, effort, tier, tierFrom } = start;
-      const worker = { handle, role, model, effort, tier, tierFrom, exit: null, log } as Worker;
+      const worker = {
+        handle,
+        role,
+        model,
+        effort,
+        tier,
+        tierFrom,
+        exit: null,
+        log,
+        name: start.name,
+        startedAt: Date.now(),
+      } as Worker;
       worker.closed = false;
       let child: ChildProcess;
       try {
@@ -292,6 +328,7 @@ export function processHost(options: ProcessHostOptions) {
           scratch.remove();
           free();
           worker.exit = finished ? 0 : code;
+          worker.endedAt = Date.now();
           worker.closed = true;
           if (start.role === 'reviewer')
             tryGit(root, 'worktree', 'remove', '--force', worktreeOf(issue, 'reviewer'));

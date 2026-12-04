@@ -59,11 +59,11 @@ Name the milestone `M<nnn>` (`M004`): the lookup finds the open `M004` and, afte
 
 With `--milestone`, once no PBI or Bug of the milestone is open (none set aside or waiting), the loop opens the release pull request from the base into the default branch and prints its URL. It never merges it. An open `release-test` issue is never started: it is listed as needs you. An open pull request into the base that is not of the milestone is listed there too, to merge, close or retarget first. A missing `release/next` (the release merge deletes it) is cut from the default branch.
 
-Before that pull request the loop runs the [retro](learn-from-runs.md#after-a-milestone) of the milestone in a session of its own and links its comment in the pull request body (`Retro: <url>`). A failed or timed-out retro is reported as `retro failed` and never blocks the release. `--no-retro` or `deliver.retro.enabled: false` turns it off.
+With the retro switched on (`deliver.retro.enabled: true`; off by default) the loop runs the [retro](learn-from-runs.md#after-a-milestone) of the milestone in a session of its own and links its comment in the pull request body (`Retro: <url>`). A failed or timed-out retro is reported as `retro failed` and never blocks the release. `--no-retro` or `deliver.retro.enabled: false` turns it off.
 
 ## The review
 
-The loop delivers each issue with the same flow as [deliver-lead](../delivery.md), in every mode, `--objective` included. It starts every open pull request with a review, whatever its label. After the implementer session the loop starts `/deliver-review` in a fresh worktree at the head of the pull request, by default on the same harness with the model of the role `review`, by default picked [by the risk of the pull request](../usage/project-config.md#models). An issue with a parent Feature gets its title, Scope and Acceptance Criteria as context (`--feature-file`), and a UI change is held to the review rubric of `docs/STYLEGUIDE.md`. The verdict `approve` lets the checks and the guard of the merged commit follow, and the loop merges only the reviewed commit; a later push hands the pull request over (`pushed after the review`). On `changes` the implementer runs again with the verdict file, at most 2 fix rounds; a further `changes` sets the issue aside as `needs-decision: …` with the findings. A missing or invalid verdict, or a failed review session that left a verdict file, is retried once, then the issue is set aside (`review failed: …`); a session that fails without one is a harness failure. A merge conflict gets a fix round and a new review; a pull request with a red check is set aside without a repair session. A pull request on protected paths is handed over to you without a review session. `results.jsonl` lists the rounds (`reviews`), the agent-events one step per round.
+The loop delivers each issue with the same leaf flow in every mode, `--objective` included; `--issues <nr>` delivers one issue with a review and a merge. It starts every open pull request with a review, whatever its label. After the implementer session the loop starts `/deliver-review` in a fresh worktree at the head of the pull request, by default on the same harness with the model of the role `review`, by default picked [by the risk of the pull request](../usage/project-config.md#models). An issue with a parent Feature gets its title, Scope and Acceptance Criteria as context (`--feature-file`), and a UI change is held to the review rubric of `docs/STYLEGUIDE.md`. The verdict `approve` lets the checks and the guard of the merged commit follow, and the loop merges only the reviewed commit; a later push hands the pull request over (`pushed after the review`). On `changes` the implementer runs again with the verdict file, at most 2 fix rounds; a further `changes` sets the issue aside as `needs-decision: …` with the findings. A missing or invalid verdict, or a failed review session that left a verdict file, is retried once, then the issue is set aside (`review failed: …`); a session that fails without one is a harness failure. A merge conflict gets a fix round and a new review; a pull request with a red check is set aside without a repair session. A pull request on protected paths is handed over to you without a review session. `results.jsonl` lists the rounds (`reviews`), the agent-events one step per round.
 
 ## Options
 
@@ -81,11 +81,12 @@ The loop delivers each issue with the same flow as [deliver-lead](../delivery.md
 | `--no-retro`                        | No retro session after the milestone.                                                                                |
 | `--merge-risk <level>`              | Ends the run with exit 64: set `deliver.mergeRisk` instead.                                                          |
 | `--max <n>`                         | Stops after `n` issues.                                                                                              |
-| `--parallel <n>`                    | Role sessions at once per repository. Default `deliver.parallel`, else 1.                                            |
+| `--parallel <n>`                    | Role sessions at once per repository. Default `deliver.parallel`, else 3 (`1`: one issue after the other).           |
 | `--max-sessions <n>`                | Cap across the repositories of an Objective run. Default `deliver.maxSessions`, else 3.                              |
 | `--session-minutes <n>`             | Longest session. Default 90.                                                                                         |
 | `--merge-minutes <n>`               | How long it waits for the checks of the base. Default 30.                                                            |
 | `--handover-minutes <n>`            | How long it waits for handed-over pull requests to be merged. Default 120; `0` ends the run at once.                 |
+| `--wait-minutes <n>`                | How long it waits for blockers of open leaves to close. Default 120; `0` ends the run at once.                       |
 | `--dry-run`                         | Print the plan, start nothing.                                                                                       |
 | `--ignore-blockers`                 | Run an Objective given by number although an open Objective blocks it; prints a warning with the blockers.           |
 | `--allow-no-required-checks`        | Deliver into a base without required checks.                                                                         |
@@ -97,18 +98,19 @@ Exit codes: 0 everything done or `--max` reached, 2 open issues remain and none 
 
 Optional, under `deliver` in `.agents/config.json` ([project config](../usage/project-config.md#deliver)); the flag of the same name wins.
 
-| Key               | Default                                                                        |
-| :---------------- | :----------------------------------------------------------------------------- |
-| `base`            | `release/next` with `--milestone`, else the default branch                     |
-| `tracker`         | `github` (`scripts/tracker/<name>.mts`)                                        |
-| `harness`         | `claude`; a name only, a repository cannot set a command                       |
-| `review`          | `{ "model", "harness", "effort" }` of the review session                       |
-| `retro`           | `{ "enabled", "model" }` of the retro session after a milestone                |
-| `handoverMinutes` | `120`: how long the loop waits for handed-over pull requests                   |
-| `parallel`        | `1`: role sessions at once per repository (`--parallel`); merges one at a time |
-| `maxSessions`     | `3`: sessions of an Objective run across repositories (`--max-sessions`)       |
-| `mergeRisk`       | `medium`: an approved pull request above it is handed over                     |
-| `protectedPaths`  | `.github/`, `.agents/`, `.claude/` and the package manifests                   |
+| Key               | Default                                                                                                        |
+| :---------------- | :------------------------------------------------------------------------------------------------------------- |
+| `base`            | `release/next` with `--milestone`, else the default branch                                                     |
+| `tracker`         | `github` (`scripts/tracker/<name>.mts`)                                                                        |
+| `harness`         | `claude`; a name only, a repository cannot set a command                                                       |
+| `review`          | `{ "model", "harness", "effort" }` of the review session                                                       |
+| `retro`           | `{ "enabled", "model" }` of the retro session after a milestone                                                |
+| `handoverMinutes` | `120`: how long the loop waits for handed-over pull requests                                                   |
+| `waitMinutes`     | `120`: how long the loop waits for blockers of open leaves to close                                            |
+| `parallel`        | role sessions at once per repository (`--parallel`, default 3; `1`: one after the other); merges one at a time |
+| `maxSessions`     | `3`: sessions of an Objective run across repositories (`--max-sessions`)                                       |
+| `mergeRisk`       | `medium`: an approved pull request above it is handed over                                                     |
+| `protectedPaths`  | `.github/`, `.agents/`, `.claude/` and the package manifests                                                   |
 
 The top-level key [`models`](../usage/project-config.md#models) maps roles to models for `scripts/resolve-model.mts`; the loop picks the model of every session with it (the implementer by the `Tier:` line of the issue).
 
@@ -168,7 +170,7 @@ The loop writes one label, `agent:handover`, on an issue it sets aside or hands 
 
 ## Comments on the issue
 
-Feature pull requests are transport; read the issue. After every review round with a verdict the loop comments the verdict, the number of blocking findings and unmet criteria and the pull request (the findings stay in the pull request comment). When it hands an issue over or sets it aside, and after it merged a pull request of risk `high` (`mergeRisk: high`), it comments the reason, the pull request and your next step. Each comment starts with a marker (`<!-- deliver-handover: <reason> <sha> -->`) and is posted once per reason and commit, also when you run the loop again.
+Feature pull requests are transport; read the issue. The review text is on the pull request only; with `deliver.review.issueNote: true` every review round with a verdict is also summarized on the issue. When it hands an issue over or sets it aside, and after it merged a pull request of risk `high` (`mergeRisk: high`), it comments the reason, the pull request and your next step. Each comment starts with a marker (`<!-- deliver-handover: <reason> <sha> -->`) and is posted once per reason and commit, also when you run the loop again.
 
 ## Progress events
 

@@ -7,10 +7,10 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type RunEvent, limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
 import { profileValidator } from '../../helpers/agent-events-profile';
-import { leafStep } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+import { leafStep } from '../../../skills/delivery/deliver/scripts/leaf.mts';
 import { markBody } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
-import { runLead } from './deliver-lead/fake-host.mts';
+import { runLead } from './deliver/fake-host.mts';
 import {
   type Outcome,
   type Scenario,
@@ -144,7 +144,7 @@ describe('deliver-loop.mts', () => {
   });
 });
 
-// #1194, #1314: the loop drives the step script of deliver-lead (leaf-driver.mts over process-host.mts) for every item.
+// #1194, #1314: the loop drives the leaf flow (leaf-driver.mts over process-host.mts) for every item.
 // Each scenario ends with the stage label, merge calls, limit counts and results the loop's earlier flow had.
 fixture();
 const profile = profileValidator(
@@ -387,6 +387,38 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     expect(out.results.map((r) => r.reason)).toEqual(['session timeout']);
   });
 
+  it('records the minutes per phase and role of a merged issue, and prints their totals', async () => {
+    const out = await inStep(pbi(230));
+    const result = out.results.find((r) => r.issue === 230)!;
+    expect(result.outcome).toBe('merged');
+    const phases = result.phases!;
+    expect(Object.keys(phases)).toEqual(['implement', 'fix', 'review', 'checks', 'other']);
+    expect(Object.values(phases).reduce((a, b) => a + b, 0)).toBe(result.minutes);
+    expect(result.sessions!.map((s) => s.role)).toEqual(['implement', 'review']);
+    for (const s of result.sessions!) expect(Number.isInteger(s.minutes)).toBe(true);
+    expect(out.stdout).toMatch(
+      /^minutes per phase: implement \d+, fix \d+, review \d+, checks \d+, other \d+$/m,
+    );
+  });
+
+  it('phaseMinutes adds up to the minutes of the issue', async () => {
+    const { phaseMinutes, roleOfWorker } = await import(path.join(scripts, 'run-repository.mts'));
+    expect(phaseMinutes(10, { implement: 4.4, review: 2.6, checks: 1 })).toEqual({
+      implement: 4,
+      fix: 0,
+      review: 3,
+      checks: 1,
+      other: 2,
+    });
+    // rounding above the total comes off the largest phase
+    const over: Record<string, number> = phaseMinutes(5, { implement: 3.6, fix: 0.6, review: 1.4 });
+    expect(Object.values(over).reduce((a, b) => a + b, 0)).toBe(5);
+    expect(over.other).toBe(0);
+    expect(roleOfWorker('#7 fix 2', 'implementer')).toBe('fix');
+    expect(roleOfWorker('#7 implement', 'implementer')).toBe('implement');
+    expect(roleOfWorker('#7 review 1', 'reviewer')).toBe('review');
+  });
+
   it('never checks out a protected path: no review session', async () => {
     expect((await inStep(pbi(217, { files: ['.github/workflows/ci.yml'] }))).reviews).toEqual([]);
     const earlier = await inStep(pbi(218, { earlierPull: true, twoPulls: [218] }));
@@ -473,7 +505,7 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     expect(out.sessions).toEqual([]);
   });
 
-  it('a leaf the step loop left in review is finished by deliver-lead, merged once', async () => {
+  it('a leaf the step loop left in review is finished by the step script on a host, merged once', async () => {
     const id = 211;
     const out = await inStep(pbi(id, { hangsOn: [`review:${id}`] }), {
       whenStdout: (text, stop) => {
@@ -495,7 +527,7 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     profile.expectRun(lines(out.eventsFile) as never);
   });
 
-  it('a leaf deliver-lead left in review is finished by the step loop, merged once', async () => {
+  it('a leaf the step script on a host left in review is finished by the step loop, merged once', async () => {
     const id = 212;
     const dir = path.join(root, `lead-${id}`);
     mkdirSync(dir);
@@ -515,7 +547,7 @@ describe('deliver loop: the leaf flow (#1194)', () => {
 });
 
 /**
- * deliver-lead on the fake host (fake-host.mts) for issue `id` over the case directory `dir`, a run of its own. Ends
+ * The step script on the fake host (fake-host.mts) for issue `id` over the case directory `dir`, a run of its own. Ends
  * with the report, or undefined after `max` actions.
  */
 async function lead(

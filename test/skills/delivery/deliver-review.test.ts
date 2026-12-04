@@ -33,7 +33,7 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.sessions).toHaveLength(1);
     expect(out.reviews).toHaveLength(1);
     expect(out.reviews[0]?.prompt).toMatch(
-      /^\/deliver-review 301 --base main --pr https:\/\/example\.test\/pull\/401 --no-comment --issue-file \S+301\.issue\.md$/,
+      /^\/deliver-review 301 --base main --pr https:\/\/example\.test\/pull\/401 --no-comment --issue-file \S+301\.issue\.md(\n\nLight review.*)?$/s,
     );
     expect(path.basename(out.reviews[0]?.cwd ?? '')).toBe('repo-wt-301-review');
     expect(existsSync(path.join(root, 'repo-wt-301-review'))).toBe(false);
@@ -185,7 +185,7 @@ describe('deliver loop: parent Feature and rubric (#1062)', () => {
     expect(out.sessions[0]?.prompt).not.toContain('--feature-file');
     const prompt = out.reviews[0]?.prompt ?? '';
     const file = /--feature-file (\S+320\.feature\.md) /.exec(prompt)?.[1] ?? '';
-    const issueFile = /--issue-file (\S+)$/.exec(prompt)?.[1] ?? '';
+    const issueFile = /--issue-file (\S+)(?:\s|$)/.exec(prompt)?.[1] ?? '';
     expect(path.dirname(file)).toBe(path.dirname(issueFile));
     expect(readFileSync(file, 'utf8')).toBe(
       [

@@ -6,6 +6,7 @@
 - Amends: [ADR 0018](0018-the-risk-level-is-read-from-the-pull-request.md): the level is read from the pull request and from its issue
 - Amended by: [ADR 0021](0021-an-additive-backward-compatible-interface-change-is-medium-risk.md): the risk table rates an additive, backward-compatible change of a public interface `medium`
 - Amended by: [ADR 0022](0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md): the expected risk stays the floor of the review tier; `Merge: lead.` is superseded
+- Superseded in part by: [ADR 0023](0023-deliver-loop-is-the-one-executor-and-deliver-lead-is-removed.md): `deliver-lead` is removed; what this record says of it holds for the leaf flow of `deliver-loop`
 
 ## Context
 
