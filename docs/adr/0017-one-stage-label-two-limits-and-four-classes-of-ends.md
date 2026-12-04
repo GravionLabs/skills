@@ -5,6 +5,7 @@
 - Issues: #1308, #1318
 - Supersedes: [ADR 0009](0009-deliver-loop-runs-role-sessions-and-keeps-the-stage-in-labels.md) in part: `Label state`
 - Builds on: [ADR 0013](0013-a-resume-never-merges-on-a-review-mark-workers-share-the-executors-login.md), [ADR 0016](0016-a-deliver-lead-start-reads-the-tracker-not-the-events-of-an-earlier-run.md)
+- Superseded in part by: [ADR 0023](0023-deliver-loop-is-the-one-executor-and-deliver-lead-is-removed.md): `deliver-lead` is removed; what this record says of it holds for the leaf flow of `deliver-loop`
 
 ## Context
 

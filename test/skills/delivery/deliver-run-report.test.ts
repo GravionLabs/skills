@@ -1,17 +1,14 @@
-// deliver-lead: the run report (#1367) is rendered from the events of a run alone, here from a fixture run folder.
+// deliver: the run report (#1367) is rendered from the events of a run alone, here from a fixture run folder.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  renderReport,
-  writeReport,
-} from '../../../skills/delivery/deliver-lead/scripts/run-report.mts';
+import { renderReport, writeReport } from '../../../skills/delivery/deliver/scripts/run-report.mts';
 import { readRunEvents } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
 
 const root = path.resolve(__dirname, '../../..');
-const script = path.join(root, 'skills/delivery/deliver-lead/scripts/run-report.mts');
+const script = path.join(root, 'skills/delivery/deliver/scripts/run-report.mts');
 const fixture = path.join(__dirname, 'fixtures/run-report/run-1.jsonl');
 
 let dir: string;

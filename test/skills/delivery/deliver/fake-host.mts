@@ -1,4 +1,4 @@
-// A scripted host for the step script of deliver-lead: it answers each action from a scenario, as an adapter of
+// A scripted host for the step script of the leaf flow: it answers each action from a scenario, as an adapter of
 // host-verbs.md would, and makes each worker do its part over the fake tracker of the loop tests ($FAKE_DIR): the
 // implementer opens the pull request (`pr-<issue>`) and states its risk in it, a later implementer (a fix round or
 // a restart) pushes a new head (`head-<pull>`, read by a `shared` fake tracker), the reviewer writes its verdict file
@@ -9,7 +9,7 @@ import type {
   Action,
   Report,
   StepResult,
-} from '../../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+} from '../../../../skills/delivery/deliver/scripts/leaf.mts';
 
 /** What one worker does: its final state (default `done`) and its file. */
 export type WorkerScript = {

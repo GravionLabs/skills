@@ -7,10 +7,10 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type RunEvent, limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
 import { profileValidator } from '../../helpers/agent-events-profile';
-import { leafStep } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+import { leafStep } from '../../../skills/delivery/deliver/scripts/leaf.mts';
 import { markBody } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
-import { runLead } from './deliver-lead/fake-host.mts';
+import { runLead } from './deliver/fake-host.mts';
 import {
   type Outcome,
   type Scenario,
@@ -144,7 +144,7 @@ describe('deliver-loop.mts', () => {
   });
 });
 
-// #1194, #1314: the loop drives the step script of deliver-lead (leaf-driver.mts over process-host.mts) for every item.
+// #1194, #1314: the loop drives the leaf flow (leaf-driver.mts over process-host.mts) for every item.
 // Each scenario ends with the stage label, merge calls, limit counts and results the loop's earlier flow had.
 fixture();
 const profile = profileValidator(
@@ -505,7 +505,7 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     expect(out.sessions).toEqual([]);
   });
 
-  it('a leaf the step loop left in review is finished by deliver-lead, merged once', async () => {
+  it('a leaf the step loop left in review is finished by the step script on a host, merged once', async () => {
     const id = 211;
     const out = await inStep(pbi(id, { hangsOn: [`review:${id}`] }), {
       whenStdout: (text, stop) => {
@@ -527,7 +527,7 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     profile.expectRun(lines(out.eventsFile) as never);
   });
 
-  it('a leaf deliver-lead left in review is finished by the step loop, merged once', async () => {
+  it('a leaf the step script on a host left in review is finished by the step loop, merged once', async () => {
     const id = 212;
     const dir = path.join(root, `lead-${id}`);
     mkdirSync(dir);
@@ -547,7 +547,7 @@ describe('deliver loop: the leaf flow (#1194)', () => {
 });
 
 /**
- * deliver-lead on the fake host (fake-host.mts) for issue `id` over the case directory `dir`, a run of its own. Ends
+ * The step script on the fake host (fake-host.mts) for issue `id` over the case directory `dir`, a run of its own. Ends
  * with the report, or undefined after `max` actions.
  */
 async function lead(

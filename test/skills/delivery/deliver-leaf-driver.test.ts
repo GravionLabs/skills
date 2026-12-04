@@ -11,7 +11,7 @@ import {
   BACKOFF_S,
   STAGE_TIMEOUT_S,
   type StepResult,
-} from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+} from '../../../skills/delivery/deliver/scripts/leaf.mts';
 import { driveLeaf } from '../../../skills/delivery/deliver/scripts/leaf-driver.mts';
 import {
   commandOf,

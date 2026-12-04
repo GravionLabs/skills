@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// The run report of deliver-lead (#1367): `report.md` next to the events of a run, a Mermaid flow per leaf (implement,
+// The run report of a deliver run (#1367): `report.md` next to the events of a run, a Mermaid flow per leaf (implement,
 // review rounds, fix rounds, then merge, hand-over or stop; each worker node with role, model, minutes, tokens and
-// cost) and the totals per role, per leaf and for the run, with the lead's own cost. It is rendered from the events
+// cost) and the totals per role, per leaf and for the run, with the caller's own cost. It is rendered from the events
 // of the run alone (no network, no tracker), so `node run-report.mts --run <run> [--events <dir>]` renders an old
 // run again. What the host did not measure is `n/a`, an estimate is marked `~`, a sum with a missing part `≥`.
 //
@@ -13,8 +13,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { eventsDirectory } from '../../deliver/scripts/event-dir.mts';
-import { type RunEvent, readRunEvents } from '../../deliver/scripts/gates/limits.mts';
+import { eventsDirectory } from './event-dir.mts';
+import { type RunEvent, readRunEvents } from './gates/limits.mts';
 import { type Measured, type Usage, plain, usageOf } from './worker-record.mts';
 
 type Body = Record<string, unknown>;

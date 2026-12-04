@@ -211,9 +211,8 @@ export interface Tracker extends ObjectiveReader {
   /** Merges exactly the commit `head`: a merge commit into the default branch, a squash into every other base. Throws an Error whose message is the reason when the tracker refuses. */
   merge(pull: Pull, head: string): void;
   /**
-   * Closes the issue as completed; a closed one keeps its reason. For the issue a merge of the executor delivered
-   * (`deliver-lead`), and there for a Feature whose sub-issues are all closed (its tree flow). A failed read or write
-   * throws.
+   * Closes the issue as completed; a closed one keeps its reason. For the issue a merge of the leaf flow delivered.
+   * A failed read or write throws.
    */
   closeIssue(item: Item): void;
   /** Removes the branch of a merged pull request on the remote. */

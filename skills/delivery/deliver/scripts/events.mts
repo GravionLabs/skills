@@ -69,7 +69,7 @@ const sizeOf = (file: string): number => {
 
 /**
  * `dir` is the events directory (event-dir.mts), none writes nothing; the file is `<run>.jsonl`. The step script of
- * deliver-lead may write to the same file in the same process (the leaf flow, #1194): when the file grew
+ * the leaf flow may write to the same file in the same process (the leaf flow, #1194): when the file grew
  * since the last write of this writer, `seq` continues after the highest one in it.
  */
 export function openEvents(dir: string | undefined, run: string): Emit {

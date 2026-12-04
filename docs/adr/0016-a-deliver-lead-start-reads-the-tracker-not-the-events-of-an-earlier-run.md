@@ -5,6 +5,7 @@
 - Issues: #1312, #1308
 - Supersedes: [ADR 0012](0012-delivery-runs-as-host-neutral-workflow-skills-next-to-the-loop-with-gates-in-scripts.md) in part: `State`, "any executor resumes from labels and events" becomes "a start reads the tracker"
 - Builds on: [ADR 0013](0013-a-resume-never-merges-on-a-review-mark-workers-share-the-executors-login.md)
+- Superseded in part by: [ADR 0023](0023-deliver-loop-is-the-one-executor-and-deliver-lead-is-removed.md): `deliver-lead` is removed; what this record says of it holds for the leaf flow of `deliver-loop`
 
 ## Context
 

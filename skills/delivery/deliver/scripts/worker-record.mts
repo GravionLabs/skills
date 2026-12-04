@@ -13,11 +13,11 @@ export type Usage = {
   cache?: Measured;
   /** The cost in US dollars. */
   cost?: Measured;
-  /** The peak use of the context window, in tokens (of the lead). */
+  /** The peak use of the context window, in tokens (of the caller). */
   context?: Measured;
 };
 
-/** What a host knows about a session of its own: the lead's, given by `step.mts --lead <file>`. */
+/** What a host knows about a session of its own: the caller's, given by `step.mts --lead <file>`. */
 export type SessionInfo = {
   harness?: string;
   model?: string;

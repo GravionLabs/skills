@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
-import { STAGE_TIMEOUT_S } from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
+import { STAGE_TIMEOUT_S } from '../../../skills/delivery/deliver/scripts/leaf.mts';
 import { processHost } from '../../../skills/delivery/deliver/scripts/process-host.mts';
 import {
   createScratch,
@@ -246,9 +246,7 @@ describe('the scratch rule', () => {
     'shared/code-review/SKILL.md',
     'delivery/deliver/SKILL.md',
     'delivery/deliver-review/SKILL.md',
-    'delivery/deliver/references/host-verbs.md',
-    'delivery/host-claude-code/SKILL.md',
-    'delivery/host-orca/SKILL.md',
+    'delivery/host-poimen/references/host-verbs.md',
     'delivery/host-poimen/SKILL.md',
   ])('%s points temporary files at TMPDIR', (file) => {
     const text = readFileSync(path.resolve(__dirname, '../../../skills', file), 'utf8');
