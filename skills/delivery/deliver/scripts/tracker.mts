@@ -226,6 +226,11 @@ export interface Tracker extends ObjectiveReader {
   baseState(): BaseState;
   /** Reruns the failed jobs of the last red `baseState()`. `env` is the environment of the session token. */
   rerunFailed(env: Record<string, string>): void;
+  /**
+   * Reruns the failed and cancelled jobs of the workflow runs of the pull request's head (one call per run); returns
+   * the number of runs rerun. Throws when no run can be rerun.
+   */
+  rerunChecks(pull: Pull): number;
   /** The open Bug about a red base (marker `<!-- deliver-base-red -->`), reused, else filed without a milestone. */
   reportBaseRed(failed: BaseState['failed'], env: Record<string, string>): Item;
   /** The paths the pull request changes, a rename with both names. */

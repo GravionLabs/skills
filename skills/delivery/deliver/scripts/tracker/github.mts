@@ -909,6 +909,23 @@ export function create({
         gh('api', '-X', 'POST', `repos/${repo}/actions/runs/${id}/rerun-failed-jobs`, env);
     },
 
+    rerunChecks(pull: Pull): number {
+      const checks = JSON.parse(
+        gh('pr', 'checks', String(pull.id), '--repo', repo, '--json', 'bucket,link'),
+      ) as { bucket: string; link?: string }[];
+      // a failed or cancelled job; one call per workflow run reruns all of its jobs of that kind
+      const runs = new Set(
+        checks
+          .filter((c) => c.bucket === 'fail' || c.bucket === 'cancel')
+          .map((c) => /\/actions\/runs\/(\d+)/.exec(c.link ?? '')?.[1])
+          .filter((id): id is string => Boolean(id)),
+      );
+      if (runs.size === 0) throw new Error('no workflow run to rerun');
+      for (const id of runs)
+        gh('api', '-X', 'POST', `repos/${repo}/actions/runs/${id}/rerun-failed-jobs`);
+      return runs.size;
+    },
+
     reportBaseRed(failed: BaseState['failed'], env: Record<string, string>): Item {
       const open = list<Issue>(`repos/${repo}/issues?labels=bug&state=open&per_page=100`).find(
         (i) =>
