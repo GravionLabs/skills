@@ -17,7 +17,7 @@ describe('host-poimen', () => {
   );
 
   it('links the verb contract', () => {
-    expect(skill).toContain('](../deliver/references/host-verbs.md)');
+    expect(skill).toContain('](references/host-verbs.md)');
   });
 
   it.each([

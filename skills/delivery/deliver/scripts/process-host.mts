@@ -1,4 +1,4 @@
-// The child-process host of the leaf driver (#1194): the two verbs of references/host-verbs.md, implemented in-process
+// The child-process host of the leaf driver (#1194): the two verbs of host-verbs.md of `host-poimen`, implemented in-process
 // for headless harness sessions, wake kind `block`. A worker is one harness process in a worktree of its own; its
 // handle is the session id of the run folder (`<runDir>/<handle>.jsonl` holds its output). The host decides nothing:
 // it starts and waits. The wait carries the report; a session that ends without a `result:` line is `error`, and

@@ -5,6 +5,7 @@
 - Issues: #1222
 - Superseded in part by: [ADR 0018](0018-the-risk-level-is-read-from-the-pull-request.md): `Marks only raise the risk level`
 - Builds on: [ADR 0009](0009-deliver-loop-runs-role-sessions-and-keeps-the-stage-in-labels.md), [ADR 0012](0012-delivery-runs-as-host-neutral-workflow-skills-next-to-the-loop-with-gates-in-scripts.md)
+- Superseded in part by: [ADR 0023](0023-deliver-loop-is-the-one-executor-and-deliver-lead-is-removed.md): `deliver-lead` is removed; what this record says of it holds for the leaf flow of `deliver-loop`
 
 ## Context
 

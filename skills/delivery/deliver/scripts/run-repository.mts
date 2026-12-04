@@ -1,4 +1,4 @@
-// The work of one repository in a deliver run: each issue is driven through the step script of deliver-lead
+// The work of one repository in a deliver run: each issue is driven through the leaf flow (leaf.mts)
 // (leaf-driver.mts, process-host.mts). Up to `parallel` issues are worked at once, merges one at a time; the state is
 // read from the tracker whenever an issue ends. The run only remembers what it set aside. `deliver-loop.mts` parses the
 // arguments and calls `runRepository` once.
@@ -17,12 +17,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import {
-  type LeafGates,
-  type ProjectConfig,
-  type StepResult,
-  leafStep,
-} from '../../deliver-lead/scripts/leaf.mts';
+import { type LeafGates, type ProjectConfig, type StepResult, leafStep } from './leaf.mts';
 import type { tokenSource as makeSource } from './app-token.mts';
 import type { Origin } from './event-dir.mts';
 import { workerEnv } from './worker-env.mts';
@@ -1478,7 +1473,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     return repairBug;
   }
 
-  // The leaf flow (#1194): the step script of deliver-lead orders the flow of each item, the driver runs
+  // The leaf flow (#1194): the leaf flow (leaf.mts) orders the flow of each item, the driver runs
   // its verbs as child processes. Labels, events, gates, limits, hand-over and merge happen in `leafStep`; the loop
   // around the driver keeps the frontier, the stop request, the slots and the output of the run.
   // deliver.workerEnv of this repository: a refused name is wrong input (UsageError), before any session starts

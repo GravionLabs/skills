@@ -237,7 +237,7 @@
           "enum": ["claude", "copilot"]
         },
         "retro": {
-          "description": "The retro of a run. A string tells deliver-lead when a tree run ends with it: off, milestone (default: a milestone run) or always (a Feature or Epic run too); --retro wins. An object sets the retro session of deliver-loop after the last merge of a milestone.",
+          "description": "The retro session of deliver-loop after the last merge of a milestone. The string form is kept for older configs: off stops the retro, milestone or always turns it on. An object sets enabled and model.",
           "oneOf": [
             { "enum": ["off", "milestone", "always"] },
             {

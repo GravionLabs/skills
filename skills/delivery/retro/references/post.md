@@ -1,6 +1,6 @@
 # Post the retro (`--post`)
 
-`retro --milestone <M> --post [--release-pr <url>]` or `retro --run <path> --issue <nr> --post` (a Feature or Epic) posts the retro as one comment instead of showing it. The `deliver` loop runs the first after the last merge of a milestone, `deliver-lead` either at the end of a run (`--retro`, `deliver.retro`), in a session where nobody answers. `--run` names the run folder whose data the metrics read; with `--milestone` the milestone adds the `loop review:` row.
+`retro --milestone <M> --post [--release-pr <url>]` or `retro --run <path> --issue <nr> --post` (a Feature or Epic) posts the retro as one comment instead of showing it. The `deliver` loop runs the first after the last merge of a milestone, in a session where nobody answers; the second is run by hand. `--run` names the run folder whose data the metrics read; with `--milestone` the milestone adds the `loop review:` row.
 
 ## Differences to a typed retro
 

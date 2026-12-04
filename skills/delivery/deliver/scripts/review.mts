@@ -274,7 +274,7 @@ export function retroSettings(input: {
   enabled: boolean;
   model: string;
 } {
-  // the string form (`off`, `milestone`, `always`) is the setting of deliver-lead: `off` also stops the loop's retro, the others turn it on
+  // the string form (`off`, `milestone`, `always`) of older configs: `off` stops the retro, the others turn it on
   const config = object(input.config) ? input.config : {};
   // off by default (#1456): `deliver.retro` `milestone` or `always`, or `{ enabled: true }`, turns it on
   const enabled =

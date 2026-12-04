@@ -1,10 +1,10 @@
-// The leaf flow of deliver-lead (ADR 0012): one PBI or Bug is implemented, reviewed, guarded and merged. `leafStep` is
-// stateless: every call reads the run's agent-events (and the tracker), runs the gate scripts of the sibling skill
-// `deliver` and returns the one host verb (references/host-verbs.md of `deliver`) the lead executes next, or `end`.
-// The lead passes the outcome of that verb back as `result`. Every event is written before the verb it records is
-// returned, so a repeated call with the same result returns the same action without repeating a step. Each branch is
+// The leaf flow of deliver (ADR 0012, ADR 0023): one PBI or Bug is implemented, reviewed, guarded and merged. `leafStep` is
+// stateless: every call reads the run's agent-events (and the tracker), runs the gate scripts of
+// `scripts/gates/` and returns the one host verb (host-verbs.md of `host-poimen`) its caller executes next, or `end`.
+// The caller (the leaf driver of the loop, or `step.mts` by hand) passes the outcome of that verb back as `result`.
+// Every event is written before the verb it records is returned, so a repeated call with the same result returns the same action without repeating a step. Each branch is
 // chosen by a gate word or the worker's state, never by the text of a report: only whether there is one counts. A
-// `blocked` worker hands the issue over with its question; the lead answers nothing.
+// `blocked` worker hands the issue over with its question; nobody answers it.
 //
 // Events of the task `issue-<n>` (profile deliver@2), in this order on the pass path:
 //   task.started; step.started `implement` (`deliver`: role, base, branch, model, merged-meanwhile file);
@@ -17,7 +17,7 @@
 // (#1365): `harness`, `model`, `session` (the id the host reports at the start or the end of the worker), `started`,
 // `ended`, `seconds` and, when the host reports it (agentlens by session id, or the harness), `usage` with `input`,
 // `output`, `cache` and `cost`, each `{ value, basis: measured|estimated }`; what the host did not report is left out.
-// A run of its own (a leaf run, a tree run) ends with `run.finished`, whose `deliver.lead` holds the lead's session
+// A run of its own (`step.mts`) ends with `run.finished`, whose `deliver.lead` holds the caller's session
 // (`step.mts --lead <file>`: harness, model, session, usage).
 // Between them, each result of the gates merge-base, guard and merge-approved is a `deliver.gate` event without a task
 // (`deliver.gate`, `deliver.result`), once per word until the next event of the task. No decision reads it.
@@ -47,38 +47,25 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { runOrigin } from '../../deliver/scripts/event-dir.mts';
-import { type Tone, reasonCode } from '../../deliver/scripts/events.mts';
-import { HANDS_OFF, guardCli } from '../../deliver/scripts/gates/guard.mts';
-import {
-  FIX_ROUNDS,
-  limits,
-  readRunEvents,
-  reviewRound,
-  type RunEvent,
-} from '../../deliver/scripts/gates/limits.mts';
-import { mergeApprovedCli } from '../../deliver/scripts/gates/merge-approved.mts';
-import { issueType, mergeBaseGate } from '../../deliver/scripts/gates/merge-base.mts';
-import {
-  type MergedMeanwhile,
-  mergedMeanwhile,
-} from '../../deliver/scripts/gates/merged-meanwhile.mts';
-import { type GateResult, UsageError } from '../../deliver/scripts/gates/result.mts';
-import { setStageGate } from '../../deliver/scripts/gates/stage.mts';
-import { verifyVerdict } from '../../deliver/scripts/gates/verify-verdict.mts';
+import { runOrigin } from './event-dir.mts';
+import { type Tone, reasonCode } from './events.mts';
+import { HANDS_OFF, guardCli } from './gates/guard.mts';
+import { FIX_ROUNDS, limits, readRunEvents, reviewRound, type RunEvent } from './gates/limits.mts';
+import { mergeApprovedCli } from './gates/merge-approved.mts';
+import { issueType, mergeBaseGate } from './gates/merge-base.mts';
+import { type MergedMeanwhile, mergedMeanwhile } from './gates/merged-meanwhile.mts';
+import { type GateResult, UsageError } from './gates/result.mts';
+import { setStageGate } from './gates/stage.mts';
+import { verifyVerdict } from './gates/verify-verdict.mts';
 import {
   type EndClass,
   handoverNote,
-  leadExecutor,
+  leafExecutor,
   reviewComment,
   reviewNote,
-} from '../../deliver/scripts/handover.mts';
-import {
-  type ConfigLayer,
-  type HarnessName,
-  resolveModel,
-} from '../../deliver/scripts/resolve-model.mts';
-import { protectedListAt, reviewFloor } from '../../deliver/scripts/review-floor.mts';
+} from './handover.mts';
+import { type ConfigLayer, type HarnessName, resolveModel } from './resolve-model.mts';
+import { protectedListAt, reviewFloor } from './review-floor.mts';
 import {
   type Verdict,
   findingsLine,
@@ -86,13 +73,13 @@ import {
   judgeRisk,
   riskOfBody,
   writeFeatureFile,
-} from '../../deliver/scripts/review.mts';
-import { RISK_RAISED } from '../../deliver/scripts/sync-labels.mts';
-import { promptPath } from '../../deliver/scripts/process.mts';
-import { workerEnv } from '../../deliver/scripts/worker-env.mts';
-import { issueTier, sessionModels } from '../../deliver/scripts/session-models.mts';
-import type { Stage } from '../../deliver/scripts/stage.mts';
-import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
+} from './review.mts';
+import { RISK_RAISED } from './sync-labels.mts';
+import { promptPath } from './process.mts';
+import { workerEnv } from './worker-env.mts';
+import { issueTier, sessionModels } from './session-models.mts';
+import type { Stage } from './stage.mts';
+import type { Item, Pull, Tracker } from './tracker.mts';
 import { skillBrief } from './skill-path.mts';
 import { writeReport } from './run-report.mts';
 import { type SessionInfo, type Usage, plain, sessionOf, workerRecord } from './worker-record.mts';
@@ -116,8 +103,8 @@ export type Role = 'implementer' | 'reviewer';
 export type { EndClass };
 
 /**
- * What the lead executes next: a verb id of host-verbs.md, or `end`. `close` names the handles of workers whose
- * `succeeded` report the lead has read and whose step is over: the lead closes them before it executes the action
+ * What the caller executes next: a verb id of host-verbs.md, or `end`. `close` names the handles of workers whose
+ * `succeeded` report the caller has read and whose step is over: the caller closes them before it executes the action
  * (host-verbs.md, "Closing a worker"). A worker that failed, is blocked or whose leaf is handed over is never named:
  * it stays open and the final report lists it.
  */
@@ -144,7 +131,7 @@ export type Action =
       env: Record<string, string>;
       close?: string[];
     }
-  /** No handles: a gate said `retry`; the lead waits `timeout` seconds and calls the step again. */
+  /** No handles: a gate said `retry`; the caller waits `timeout` seconds and calls the step again. */
   | { do: 'wait-any'; handles: string[]; timeout: number; why?: string; close?: string[] }
   | { do: 'end'; report: Report; close?: string[] };
 
@@ -163,11 +150,11 @@ export type Report = {
   /** The gate whose word ended the flow, and that word; `merge-approved` `pass` when the step script merged. */
   gate?: string;
   result?: string;
-  /** A hotfix: the back-merge the lead runs next (named, not run). */
+  /** A hotfix: the back-merge the caller runs next (named, not run). */
   backmerge?: string;
   /** The workers of this issue left open (failed, blocked or handed over); absent when none. */
   open?: LeftOpen[];
-  /** `report.md` of a run of its own: the path the lead names in its final message (#1367). */
+  /** `report.md` of a run of its own: the path the caller names in its final message (#1367). */
   runReport?: string;
 };
 
@@ -192,7 +179,7 @@ export type StepResult = {
    * once more, as after every end without a result.
    */
   failure?: 'harness';
-  /** The verdict file the reviewer names; the lead reads only the file of its round. */
+  /** The verdict file the reviewer names; the caller reads only the file of its round. */
   verdict?: string;
   /**
    * What the host knows of the worker's session (#1365), from `start-worker` or `wait-any`: its id (poimen
@@ -261,7 +248,7 @@ export type EventView = {
 };
 
 export type LeafInput = {
-  /** The tracker of the lead's checkout. */
+  /** The tracker of the caller's checkout. */
   tracker: Tracker;
   /** The tracker for pull requests into `base` (`pullOf` looks only there); default `tracker`. */
   trackerAt?: (base: string) => Tracker | Promise<Tracker>;
@@ -275,10 +262,10 @@ export type LeafInput = {
   issue: number;
   run: string;
   result?: StepResult;
-  /** The lead's checkout, default the working directory. The run folder is `<git-common-dir>/deliver/<run>`. */
+  /** The caller's checkout, default the working directory. The run folder is `<git-common-dir>/deliver/<run>`. */
   cwd?: string;
   runDir?: string;
-  /** The project config of the lead's checkout (`deliver.base`, `deliver.harness`). */
+  /** The project config of the caller's checkout (`deliver.base`, `deliver.harness`). */
   config?: ProjectConfig;
   /** The model config layers (`readLayers`). */
   layers?: ConfigLayer[];
@@ -297,8 +284,8 @@ export type LeafInput = {
   /** A leaf run of its own (`step.mts leaf`): `progress` 0/1 at its start and 1/1 at its end (#1363). */
   progress?: boolean;
   /**
-   * The lead's own session (`step.mts --lead <file>`, #1365): written to `run.finished` of a run of its own (a leaf run
-   * or a tree run) with the end of the run.
+   * The caller's own session (`step.mts --lead <file>`, #1365): written to `run.finished` of a run of its own with
+   * the end of the run.
    */
   lead?: SessionInfo;
   /** `--report`: write `report.md` of the run at its end (#1456); off by default. */
@@ -357,7 +344,7 @@ export type OpenWorker = { name: string; handle?: string; since?: number };
 
 /**
  * What the events of a run say about the worker of `issue`, as `leafStep` reads them; `undefined` when it is at none (no
- * step, a finished step or task). A lead of several leaves routes and waits by it.
+ * step, a finished step or task). The leaf driver of several leaves routes and waits by it.
  */
 export function openWorker(events: RunEvent[], issue: number): OpenWorker | undefined {
   const own = events.filter((event) => event.task === `issue-${issue}`);
@@ -416,7 +403,7 @@ export function branchOf(issue: { number: number; title: string }, level: string
   return `${type}/${issue.number}-${slug || 'issue'}`;
 }
 
-/** The run folder of the lead: `<git-common-dir>/deliver/<run>`, outside every worktree. */
+/** The run folder of the caller: `<git-common-dir>/deliver/<run>`, outside every worktree. */
 export function runFolder(cwd: string, run: string): string {
   const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
     cwd,
@@ -506,7 +493,7 @@ export function leftOpen(events: RunEvent[], repo?: string, issue?: number): Lef
 }
 
 /**
- * How a worker writes `file`, which lies in the checkout of the lead: the file tool of an isolated worker refuses that
+ * How a worker writes `file`, which lies in the checkout of the caller: the file tool of an isolated worker refuses that
  * path, and a compound shell command that names it is refused as unverifiable (#1247). So: a draft in the worktree and
  * one plain `mv`, which leaves no draft behind.
  */
@@ -517,7 +504,7 @@ function fileBrief(file: string): string {
 
 /**
  * What every brief says up front: the worktree guard of a host refuses a command it cannot verify, which costs an
- * isolated agent an extra turn each time (#1262). A file in the lead's checkout still goes as `fileBrief` says.
+ * isolated agent an extra turn each time (#1262). A file in the caller's checkout still goes as `fileBrief` says.
  */
 export const GUARD_BRIEF =
   "A worktree guard may refuse a command it cannot verify. Read files, and write the files of your worktree, with your file tool, never with a heredoc. Run each command plain and on its own, nothing chained with `&&`, `;` or a new line, and never `git -C` into the lead's checkout.";
@@ -680,7 +667,7 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   if (action.do === 'end') {
     const open = leftOpen(events, repo, issue).filter((w) => w.handle !== action.close?.[0]);
     if (open.length > 0) action.report = { ...action.report, open };
-    // a leaf run of its own ends with its leaf; a tree run ends in `treeStep`
+    // a run of its own ends with its leaf
     if (input.progress) {
       const runReport = finishRun(input, action.report.outcome === 'merged', action.report.reason);
       if (runReport) action.report = { ...action.report, runReport };
@@ -695,7 +682,7 @@ const issueNote = (review: unknown): boolean =>
   (review as { issueNote?: unknown }).issueNote === true;
 
 /**
- * Closes the run with `run.finished`, once: the outcome, and the lead's own session id and usage when the lead named
+ * Closes the run with `run.finished`, once: the outcome, and the caller's own session id and usage when the caller named
  * them (`lead`, #1365). A run that finished already is left as it is. Then writes `report.md` of the run (#1367) and
  * returns its path; a report that cannot be written is no failure of the run: `undefined`.
  */
@@ -914,7 +901,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
       head: str(d.head) ?? 'none',
       urls: Array.isArray(d.pulls) ? d.pulls.map(String) : pr ? [pr] : [],
       risk: statedRisk(Number(d.number) || prNumber),
-      executor: leadExecutor(issue),
+      executor: leafExecutor(issue),
     });
     try {
       tracker.commentOnce(item(), marker, body);
@@ -1089,7 +1076,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
           head,
           urls: pr ? [pr] : [],
           risk,
-          executor: leadExecutor(issue),
+          executor: leafExecutor(issue),
         });
         try {
           tracker.commentOnce(item(), marker, body);
@@ -1431,7 +1418,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
         at.pullBody(pull),
         tracker.issue({ repo, number: issue })?.body ?? '',
       ).level;
-      at.recordVerdict(pull, review, head, risk, leadExecutor(issue));
+      at.recordVerdict(pull, review, head, risk, leafExecutor(issue));
     } catch {
       // unreadable or not written: the next run reviews again
     }
@@ -1689,7 +1676,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
       // before the mark: the retro takes the comment before a `changes` mark as the review of the round
       postReview(Number(round), review, head, content!);
       recordMark(head, review);
-      // before the event, as the mark: a lead that dies in between writes the same marker again
+      // before the event, as the mark: a caller that dies in between writes the same marker again
       // the summary on the issue only with `deliver.review.issueNote` (#1456)
       if (issueNote(config.deliver?.review)) noteRound(Number(round), review, head, String(cd.pr));
     }

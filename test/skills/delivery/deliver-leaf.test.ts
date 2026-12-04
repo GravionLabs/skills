@@ -1,4 +1,4 @@
-// deliver-lead: the leaf step script delivers a PBI or Bug on the pass path (#1181) and off it: fix rounds, retry,
+// deliver: the leaf step script delivers a PBI or Bug on the pass path (#1181) and off it: fix rounds, retry,
 // hand-over, limits (#1182). `leafStep` runs in-process with a scripted host (fake-host.mts) over the fake tracker of
 // the loop tests; the gates run in-process as their CLIs do.
 import { execFileSync } from 'node:child_process';
@@ -27,8 +27,8 @@ import {
   STAGE_TIMEOUT_S,
   type StepResult,
   leafStep,
-} from '../../../skills/delivery/deliver-lead/scripts/leaf.mts';
-import type { SessionInfo } from '../../../skills/delivery/deliver-lead/scripts/worker-record.mts';
+} from '../../../skills/delivery/deliver/scripts/leaf.mts';
+import type { SessionInfo } from '../../../skills/delivery/deliver/scripts/worker-record.mts';
 import { REVIEW_TEXT_MAX } from '../../../skills/delivery/deliver/scripts/handover.mts';
 import { commandOf } from '../../../skills/delivery/deliver/scripts/process-host.mts';
 import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resolve-model.mts';
@@ -37,11 +37,11 @@ import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
 import { runGate } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile.ts';
-import { type HostScenario, type WorkerScript, runLead } from './deliver-lead/fake-host.mts';
+import { type HostScenario, type WorkerScript, runLead } from './deliver/fake-host.mts';
 import { create } from './deliver/tracker/fake.mts';
 
 const root = path.resolve(__dirname, '../../..');
-const stepScript = path.join(root, 'skills/delivery/deliver-lead/scripts/step.mts');
+const stepScript = path.join(root, 'skills/delivery/deliver/scripts/step.mts');
 const trackerDir = path.resolve(__dirname, 'deliver/tracker');
 const profile = profileValidator(
   'deliver@2',
@@ -71,7 +71,7 @@ const lines = (file: string): Record<string, unknown>[] =>
     : [];
 
 beforeAll(() => {
-  dir = mkdtempSync(path.join(tmpdir(), 'deliver-lead-leaf-'));
+  dir = mkdtempSync(path.join(tmpdir(), 'deliver-leaf-'));
   const origin = path.join(dir, 'origin.git');
   const seed = path.join(dir, 'seed');
   repo = path.join(dir, 'repo');
@@ -579,14 +579,14 @@ describe('leafStep off the pass path', () => {
     ]);
     expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
     expect(out.stages).toEqual([null, null]);
-    // the verdict of each round names deliver-lead; its hidden mark line is the loop's
+    // the verdict of each round names deliver-loop; its hidden mark line is the loop's
     expect(out.verdicts.map((v) => v.head)).toEqual(['abc123', 'fade02']);
     const [verdict1] = out.verdicts as { body: string }[];
     expect(verdict1!.body.split('\n')[0]).toMatch(
       /^<!-- deliver-review: changes abc123( risk=[a-z]+)? -->$/,
     );
     expect(verdict1!.body.split('\n').at(-1)).toBe(
-      'The deliver-lead run recorded the review verdict `changes` for abc123.',
+      'The deliver-loop run recorded the review verdict `changes` for abc123.',
     );
     const fixStep = out.events.find(
       (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'fix-1',
@@ -670,8 +670,8 @@ describe('leafStep off the pass path', () => {
       marker: '<!-- deliver-handover: protected-paths abc123 -->',
     });
     expect(out.comments[0]!.body).toContain('Pull request: https://example.test/pull/112');
-    expect(out.comments[0]!.body).toContain('The deliver-lead run hands this issue to you.');
-    expect(out.comments[0]!.body).toContain('start it again with `/deliver-lead 12`');
+    expect(out.comments[0]!.body).toContain('The deliver-loop run hands this issue to you.');
+    expect(out.comments[0]!.body).toContain('start it again with `deliver-loop --issues 12`');
     const [handover] = ofType(out.events, 'deliver.handover');
     expect(handover).toMatchObject({
       reason: 'deliver.protected-paths',
@@ -814,7 +814,7 @@ describe('leafStep off the pass path', () => {
       gate: 'limits',
       reason,
     });
-    expect(dead.comments[0]!.body).toContain('The run failed. The deliver-lead run hands');
+    expect(dead.comments[0]!.body).toContain('The run failed. The deliver-loop run hands');
     profile.expectRun(dead.events);
   });
 
@@ -1457,9 +1457,9 @@ describe('leafStep goes on from the events of its run', () => {
 });
 
 describe('the actions', () => {
-  // the verb ids of the contract between a workflow skill and its host adapters
+  // the verb ids of the contract between the leaf flow and its hosts
   const verbs = [
-    ...readFileSync(path.join(root, 'skills/delivery/deliver/references/host-verbs.md'), 'utf8')
+    ...readFileSync(path.join(root, 'skills/delivery/host-poimen/references/host-verbs.md'), 'utf8')
       .split('## Verbs')[1]!
       .split('## Wake')[0]!
       .matchAll(/^\| `([a-z-]+)`/gm),
@@ -1595,7 +1595,7 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
 
   it('lists each reason string with its class', () => {
     const source = readFileSync(
-      path.join(root, 'skills/delivery/deliver-lead/scripts/leaf.mts'),
+      path.join(root, 'skills/delivery/deliver/scripts/leaf.mts'),
       'utf8',
     ).replace(/^\s*(\/\/|\/?\*).*$/gm, '');
     // the reason a hand-over and a merge pass on is none of its own
@@ -1647,7 +1647,7 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
   ])('starts the hand-over comment of %s in plain words', async (_, words, scenario) => {
     const out = await lead(12, scenario);
     const body = String(out.comments.at(-1)!.body);
-    expect(body.split('\n')[1]).toBe(`${words} The deliver-lead run hands this issue to you.`);
+    expect(body.split('\n')[1]).toBe(`${words} The deliver-loop run hands this issue to you.`);
   });
 });
 
