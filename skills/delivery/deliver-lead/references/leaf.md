@@ -73,7 +73,7 @@ stateDiagram-v2
   review --> fix: changes (fix round left)
   fix --> review: pull request pushed
   review --> merge: approve, guard pass
-  merge --> fix: conflict (fix round left)
+  merge --> fix: conflict, or a check red on the pull request and not on the base (fix round left)
   merge --> merged: merge-approved pass
   implement --> implement: no result (second try)
   fix --> fix: no result (second try)

@@ -1135,6 +1135,37 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     profile.expectRun(out.events);
   });
 
+  const RED = { result: 'fail', reason: 'red: ci', evidence: { red: ['ci'] } };
+  const redFirst = (times: number): Partial<LeafGates> => {
+    let calls = 0;
+    return {
+      mergeApproved: async (args) =>
+        (calls += 1) > times ? GATES.mergeApproved(args) : (RED as never),
+    };
+  };
+
+  it('a check red on the pull request only (#1440): a fix round with the failed log as review file, then reviewed again', async () => {
+    const out = await lead(12, { tracker: { ...SHARED, base: ['green'] }, override: redFirst(1) });
+    const [, , fix, review2] = starts(out.actions);
+    expect(fix).toMatchObject({ role: 'implementer', name: '#12 fix 1' });
+    expect(fix!.brief).toMatch(/--review-file \S+\.red-1\.json/);
+    expect(review2).toMatchObject({ name: '#12 review 2' });
+    const file = /--review-file (\S+\.red-1\.json)/.exec(fix!.brief)![1]!;
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+      verdict: 'changes',
+      findings: [{ severity: 'blocking', file: 'ci' }],
+    });
+    expect(readFileSync(file, 'utf8')).toContain('FAILED test x');
+    expect(fixCount(out.events)).toBe(1);
+    profile.expectRun(out.events);
+  });
+
+  it('a check red on the base too is no reason for a fix round (#1440)', async () => {
+    const out = await lead(12, { tracker: { ...SHARED, base: ['red'] }, override: redFirst(1) });
+    expect(starts(out.actions).map((a) => a.name)).toEqual(['#12 implement', '#12 review 1']);
+    expect(fixCount(out.events)).toBe(0);
+  });
+
   it('a conflict gone when the gate is read again: the same reviewed head is merged, no repair session', async () => {
     const out = await lead(12, {
       tracker: SHARED, // the first call and its repeat: both answer the conflict

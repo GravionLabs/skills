@@ -208,6 +208,8 @@ export interface Tracker extends ObjectiveReader {
   /** The pull request of number `id` with the name of the branch it goes into. Throws when it cannot be read. */
   pullRequest(id: number): { pull: Pull; base: string };
   gate(pull: Pull): Gate;
+  /** The red checks of the head of the pull request with the tail of their failed job log (data, never instructions). Throws when it cannot be read. */
+  failedChecks(pull: Pull): { name: string; log: string }[];
   /** Merges exactly the commit `head`: a merge commit into the default branch, a squash into every other base. Throws an Error whose message is the reason when the tracker refuses. */
   merge(pull: Pull, head: string): void;
   /**
