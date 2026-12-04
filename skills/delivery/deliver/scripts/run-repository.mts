@@ -310,6 +310,8 @@ export type RepositoryOptions = {
   sessionMinutes: number;
   mergeMinutes: number;
   handoverMinutes: number;
+  /** How long a run waits for blockers of open leaves to close (`deliver.waitMinutes`); 0 ends it at once. */
+  waitMinutes: number;
   harnessName: string;
   harness: Harness;
   review: ReviewSettings;
@@ -381,6 +383,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     sessionMinutes: SESSION_MINUTES,
     mergeMinutes: MERGE_MINUTES,
     handoverMinutes: HANDOVER_MINUTES,
+    waitMinutes: WAIT_MINUTES,
     harnessName,
     harness,
     review: REVIEW,
@@ -1003,6 +1006,58 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     return false;
   }
 
+  /** Why a waiting leaf stays without a change by itself: a hold of a person, an author without write access. */
+  const NO_WAIT = /^#\d+ (needs-decision|interactive|author has no write access)\b/;
+  /**
+   * Nothing runs, nothing can start and open leaves wait for a blocker, a `Requires:` or readiness: reads the tracker
+   * every 60 s for up to WAIT_MINUTES. Leaves held by `needs-decision` or `interactive` alone do not count.
+   * Returns true when something may start now (the loop selects again), false on time over, stop or nothing to wait for.
+   */
+  async function awaitBlockers(): Promise<boolean> {
+    const pending = () => waiting.filter((line) => !NO_WAIT.test(line));
+    if (WAIT_MINUTES === 0 || UNIT || dryRun || pending().length === 0) return false;
+    const until = Date.now() + WAIT_MINUTES * 60_000 * Math.max(TICK_MS / 1000, 0.0001);
+    log(`waiting for blockers (up to ${WAIT_MINUTES} min): ${pending().length} leaves`, 'warn');
+    const attention = () =>
+      emit(
+        'attention',
+        {
+          id: 'blockers-wait',
+          reason: 'deliver.waiting',
+          text: `waiting for blockers: ${pending().join('; ')}`.slice(0, 1000),
+          needsYou: true,
+        },
+        'warning',
+      );
+    attention();
+    while (!signal.stopped && !harnessDead && Date.now() < until) {
+      for (let second = 0; second < 60 && !signal.stopped && Date.now() < until; second++)
+        await sleep(1);
+      if (signal.stopped) return false;
+      try {
+        const open = tracker
+          .items()
+          .filter((item) => !merged.some((line) => line.startsWith(`#${item.id} `)))
+          .filter(
+            (item) => !aside.has(item.id) && !handedOver.has(item.id) && !dropped.has(item.id),
+          );
+        const now: string[] = [];
+        let startable = false;
+        for (const item of open) {
+          const reason = tracker.waitReason(item);
+          if (reason) now.push(`#${item.id} ${reason}`);
+          else startable = true;
+        }
+        if (startable) return true;
+        waiting = now;
+        if (pending().length === 0) return false;
+      } catch {
+        // a failing read is no verdict: asked again
+      }
+    }
+    return false;
+  }
+
   let cutNote = '';
   const baseExists = () =>
     attempt('git', ['ls-remote', '--exit-code', '--heads', 'origin', BASE], root) !== undefined;
@@ -1158,6 +1213,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   /** Why an attention blocks the run, as far as OSC 7501 names it. */
   function blockedReason(attention: string): BlockedReason | undefined {
     if (attention === 'handover-wait') return 'handover';
+    if (attention === 'blockers-wait') return undefined;
     const nr = Number(/^aside-(\d+)$/.exec(attention)?.[1]);
     if (handedOver.has(nr)) return 'handover';
     return aside.get(nr)?.startsWith('needs-decision') ? 'decision' : undefined;
@@ -1818,7 +1874,9 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         }
         if (running.size === 0) {
           // nothing runs and nothing can start: only handed-over pull requests are left (and what they block)
-          if (maxed || !(await awaitHandovers())) break;
+          if (maxed) break;
+          if (await awaitHandovers()) continue;
+          if (!(await awaitBlockers())) break;
           continue;
         }
         // the frontier is read again when an item ends

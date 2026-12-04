@@ -86,6 +86,7 @@ The loop delivers each issue with the same flow as [deliver-lead](../delivery.md
 | `--session-minutes <n>`             | Longest session. Default 90.                                                                                         |
 | `--merge-minutes <n>`               | How long it waits for the checks of the base. Default 30.                                                            |
 | `--handover-minutes <n>`            | How long it waits for handed-over pull requests to be merged. Default 120; `0` ends the run at once.                 |
+| `--wait-minutes <n>`                | How long it waits for blockers of open leaves to close. Default 120; `0` ends the run at once.                       |
 | `--dry-run`                         | Print the plan, start nothing.                                                                                       |
 | `--ignore-blockers`                 | Run an Objective given by number although an open Objective blocks it; prints a warning with the blockers.           |
 | `--allow-no-required-checks`        | Deliver into a base without required checks.                                                                         |
@@ -105,6 +106,7 @@ Optional, under `deliver` in `.agents/config.json` ([project config](../usage/pr
 | `review`          | `{ "model", "harness", "effort" }` of the review session                                                       |
 | `retro`           | `{ "enabled", "model" }` of the retro session after a milestone                                                |
 | `handoverMinutes` | `120`: how long the loop waits for handed-over pull requests                                                   |
+| `waitMinutes`     | `120`: how long the loop waits for blockers of open leaves to close                                            |
 | `parallel`        | role sessions at once per repository (`--parallel`, default 3; `1`: one after the other); merges one at a time |
 | `maxSessions`     | `3`: sessions of an Objective run across repositories (`--max-sessions`)                                       |
 | `mergeRisk`       | `medium`: an approved pull request above it is handed over                                                     |
