@@ -817,6 +817,30 @@ export function create({
       };
     },
 
+    failedChecks(pull: Pull): { name: string; log: string }[] {
+      const checks = JSON.parse(
+        gh('pr', 'checks', String(pull.id), '--repo', repo, '--json', 'name,bucket,link'),
+      ) as { name: string; bucket: string; link?: string }[];
+      return checks
+        .filter((c) => c.bucket === 'fail')
+        .map((c) => {
+          const job = /\/actions\/runs\/\d+\/job\/(\d+)/.exec(c.link ?? '')?.[1];
+          let log = `no job log (${c.link ?? 'no link'})`;
+          if (job) {
+            try {
+              // the tail holds the failure; a log has no limit of its own
+              log = gh('run', 'view', '--repo', repo, '--job', job, '--log-failed')
+                .split('\n')
+                .slice(-150)
+                .join('\n');
+            } catch {
+              log = `job log not readable (${c.link})`;
+            }
+          }
+          return { name: c.name, log };
+        });
+    },
+
     merge(pull: Pull, head: string): void {
       try {
         const method = mergeMethodFor(base, this.defaultBranch());

@@ -45,7 +45,7 @@ import { setStageGate } from './gates/stage.mts';
 import { inPickOrder } from './gates/next-issue.mts';
 import type { Harness } from './harness.mts';
 import { driveLeaf } from './leaf-driver.mts';
-import { type WorkerStart, commandOf, processHost } from './process-host.mts';
+import { type WorkerStart, commandOf, lightReviewOf, processHost } from './process-host.mts';
 import { unitEvents } from './objective-report.mts';
 import { MergeLocks, Slots } from './parallel.mts';
 import { killTree, launch, promptPath } from './process.mts';
@@ -1529,7 +1529,9 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     if (!command) return undefined;
     const issueFile = path.join(runDir, `${item.id}.issue.md`);
     writeFileSync(issueFile, `# ${item.title}\n\n${item.url}\n\n${item.body}\n`);
-    return `${command} --issue-file ${promptPath(issueFile)}`;
+    // a light review (#1444) is a line of the brief, not part of the command
+    const light = lightReviewOf(brief);
+    return `${command} --issue-file ${promptPath(issueFile)}${light ? `\n\n${light}` : ''}`;
   }
 
   /** One item through the leaf driver; what its end means for the run is kept as `settle` keeps it. */

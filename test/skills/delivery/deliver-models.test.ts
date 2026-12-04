@@ -84,7 +84,7 @@ describe('session models', () => {
   });
 
   it.each([
-    ['low', 'sonnet'],
+    ['low', 'haiku'],
     ['medium', 'sonnet'],
     ['high', 'opus'],
     [undefined, 'opus'],
