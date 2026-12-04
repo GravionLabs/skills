@@ -57,7 +57,7 @@ node <skill-dir>/scripts/check-protected.mts --plan <plan.json> --root <reposito
 
 - Plan: write the plan to a temporary file outside the repository and pass it.
 - `refine`: there is no plan; write `{"items":[{"id":"#<nr>","body":"<body>","files":[…],"labels":[…]}]}` with the files the body names and the exploration finds, and the labels of the issue.
-- Exit 1 (`error:`): a hit without the label `interactive`, or Technical Notes that do not name the protected file. The item is not ready and is not created. `--fix` adds both to the file; then split the change per `slicing.md` and write label and body to the plan or issue. `refine --check` never writes: the error makes `ready` false and becomes a question.
+- Exit 1 (`error:`): Technical Notes that do not name the protected file, or an item that changes `.github/workflows/` together with other files. The item is not ready and is not created. `--fix` names the files; split a workflow change into its own PBI per `slicing.md` and write the body to the plan or issue. A protected path needs no label. `refine --check` never writes: the error makes `ready` false and becomes a question.
 - A manifest whose change is dependencies only passes when the Technical Notes carry the line `Dependency-only: <path>, …` (paths as in `files`). Write it only when no other key of the manifest changes.
 - `warning:` (no files listed): look the files up and list them; report it when it stays.
 
