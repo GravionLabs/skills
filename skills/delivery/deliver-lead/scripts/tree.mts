@@ -109,12 +109,12 @@ export type RetroMode = (typeof RETRO_MODES)[number];
 
 /**
  * When the tree run ends with a retro (#1368): the flag `--retro` wins, then `deliver.retro` (the strings `off`,
- * `milestone`, `always`; the object of the `deliver` loop leaves the default), else `milestone`. Throws a UsageError
+ * `milestone`, `always`; the object of the `deliver` loop leaves the default), else `off` (#1456). Throws a UsageError
  * for another string.
  */
 export function retroMode(flag: boolean | undefined, setting: unknown): RetroMode {
   if (flag) return 'always';
-  if (typeof setting !== 'string') return 'milestone';
+  if (typeof setting !== 'string') return 'off';
   if (!(RETRO_MODES as readonly string[]).includes(setting))
     throw new UsageError(`deliver.retro is one of ${RETRO_MODES.join(', ')}: ${oneLine(setting)}`);
   return setting as RetroMode;

@@ -954,6 +954,49 @@ describe('deliver loop', () => {
     });
   });
 
+  describe('waiting for blockers', () => {
+    const wait = ['--wait-minutes', '120'];
+
+    it('starts a leaf whose blocker closes during the wait', async () => {
+      const out = await loop(
+        {
+          items: [{ id: 191, title: '[PBI] feat: after it', blockedBy: [900] }],
+          closeBlockersAfterWaitReasons: 3,
+        },
+        { args: wait },
+      );
+      expect(out.status).toBe(0);
+      expect(out.sessions.map((s) => s.id)).toEqual([191]);
+      expect(out.events.find((e) => e.type === 'attention')).toMatchObject({
+        reason: 'deliver.waiting',
+      });
+    });
+
+    it('ends at once with --wait-minutes 0', async () => {
+      const out = await loop(
+        {
+          items: [{ id: 192, title: '[PBI] feat: after it', blockedBy: [900] }],
+          closeBlockersAfterWaitReasons: 3,
+        },
+        { args: ['--wait-minutes', '0'] },
+      );
+      expect(out.status).toBe(2);
+      expect(out.sessions).toEqual([]);
+    });
+
+    it('ends at once when only needs-decision leaves are left', async () => {
+      const out = await loop(
+        { items: [{ id: 193, title: '[PBI] feat: question' }], needsDecision: true },
+        { args: wait },
+      );
+      expect(out.status).toBe(2);
+      expect(out.stdout).not.toContain('waiting for blockers');
+      expect(out.events.some((e) => e.type === 'attention' && e.reason === 'deliver.waiting')).toBe(
+        false,
+      );
+    });
+  });
+
   describe('waiting for handed-over pull requests', () => {
     const HANDED = { files: ['.github/workflows/ci.yml'] };
     // the wait is wall clock (minutes x DELIVER_TICK_MS x 60 ms): wide enough for a slow runner

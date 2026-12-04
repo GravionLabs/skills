@@ -25,6 +25,7 @@ import {
 } from '../../deliver-lead/scripts/leaf.mts';
 import type { tokenSource as makeSource } from './app-token.mts';
 import type { Origin } from './event-dir.mts';
+import { workerEnv } from './worker-env.mts';
 import { type Emit, reasonCode } from './events.mts';
 import {
   BASE_REPAIRS,
@@ -54,6 +55,7 @@ import { type HarnessName, type Tier, readLayers } from './resolve-model.mts';
 import type { Pick, sessionModels } from './session-models.mts';
 import { type StageEvent, stageAfter } from './stage.mts';
 import { createScratch, sweepScratch } from './scratch.mts';
+import { sweepWorktrees } from './worktrees.mts';
 import type { StopSignal } from './stop-signal.mts';
 import {
   type BaseState,
@@ -93,6 +95,37 @@ type Session = {
 };
 type Retro = { url?: string; failed?: string };
 export type Tone = 'ok' | 'bad' | 'warn' | 'info' | 'dim' | 'bold';
+
+export const PHASES = ['implement', 'fix', 'review', 'checks', 'other'] as const;
+export type Phase = (typeof PHASES)[number];
+type SessionRole = 'implement' | 'fix' | 'review';
+
+/** The role of a worker of the leaf flow: `#<n> implement`, `#<n> fix <round>`, `#<n> review <round>`. */
+export const roleOfWorker = (name: string, host: 'implementer' | 'reviewer'): SessionRole => {
+  if (host === 'reviewer') return 'review';
+  return /^#\d+ fix\b/.test(name) ? 'fix' : 'implement';
+};
+
+/**
+ * The minutes per phase of an issue that took `minutes`: the sessions by role, the wait at the merge gate (`checks`),
+ * the rest `other`. Whole minutes that add up to `minutes`: a sum above it is taken from the largest phase.
+ */
+export function phaseMinutes(
+  minutes: number,
+  parts: Partial<Record<Exclude<Phase, 'other'>, number>>,
+): Record<Phase, number> {
+  const phases = { implement: 0, fix: 0, review: 0, checks: 0, other: 0 } as Record<Phase, number>;
+  for (const phase of PHASES.slice(0, 4))
+    phases[phase] = Math.max(0, Math.round(parts[phase as 'implement'] ?? 0));
+  let over = PHASES.slice(0, 4).reduce((sum, phase) => sum + phases[phase], 0) - minutes;
+  while (over > 0) {
+    const largest = PHASES.slice(0, 4).reduce((a, b) => (phases[b] > phases[a] ? b : a));
+    phases[largest] -= 1;
+    over -= 1;
+  }
+  phases.other = minutes - PHASES.slice(0, 4).reduce((sum, phase) => sum + phases[phase], 0);
+  return phases;
+}
 
 export const run = (cmd: string, args: string[], cwd?: string): string =>
   execFileSync(cmd, args, {
@@ -278,6 +311,8 @@ export type RepositoryOptions = {
   sessionMinutes: number;
   mergeMinutes: number;
   handoverMinutes: number;
+  /** How long a run waits for blockers of open leaves to close (`deliver.waitMinutes`); 0 ends it at once. */
+  waitMinutes: number;
   harnessName: string;
   harness: Harness;
   review: ReviewSettings;
@@ -349,6 +384,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     sessionMinutes: SESSION_MINUTES,
     mergeMinutes: MERGE_MINUTES,
     handoverMinutes: HANDOVER_MINUTES,
+    waitMinutes: WAIT_MINUTES,
     harnessName,
     harness,
     review: REVIEW,
@@ -837,8 +873,10 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
 
   function cleanup(item: Item, pull: Pull): void {
     const worktree = path.join(path.dirname(root), `${path.basename(root)}-wt-${item.id}`);
-    attempt('git', ['worktree', 'remove', '--force', worktree], root);
-    attempt('git', ['branch', '-D', pull.branch], root);
+    // an issue is merged: its worktrees go, unless one holds work that is not pushed (kept and named)
+    const kept = sweepWorktrees(root, { want: (nr) => nr === item.id }).filter((r) => !r.removed);
+    for (const r of kept) log(`#${item.id} worktree kept: ${r.dir} (${r.reason})`, 'warn');
+    if (kept.length === 0) attempt('git', ['branch', '-D', pull.branch], root);
     tracker.dropBranch(pull);
   }
 
@@ -971,6 +1009,58 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     return false;
   }
 
+  /** Why a waiting leaf stays without a change by itself: a hold of a person, an author without write access. */
+  const NO_WAIT = /^#\d+ (needs-decision|interactive|author has no write access)\b/;
+  /**
+   * Nothing runs, nothing can start and open leaves wait for a blocker, a `Requires:` or readiness: reads the tracker
+   * every 60 s for up to WAIT_MINUTES. Leaves held by `needs-decision` or `interactive` alone do not count.
+   * Returns true when something may start now (the loop selects again), false on time over, stop or nothing to wait for.
+   */
+  async function awaitBlockers(): Promise<boolean> {
+    const pending = () => waiting.filter((line) => !NO_WAIT.test(line));
+    if (WAIT_MINUTES === 0 || UNIT || dryRun || pending().length === 0) return false;
+    const until = Date.now() + WAIT_MINUTES * 60_000 * Math.max(TICK_MS / 1000, 0.0001);
+    log(`waiting for blockers (up to ${WAIT_MINUTES} min): ${pending().length} leaves`, 'warn');
+    const attention = () =>
+      emit(
+        'attention',
+        {
+          id: 'blockers-wait',
+          reason: 'deliver.waiting',
+          text: `waiting for blockers: ${pending().join('; ')}`.slice(0, 1000),
+          needsYou: true,
+        },
+        'warning',
+      );
+    attention();
+    while (!signal.stopped && !harnessDead && Date.now() < until) {
+      for (let second = 0; second < 60 && !signal.stopped && Date.now() < until; second++)
+        await sleep(1);
+      if (signal.stopped) return false;
+      try {
+        const open = tracker
+          .items()
+          .filter((item) => !merged.some((line) => line.startsWith(`#${item.id} `)))
+          .filter(
+            (item) => !aside.has(item.id) && !handedOver.has(item.id) && !dropped.has(item.id),
+          );
+        const now: string[] = [];
+        let startable = false;
+        for (const item of open) {
+          const reason = tracker.waitReason(item);
+          if (reason) now.push(`#${item.id} ${reason}`);
+          else startable = true;
+        }
+        if (startable) return true;
+        waiting = now;
+        if (pending().length === 0) return false;
+      } catch {
+        // a failing read is no verdict: asked again
+      }
+    }
+    return false;
+  }
+
   let cutNote = '';
   const baseExists = () =>
     attempt('git', ['ls-remote', '--exit-code', '--heads', 'origin', BASE], root) !== undefined;
@@ -999,13 +1089,26 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     );
   }
 
-  if (dryRun) {
-    try {
-      for (const item of tracker.items()) {
+  /** The plan: the startable items in order, then every waiting one with its reason. Throws when the tracker fails. */
+  const planLines = (): { lines: string[]; startable: number } => {
+    const rows = [...inPickOrder(tracker.items(), (i) => tracker.waitReason(i))].map(
+      ({ item, reason }) => {
         // where a milestone or a Feature selection took the item from
         const from = item.feature ? ` (Feature #${item.feature})` : milestone ? ' (milestone)' : '';
-        console.log(`#${item.id} ${tracker.waitReason(item) ?? 'ready'}${from}: ${item.title}`);
-      }
+        return { reason, line: `#${item.id} ${reason ?? 'ready'}${from}: ${item.title}` };
+      },
+    );
+    const ready = rows.filter((row) => !row.reason);
+    const held = rows.filter((row) => row.reason);
+    return {
+      lines: [...ready, ...held].map((row) => row.line),
+      startable: ready.length,
+    };
+  };
+
+  if (dryRun) {
+    try {
+      for (const line of planLines().lines) console.log(line);
     } catch (error) {
       return ended(64, `tracker: ${firstLine(error)}`);
     }
@@ -1112,15 +1215,23 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   // handed over by rule (the guard): a person merges the pull request, it is no failure
   const handedOver = new Map<number, string>();
   const handedPulls = new Map<number, { item: Item; pull: Pull }>();
+  // the issues this run started a session for: its worktrees are swept at the end
+  const worked = new Set<number>();
   // handed-over pull requests a person merged during the wait: nothing is left to look at
   const mergedByPerson = new Set<number>();
   const merged: string[] = [];
+  /** The minutes per phase of the issues that ended in this run. */
+  const phaseTotals = Object.fromEntries(PHASES.map((phase) => [phase, 0])) as Record<
+    Phase,
+    number
+  >;
   let waiting: string[] = [];
   let total = 0;
 
   /** Why an attention blocks the run, as far as OSC 7501 names it. */
   function blockedReason(attention: string): BlockedReason | undefined {
     if (attention === 'handover-wait') return 'handover';
+    if (attention === 'blockers-wait') return undefined;
     const nr = Number(/^aside-(\d+)$/.exec(attention)?.[1]);
     if (handedOver.has(nr)) return 'handover';
     return aside.get(nr)?.startsWith('needs-decision') ? 'decision' : undefined;
@@ -1370,12 +1481,24 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   // The leaf flow (#1194): the step script of deliver-lead orders the flow of each item, the driver runs
   // its verbs as child processes. Labels, events, gates, limits, hand-over and merge happen in `leafStep`; the loop
   // around the driver keeps the frontier, the stop request, the slots and the output of the run.
+  // deliver.workerEnv of this repository: a refused name is wrong input (UsageError), before any session starts
+  const PROJECT_DELIVER = (() => {
+    try {
+      return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8')).deliver;
+    } catch {
+      return undefined; // no project config
+    }
+  })();
+  const WORKER_ENV = workerEnv(PROJECT_DELIVER);
+  // `deliver.review.issueNote`: the summary of a review round on the issue, off by default (#1456)
+  const ISSUE_NOTE = PROJECT_DELIVER?.review?.issueNote === true;
   const leafConfig: ProjectConfig = {
     deliver: {
       base: BASE,
       tracker: tracker.name,
       harness: harnessName,
-      review: { harness: REVIEW.harnessName, model: REVIEW.model },
+      review: { harness: REVIEW.harnessName, model: REVIEW.model, issueNote: ISSUE_NOTE },
+      workerEnv: WORKER_ENV,
     },
   };
   const leafTrackers = new Map<string, Promise<Tracker>>();
@@ -1446,9 +1569,12 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       },
     });
     const worktree = path.join(path.dirname(root), `${path.basename(root)}-wt-${item.id}`);
+    worked.add(item.id);
     // what the loop knows and the step script does not: the worktree of the issue, and the repository of a unit
     // (the gate CLIs read it from the checkout of the process)
     const inRepo = UNIT ? ['--repo', UNIT.repo] : [];
+    // the time the merge gate spends (waiting for the checks of the pull request), summed over its calls
+    let checksMs = 0;
     const leafGates: Partial<LeafGates> = {
       // what was merged since the worktree of the issue was created; a new one has nothing to name
       mergedMeanwhile: (input) =>
@@ -1457,13 +1583,19 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
           : { result: 'pass', reason: 'new worktree', evidence: { commits: [], files: [] } },
       guard: (args) => guardCli([...args, ...inRepo]),
       // a stop request that came in during a read of the gate stops the merge
-      mergeApproved: (args) =>
-        mergeApprovedCli([...args, ...inRepo], async () => {
-          await seeStop();
-          return signal.stopped
-            ? { result: 'retry', reason: 'stopped', evidence: { stopped: true } }
-            : undefined;
-        }),
+      mergeApproved: async (args) => {
+        const begun = Date.now();
+        try {
+          return await mergeApprovedCli([...args, ...inRepo], async () => {
+            await seeStop();
+            return signal.stopped
+              ? { result: 'retry', reason: 'stopped', evidence: { stopped: true } }
+              : undefined;
+          });
+        } finally {
+          checksMs += Date.now() - begun;
+        }
+      },
     };
     // the first step is the start of the item: it reads the tracker, whatever `agent:*` stage it is in (#1312)
     const step = (result: StepResult | undefined) =>
@@ -1642,6 +1774,17 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       const found = /^review round (\d+): (approve|changes|failed)$/.exec(text);
       return found ? [{ round: Number(found[1]), verdict: found[2] as Review['verdict'] }] : [];
     });
+    const hostSessions = host.sessions();
+    const sessionMs = (s: { startedAt: number; endedAt?: number }) =>
+      Math.max(0, (s.endedAt ?? Date.now()) - s.startedAt);
+    const minutes = Math.round((Date.now() - started) / 60_000);
+    const byRole: Partial<Record<'implement' | 'fix' | 'review', number>> = {};
+    for (const s of hostSessions) {
+      const role = roleOfWorker(s.name, s.role);
+      byRole[role] = (byRole[role] ?? 0) + sessionMs(s) / 60_000;
+    }
+    const phases = phaseMinutes(minutes, { ...byRole, checks: checksMs / 60_000 });
+    for (const phase of PHASES) phaseTotals[phase] += phases[phase];
     appendFileSync(
       path.join(runDir, 'results.jsonl'),
       `${JSON.stringify({
@@ -1651,13 +1794,16 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         outcome: !reason ? 'merged' : reason === 'stopped' ? 'stopped' : 'aside',
         reason,
         pr: pull?.url,
-        minutes: Math.round((Date.now() - started) / 60_000),
+        minutes,
+        phases,
         reviews,
-        sessions: host.sessions().map(({ role, model, effort, tier, tierFrom, exit }) => {
+        sessions: hostSessions.map((session) => {
+          const { role, model, effort, tier, tierFrom, exit } = session;
           // the loop passes the review effort itself, the step script the implementer's
           const passed = role === 'reviewer' ? REVIEW.effort : effort;
           return {
-            ...(role === 'reviewer' && { role: 'review' }),
+            role: roleOfWorker(session.name, role),
+            minutes: Math.round(sessionMs(session) / 60_000),
             model,
             // the step script names the tier of a review only
             ...(role === 'reviewer'
@@ -1690,6 +1836,14 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
       waiting.some((line) => line.startsWith(`#${id} `));
     return tracker.items().filter((item) => !known(item.id));
   };
+  // The plan before the first session: what starts, and what waits and why
+  try {
+    const plan = planLines();
+    log(`plan: ${plan.startable} startable, ${plan.lines.length - plan.startable} waiting`, 'info');
+    for (const line of plan.lines) log(`  ${line}`, 'info');
+  } catch {
+    // the frontier below reads the tracker again and sets the failure aside
+  }
   // A milestone can grow during the run: before its release gate it is read again, and new items are worked first.
   for (let first = true; ; first = false) {
     try {
@@ -1748,7 +1902,9 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
         }
         if (running.size === 0) {
           // nothing runs and nothing can start: only handed-over pull requests are left (and what they block)
-          if (maxed || !(await awaitHandovers())) break;
+          if (maxed) break;
+          if (await awaitHandovers()) continue;
+          if (!(await awaitBlockers())) break;
           continue;
         }
         // the frontier is read again when an item ends
@@ -1973,6 +2129,7 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
     if (dependents.length) waitingFor.set(nr, dependents);
   }
   say('');
+  say(`minutes per phase: ${PHASES.map((phase) => `${phase} ${phaseTotals[phase]}`).join(', ')}`);
   say(
     `merged (${merged.length}):${merged.map((line) => `\n  ${line}`).join('')}`,
     merged.length ? 'ok' : undefined,
@@ -2027,6 +2184,14 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
             : 'waiting for a handed-over PR: merge it, then run /deliver again',
       status === 'done' ? 'ok' : status === 'blocked' || status === 'failed' ? 'bad' : 'warn',
     );
+  }
+  if (!dryRun) {
+    // the worktrees of this run, except those of handed-over issues; what stays is named with its reason
+    const swept = sweepWorktrees(root, {
+      want: (nr) => nr !== undefined && worked.has(nr) && !handedOver.has(nr),
+    });
+    for (const r of swept) if (!r.removed) log(`worktree kept: ${r.dir} (${r.reason})`, 'warn');
+    for (const nr of handedOver.keys()) log(`#${nr} worktree kept: handed over`, 'dim');
   }
   appendFileSync(
     path.join(runDir, 'results.jsonl'),

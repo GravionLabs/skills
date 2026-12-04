@@ -87,6 +87,7 @@ import {
 } from '../../deliver/scripts/review.mts';
 import { RISK_RAISED } from '../../deliver/scripts/sync-labels.mts';
 import { promptPath } from '../../deliver/scripts/process.mts';
+import { workerEnv } from '../../deliver/scripts/worker-env.mts';
 import { issueTier, sessionModels } from '../../deliver/scripts/session-models.mts';
 import type { Stage } from '../../deliver/scripts/stage.mts';
 import type { Item, Pull, Tracker } from '../../deliver/scripts/tracker.mts';
@@ -248,6 +249,7 @@ export type ProjectConfig = {
     harness?: string;
     review?: unknown;
     requireReady?: boolean;
+    workerEnv?: unknown;
   };
 };
 
@@ -297,6 +299,8 @@ export type LeafInput = {
    * or a tree run) with the end of the run.
    */
   lead?: SessionInfo;
+  /** `--report`: write `report.md` of the run at its end (#1456); off by default. */
+  report?: boolean;
 };
 
 const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -521,7 +525,7 @@ export const SCRATCH_BRIEF =
   'Scratch files (copies, logs, downloads, helper scripts) go below `$TMPDIR`, never to a fixed `/tmp/<name>` path: make one directory of your own with `mktemp -d "${TMPDIR:-/tmp}/scratch.XXXXXX"` (PowerShell: below `[IO.Path]::GetTempPath()`) and, before your final report, also after a failure, remove that directory and nothing else of the temp dir.';
 
 /** The start of a worker, rebuilt from its `step.started`: a repeated call returns the same action. */
-function startAction(issue: number, started: RunEvent): Action {
+function startAction(issue: number, started: RunEvent, config: ProjectConfig): Action {
   const d = fieldsOf(started, 'deliver');
   const base = String(d.base);
   const name = workerName(issue, started);
@@ -564,7 +568,7 @@ function startAction(issue: number, started: RunEvent): Action {
       base,
       model: String(d.model),
       ...(str(d.effort) && { effort: str(d.effort) }),
-      env: {},
+      env: workerEnv(config.deliver),
     };
   }
   const file = String(d.verdictFile);
@@ -598,7 +602,7 @@ function startAction(issue: number, started: RunEvent): Action {
     ...(str(d.effort) && { effort: str(d.effort) }),
     ...(str(d.tier) && { tier: str(d.tier) }),
     ...(str(d.tierFrom) && { tierFrom: str(d.tierFrom) }),
-    env: { DELIVER_REVIEW_FILE: file },
+    env: { ...workerEnv(config.deliver), DELIVER_REVIEW_FILE: file },
   };
 }
 
@@ -678,19 +682,26 @@ export async function leafStep(input: LeafInput): Promise<Action> {
   return action;
 }
 
+const issueNote = (review: unknown): boolean =>
+  typeof review === 'object' &&
+  review !== null &&
+  (review as { issueNote?: unknown }).issueNote === true;
+
 /**
  * Closes the run with `run.finished`, once: the outcome, and the lead's own session id and usage when the lead named
  * them (`lead`, #1365). A run that finished already is left as it is. Then writes `report.md` of the run (#1367) and
  * returns its path; a report that cannot be written is no failure of the run: `undefined`.
  */
 export function finishRun(
-  input: Pick<LeafInput, 'events' | 'run' | 'now' | 'lead'>,
+  input: Pick<LeafInput, 'events' | 'run' | 'now' | 'lead' | 'report'>,
   succeeded: boolean,
   text: string,
 ): string | undefined {
   const events = readRunEvents(input.events!, input.run) ?? [];
   if (!events.some((event) => event.type === 'run.finished'))
     writeFinished(input, events, succeeded, text);
+  // `report.md` only with `--report` (#1456)
+  if (!input.report) return undefined;
   try {
     return writeReport(input.events!, input.run);
   } catch {
@@ -1154,7 +1165,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
       rmSync(String(deliver.verdictFile), { force: true });
     }
     emit('step.started', { task, step: { ...fieldsOf(started, 'step'), name, text }, deliver });
-    return startAction(issue, all.at(-1)!);
+    return startAction(issue, all.at(-1)!, config);
   };
 
   // a hand-over whose event is written: only its label, comment and end are left
@@ -1366,7 +1377,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
         ...(backmerge && { backmerge }),
       },
     });
-    return startAction(issue, all.at(-1)!);
+    return startAction(issue, all.at(-1)!, config);
   }
 
   /**
@@ -1472,7 +1483,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
         ...(backmerge && { backmerge }),
       },
     });
-    return startAction(issue, all.at(-1)!);
+    return startAction(issue, all.at(-1)!, config);
   }
 
   const started = implement ?? current;
@@ -1525,7 +1536,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
         return end(
           `the ${role} did not start: no handle for ${workerName(issue, current)} within ${budget / 60} min`,
         );
-      return startAction(issue, current);
+      return startAction(issue, current, config);
     }
     const handle = String(fieldsOf(worker, 'deliver').handle);
     const answer = result?.handle === handle ? result : undefined;
@@ -1605,7 +1616,8 @@ async function stepOnce(input: LeafInput): Promise<Action> {
       postReview(Number(round), review, head, content!);
       recordMark(head, review);
       // before the event, as the mark: a lead that dies in between writes the same marker again
-      noteRound(Number(round), review, head, String(cd.pr));
+      // the summary on the issue only with `deliver.review.issueNote` (#1456)
+      if (issueNote(config.deliver?.review)) noteRound(Number(round), review, head, String(cd.pr));
     }
     // the record of the session (#1365): the host's own word for its harness, model and session wins over the step's
     const known = fieldsOf(worker, 'deliver');
@@ -1689,7 +1701,7 @@ async function stepOnce(input: LeafInput): Promise<Action> {
         },
       });
     start();
-    return startAction(issue, all.at(-1)!);
+    return startAction(issue, all.at(-1)!, config);
   }
 
   // the review finished: verdict, guard, merge, each a gate; only the commit of this round is merged

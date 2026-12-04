@@ -68,12 +68,12 @@ describe('the reviews of the leaf flow (#1225)', () => {
   it.each<[string, Settings, object]>([
     [
       'deliver.review.model and effort',
-      { deliver: { review: { model: 'my-reviewer', effort: 'high' } } },
+      { deliver: { review: { model: 'my-reviewer', effort: 'high', issueNote: true } } },
       { model: 'my-reviewer', effort: 'high' },
     ],
     [
       "a fixed tier with the implementer's model, escalated",
-      { models: { roles: { review: 'standard' } } },
+      { models: { roles: { review: 'standard' } }, deliver: { review: { issueNote: true } } },
       { model: 'opus', tier: 'strong' },
     ],
   ])('%s: review sessions and notes', async (_, settings, expected) => {

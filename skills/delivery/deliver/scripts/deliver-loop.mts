@@ -13,6 +13,7 @@ import { mergeBase } from './gates/merge-base.mts';
 import { type Report, finishReport, programStatus } from './program-status.mts';
 import { HARNESSES } from './harness.mts';
 import { adoptLegacyEnv, unknownConfigKeys } from './legacy.mts';
+import { workerEnv } from './worker-env.mts';
 import { protectedList } from './protected-paths.mts';
 import { objectiveBlockers, objectiveQueue, parseObjective, planObjective } from './objective.mts';
 import { objectiveFolders, objectiveStatus, objectiveStream } from './objective-report.mts';
@@ -32,8 +33,10 @@ import {
   runRepository,
   titleOf,
 } from './run-repository.mts';
+import { NEXT, runMilestones } from './milestone-queue.mts';
 import { sessionModels } from './session-models.mts';
 import { StopSignal } from './stop-signal.mts';
+import { describeSweep, sweepWorktrees } from './worktrees.mts';
 import { loadTracker } from './tracker.mts';
 
 // A waiting unit of an Objective run reads its requirements again after this many seconds.
@@ -71,8 +74,10 @@ const parsed = (() => {
         'session-minutes': { type: 'string', default: '90' },
         'merge-minutes': { type: 'string', default: '30' },
         'handover-minutes': { type: 'string' },
+        'wait-minutes': { type: 'string' },
         'merge-risk': { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
+        clean: { type: 'boolean', default: false },
         'ignore-blockers': { type: 'boolean', default: false },
         'allow-no-required-checks': { type: 'boolean', default: false },
         'trust-authors': { type: 'boolean', default: false },
@@ -83,7 +88,7 @@ const parsed = (() => {
     // an unknown option or a missing value: one line, no stack trace
     const message = (error as Error).message.split('\n')[0];
     console.error(
-      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --merge-risk, --dry-run, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
+      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --merge-risk, --dry-run, --clean, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
     );
     process.exit(1);
   }
@@ -97,6 +102,7 @@ const fail = (message: string, code: number): never => {
 };
 
 if (
+  !opt.clean &&
   [opt.milestone, opt.feature, opt.issues, opt.objective, bareObjective || undefined].filter(
     (value) => value !== undefined,
   ).length !== 1
@@ -136,6 +142,15 @@ const root =
     1,
   );
 const commonDir = path.resolve(root, run('git', ['rev-parse', '--git-common-dir'], root));
+if (opt.clean) {
+  // the worktrees of earlier runs, by the rules of the end of a run: one with unpushed work stays and is named
+  const main = path.basename(commonDir) === '.git' ? path.dirname(commonDir) : root;
+  const dry = opt['dry-run'];
+  const results = sweepWorktrees(main, { dryRun: dry });
+  for (const line of describeSweep(results, dry)) console.log(line);
+  if (results.length === 0) console.log('no worktrees of the loop');
+  process.exit(0);
+}
 const config: {
   deliver?: {
     base?: string;
@@ -143,9 +158,11 @@ const config: {
     tracker?: string;
     protectedPaths?: string[];
     handoverMinutes?: number;
+    waitMinutes?: number;
     mergeRisk?: unknown;
     requireReady?: unknown;
     parallel?: unknown;
+    workerEnv?: unknown;
     maxSessions?: unknown;
     review?: unknown;
     retro?: unknown;
@@ -162,6 +179,10 @@ const config: {
 const HANDOVER_MINUTES = Number(opt['handover-minutes'] ?? config.deliver?.handoverMinutes ?? 120);
 if (!Number.isInteger(HANDOVER_MINUTES) || HANDOVER_MINUTES < 0)
   fail('--handover-minutes (deliver.handoverMinutes) needs a whole number from 0', 64);
+// How long a run waits for the blockers of open leaves to close: the flag, then the config, else 120; 0 ends at once.
+const WAIT_MINUTES = Number(opt['wait-minutes'] ?? config.deliver?.waitMinutes ?? 120);
+if (!Number.isInteger(WAIT_MINUTES) || WAIT_MINUTES < 0)
+  fail('--wait-minutes (deliver.waitMinutes) needs a whole number from 0', 64);
 // The highest risk level the loop merges, checked before the run starts; the merge gate reads deliver.mergeRisk at the
 // merge base of each pull request. A level above it is handed over.
 const MERGE_RISK = String(opt['merge-risk'] ?? config.deliver?.mergeRisk ?? 'medium');
@@ -190,6 +211,12 @@ if (stepRefused.length)
     `--${stepRefused.join(', --')} is not read: set models (and deliver.mergeRisk) in .agents/config.json`,
     64,
   );
+// the environment every worker session gets; a name that would change the gates ends the run before it starts
+try {
+  workerEnv(config.deliver);
+} catch (error) {
+  fail((error as Error).message, 64);
+}
 for (const warning of legacyWarnings) log(warning, 'warn');
 const configWarning = unknownConfigKeys(config.deliver);
 if (configWarning) log(configWarning, 'warn');
@@ -342,16 +369,20 @@ const trackerContext = {
   },
   log: (text: string) => log(text, 'warn'),
 };
-const tracker = await loadTracker(trackerName, {
-  ...trackerContext,
-  cwd: root,
-  base: BASE,
-  selection: {
-    milestone: opt.milestone,
-    feature: opt.feature,
-    issues: opt.issues?.split(',').map((nr) => nr.trim()),
-  },
-}).catch((error) => fail(`tracker: ${firstLine(error)}`, 64));
+const nextMode = opt.milestone === NEXT;
+const loadFor = (milestone: string | undefined) =>
+  loadTracker(trackerName, {
+    ...trackerContext,
+    cwd: root,
+    base: BASE,
+    selection: {
+      milestone,
+      feature: opt.feature,
+      issues: opt.issues?.split(',').map((nr) => nr.trim()),
+    },
+  }).catch((error) => fail(`tracker: ${firstLine(error)}`, 64));
+// `--milestone next` names no milestone yet: each run of the loop below loads the tracker of its own
+const tracker = await loadFor(nextMode ? undefined : opt.milestone);
 if (bareObjective) {
   // the owner's queue (gate objective-next): the current Objective, or the list with the states and nothing starts
   try {
@@ -420,6 +451,7 @@ const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issue
   sessionMinutes: SESSION_MINUTES,
   mergeMinutes: MERGE_MINUTES,
   handoverMinutes: HANDOVER_MINUTES,
+  waitMinutes: WAIT_MINUTES,
   harnessName,
   harness,
   review: REVIEW,
@@ -432,24 +464,42 @@ if (chosen.ref !== undefined) process.exit(await objectiveRun(chosen.ref));
 const tokenSource = app
   ? makeSource(app, tracker.repo, SESSION_MINUTES * 60_000, appMint)
   : undefined;
-const result = await runRepository({
-  root,
-  options: {
-    ...options,
-    milestone: opt.milestone,
-    feature: opt.feature,
-    issues: opt.issues,
-    base: BASE,
-  },
-  tracker,
-  token: { source: tokenSource, fixed: FIXED_TOKEN, name: TOKEN_SOURCE },
-  runId,
-  runDir,
-  events,
-  status: report,
-  signal,
-  out: output,
-});
+const runOf = async (milestone: string | undefined, selected = tracker) =>
+  await runRepository({
+    root,
+    options: {
+      ...options,
+      milestone,
+      feature: opt.feature,
+      issues: opt.issues,
+      base: BASE,
+    },
+    tracker: selected,
+    token: { source: tokenSource, fixed: FIXED_TOKEN, name: TOKEN_SOURCE },
+    runId,
+    runDir,
+    events,
+    status: report,
+    signal,
+    out: output,
+  });
+if (nextMode) {
+  const { exitCode } = await runMilestones({
+    milestones: () => tracker.milestones(tracker.repo),
+    hasWork: async (title) => {
+      try {
+        return (await loadFor(title)).items().length > 0;
+      } catch (error) {
+        log(`milestone ${title} not read: ${firstLine(error)}`, 'warn');
+        return false;
+      }
+    },
+    run: async (title) => runOf(title, await loadFor(title)),
+    log: (text) => log(text, 'info'),
+  });
+  process.exit(exitCode);
+}
+const result = await runOf(opt.milestone);
 process.exit(result.exitCode);
 
 /**
