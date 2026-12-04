@@ -36,6 +36,7 @@ import {
 import { NEXT, runMilestones } from './milestone-queue.mts';
 import { sessionModels } from './session-models.mts';
 import { StopSignal } from './stop-signal.mts';
+import { describeSweep, sweepWorktrees } from './worktrees.mts';
 import { loadTracker } from './tracker.mts';
 
 // A waiting unit of an Objective run reads its requirements again after this many seconds.
@@ -76,6 +77,7 @@ const parsed = (() => {
         'wait-minutes': { type: 'string' },
         'merge-risk': { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
+        clean: { type: 'boolean', default: false },
         'ignore-blockers': { type: 'boolean', default: false },
         'allow-no-required-checks': { type: 'boolean', default: false },
         'trust-authors': { type: 'boolean', default: false },
@@ -86,7 +88,7 @@ const parsed = (() => {
     // an unknown option or a missing value: one line, no stack trace
     const message = (error as Error).message.split('\n')[0];
     console.error(
-      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --merge-risk, --dry-run, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
+      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --merge-risk, --dry-run, --clean, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
     );
     process.exit(1);
   }
@@ -100,6 +102,7 @@ const fail = (message: string, code: number): never => {
 };
 
 if (
+  !opt.clean &&
   [opt.milestone, opt.feature, opt.issues, opt.objective, bareObjective || undefined].filter(
     (value) => value !== undefined,
   ).length !== 1
@@ -139,6 +142,15 @@ const root =
     1,
   );
 const commonDir = path.resolve(root, run('git', ['rev-parse', '--git-common-dir'], root));
+if (opt.clean) {
+  // the worktrees of earlier runs, by the rules of the end of a run: one with unpushed work stays and is named
+  const main = path.basename(commonDir) === '.git' ? path.dirname(commonDir) : root;
+  const dry = opt['dry-run'];
+  const results = sweepWorktrees(main, { dryRun: dry });
+  for (const line of describeSweep(results, dry)) console.log(line);
+  if (results.length === 0) console.log('no worktrees of the loop');
+  process.exit(0);
+}
 const config: {
   deliver?: {
     base?: string;
