@@ -50,4 +50,4 @@ A conflict in a lockfile is never merged by hand: resolve the manifest (`package
 node <skill-dir>/scripts/deliver-loop.mts --milestone M<nnn>
 ```
 
-One issue with a review and a merge: `--issues <nr>`. Before you start or change the loop, read [references/loop.md](references/loop.md).
+For one issue: `--issues <nr>`. Before you start or change the loop, read [references/loop.md](references/loop.md).
