@@ -5,6 +5,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.10.0] — 2026-12-04
+
+### Bug Fixes
+- **deliver**: A closed cross-repository blocker holds; only a Requires: line waits for a release (#1433)
+- **deliver**: A closed cross-repository blocker holds; only a Requires: line waits for a release (#1433) (#1435)
+
+
+### Features
+- **planner**: Refine sets the ready mark and records the accepted text (#1370)
+- **planner**: Refine sets the ready mark and records the accepted text (#1370) (#1434)
+
+
 ## [6.9.0] — 2026-12-04
 
 ### Bug Fixes

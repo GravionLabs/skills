@@ -124,7 +124,7 @@ export interface ObjectiveReader {
   blockers(ref: {
     repo: string;
     number: number;
-  }): { repo: string; number: number; state: string }[];
+  }): { repo: string; number: number; state: string; stateReason?: string }[];
   /**
    * Set only when `deliver.requireReady` is on: why the issue has no valid ready mark (`not ready`, or `not ready:
    * changed since its acceptance`), else nothing.

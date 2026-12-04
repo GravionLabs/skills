@@ -284,7 +284,12 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
       const issue = repository(ref.repo)?.issues?.find((i) => i.number === ref.number);
       return (issue?.blockedBy ?? []).map((value) => {
         const blocker = refOf(ref.repo, value);
-        return { ...blocker, state: reader.issue(blocker)?.state ?? 'open' };
+        const read = reader.issue(blocker);
+        return {
+          ...blocker,
+          state: read?.state ?? 'open',
+          ...(read?.stateReason && { stateReason: read.stateReason }),
+        };
       });
     },
     ...(requireReady && {
@@ -398,8 +403,7 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
       const open = blockers.filter((id) => typeof id === 'number' && !closed.has(id));
       if (open.length > 0) return `blocked by ${open.map((id) => `#${id}`).join(', ')}`;
       for (const value of blockers.filter((b) => typeof b === 'string')) {
-        const blocked = { repo: 'fake/repo', number: item.id };
-        const state = blockerState(parseObjective(value), blocked, reader);
+        const state = blockerState(parseObjective(value), reader);
         if (state.state === 'waiting') return state.reason;
       }
       return undefined;
