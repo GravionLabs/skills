@@ -41,19 +41,25 @@ export function removeWorktree(root: string, dir: string, dryRun = false): Remov
   }
 }
 
+/** `git worktree list` prints forward slashes on Windows: compare paths in the native form (and case-blind there). */
+const native = (dir: string): string => {
+  const resolved = path.resolve(dir.trim());
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+};
+
 /** The worktrees of the loop of a checkout: `<root>-wt-*`, without the main worktree. */
 export function loopWorktrees(root: string): string[] {
-  const prefix = `${path.resolve(root)}-wt-`;
+  const prefix = `${native(root)}-wt-`;
   return git(root, 'worktree', 'list', '--porcelain')
     .split('\n')
     .filter((line) => line.startsWith('worktree '))
-    .map((line) => line.slice('worktree '.length))
-    .filter((dir) => dir.startsWith(prefix));
+    .map((line) => path.resolve(line.slice('worktree '.length).trim()))
+    .filter((dir) => native(dir).startsWith(prefix));
 }
 
 /** The number a worktree of the loop belongs to (`…-wt-12` and `…-wt-12-review`), else `undefined`. */
 export function issueOfWorktree(root: string, dir: string): number | undefined {
-  const found = /^(\d+)(-review)?$/.exec(dir.slice(`${path.resolve(root)}-wt-`.length));
+  const found = /^(\d+)(-review)?$/.exec(native(dir).slice(`${native(root)}-wt-`.length));
   return found ? Number(found[1]) : undefined;
 }
 
