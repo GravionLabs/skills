@@ -387,6 +387,38 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     expect(out.results.map((r) => r.reason)).toEqual(['session timeout']);
   });
 
+  it('records the minutes per phase and role of a merged issue, and prints their totals', async () => {
+    const out = await inStep(pbi(230));
+    const result = out.results.find((r) => r.issue === 230)!;
+    expect(result.outcome).toBe('merged');
+    const phases = result.phases!;
+    expect(Object.keys(phases)).toEqual(['implement', 'fix', 'review', 'checks', 'other']);
+    expect(Object.values(phases).reduce((a, b) => a + b, 0)).toBe(result.minutes);
+    expect(result.sessions!.map((s) => s.role)).toEqual(['implement', 'review']);
+    for (const s of result.sessions!) expect(Number.isInteger(s.minutes)).toBe(true);
+    expect(out.stdout).toMatch(
+      /^minutes per phase: implement \d+, fix \d+, review \d+, checks \d+, other \d+$/m,
+    );
+  });
+
+  it('phaseMinutes adds up to the minutes of the issue', async () => {
+    const { phaseMinutes, roleOfWorker } = await import(path.join(scripts, 'run-repository.mts'));
+    expect(phaseMinutes(10, { implement: 4.4, review: 2.6, checks: 1 })).toEqual({
+      implement: 4,
+      fix: 0,
+      review: 3,
+      checks: 1,
+      other: 2,
+    });
+    // rounding above the total comes off the largest phase
+    const over: Record<string, number> = phaseMinutes(5, { implement: 3.6, fix: 0.6, review: 1.4 });
+    expect(Object.values(over).reduce((a, b) => a + b, 0)).toBe(5);
+    expect(over.other).toBe(0);
+    expect(roleOfWorker('#7 fix 2', 'implementer')).toBe('fix');
+    expect(roleOfWorker('#7 implement', 'implementer')).toBe('implement');
+    expect(roleOfWorker('#7 review 1', 'reviewer')).toBe('review');
+  });
+
   it('never checks out a protected path: no review session', async () => {
     expect((await inStep(pbi(217, { files: ['.github/workflows/ci.yml'] }))).reviews).toEqual([]);
     const earlier = await inStep(pbi(218, { earlierPull: true, twoPulls: [218] }));
