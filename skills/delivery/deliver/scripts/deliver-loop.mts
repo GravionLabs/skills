@@ -33,6 +33,7 @@ import {
   runRepository,
   titleOf,
 } from './run-repository.mts';
+import { NEXT, runMilestones } from './milestone-queue.mts';
 import { sessionModels } from './session-models.mts';
 import { StopSignal } from './stop-signal.mts';
 import { describeSweep, sweepWorktrees } from './worktrees.mts';
@@ -362,16 +363,20 @@ const trackerContext = {
   },
   log: (text: string) => log(text, 'warn'),
 };
-const tracker = await loadTracker(trackerName, {
-  ...trackerContext,
-  cwd: root,
-  base: BASE,
-  selection: {
-    milestone: opt.milestone,
-    feature: opt.feature,
-    issues: opt.issues?.split(',').map((nr) => nr.trim()),
-  },
-}).catch((error) => fail(`tracker: ${firstLine(error)}`, 64));
+const nextMode = opt.milestone === NEXT;
+const loadFor = (milestone: string | undefined) =>
+  loadTracker(trackerName, {
+    ...trackerContext,
+    cwd: root,
+    base: BASE,
+    selection: {
+      milestone,
+      feature: opt.feature,
+      issues: opt.issues?.split(',').map((nr) => nr.trim()),
+    },
+  }).catch((error) => fail(`tracker: ${firstLine(error)}`, 64));
+// `--milestone next` names no milestone yet: each run of the loop below loads the tracker of its own
+const tracker = await loadFor(nextMode ? undefined : opt.milestone);
 if (bareObjective) {
   // the owner's queue (gate objective-next): the current Objective, or the list with the states and nothing starts
   try {
@@ -452,24 +457,42 @@ if (chosen.ref !== undefined) process.exit(await objectiveRun(chosen.ref));
 const tokenSource = app
   ? makeSource(app, tracker.repo, SESSION_MINUTES * 60_000, appMint)
   : undefined;
-const result = await runRepository({
-  root,
-  options: {
-    ...options,
-    milestone: opt.milestone,
-    feature: opt.feature,
-    issues: opt.issues,
-    base: BASE,
-  },
-  tracker,
-  token: { source: tokenSource, fixed: FIXED_TOKEN, name: TOKEN_SOURCE },
-  runId,
-  runDir,
-  events,
-  status: report,
-  signal,
-  out: output,
-});
+const runOf = async (milestone: string | undefined, selected = tracker) =>
+  await runRepository({
+    root,
+    options: {
+      ...options,
+      milestone,
+      feature: opt.feature,
+      issues: opt.issues,
+      base: BASE,
+    },
+    tracker: selected,
+    token: { source: tokenSource, fixed: FIXED_TOKEN, name: TOKEN_SOURCE },
+    runId,
+    runDir,
+    events,
+    status: report,
+    signal,
+    out: output,
+  });
+if (nextMode) {
+  const { exitCode } = await runMilestones({
+    milestones: () => tracker.milestones(tracker.repo),
+    hasWork: async (title) => {
+      try {
+        return (await loadFor(title)).items().length > 0;
+      } catch (error) {
+        log(`milestone ${title} not read: ${firstLine(error)}`, 'warn');
+        return false;
+      }
+    },
+    run: async (title) => runOf(title, await loadFor(title)),
+    log: (text) => log(text, 'info'),
+  });
+  process.exit(exitCode);
+}
+const result = await runOf(opt.milestone);
 process.exit(result.exitCode);
 
 /**
