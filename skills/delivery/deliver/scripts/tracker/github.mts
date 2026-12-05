@@ -102,7 +102,11 @@ type CheckRun = {
 };
 
 /** The state of the check runs of a commit, by the same rule as the checks of a pull request. */
-export function baseVerdict(required: string[], runs: CheckRun[]): BaseState {
+export function baseVerdict(
+  required: string[],
+  runs: CheckRun[],
+  redOnPulls: () => string[] = () => [],
+): BaseState {
   const bucket = (run: CheckRun): string =>
     run.status !== 'completed'
       ? 'pending'
@@ -115,6 +119,15 @@ export function baseVerdict(required: string[], runs: CheckRun[]): BaseState {
     required,
     runs.map((run) => ({ name: run.name, bucket: bucket(run) })),
   );
+  if (verdict.state === 'green') {
+    // skipped on the base tip but red on a pull request: the base says nothing about this check
+    const skipped = required.filter((name) => {
+      const own = runs.filter((run) => run.name === name);
+      return own.length > 0 && own.every((run) => bucket(run) === 'skipping');
+    });
+    if (skipped.length > 0 && redOnPulls().some((name) => skipped.includes(name)))
+      return { state: 'unknown', failed: [] };
+  }
   if (verdict.state !== 'red') return { state: verdict.state, failed: [] };
   const names = verdict.detail.split(', ');
   const failed = runs
@@ -124,6 +137,30 @@ export function baseVerdict(required: string[], runs: CheckRun[]): BaseState {
     .filter((run) => names.includes(run.name))
     .map((run) => ({ name: run.name, url: run.details_url ?? run.html_url ?? '' }));
   return { state: 'red', failed };
+}
+
+type PullChecks = { id: number; red: { name: string; url: string }[]; files: string[] };
+
+/**
+ * The red checks that fail with the same name on two or more pull requests with pairwise disjoint diffs. A group of
+ * pull requests that touch a common file may share a failure of that file: no verdict. Matches by job name only.
+ */
+export function sharedRedOf(pulls: PullChecks[]): { name: string; url: string; pulls: number[] }[] {
+  const names = [...new Set(pulls.flatMap((p) => p.red.map((c) => c.name)))];
+  return names.flatMap((name) => {
+    const red = pulls.filter((p) => p.red.some((c) => c.name === name));
+    const apart = red.filter((p) =>
+      red.every((o) => o === p || !o.files.some((file) => p.files.includes(file))),
+    );
+    if (apart.length < 2) return [];
+    return [
+      {
+        name,
+        url: apart[0]!.red.find((c) => c.name === name)!.url,
+        pulls: apart.map((p) => p.id),
+      },
+    ];
+  });
 }
 
 type Comment = {
@@ -511,6 +548,49 @@ export function create({
   };
 
   let lastFailed: BaseState['failed'] = [];
+  let warnedUnknown = false;
+  /** The red checks and the changed files of the open pull requests into the base, the release pull request too. */
+  const pullChecks = (): PullChecks[] => {
+    const owner = repo.split('/')[0];
+    const target = gh(
+      'repo',
+      'view',
+      repo,
+      '--json',
+      'defaultBranchRef',
+      '-q',
+      '.defaultBranchRef.name',
+    );
+    const records = [
+      ...list<PullRecord>(`repos/${repo}/pulls?state=open&base=${base}&per_page=100`),
+      ...(target === base
+        ? []
+        : list<PullRecord>(
+            `repos/${repo}/pulls?state=open&base=${target}&head=${owner}:${base}&per_page=100`,
+          )),
+    ];
+    return records.map((p) => {
+      const checks = JSON.parse(
+        gh('pr', 'checks', String(p.number), '--repo', repo, '--json', 'name,bucket,link'),
+      ) as { name: string; bucket: string; link?: string }[];
+      const files = gh(
+        'api',
+        `repos/${repo}/pulls/${p.number}/files?per_page=100`,
+        '--paginate',
+        '--jq',
+        '.[] | .filename, (.previous_filename // empty)',
+      )
+        .split('\n')
+        .filter(Boolean);
+      return {
+        id: p.number,
+        files,
+        red: checks
+          .filter((c) => c.bucket === 'fail')
+          .map((c) => ({ name: c.name, url: c.link ?? '' })),
+      };
+    });
+  };
   let requiredCache: string[] | undefined;
   const required = (): string[] => {
     if (requiredCache) return requiredCache;
@@ -930,9 +1010,20 @@ export function create({
       const state = baseVerdict(
         required(),
         pages.flatMap((page) => page.check_runs),
+        () => [...new Set(pullChecks().flatMap((p) => p.red.map((c) => c.name)))],
       );
+      if (state.state === 'unknown' && !warnedUnknown) {
+        warnedUnknown = true;
+        console.warn(
+          `${base}: a required check was skipped on its tip but ran red on a pull request: the base verdict is unknown`,
+        );
+      }
       lastFailed = state.failed;
       return state;
+    },
+
+    sharedRed(): { name: string; url: string; pulls: number[] }[] {
+      return sharedRedOf(pullChecks());
     },
 
     rerunFailed(env: Record<string, string>): void {
@@ -981,7 +1072,10 @@ export function create({
         '',
         `The required checks of \`${base}\` are red:`,
         '',
-        ...failed.map((f) => `- ${f.name}: ${f.url}`),
+        ...failed.map(
+          (f) =>
+            `- ${f.name}: ${f.url}${f.pulls?.length ? ` (red on ${f.pulls.map((n) => `#${n}`).join(', ')} with unrelated diffs)` : ''}`,
+        ),
         '',
         '## Acceptance Criteria',
         '',
