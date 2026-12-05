@@ -20,7 +20,7 @@ Include only the items that apply, each worded for that item (named state, funct
 
 ## Placement
 
-- PBI body only: template sections, then `## Invariants` directly before `## Definition of Done`. This holds for every item of level `pbi`, a split of a PBI or Bug and a description plan included.
+- PBI body only: template sections, then `## Invariants` directly before `## Risk` (before `## Definition of Done` in an older body). This holds for every item of level `pbi`, a split of a PBI or Bug and a description plan included.
 - `refine <nr>` on a PBI or Bug places the section at the same position in the refined body.
 
 The implementer covers each invariant with a test (`implementation` skill).
