@@ -1,13 +1,16 @@
 // deliver: removal of the worktrees of the loop (worktrees.mts, #1450): after a merge, at the end of a run and by
 // `--clean`. A worktree with an unpushed commit or uncommitted changes is kept and named.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   describeSweep,
+  ensureWorktreesExcluded,
+  issueOfWorktree,
   sweepWorktrees,
+  worktreePath,
 } from '../../../skills/delivery/deliver/scripts/worktrees.mts';
 
 const git = (cwd: string, ...args: string[]) =>
@@ -36,6 +39,66 @@ beforeEach(() => {
   git(root, 'commit', '--quiet', '--allow-empty', '-m', 'init');
   git(root, 'push', '--quiet', 'origin', 'HEAD:main');
   git(root, 'fetch', '--quiet', 'origin');
+});
+
+describe('worktrees below .worktrees/ (#1506)', () => {
+  const addBelow = (name: string) => {
+    const dir = worktreePath(root, name);
+    git(root, 'worktree', 'add', '--quiet', '--detach', dir, 'origin/main');
+    return dir;
+  };
+
+  it('creates below .worktrees, writes the exclude once and keeps git status clean', () => {
+    const dir = addBelow('5');
+    expect(dir).toBe(path.join(root, '.worktrees', 'wt-5'));
+    ensureWorktreesExcluded(root);
+    addBelow('5-review');
+    const exclude = readFileSync(path.join(root, '.git', 'info', 'exclude'), 'utf8');
+    expect(exclude.split('/.worktrees/').length - 1).toBe(1);
+    expect(git(root, 'status', '--porcelain')).toBe('');
+  });
+
+  it('writes the exclude once in a bare clone, where git check-ignore fails', () => {
+    const bare = path.join(base, 'bare.git');
+    git(base, 'clone', '--quiet', '--bare', path.join(base, 'origin.git'), bare);
+    worktreePath(bare, '1');
+    worktreePath(bare, '2');
+    ensureWorktreesExcluded(bare);
+    const exclude = readFileSync(path.join(bare, 'info', 'exclude'), 'utf8');
+    expect(exclude.split('/.worktrees/').length - 1).toBe(1);
+  });
+
+  it('writes no exclude when .gitignore covers .worktrees', () => {
+    writeFileSync(path.join(root, '.gitignore'), '.worktrees\n');
+    ensureWorktreesExcluded(root);
+    expect(readFileSync(path.join(root, '.git', 'info', 'exclude'), 'utf8')).not.toContain(
+      '.worktrees',
+    );
+  });
+
+  it('sweeps old and new worktrees, keeping a dirty one of each', () => {
+    const oldClean = add('6');
+    const oldDirty = add('7');
+    const newClean = addBelow('6');
+    const newDirty = addBelow('7');
+    writeFileSync(path.join(oldDirty, 'x.txt'), 'x');
+    writeFileSync(path.join(newDirty, 'x.txt'), 'x');
+    const results = sweepWorktrees(root);
+    expect(
+      results
+        .filter((r) => r.removed)
+        .map((r) => r.dir)
+        .sort(),
+    ).toEqual([oldClean, newClean].sort());
+    expect(results.filter((r) => !r.removed).map((r) => r.reason)).toEqual([
+      'uncommitted changes',
+      'uncommitted changes',
+    ]);
+    expect(issueOfWorktree(root, newDirty)).toBe(7);
+    expect(issueOfWorktree(root, oldDirty)).toBe(7);
+    expect(issueOfWorktree(root, path.join(root, '.worktrees', 'wt-8-review'))).toBe(8);
+    expect(issueOfWorktree(root, path.join(root, '.worktrees', 'wt-retro'))).toBeUndefined();
+  });
 });
 
 describe('sweepWorktrees', () => {

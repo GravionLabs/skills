@@ -49,8 +49,10 @@ export function writeResult(
           role: roleOfWorker(session.name, role),
           minutes: Math.round(sessionMs(session) / 60_000),
           model,
-          // the step script names the tier of a review only
-          ...(role === 'reviewer' ? tier && { tier } : { tier: models.implement(item.body).tier }),
+          // a review and a fix round of a raised tier (#1509) name their tier; any other session ran the issue's tier
+          ...(role === 'reviewer'
+            ? tier && { tier }
+            : { tier: tier ?? models.implement(item.body).tier }),
           ...(tierFrom && { tierFrom }),
           ...(passed && { effort: passed }),
           exit,

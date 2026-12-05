@@ -1,6 +1,6 @@
 // The checkouts of an Objective run (#1041 decision 4): one bare clone per repository in `<run-root>/repos/<owner>/
 // <repo>`, made on first use and fetched later. `runRepository` takes the clone as its `root`: its worktrees come from
-// it and lie beside it (`<repo>-wt-<nr>`). No clone of the user is read or changed. Another host (a poimen space) is
+// it and lie below it (`.worktrees/wt-<nr>`). No clone of the user is read or changed. Another host (a poimen space) is
 // another `Checkouts`.
 
 import { execFile } from 'node:child_process';
