@@ -19,6 +19,7 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 | `--parallel`                 | `parallel`        | 2                      | sessions at once per repository and base      |
 | `--max-sessions`             | `maxSessions`     | 3                      | cap across the repositories of an Objective   |
 | `--machine-sessions`         | `machineSessions` | 4                      | slots of all loops of the machine; 0: off     |
+| `--max-load`                 | `maxLoad`         | 1.5                    | load per core limit for a start; 0: off       |
 | `--model`, `--review-model`  |                   |                        | refused (exit 64): set `models`               |
 | `--review-harness`           | `review`          | the implementer's      | `{ model, harness, effort, issueNote }`       |
 | `--session-minutes`          |                   | 90                     | one session (below 60 with an app token)      |
@@ -44,6 +45,8 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 - Rust: `workerEnv: { "RUSTC_WRAPPER": "sccache" }`, never a shared `CARGO_TARGET_DIR`.
 
 `machineSessions` is the pool of all loops of the user on this machine: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots` (default `~/.local/state/agent-events/slots`), taken after the repository slot and freed when the session ends. A lock of a dead process is stale and reused. A loop without a free slot logs `waiting for a machine slot` and waits. `maxSessions` still caps one Objective run.
+
+`maxLoad`: before a session starts, the 1-minute load average per core must not be above it, else the loop logs `waiting for load` every minute and waits. Running sessions are not touched.
 
 ## Flow
 

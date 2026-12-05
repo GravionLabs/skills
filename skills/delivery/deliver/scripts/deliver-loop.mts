@@ -69,6 +69,7 @@ const parsed = (() => {
         parallel: { type: 'string' },
         'max-sessions': { type: 'string' },
         'machine-sessions': { type: 'string' },
+        'max-load': { type: 'string' },
         model: { type: 'string' },
         'review-model': { type: 'string' },
         'review-harness': { type: 'string' },
@@ -88,7 +89,7 @@ const parsed = (() => {
     // an unknown option or a missing value: one line, no stack trace
     const message = (error as Error).message.split('\n')[0];
     console.error(
-      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --machine-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --dry-run, --clean, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
+      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --machine-sessions, --max-load, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --dry-run, --clean, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
     );
     process.exit(1);
   }
@@ -164,6 +165,7 @@ const config: {
     workerEnv?: unknown;
     maxSessions?: unknown;
     machineSessions?: unknown;
+    maxLoad?: unknown;
     review?: unknown;
     retro?: unknown;
   };
@@ -197,6 +199,11 @@ if (isObjectiveRun && (!Number.isInteger(MAX_SESSIONS) || MAX_SESSIONS < 1))
 const MACHINE_SESSIONS = Number(opt['machine-sessions'] ?? config.deliver?.machineSessions ?? 4);
 if (!Number.isInteger(MACHINE_SESSIONS) || MACHINE_SESSIONS < 0)
   fail('--machine-sessions (deliver.machineSessions) needs a whole number from 0', 64);
+// The load brake: no session starts while the 1-minute load per core is above this; the flag, then the config, else
+// 1.5; 0 turns it off.
+const MAX_LOAD = Number(opt['max-load'] ?? config.deliver?.maxLoad ?? 1.5);
+if (!Number.isFinite(MAX_LOAD) || MAX_LOAD < 0)
+  fail('--max-load (deliver.maxLoad) needs a number from 0', 64);
 // the step script takes the models from the config layers: a flag that would change them is refused rather than
 // ignored
 const stepRefused = ['model', 'review-model'].filter((name) => opt[name as 'model'] !== undefined);
@@ -440,6 +447,7 @@ const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issue
   max: MAX,
   parallel: PARALLEL,
   machineSessions: MACHINE_SESSIONS,
+  maxLoad: MAX_LOAD,
   sessionMinutes: SESSION_MINUTES,
   mergeMinutes: MERGE_MINUTES,
   handoverMinutes: HANDOVER_MINUTES,

@@ -13,6 +13,7 @@ export const CONFIG_KEYS = [
   'parallel',
   'maxSessions',
   'machineSessions',
+  'maxLoad',
   'workerEnv',
   'review',
   'retro',
