@@ -33,7 +33,7 @@ export type SessionRole = 'implement' | 'fix' | 'review';
 /** The role of a worker of the leaf flow: `#<n> implement`, `#<n> fix <round>`, `#<n> review <round>`. */
 export const roleOfWorker = (name: string, host: 'implementer' | 'reviewer'): SessionRole => {
   if (host === 'reviewer') return 'review';
-  return /^#\d+ fix\b/.test(name) ? 'fix' : 'implement';
+  return /^#\d+ (fix|update)\b/.test(name) ? 'fix' : 'implement';
 };
 
 /**

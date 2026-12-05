@@ -404,7 +404,9 @@ describe('leafStep on the pass path', () => {
     // the lint script of `code-review` step 4 lives there (#1286)
     expect(reviewer!.brief).toContain(path.join(skills, 'shared/implementation/SKILL.md'));
     expect(commandOf(implementer!.brief)).toBe('/deliver 12 --base release/next');
-    expect(reviewer!.env.DELIVER_REVIEW_FILE).toMatch(/deliver\/[^/]+\/12\.review-1\.json$/);
+    expect(reviewer!.env.DELIVER_REVIEW_FILE).toMatch(
+      /deliver\/[^/]+\/[^/]+\/[^/]+\/12\.review-1\.json$/,
+    );
     // an isolated worker writes a draft in its worktree and moves it with one plain command (#1247)
     const draft = 'deliver-draft-12.review-1.json';
     expect(reviewer!.brief).toContain('Never write that path with the file tool');
@@ -1062,6 +1064,9 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     );
   const fixCount = (events: ProfileEvent[]) =>
     limits({ events: events as never, issue: 12, kind: 'fix', repo: 'fake/repo' }).evidence.count;
+  const updateCount = (events: ProfileEvent[]) =>
+    limits({ events: events as never, issue: 12, kind: 'update', repo: 'fake/repo' }).evidence
+      .count;
   /**
    * merge-approved answers a conflict for its first `times` calls, then the real gate runs; with `mark` the tracker's
    * gate also says conflict for the head it judged (`conflict-<pull>`), else the conflict is gone when it is read.
@@ -1096,7 +1101,7 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     const [, review1, repair, review2] = starts(out.actions);
     expect(repair).toMatchObject({
       role: 'implementer',
-      name: '#12 fix 1',
+      name: '#12 update 1',
       branch: 'feat/12-fake',
       base: 'release/next',
     });
@@ -1112,11 +1117,12 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
     expect(repairs(out.events)).toMatchObject([
       {
-        step: { name: 'fix-1', text: 'fix round 1 of 2: conflict with release/next' },
-        deliver: { counted: 'fix', conflict: true },
+        step: { name: 'update-1', text: 'update round 1 of 3: conflict with release/next' },
+        deliver: { counted: 'update', conflict: true },
       },
     ]);
-    expect(fixCount(out.events)).toBe(1);
+    expect(fixCount(out.events)).toBe(0);
+    expect(updateCount(out.events)).toBe(1);
     expect(out.stages).toEqual([null, null]);
     // the fix round is guarded as every session on an open pull request
     const order = gateOrder(out.calls);
@@ -1125,15 +1131,17 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     profile.expectRun(out.events);
   });
 
-  it('a conflict after two fix rounds hands the issue over', async () => {
-    const out = await lead(12, { tracker: SHARED, override: conflictFirst(3) });
+  it('a conflict after three updates hands the issue over, no fix round used', async () => {
+    const out = await lead(12, { tracker: SHARED, override: conflictFirst(4) });
     expect(starts(out.actions).map((a) => a.name)).toEqual([
       '#12 implement',
       '#12 review 1',
-      '#12 fix 1',
+      '#12 update 1',
       '#12 review 2',
-      '#12 fix 2',
+      '#12 update 2',
       '#12 review 3',
+      '#12 update 3',
+      '#12 review 4',
     ]);
     expect(out.merges).toEqual([]);
     expect(out.report).toMatchObject({
@@ -1141,9 +1149,10 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
       class: 'owner-decides',
       gate: 'limits',
       result: 'owner',
-      reason: 'conflicts with release/next (no fix round left: 2 per run)',
+      reason: 'conflicts with release/next (no update left: 3 per run)',
     });
-    expect(fixCount(out.events)).toBe(2);
+    expect(updateCount(out.events)).toBe(3);
+    expect(fixCount(out.events)).toBe(0);
     expect(out.stages.at(-1)).toBe('handover');
     expect(
       out.comments.filter((c) => String(c.marker).startsWith('<!-- deliver-handover')),
@@ -1256,11 +1265,11 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     expect(starts(out.actions).map((a) => a.name)).toEqual([
       '#12 implement',
       '#12 review 1',
-      '#12 fix 1',
-      '#12 fix 1 try 2',
+      '#12 update 1',
+      '#12 update 1 try 2',
     ]);
     expect(starts(out.actions).at(-1)!.brief).toContain('conflicts with release/next');
-    expect(fixCount(out.events)).toBe(1);
+    expect(updateCount(out.events)).toBe(1);
     expect(out.report).toMatchObject({
       outcome: 'ended',
       class: 'failed',
@@ -1553,6 +1562,7 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     // a third fix round: the review still asks for changes, or the conflict is still there
     ['`${limit.reason} (${line})`', 'owner-decides'],
     ['`${merge.reason} (no fix round left: ${FIX_ROUNDS} per run)`', 'owner-decides'],
+    ['`${merge.reason} (no update left: ${UPDATE_ROUNDS} per run)`', 'owner-decides'],
     // a gate that stays `retry`, or answers another word
     [
       "name === 'merge-approved' && gate.evidence.error === undefined ? `checks did not finish (${gate.reason})` : `${name}: ${gate.reason} (still retry after ${RETRY_LIMIT_S / 60} min)`",

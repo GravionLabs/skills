@@ -1,7 +1,7 @@
 // merged-meanwhile: the commits and files merged on the base since the fork point of a workspace (#1165).
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { fixture, git, loop, repo, root, skill } from './deliver/run-loop';
 
 const script = path.join(skill, 'scripts/gates/merged-meanwhile.mts');
@@ -12,7 +12,14 @@ const { runGate } = (await import(
   path.join(skill, 'scripts/gates/result.mts')
 )) as typeof import('../../../skills/delivery/deliver/scripts/gates/result.mts');
 
+const { repositoryRuns } = (await import(
+  path.join(skill, 'scripts/state-dir.mts')
+)) as typeof import('../../../skills/delivery/deliver/scripts/state-dir.mts');
+
 fixture();
+beforeEach(() => {
+  process.env.DELIVER_STATE_DIR = path.join(root, 'state');
+});
 
 /** A worktree of the repository, detached at the base as it is now. */
 function workspace(name: string): string {
@@ -35,7 +42,7 @@ function foreignMerge(...files: string[]): string[] {
   return shas.reverse();
 }
 const fileOf = (run: string, issue: number) =>
-  path.join(repo, '.git', 'deliver', run, `${issue}.merged-meanwhile.md`);
+  path.join(repositoryRuns(repo), run, `${issue}.merged-meanwhile.md`);
 
 describe('merged-meanwhile', () => {
   it('passes with empty lists and drops an earlier file when nothing was merged', () => {
@@ -75,7 +82,7 @@ describe('merged-meanwhile', () => {
       },
     });
     // git names the repository by its real path, a temp directory may be a symlink
-    expect(String(out.evidence.file)).toMatch(/[\\/]\.git[\\/]deliver[\\/]r2[\\/]2\.merged/);
+    expect(String(out.evidence.file)).toBe(fileOf('r2', 2));
     const text = readFileSync(String(out.evidence.file), 'utf8');
     expect(text).toContain(`- ${first!.slice(0, 12)} feat: add one.txt`);
     expect(text).toContain('- two.txt');
