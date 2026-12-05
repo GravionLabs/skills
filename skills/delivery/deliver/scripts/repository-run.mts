@@ -7,6 +7,7 @@ import type { RepositoryContext, RepositoryOptions } from './repository-types.mt
 import { type LimitKind, type RunEvent, limits, readRunEvents } from './gates/limits.mts';
 import { setStageGate } from './gates/stage.mts';
 import { type Note, handoverNote } from './handover.mts';
+import { MachineSlots, slotsDirectory } from './machine-slots.mts';
 import { MergeLocks, Slots } from './parallel.mts';
 import { type BlockedReason, finishReport } from './program-status.mts';
 import {
@@ -116,6 +117,15 @@ export class RepositoryRun {
     this.slots = context.slots
       ? context.slots.within(parallel, onSessions)
       : new Slots(parallel, onSessions);
+    // the machine-wide pool of all loops of the user, taken after the repository layer; 0 turns it off
+    const machineSessions = this.options.machineSessions ?? 0;
+    const dir = machineSessions > 0 ? slotsDirectory() : undefined;
+    if (dir)
+      this.slots.withMachine(
+        new MachineSlots(dir, machineSessions),
+        () => this.log('waiting for a machine slot', 'dim'),
+        () => this.signal.stopped,
+      );
     this.mergeLock = (context.mergeLocks ?? new MergeLocks()).of(this.tracker.repo, base);
     this.statusTitle = titleOf(this.options);
   }

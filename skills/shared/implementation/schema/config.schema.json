@@ -297,6 +297,11 @@
           "type": "integer",
           "minimum": 1
         },
+        "machineSessions": {
+          "description": "The most role sessions all deliver-loops of this machine and user run together (default 4): one lock file per slot in $XDG_STATE_HOME/agent-events/slots (default ~/.local/state/agent-events/slots), taken before a session starts and released when it ends; the lock of a dead process is stale. A loop without a free slot waits (log line 'waiting for a machine slot'). 0 turns the pool off. --machine-sessions wins.",
+          "type": "integer",
+          "minimum": 0
+        },
         "requireReady": {
           "description": "Only leaves whose ready mark verifies (label ready and a marker with the hash of the current body, planner refine) start; every other open leaf waits as not ready (default false).",
           "type": "boolean"
