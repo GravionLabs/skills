@@ -58,6 +58,16 @@ describe('worktrees below .worktrees/ (#1506)', () => {
     expect(git(root, 'status', '--porcelain')).toBe('');
   });
 
+  it('writes the exclude once in a bare clone, where git check-ignore fails', () => {
+    const bare = path.join(base, 'bare.git');
+    git(base, 'clone', '--quiet', '--bare', path.join(base, 'origin.git'), bare);
+    worktreePath(bare, '1');
+    worktreePath(bare, '2');
+    ensureWorktreesExcluded(bare);
+    const exclude = readFileSync(path.join(bare, 'info', 'exclude'), 'utf8');
+    expect(exclude.split('/.worktrees/').length - 1).toBe(1);
+  });
+
   it('writes no exclude when .gitignore covers .worktrees', () => {
     writeFileSync(path.join(root, '.gitignore'), '.worktrees\n');
     ensureWorktreesExcluded(root);

@@ -96,6 +96,8 @@ export function ensureWorktreesExcluded(root: string): void {
     const exclude = path.resolve(root, git(root, 'rev-parse', '--git-path', 'info/exclude'));
     mkdirSync(path.dirname(exclude), { recursive: true });
     const text = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
+    // a bare clone: check-ignore fails there, so the file itself says whether the entry exists
+    if (text.split(/\r?\n/).some((line) => line.trim() === '/.worktrees/')) return;
     appendFileSync(exclude, `${text && !text.endsWith('\n') ? '\n' : ''}/.worktrees/\n`);
   } catch {
     // an unreadable checkout has no worktree to hide

@@ -7,9 +7,9 @@ import { execFileSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { worktreePath } from './worktrees.mts';
 import { createInterface } from 'node:readline';
 import { killTree, launch } from './process.mts';
+import { worktreePath } from './worktrees.mts';
 import { createScratch } from './scratch.mts';
 
 export const WAKE = 'block';
