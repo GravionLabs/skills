@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { LABEL_PREFIX, labelOf } from '../stage.mts';
 import type { Executor } from '../handover.mts';
 import { type ReviewMark, type Verdict, markBody, parseMark } from '../review.mts';
-import { DEFERRED, HOLD_LABELS, blockReason, isKind, objectiveLeaves } from '../objective.mts';
+import { DEFERRED, blockReason, holdLabel, isKind, objectiveLeaves } from '../objective.mts';
 import { verifyMark } from '../../../planner/scripts/ready-mark.mts';
 import { syncLabels } from '../sync-labels.mts';
 import type {
@@ -782,7 +782,7 @@ export function create({
     },
 
     waitReason(item: Item): string | undefined {
-      const held = item.labels.find((name) => HOLD_LABELS.includes(name));
+      const held = holdLabel(item.labels);
       if (held) return held;
       const own = item.repo ?? repo;
       const author = authors.get(`${own}#${item.id}`) ?? 'NONE';

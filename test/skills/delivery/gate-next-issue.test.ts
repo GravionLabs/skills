@@ -43,11 +43,13 @@ const ISSUES: FakeIssue[] = [
   parent('Feature', 4, [12, 13], { milestone: 'M001' }),
   parent('Feature', 5, [11], { milestone: 'M001' }),
   parent('Feature', 6, [14, 15]),
+  parent('Feature', 7, [16]),
   work(11, { labels: ['pbi', 'needs-decision'] }),
   work(12, { blockedBy: [11] }),
   work(13, { body: 'Tier: strong — hard' }),
   work(14, { state: 'closed' }),
   work(15, { labels: ['bug', 'interactive'] }),
+  work(16, { labels: ['pbi', 'Decision:Grilling'] }),
 ];
 
 let dir: string;
@@ -92,6 +94,16 @@ describe('nextIssue', () => {
       evidence: {
         issue: null,
         waiting: [{ repo: 'fake/repo', number: 15, reason: 'interactive' }],
+      },
+    });
+  });
+
+  it('never picks a decision PBI of a map and names its type label as the reason', () => {
+    expect(next('7')).toMatchObject({
+      result: 'pass',
+      evidence: {
+        issue: null,
+        waiting: [{ repo: 'fake/repo', number: 16, reason: 'Decision:Grilling' }],
       },
     });
   });

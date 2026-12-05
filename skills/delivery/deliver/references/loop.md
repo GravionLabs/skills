@@ -1,10 +1,10 @@
 # Loop
 
-`node <skill-dir>/scripts/deliver-loop.mts <selection>` runs `/deliver` once per ready issue in a fresh session, has each pull request reviewed by `deliver-review`, merges it after an `approve` and closes the issue. Gates: [gates.md](gates.md). Host verbs: [host-verbs.md](../../host-poimen/references/host-verbs.md). Sessions of an orchestrator: [orchestration.md](orchestration.md).
+`node <skill-dir>/scripts/deliver-loop.mts <selection>` runs `/deliver` once per ready issue in a fresh session, has `deliver-review` review each pull request, merges it after an `approve` and closes the issue. Gates: [gates.md](gates.md). Host verbs: [host-verbs.md](../../host-poimen/references/host-verbs.md). Sessions of an orchestrator: [orchestration.md](orchestration.md).
 
 ## Flags and settings
 
-One selection, else exit 64 (`--clean` needs none). A flag wins over the `deliver` config key. The parser in `deliver-loop.mts` is the list, a test compares.
+One selection, else exit 64 (`--clean` needs none). A flag wins over the `deliver` config key. The parser of `deliver-loop.mts` is the list.
 
 | Flag                         | Key               | Default                | Meaning                                       |
 | :--------------------------- | :---------------- | :--------------------- | :-------------------------------------------- |
@@ -51,7 +51,7 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 
 ## Repair phase
 
-Every run first repairs its own open pull requests (`<type>/<nr>-…`) that are red, conflicting or `agent:handover`, each with a fresh budget. Foreign commits, `needs-decision`: listed. `--repair`: this only.
+Every run first repairs its own open pull requests (`<type>/<nr>-…`) that are red, conflicting or `agent:handover`, each with a fresh budget. Foreign commits, `needs-decision`: listed. `--repair`: only this.
 
 ## Flow
 
@@ -76,11 +76,11 @@ stateDiagram-v2
   ended --> [*]: class
 ```
 
-- Start: the tracker alone decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`; none for a pull request the guard hands over.
-- `approve`: only the reviewed commit is merged; a later push hands over. A red check: failed jobs rerun once, then a fix round.
+- Start: the tracker alone decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`; none if the guard hands over.
+- `approve`: only the reviewed commit merges; a later push hands over. A red check: failed jobs rerun once, then a fix round.
 - `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
-- A worker without result gets one second try per step; `blocked` hands over with its question. A harness failure (exit ≠ 0, no `result:`) waits 5, 15, 60 minutes; the fourth in a row ends the run (exit 5).
-- After its own merge the flow closes the issue. Several open pull requests: none merged, hand over.
+- A worker without result gets one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0, no `result:`) waits 5, 15, 60 min; the fourth in a row ends the run (exit 5).
+- After its own merge the flow closes the issue. Several open pull requests: hand over, merge none.
 
 An end without a merge has a `class`, the start of the hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 
@@ -90,22 +90,23 @@ An end without a merge has a `class`, the start of the hand-over comment: `owner
 - No level hands over (ADR 0022, #1459): it sets the review tier and `risk-raised`; a merge at `high` gets a comment.
 - Ready issue: merged within its plan (#1427); a level above the issue's adds `risk-raised`.
 - Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, 400 lines, 15 files, 40,000 characters); `low` on `fast`: light.
+- Never started: a label `needs-decision`, `needs-refinement`, `interactive`, `release-test` or `decision:<type>`; it is the reason.
 - Only the loop writes `agent:handover` (ADR 0017). A mark never authorizes a merge (ADR 0013).
-- Comments are written once, first line a marker (`<!-- deliver-handover: … -->`).
+- One comment per marker, on the first line (`<!-- deliver-handover: … -->`).
 
 ## Models
 
-Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.<tier>`. Roles: orchestrator, triage, planner, implement, review, retro, release. The implementer tier is the issue's `Tier:` line, else `standard`. `scripts/resolve-model.mts <role> [--tier] [--risk] [--harness] [--json]` prints the model. `results.jsonl` has `model`, `tier`, `effort`, `risk`, `reviews`, `phases`.
+Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.<tier>`. Roles: orchestrator, triage, planner, implement, review, retro, release. The implementer tier: the issue's `Tier:` line, else `standard`. `scripts/resolve-model.mts <role> [--tier] [--risk] [--harness] [--json]` prints it. `results.jsonl`: `model`, `tier`, `effort`, `risk`, `reviews`, `phases`.
 
 ## Objective run
 
-`--objective <o>/<r>#<nr>` works one frontier over repositories, each in a clone (`scripts/objective-run.mts`). A unit is the milestone of open, not `deferred` Features; it starts when its `Requires:` hold (polled every 60 s). `--dry-run`: the plan. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`; its `stop` file stops it. The last line `partly released` (exit 0): only `deferred` Features are open.
+`--objective <o>/<r>#<nr>` works one frontier over repositories, each in a clone (`scripts/objective-run.mts`). A unit is the milestone of open, not `deferred` Features; it starts when its `Requires:` hold (polled/60 s). `--dry-run`: plan. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`, `stop` file stops it. The last line `partly released` (exit 0): only `deferred` Features are open.
 
 Blockers: open `blocked-by`, unmet `Requires:`.
 
 ## Retro and release
 
-With `--milestone`, once nothing is open: `/retro --milestone <M> --post` (`deliver.retro.enabled`, default `false`; `deliver.retro.model`; `--no-retro`; once per release), then the release pull request into the default branch, never merged, with `Retro: <url>`. An open `release-test` issue never starts. `release/next` is cut if missing.
+With `--milestone`, once nothing is open: `/retro --milestone <M> --post` (`deliver.retro.enabled`, default `false`; `deliver.retro.model`; `--no-retro`; once per release), then the release pull request into the default branch, never merged, with `Retro: <url>`. `release/next` is cut if missing.
 
 ## Waiting and ends
 
