@@ -15,6 +15,9 @@ describe('supply chain: 7-day minimum release age and pinned actions (#730)', ()
   it('the Renovate config extends the shared preset and sets no release age of its own', () => {
     const text = read('.github/renovate.json5');
     expect(text).toContain("'github>GravionLabs/ci'");
+    // release/next and the one group of non-major updates come from the preset (#1523); an own group would split it
+    expect(text).toContain("'github>GravionLabs/ci:release-next'");
+    expect(text).not.toMatch(/groupName:|baseBranch/);
     expect(text).not.toMatch(/minimumReleaseAge/);
     // the preset pins action digests; GravionLabs/ci stays on its major tag (ci-major-tag.test.ts)
     expect(text).toMatch(
