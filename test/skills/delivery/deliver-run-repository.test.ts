@@ -230,10 +230,10 @@ const ENDS: Record<
     'handover',
     0,
     1,
-    2,
-    3,
+    4,
+    5,
     'aside',
-    'needs-decision: review still asks for changes after 2 fix rounds (src/a.ts: broken; unmet: it works)',
+    'needs-decision: review still asks for changes after 4 fix rounds (src/a.ts: broken; unmet: it works)',
   ],
   206: [2, 'handover', 0, 1, 0, 0, 'aside', 'session ended without a pull request'],
   207: [0, null, 1, 0, 0, 1, 'merged'],
@@ -311,7 +311,7 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     [
       'the limit of fix rounds',
       205,
-      (id) => pbi(id, { verdicts: ['changes', 'changes', 'changes'] }),
+      (id) => pbi(id, { verdicts: ['changes', 'changes', 'changes', 'changes', 'changes'] }),
     ],
     ['a session without a pull request', 206, (id) => pbi(id, { noPull: true })],
     [

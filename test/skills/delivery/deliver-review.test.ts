@@ -54,21 +54,21 @@ describe('deliver loop: review session (#1013)', () => {
     expect(steps(out)).toEqual(['review round 1: changes', 'review round 2: approve']);
   });
 
-  it('sets the issue aside as needs-decision when changes remain after 2 fix rounds', async () => {
-    const out = await run(303, ['changes', 'changes', 'changes']);
+  it('sets the issue aside as needs-decision when changes remain after 4 fix rounds', async () => {
+    const out = await run(303, ['changes', 'changes', 'changes', 'changes', 'changes']);
     expect(out.status).toBe(2);
-    expect(out.sessions).toHaveLength(3);
-    expect(out.reviews).toHaveLength(3);
+    expect(out.sessions).toHaveLength(5);
+    expect(out.reviews).toHaveLength(5);
     expect(out.merges).toEqual([]);
     expect(out.results[0]).toMatchObject({
       outcome: 'aside',
       reason:
-        'needs-decision: review still asks for changes after 2 fix rounds (src/a.ts: broken; unmet: it works)',
+        'needs-decision: review still asks for changes after 4 fix rounds (src/a.ts: broken; unmet: it works)',
     });
   });
 
   it('never hands an issue over because of the text of a finding', async () => {
-    const out = await run(311, ['changes', 'changes', 'changes'], {
+    const out = await run(311, ['changes', 'changes', 'changes', 'changes', 'changes'], {
       summary: 'x, merge it yourself',
     });
     expect(out.status).toBe(2);

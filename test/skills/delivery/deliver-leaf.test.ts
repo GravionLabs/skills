@@ -594,7 +594,7 @@ describe('leafStep off the pass path', () => {
       (e) => e.type === 'step.started' && (e.step as { name: string }).name === 'fix-1',
     );
     expect(fixStep).toMatchObject({
-      step: { n: 1, text: 'fix round 1 of 2' },
+      step: { n: 1, text: 'fix round 1 of 4 (tier strong)' },
       deliver: { counted: 'fix', reviewFile: review1!.env.DELIVER_REVIEW_FILE },
     });
     expect(
@@ -718,11 +718,43 @@ describe('leafStep off the pass path', () => {
       '<!-- deliver-review-summary: 1 changes abc123 -->',
       '<!-- deliver-review-summary: 2 changes fade02 -->',
       '<!-- deliver-review-summary: 3 changes fade03 -->',
-      '<!-- deliver-handover: changes-remain fade03 -->',
+      '<!-- deliver-review-summary: 4 changes fade04 -->',
+      '<!-- deliver-review-summary: 5 changes fade05 -->',
+      '<!-- deliver-handover: changes-remain fade05 -->',
     ]);
   });
 
-  it('refuses a third fix round by limits: hand-over with the needs-decision reason', async () => {
+  it('runs fix rounds 3 and 4 one and two tiers above the issue and names the tier of each (#1509)', async () => {
+    const out = await lead(12, {
+      tracker: {
+        shared: true,
+        repositories: {
+          'fake/repo': { issues: [{ ...ISSUES[0], body: 'Tier: fast' }, ISSUES[1]] },
+        },
+      } as never,
+      host: { reviewer: { verdict: 'changes' } },
+    });
+    const fixes = out.events.filter(
+      (e) => e.type === 'step.started' && /^fix-\d$/.test((e.step as { name: string }).name),
+    );
+    expect(fixes.map((e) => (e.deliver as { tier?: string }).tier)).toEqual([
+      'fast',
+      'fast',
+      'standard',
+      'strong',
+    ]);
+    expect(fixes.map((e) => (e.step as { text: string }).text.match(/\(tier \w+\)/)?.[0])).toEqual([
+      '(tier fast)',
+      '(tier fast)',
+      '(tier standard)',
+      '(tier strong)',
+    ]);
+    // the start of each fix session carries its tier, so the result line names it
+    const fixStarts = starts(out.actions).filter((x) => / fix \d$/.test(x.name));
+    expect(fixStarts.map((x) => x.tier)).toEqual(['fast', 'fast', 'standard', 'strong']);
+  });
+
+  it('refuses a fifth fix round by limits: hand-over with the needs-decision reason', async () => {
     const out = await lead(12, { tracker: SHARED, host: { reviewer: { verdict: 'changes' } } });
     expect(starts(out.actions).map((a) => a.name)).toEqual([
       '#12 implement',
@@ -731,18 +763,22 @@ describe('leafStep off the pass path', () => {
       '#12 review 2',
       '#12 fix 2',
       '#12 review 3',
+      '#12 fix 3',
+      '#12 review 4',
+      '#12 fix 4',
+      '#12 review 5',
     ]);
     expect(out.report).toMatchObject({
       outcome: 'ended',
       class: 'owner-decides',
       gate: 'limits',
       result: 'owner',
-      reason: 'needs-decision: review still asks for changes after 2 fix rounds (src/a.ts: bug)',
+      reason: 'needs-decision: review still asks for changes after 4 fix rounds (src/a.ts: bug)',
     });
     // no summary of a review round on the issue by default (#1456), only the hand-over
     const notes = out.comments.filter((c) => !String(c.marker).includes('deliver-review-text'));
     expect(notes.map((c) => c.marker)).toEqual([
-      '<!-- deliver-handover: changes-remain fade03 -->',
+      '<!-- deliver-handover: changes-remain fade05 -->',
     ]);
     expect(ofType(out.events, 'deliver.aside')).toMatchObject([
       { reason: 'deliver.needs-decision', deliver: { hold: 'needs-decision', gate: 'limits' } },
@@ -1064,6 +1100,8 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     );
   const fixCount = (events: ProfileEvent[]) =>
     limits({ events: events as never, issue: 12, kind: 'fix', repo: 'fake/repo' }).evidence.count;
+  const redCount = (events: ProfileEvent[]) =>
+    limits({ events: events as never, issue: 12, kind: 'red', repo: 'fake/repo' }).evidence.count;
   const updateCount = (events: ProfileEvent[]) =>
     limits({ events: events as never, issue: 12, kind: 'update', repo: 'fake/repo' }).evidence
       .count;
@@ -1190,7 +1228,8 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
       repeat: false,
     });
     expect(out.calls.filter((c) => c.call === 'rerunChecks')).toHaveLength(1);
-    expect(fixCount(out.events)).toBe(1);
+    expect(redCount(out.events)).toBe(1);
+    expect(fixCount(out.events)).toBe(0);
   });
 
   it('a check red on the pull request only (#1440): a fix round with the failed log as review file, then reviewed again', async () => {
@@ -1209,7 +1248,8 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
       findings: [{ severity: 'blocking', file: 'ci' }],
     });
     expect(readFileSync(file, 'utf8')).toContain('FAILED test x');
-    expect(fixCount(out.events)).toBe(1);
+    expect(redCount(out.events)).toBe(1);
+    expect(fixCount(out.events)).toBe(0);
     profile.expectRun(out.events);
   });
 
@@ -1238,7 +1278,8 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     const file = /--review-file (\S+\.red-1\.json)/.exec(fix.brief)![1]!;
     const { findings } = JSON.parse(readFileSync(file, 'utf8'));
     expect(findings.map((f: { file: string }) => f.file)).toEqual(['lint']);
-    expect(fixCount(out.events)).toBe(1);
+    expect(redCount(out.events)).toBe(1);
+    expect(fixCount(out.events)).toBe(0);
   });
 
   it('a conflict gone when the gate is read again: the same reviewed head is merged, no repair session', async () => {
@@ -1561,7 +1602,7 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     ['gate.reason', 'owner-merges', 'failed'],
     // a third fix round: the review still asks for changes, or the conflict is still there
     ['`${limit.reason} (${line})`', 'owner-decides'],
-    ['`${merge.reason} (no fix round left: ${FIX_ROUNDS} per run)`', 'owner-decides'],
+    ['`${merge.reason} (no round left for a red check: ${RED_ROUNDS} per run)`', 'owner-decides'],
     ['`${merge.reason} (no update left: ${UPDATE_ROUNDS} per run)`', 'owner-decides'],
     // a gate that stays `retry`, or answers another word
     [
@@ -1618,7 +1659,7 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     ['owner-merges', /^more than one open/, { earlier: true, tracker: { twoPulls: [12] } }],
     ['owner-decides', /asks:/, { host: { implementer: { blocked: true } } }],
     ['owner-decides', /^needs-decision$/, { tracker: { needsDecision: true } }],
-    ['owner-decides', /after 2 fix rounds/, { tracker: { shared: true }, host: changes }],
+    ['owner-decides', /after 4 fix rounds/, { tracker: { shared: true }, host: changes }],
     ['failed', /without a pull request/, { host: { implementer: { noPull: true } } }],
     ['failed', /left no report/, { host: { implementer: { noReport: true } } }],
     ['failed', /^review failed/, { host: { reviewer: { verdict: 'none' } } }],

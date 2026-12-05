@@ -50,7 +50,7 @@
 // end of a task (`end`, `handOver`, `finish`) is written here.
 import { reasonCode } from './events.mts';
 import { HANDS_OFF } from './gates/guard.mts';
-import { FIX_ROUNDS, UPDATE_ROUNDS } from './gates/limits.mts';
+import { RED_ROUNDS, UPDATE_ROUNDS } from './gates/limits.mts';
 import type { RunEvent } from './gates/limits.mts';
 import { issueType } from './gates/merge-base.mts';
 import { type GateResult, UsageError } from './gates/result.mts';
@@ -755,11 +755,15 @@ async function redFix(
   const { pull } = s.merge!;
   const found = redOnHead(at, pull, merge);
   if (!found) return undefined;
-  const limit = s.gates.limits({ events: s.all, issue: s.issue, kind: 'fix', repo: s.repo });
+  const limit = s.gates.limits({ events: s.all, issue: s.issue, kind: 'red', repo: s.repo });
   if (limit.result === 'owner')
-    return handOver(`${merge.reason} (no fix round left: ${FIX_ROUNDS} per run)`, 'limits', {
-      endClass: 'owner-decides',
-    });
+    return handOver(
+      `${merge.reason} (no round left for a red check: ${RED_ROUNDS} per run)`,
+      'limits',
+      {
+        endClass: 'owner-decides',
+      },
+    );
   const file = redReviewFile(s, base, limit, found);
   return fixRound(
     s,
@@ -770,6 +774,7 @@ async function redFix(
     `red: ${found.red.join(', ')}`,
     {
       reviewFile: file,
+      red: true,
     },
   );
 }
