@@ -36,6 +36,15 @@ export function issueTier(body: string): { tier?: Tier; named?: string } {
   return { named, tier: TIERS.find((tier) => tier === named.toLowerCase()) };
 }
 
+/**
+ * The tier of fix round `round`: rounds 1 and 2 run with the tier of the issue, round 3 one tier up, round 4 two tiers
+ * up, never above `strong`.
+ */
+export function fixRoundTier(issue: Tier, round: number): Tier {
+  const up = Math.max(0, round - 2);
+  return TIERS[Math.min(TIERS.indexOf(issue) + up, TIERS.length - 1)] as Tier;
+}
+
 // the same family counts as the same model: `claude-opus-…` and `opus`
 const family = (model: string) => /fable|opus|sonnet|haiku/i.exec(model)?.[0].toLowerCase();
 const sameModel = (a: string, b: string) =>

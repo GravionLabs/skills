@@ -16,6 +16,7 @@ import { adoptLegacyEnv, unknownConfigKeys } from './legacy.mts';
 import { workerEnv } from './worker-env.mts';
 import { protectedList } from './protected-paths.mts';
 import { objectiveBlockers, objectiveQueue, parseObjective, planObjective } from './objective.mts';
+import { appendRunIndex, repositoryRuns, repositorySlug } from './state-dir.mts';
 import { objectiveFolders, objectiveStatus, objectiveStream } from './objective-report.mts';
 import { type Unit, runObjective, unitName } from './objective-run.mts';
 import { MergeLocks, Slots } from './parallel.mts';
@@ -321,7 +322,8 @@ const TOKEN_SOURCE = app ? 'GitHub App' : FIXED_TOKEN ? 'DELIVER_SESSION_TOKEN' 
 const runId = `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${process.pid}`;
 // an Objective run has its run folder below the per-user events directory, with one folder per repository
 const folders = !isObjectiveRun ? undefined : objectiveFolders(eventsDirectory(), commonDir, runId);
-const runDir = folders?.run ?? path.join(commonDir, 'deliver', runId);
+// a run of one repository has it in the state directory of the user (state-dir.mts): it outlives the checkout
+const runDir = folders?.run ?? path.join(repositoryRuns(root), runId);
 // OSC 7501 to the controlling terminal (ADR 0007): the events stay the source for displays. The terminal is opened
 // with the first report: a dry run reports nothing.
 const report = (() => {
@@ -464,8 +466,9 @@ if (chosen.ref !== undefined) process.exit(await objectiveRun(chosen.ref));
 const tokenSource = app
   ? makeSource(app, tracker.repo, SESSION_MINUTES * 60_000, appMint)
   : undefined;
-const runOf = async (milestone: string | undefined, selected = tracker) =>
-  await runRepository({
+const runOf = async (milestone: string | undefined, selected = tracker) => {
+  const start = new Date().toISOString();
+  const result = await runRepository({
     root,
     options: {
       ...options,
@@ -483,6 +486,31 @@ const runOf = async (milestone: string | undefined, selected = tracker) =>
     signal,
     out: output,
   });
+  // one line per run in runs.jsonl of the state directory; a dry run leaves nothing
+  if (!opt['dry-run'])
+    appendRunIndex({
+      repository: repositorySlug(root),
+      run: runId,
+      start,
+      end: new Date().toISOString(),
+      base: BASE,
+      options: {
+        ...(milestone && { milestone }),
+        ...(opt.feature && { feature: opt.feature }),
+        ...(opt.issues && { issues: opt.issues }),
+        max: MAX,
+        parallel: PARALLEL,
+        exitCode: result.exitCode,
+      },
+      counts: {
+        merged: result.merged.length,
+        aside: result.aside.size,
+        waiting: result.waiting.length,
+        handedOver: result.handedOver.size,
+      },
+    });
+  return result;
+};
 if (nextMode) {
   const { exitCode } = await runMilestones({
     milestones: () => tracker.milestones(tracker.repo),

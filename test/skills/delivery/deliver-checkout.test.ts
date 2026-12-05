@@ -219,7 +219,7 @@ describe('a run whose root is a cached clone', () => {
     }).finally(() => process.chdir(cwd));
 
     expect(result.merged, said.join('\n')).toHaveLength(1);
-    const worktree = `${root}-wt-1`;
+    const worktree = path.join(root, '.worktrees', 'wt-1');
     const [session] = lines<{ cwd: string }>(path.join(dir, 'sessions.jsonl'));
     const [review] = lines<{ cwd: string }>(path.join(dir, 'reviews.jsonl'));
     expect(path.resolve(session?.cwd ?? '')).toBe(worktree);

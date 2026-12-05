@@ -2,6 +2,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  fixRoundTier,
   issueTier,
   sessionModels,
 } from '../../../skills/delivery/deliver/scripts/session-models.mts';
@@ -44,6 +45,24 @@ describe('deliver loop: models (fake harness)', () => {
     expect(out.status).toBe(64);
     expect(out.stderr).toContain('models: unknown tier');
     expect(out.sessions).toEqual([]);
+  });
+});
+
+describe('fixRoundTier (#1509)', () => {
+  it('keeps the tier of the issue for rounds 1 and 2, goes up from round 3, never above strong', () => {
+    expect([1, 2, 3, 4].map((n) => fixRoundTier('standard', n))).toEqual([
+      'standard',
+      'standard',
+      'strong',
+      'strong',
+    ]);
+    expect([1, 2, 3, 4].map((n) => fixRoundTier('fast', n))).toEqual([
+      'fast',
+      'fast',
+      'standard',
+      'strong',
+    ]);
+    expect([3, 4].map((n) => fixRoundTier('strong', n))).toEqual(['strong', 'strong']);
   });
 });
 

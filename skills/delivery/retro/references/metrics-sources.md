@@ -16,7 +16,7 @@ The row of an issue is labelled `#<issue> <outcome>`; the set-aside reason (`rea
 
 ## Run folder
 
-`<git-common-dir>/deliver/<run>/` of the `deliver` loop: `results.jsonl` (one line per issue) and the verdict files `<nr>.review-<round>.json` (a second try `.<try>.json`; the old flow of the loop: `<nr>.review-<round>-<try>.json`). Read it only through the script (paths relative to the skill directory; run it inside the repository of the run, or pass `--root <git-common-dir>/deliver`):
+`${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` of the `deliver` loop (`DELIVER_STATE_DIR` moves the root; runs before #1504 are in `<git-common-dir>/deliver/<run>/` and are read too): `results.jsonl` (one line per issue) and the verdict files `<nr>.review-<round>.json` (a second try `.<try>.json`; the old flow of the loop: `<nr>.review-<round>-<try>.json`). Read it only through the script (paths relative to the skill directory; run it inside the repository of the run, or pass `--root <folder of the runs>`):
 
 ```powershell
 node scripts/run-metrics.mts                        # the newest run folder

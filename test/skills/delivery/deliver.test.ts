@@ -184,7 +184,7 @@ describe('deliver loop', () => {
     expect(out.stdout).toMatch(/#12 start: .*\n.* \[█{20}\] 2 of 2\n/);
     expect(out.stdout).not.toContain('\x1b');
     // merged: the worktree of the issue is gone
-    expect(existsSync(path.join(root, 'repo-wt-11'))).toBe(false);
+    expect(existsSync(path.join(root, 'repo', '.worktrees', 'wt-11'))).toBe(false);
   });
 
   it('waits until a merged issue is closed so the issue it blocked is delivered in the same run', async () => {

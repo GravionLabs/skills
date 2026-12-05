@@ -198,6 +198,7 @@ export function loop(
     HOME: dir,
     USERPROFILE: dir,
     AGENT_EVENTS_DIR: path.join(dir, 'events'),
+    DELIVER_STATE_DIR: path.join(dir, 'state'),
     DELIVER_TRACKER_DIR: path.join(helpers, 'tracker'),
     DELIVER_HARNESS: JSON.stringify(['node', path.join(helpers, 'fake-harness.mjs'), dir]),
     DELIVER_TICK_MS: '1',
@@ -304,7 +305,7 @@ export function loop(
         eventsFile,
         events: existsSync(eventsFile) ? lines(eventsFile) : [],
         // below the git directory, also for an Objective run, whose run folder is in the events directory
-        log: results ? readFileSync(path.join(repo, '.git', 'deliver', 'loop.log'), 'utf8') : '',
+        log: results ? readFileSync(loopLog(results), 'utf8') : '',
       });
     });
   });
@@ -349,4 +350,10 @@ export function fixture(): void {
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });
   });
+}
+
+/** The loop log: below the state directory for one repository, below the git directory for an Objective run. */
+function loopLog(results: string): string {
+  const own = path.join(path.dirname(path.dirname(results)), 'loop.log');
+  return existsSync(own) ? own : path.join(repo, '.git', 'deliver', 'loop.log');
 }

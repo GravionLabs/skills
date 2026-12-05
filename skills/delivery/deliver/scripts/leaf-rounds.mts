@@ -20,7 +20,7 @@ import {
 } from './leaf-state.mts';
 import { resolveModel } from './resolve-model.mts';
 import { riskOfBody } from './review.mts';
-import { issueTier } from './session-models.mts';
+import { fixRoundTier, issueTier } from './session-models.mts';
 import { RISK_RAISED } from './sync-labels.mts';
 import type { Pull, Tracker } from './tracker.mts';
 import { plain, workerRecord } from './worker-record.mts';
@@ -96,6 +96,33 @@ export async function startImplementer(
   return startAction(issue, s.all.at(-1)!, s.config);
 }
 
+/** The fix-<n> steps started for the task so far (review rounds and red rounds alike). */
+const fixSteps = (s: LeafState): number =>
+  s.all.filter(
+    (e) => e.type === 'step.started' && e.task === s.task && /^fix-\d+$/.test(stepName(e)),
+  ).length;
+
+/** The model of fix round `n`: the tier of the issue, one up from round 3, two up from round 4. */
+function fixPick(
+  s: LeafState,
+  d: Record<string, unknown>,
+  n: number,
+): { model: string; tier: string; effort?: string } {
+  const body = s.tracker.issue({ repo: s.repo, number: s.issue })?.body ?? '';
+  const issue = issueTier(body).tier ?? 'standard';
+  const tier = fixRoundTier(issue, n);
+  // rounds 1 and 2 keep the model of the implementer, which a flag may have named
+  if (n <= 2)
+    return { model: String(d.model), tier, ...(str(d.effort) && { effort: str(d.effort) }) };
+  const { model, effort } = resolveModel({
+    role: 'implement',
+    tier,
+    harness: s.config.deliver?.harness,
+    layers: s.input.layers ?? [],
+  });
+  return { model, tier, ...(effort && { effort }) };
+}
+
 /** The next fix round on the open pull request, once the limits gate (`limit`) allowed it. */
 export async function fixRound(
   s: LeafState,
@@ -112,22 +139,35 @@ export async function fixRound(
   const open = w.at.pullOf(itemOf(s)) ?? fallback;
   const held = await f.beforeSession(w.at, open);
   if (held) return held;
-  const n = Number(limit.evidence.count) + 1;
   const d = fieldsOf(w.started, 'deliver');
-  const of = `fix round ${n} of ${Number(limit.evidence.limit)}`;
+  // a conflict with the base is an update of the branch (#1501); a red check without a finding is no fix round
+  const kind = extra.conflict ? 'update' : extra.red ? 'red' : 'fix';
+  const n = Number(limit.evidence.count) + 1;
+  const of = `${kind} round ${n} of ${Number(limit.evidence.limit)}`;
+  // the step name stays unique and in order: a red round is named `fix-<n>` too
+  const named = kind === 'update' ? n : fixSteps(s) + 1;
+  const name = kind === 'update' ? `update-${n}` : `fix-${named}`;
+  // a fix round runs a tier up from the third (#1509); an update or a red round keeps the model of the implementer
+  const pick = kind === 'fix' ? fixPick(s, d, n) : undefined;
+  const { red: _red, ...rest } = extra;
   s.emit('step.started', {
     task: s.task,
-    step: { name: `fix-${n}`, n, text: why ? `${of}: ${why}` : of },
+    step: {
+      name,
+      n: named,
+      text: `${why ? `${of}: ${why}` : of}${pick ? ` (tier ${pick.tier})` : ''}`,
+    },
     deliver: {
       role: 'implementer',
       base: w.base,
       // a conflict is repaired on the branch of the open pull request, findings on the one of the implementer
       branch: (extra.conflict && open.branch) || d.branch,
-      model: d.model,
-      ...(str(d.effort) && { effort: d.effort }),
+      model: pick?.model ?? d.model,
+      ...(pick && { tier: pick.tier }),
+      ...(pick ? pick.effort && { effort: pick.effort } : str(d.effort) && { effort: d.effort }),
       ...(str(d.risk) && { risk: d.risk }),
-      counted: 'fix',
-      ...extra,
+      counted: kind,
+      ...rest,
       ...(s.backmerge && { backmerge: s.backmerge }),
     },
   });
