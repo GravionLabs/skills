@@ -454,3 +454,33 @@ describe('test seams (#956)', () => {
     ]);
   });
 });
+
+describe('Touches names shared registration files (#1518)', () => {
+  const read = (f: string) => fs.readFileSync(path.join(refs, f), 'utf-8');
+
+  it('a plan whose item edits a command list names it in Touches', () => {
+    const p = clone();
+    p.items[0].body += '\n\nTouches: `src-tauri/src/lib.rs`, `src-tauri/src/commands/`';
+    p.items[0].files = ['src-tauri/src/lib.rs', 'src-tauri/src/commands/open.rs'];
+    expect(check(p)).toEqual([]);
+    expect(p.items[0].body).toMatch(/Touches: .*src-tauri\/src\/lib\.rs/);
+  });
+
+  it('slicing.md: a shared file is no blocked_by, with an example', () => {
+    expect(read('slicing.md')).toMatch(/shared file is no reason for `blocked_by`[\s\S]*Example:/);
+  });
+
+  it('plan-schema.md describes shared registration files in Touches', () => {
+    const row = doc.split('\n').find((l) => l.startsWith('| `items[].body` `Touches:`'))!;
+    expect(row).toMatch(/shared registration files/);
+    expect(row).toMatch(/ratchet baselines/);
+  });
+
+  it('ready.md lists a missing Touches line as a gap refine fills, refine --check reports it', () => {
+    expect(read('ready.md')).toMatch(
+      /`Touches: [^`]*` line[\s\S]*missing line is a gap[\s\S]*`refine --check` reports it/,
+    );
+    const skill = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf-8');
+    expect(skill).toMatch(/Missing `Touches:` line/);
+  });
+});
