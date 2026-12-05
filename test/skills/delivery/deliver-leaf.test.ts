@@ -1287,7 +1287,7 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
       override: redFirst(2),
       repeat: false,
     });
-    expect(fixCount(out.events)).toBe(1);
+    expect(redCount(out.events)).toBe(1);
   });
 
   it('a check of its own red next to one red on the base too still gets a fix round, listing only its own (#1440)', async () => {
