@@ -20,7 +20,7 @@ Write this to a file in a temporary folder outside the repository, at most 60000
   <details>
   <summary>Draft</summary>
 
-  <the draft: Overview, Acceptance Criteria, Definition of Done>
+  <the draft: Overview, Acceptance Criteria, Technical Notes, Risk, Out of scope>
 
   </details>
 

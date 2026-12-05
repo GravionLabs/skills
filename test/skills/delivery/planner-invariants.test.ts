@@ -37,17 +37,20 @@ describe('planner invariants section (#484)', () => {
 
   it('places the section in the PBI body only (#890)', () => {
     const placement = ref.slice(ref.indexOf('## Placement'));
-    expect(placement).toMatch(/PBI body only.*Definition of Done/);
+    expect(placement).toMatch(/PBI body only.*`## Risk`/);
     expect(placement).not.toMatch(/`task`|Task body|agent-ready/);
   });
 
-  it('PBI template ends with Definition of Done, where invariants.md places the section before', () => {
+  it('PBI template has Risk and no Definition of Done, where invariants.md places the section before Risk', () => {
     const tpl = fs.readFileSync(
       path.resolve(__dirname, '../../../.github/ISSUE_TEMPLATE/pbi.md'),
       'utf-8',
     );
     const headings = tpl.match(/^## .+$/gm)!;
-    expect(headings[headings.length - 1]).toBe('## Definition of Done');
+    expect(headings).toContain('## Risk');
+    expect(headings).not.toContain('## Definition of Done');
+    expect(headings).not.toContain('## Background');
+    expect(headings.indexOf('## Technical Notes')).toBe(headings.indexOf('## Risk') - 1);
   });
 
   it('has no Task issue template any more (#890)', () => {
