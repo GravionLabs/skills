@@ -23,7 +23,7 @@ const counted = (task: string, kind: string, name: string, repo?: string): RunEv
   deliver: { counted: kind, ...(repo && { repo }) },
 });
 
-// issue 7: two fix rounds and the second try of its implement step
+// issue 7: four fix rounds and the second try of its implement step
 // issue 8: nothing counted yet, only events of other kinds
 const FIXTURE: RunEvent[] = [
   { type: 'run.started', profiles: ['deliver@2'] },
@@ -31,16 +31,18 @@ const FIXTURE: RunEvent[] = [
   counted('issue-7', 'retry', 'implement'),
   counted('issue-7', 'fix', 'fix-1'),
   counted('issue-7', 'fix', 'fix-2'),
+  counted('issue-7', 'fix', 'fix-3'),
+  counted('issue-7', 'fix', 'fix-4'),
   { type: 'step.started', task: 'issue-8', step: { name: 'other' } },
   { type: 'deliver.sessions', deliver: { running: 1 } },
 ];
 
 describe('limits', () => {
   it('knows two kinds and passes both while the count is below the limit', () => {
-    expect(LIMITS).toEqual({ fix: 2, update: 3, retry: 1 });
+    expect(LIMITS).toEqual({ fix: 4, red: 2, update: 3, retry: 1 });
     expect(limits({ events: FIXTURE, issue: 8, kind: 'fix' })).toMatchObject({
       result: 'pass',
-      evidence: { kind: 'fix', issue: 8, count: 0, limit: 2 },
+      evidence: { kind: 'fix', issue: 8, count: 0, limit: 4 },
     });
     expect(limits({ events: FIXTURE, issue: 8, kind: 'retry', step: 'implement' })).toMatchObject({
       result: 'pass',
@@ -48,15 +50,15 @@ describe('limits', () => {
     });
   });
 
-  it('hands a third fix round to the owner with the needs-decision reason of the loop', () => {
+  it('hands a fifth fix round to the owner with the needs-decision reason of the loop', () => {
     expect(limits({ events: FIXTURE, issue: 7, kind: 'fix' })).toEqual({
       result: 'owner',
-      reason: 'needs-decision: review still asks for changes after 2 fix rounds',
-      evidence: { kind: 'fix', issue: 7, count: 2, limit: 2 },
+      reason: 'needs-decision: review still asks for changes after 4 fix rounds',
+      evidence: { kind: 'fix', issue: 7, count: 4, limit: 4 },
     });
-    expect(limits({ events: FIXTURE.slice(0, 4), issue: 7, kind: 'fix' })).toMatchObject({
+    expect(limits({ events: FIXTURE.slice(0, 6), issue: 7, kind: 'fix' })).toMatchObject({
       result: 'pass',
-      reason: 'fix 2 of 2 allowed',
+      reason: 'fix 4 of 4 allowed',
     });
   });
 
@@ -83,7 +85,7 @@ describe('limits', () => {
     for (const kind of ['merge', 'review', 'conflict', 'timeout', 'harness', 'resume'])
       expect(limits({ events: FIXTURE, issue: 7, kind })).toMatchObject({
         result: 'usage',
-        reason: expect.stringContaining('one of fix, update, retry'),
+        reason: expect.stringContaining('one of fix, red, update, retry'),
       });
     expect(limits({ events: FIXTURE, issue: 0, kind: 'fix' }).result).toBe('usage');
     expect(limits({ events: FIXTURE, issue: 7, kind: 'retry' }).result).toBe('usage');
@@ -126,7 +128,7 @@ describe('limits CLI', () => {
     });
     await expect(runGate(GATE, [RUN, '7', 'fix'], { env: env() })).resolves.toMatchObject({
       result: 'owner',
-      reason: 'needs-decision: review still asks for changes after 2 fix rounds',
+      reason: 'needs-decision: review still asks for changes after 4 fix rounds',
     });
     await expect(
       runGate(GATE, [RUN, '7', 'retry', 'implement'], { env: env() }),
@@ -159,7 +161,7 @@ describe('limits in the loop', () => {
   it('writes one counted event per fix round before its session and stops at the limit', async () => {
     const out = await loop({
       items: [{ id: 51, title: '[PBI] feat: reviewed' }],
-      verdicts: ['changes', 'changes', 'changes'],
+      verdicts: ['changes', 'changes', 'changes', 'changes', 'changes'],
     });
     expect(out.status).toBe(2);
     profile.expectRun(out.events as unknown as ProfileEvent[]);
@@ -174,6 +176,8 @@ describe('limits in the loop', () => {
         deliver: expect.objectContaining({ counted: 'fix' }),
       }),
       expect.objectContaining({ step: expect.objectContaining({ name: 'fix-2', n: 2 }) }),
+      expect.objectContaining({ step: expect.objectContaining({ name: 'fix-3', n: 3 }) }),
+      expect.objectContaining({ step: expect.objectContaining({ name: 'fix-4', n: 4 }) }),
     ]);
     // each one precedes the review round of its fix session
     const at = (pred: (e: RunEvent) => boolean) => events.findIndex(pred);

@@ -31,7 +31,17 @@
         "objective": { "$ref": "#/$defs/objective" },
         "repo": { "$ref": "#/$defs/repo" },
         "counted": {
-          "enum": ["fix", "update", "retry", "review", "conflict", "timeout", "harness", "resume"]
+          "enum": [
+            "fix",
+            "red",
+            "update",
+            "retry",
+            "review",
+            "conflict",
+            "timeout",
+            "harness",
+            "resume"
+          ]
         }
       }
     }
