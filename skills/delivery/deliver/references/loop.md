@@ -126,7 +126,7 @@ With `--milestone`, once nothing is open: `/retro --milestone <M> --post` (`deli
 
 ## Output and events
 
-Log `<git-common-dir>/deliver/loop.log`; OSC 7501 (ADR 0007; `DELIVER_PROGRAM_STATUS=0` off); agent-events (`<run>.jsonl`, `AGENT_EVENTS_DIR`). Event contract: profile `deliver@2`, fields under `deliver`, `reason` and `text` of handover and aside at the top level, reason codes prefixed `deliver.` (`reasonCode` in `events.mts`). Fields are only added within `v` 1.
+Run data: `${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`; `state-dir.mts`), `runs.jsonl` index in root, old runs `migrate-run-data.mts`; log `loop.log` there; OSC 7501 (ADR 0007; `DELIVER_PROGRAM_STATUS=0` off); agent-events (`<run>.jsonl`, `AGENT_EVENTS_DIR`). Event contract: profile `deliver@2`, fields under `deliver`, `reason` and `text` of handover and aside on top, reason codes prefixed `deliver.` (`reasonCode` in `events.mts`). Fields are only added within `v` 1
 
 | `type`                            | Fields under `deliver`                       |
 | :-------------------------------- | :------------------------------------------- |

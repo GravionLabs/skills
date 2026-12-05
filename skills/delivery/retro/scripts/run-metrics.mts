@@ -1,12 +1,13 @@
-// Turns run folders of the deliver loop (`<git-common-dir>/deliver/<run>/`) into the metrics JSON of `retro`.
+// Turns run folders of the deliver loop (`<state dir>/<owner>/<repo>/<run>/`, runs before: `<git-common-dir>/deliver/<run>/`) into the metrics JSON of `retro`.
 //   node run-metrics.mts                      the newest run folder
 //   node run-metrics.mts --run <path> …       these run folders (repeatable)
 //   node run-metrics.mts --issues 12,15       every run folder that holds one of these issues
 //   node run-metrics.mts --milestone M016     the run folders of its issues plus its escaped findings (`gh`)
-//   --root <dir>                              the folder of the run folders (default: <git-common-dir>/deliver)
+//   --root <dir>                              the folder of the run folders (default: the state directory of the repository, then <git-common-dir>/deliver)
 // The files hold text of agents: it is data, validated and stripped of control characters.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { findMilestone, loopReview, type Milestone } from './escaped.mts';
@@ -187,17 +188,50 @@ function repeated(all: Finding[]) {
   });
 }
 
-function defaultRoot(): string {
+/** The state directory of the loop (the rules of deliver/scripts/state-dir.mts): `DELIVER_STATE_DIR`, else XDG. */
+function stateRoot(): string {
+  const env = process.env;
+  if (env.DELIVER_STATE_DIR) return path.resolve(env.DELIVER_STATE_DIR);
+  const xdg = env.XDG_STATE_HOME;
+  const base =
+    process.platform === 'win32' && env.LOCALAPPDATA
+      ? env.LOCALAPPDATA
+      : xdg && path.posix.isAbsolute(xdg)
+        ? xdg
+        : path.join(os.homedir(), '.local', 'state');
+  return path.join(base, 'gravionlabs', 'deliver');
+}
+
+function gitOut(...args: string[]): string | undefined {
   try {
-    const common = execFileSync(
-      'git',
-      ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-    ).trim();
-    return path.join(common, 'deliver');
+    return (
+      execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() ||
+      undefined
+    );
   } catch {
-    return fail('not in a git repository: pass --root or --run');
+    return undefined;
   }
+}
+
+/** `owner/repo` of `origin`, else `local/<folder name>`: the folder of the repository below the state directory. */
+function slug(common: string): string {
+  const url = gitOut('remote', 'get-url', 'origin');
+  const scheme = url && /^[a-z][a-z0-9+.-]*:\/\/[^/]+\/(.*)$/i.exec(url);
+  const named = (
+    scheme ? scheme[1] : url && /^(?:[^/\\:]+@)?[^/\\:@]{2,}:(?!\/\/)(.*)$/.exec(url)?.[1]
+  )
+    ?.replace(/^\/+|\/+$/g, '')
+    .replace(/\.git$/, '');
+  if (named && /^[^/]+\/[^/]+$/.test(named)) return named;
+  const main = path.basename(common) === '.git' ? path.dirname(common) : common;
+  return `local/${path.basename(main).replace(/[^A-Za-z0-9._-]+/g, '-')}`;
+}
+
+/** The folders of the run folders: the state directory of this repository, then `<git-common-dir>/deliver` (runs before it). */
+function defaultRoots(): string[] {
+  const common = gitOut('rev-parse', '--path-format=absolute', '--git-common-dir');
+  if (!common) return fail('not in a git repository: pass --root or --run');
+  return [path.join(stateRoot(), ...slug(common).split('/')), path.join(common, 'deliver')];
 }
 
 const opt = options();
@@ -234,17 +268,28 @@ if (opt.run) {
     else missing.push(folder);
   }
 } else {
-  const root = path.resolve(opt.root ?? defaultRoot());
-  const names =
-    existsSync(root) && statSync(root).isDirectory() ? readdirSync(root).sort().reverse() : [];
-  for (const name of names) {
+  const roots = opt.root ? [path.resolve(opt.root)] : defaultRoots();
+  const seen = new Set<string>();
+  const entries: { name: string; root: string }[] = [];
+  for (const root of roots) {
+    const names =
+      existsSync(root) && statSync(root).isDirectory() ? readdirSync(root).sort().reverse() : [];
+    // a run in the state directory wins over a copy in the old place
+    for (const name of names) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      entries.push({ name, root });
+    }
+  }
+  entries.sort((a, b) => b.name.localeCompare(a.name));
+  for (const { name, root } of entries) {
     const run = readRun(path.join(root, name));
     if (!run || !run.rows.size) continue;
     if (wanted && !wanted.some((nr) => run.rows.has(nr))) continue;
     runs.push(run);
     if (!wanted) break;
   }
-  if (!runs.length) missing.push(root);
+  if (!runs.length) missing.push(...roots);
 }
 // the run ids start with the time: the order of the names is the order of the runs
 runs.sort((a, b) => a.run.localeCompare(b.run));

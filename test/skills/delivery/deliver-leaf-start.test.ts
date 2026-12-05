@@ -91,6 +91,7 @@ beforeAll(() => {
     FAKE_DIR: fakeDir,
     DELIVER_TRACKER_DIR: trackerDir,
     DELIVER_TICK_MS: '1',
+    DELIVER_STATE_DIR: path.join(dir, 'state'),
     AGENT_EVENTS_DIR: eventsDir,
   });
   // the guard and merge-approved CLIs judge the checkout of the working directory
@@ -105,7 +106,7 @@ afterAll(() => {
 
 beforeEach(() => {
   for (const name of readdirSync(fakeDir)) rmSync(path.join(fakeDir, name), { force: true });
-  rmSync(path.join(repo, '.git/deliver'), { recursive: true, force: true });
+  rmSync(path.join(dir, 'state'), { recursive: true, force: true });
 });
 
 /** The open pull request of #12 (`pr-12`, the fake's #112 at `abc123`). */
