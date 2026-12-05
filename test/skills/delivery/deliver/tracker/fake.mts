@@ -126,6 +126,10 @@ export type Scenario = {
   sharedRed?: { name: string; url: string; pulls: number[] }[];
   /** Open pull requests into the base branch that are not of the milestone. */
   foreignPulls?: { id: number; title: string; url: string; branch: string }[];
+  /** Pull requests by item with a commit of another author (`loopPulls`). */
+  foreignCommits?: number[];
+  /** The kind of the hand-over comment by item (`loopPulls`), e.g. `protected-paths`. */
+  handedOver?: Record<number, string>;
   /** One entry per baseState() call, the last one repeats. `throw` is a failing tracker call. */
   base?: ('green' | 'pending' | 'red' | 'unknown' | 'throw')[];
   /** Items whose pull request is already merged before the loop starts the item. */
@@ -534,6 +538,19 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
           others: [`https://example.test/pull/${id + 50}`],
         }),
       };
+    },
+    loopPulls() {
+      return scenario.items
+        .filter((i) => existsSync(path.join(dir, `pr-${i.id}`)) && !closed.has(i.id))
+        .map((i) => {
+          const item = this.items().find((x) => x.id === i.id)!;
+          return {
+            item,
+            pull: this.pullOf(item)!,
+            foreign: (scenario.foreignCommits ?? []).includes(i.id),
+            ...(scenario.handedOver?.[i.id] && { handed: scenario.handedOver[i.id] }),
+          };
+        });
     },
     mergedPullOf(item: Item): Pull | undefined {
       const sessions = path.join(dir, 'sessions.jsonl');

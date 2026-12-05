@@ -68,7 +68,12 @@ export type Scenario = {
   goMod?: { base?: string; head?: string };
   packagesProps?: { base?: string; head?: string };
   blocked?: string;
-  earlierPull?: boolean;
+  /** The pull requests exist before the run: all items, or the listed ones. */
+  earlierPull?: boolean | number[];
+  /** The pull requests with a commit of another author (`loopPulls`). */
+  foreignCommits?: number[];
+  /** The kind of the hand-over comment by item (`loopPulls`). */
+  handedOver?: Record<number, string>;
   twoPulls?: number[];
   lingers?: boolean;
   hangs?: boolean;
@@ -189,7 +194,9 @@ export function loop(
   // a further run of the case counts its calls from the start, as one tracker per run did
   for (const name of ['gate-calls', 'file-reads']) rmSync(path.join(dir, name), { force: true });
   if (scenario.earlierPull)
-    for (const item of scenario.items) writeFileSync(path.join(dir, `pr-${item.id}`), '');
+    for (const item of scenario.items)
+      if (scenario.earlierPull === true || scenario.earlierPull.includes(item.id))
+        writeFileSync(path.join(dir, `pr-${item.id}`), '');
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     NO_COLOR: '1',

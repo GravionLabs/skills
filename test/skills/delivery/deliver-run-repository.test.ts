@@ -602,3 +602,46 @@ async function lead(
     process.env = saved.env;
   }
 }
+
+describe('repair phase (#1503)', () => {
+  const RED = { state: 'red', detail: 'ci red' };
+  const issues = [
+    { id: 301, title: '[PBI] feat: set aside for red' },
+    { id: 302, title: '[PBI] feat: new issue' },
+  ];
+
+  it('repairs a pull request set aside for red before it starts a new issue', async () => {
+    const out = await loop({ items: issues, earlierPull: [301], gates: [RED, READY] });
+    expect(out.stdout).toContain('repair: #301 (red)');
+    expect(out.results.map((r) => r.issue)[0]).toBe(301);
+    expect(out.results.map((r) => r.issue)).toContain(302);
+  });
+
+  it('--repair starts no new issue', async () => {
+    const out = await loop(
+      { items: issues, earlierPull: [301], gates: [RED, READY] },
+      { args: ['--repair'] },
+    );
+    expect(out.stdout).toContain('repair: #301 (red)');
+    expect(out.results.map((r) => r.issue)).toEqual([301]);
+  });
+
+  it('lists a pull request with commits of someone else and repairs nothing', async () => {
+    const out = await loop(
+      { items: issues, earlierPull: [301], gates: [RED], foreignCommits: [301] },
+      { args: ['--repair'] },
+    );
+    expect(out.stdout).toContain('#301 red, not repaired');
+    expect(out.sessions).toHaveLength(0);
+    expect(out.results.filter((r) => r.issue)).toEqual([]);
+  });
+
+  it('lists a pull request handed over by rule, green or red, and repairs nothing', async () => {
+    const out = await loop(
+      { items: issues, earlierPull: [301], gates: [RED], handedOver: { 301: 'protected-paths' } },
+      { args: ['--repair'] },
+    );
+    expect(out.stdout).toContain('#301 red, not repaired (handed over: protected-paths)');
+    expect(out.sessions).toHaveLength(0);
+  });
+});
