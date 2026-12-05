@@ -215,7 +215,7 @@ export function finishWorkerStep(
 }
 
 /**
- * The checks red on the head of the pull request and not on the base, with the tail of their failed job logs;
+ * The checks red on the head of the pull request and not on the base (nor red on other pull requests with unrelated diffs), with the tail of their failed job logs;
  * `undefined` when there are none (not caused by this change) or the base cannot be read: the gate's word stands.
  */
 export function redOnHead(
@@ -225,7 +225,11 @@ export function redOnHead(
 ): { red: string[]; theirs: { name: string; log: string }[] } | undefined {
   const allRed = Array.isArray(merge.evidence.red) ? (merge.evidence.red as string[]) : [];
   try {
-    const onBase = new Set(at.baseState().failed.map((f) => f.name));
+    // a check red on several pull requests with unrelated diffs is a base failure too (#1500)
+    const onBase = new Set([
+      ...at.baseState().failed.map((f) => f.name),
+      ...at.sharedRed().map((f) => f.name),
+    ]);
     const red = allRed.filter((name) => !onBase.has(name));
     if (red.length === 0) return undefined;
     return { red, theirs: at.failedChecks(pull).filter((c) => !onBase.has(c.name)) };

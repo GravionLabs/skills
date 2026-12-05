@@ -81,6 +81,7 @@ export type Scenario = {
   closeAfterCalls?: number;
   releaseTests?: number[];
   releaseCommits?: number;
+  sharedRed?: { name: string; url: string; pulls: number[] }[];
   foreignPulls?: { id: number; title: string; url: string; branch: string }[];
   base?: string[];
   mergedBefore?: number[];

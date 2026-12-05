@@ -108,14 +108,20 @@ export async function checkBase(r: RepositoryRun): Promise<Item | undefined> {
   let state = readBase(r);
   if (state?.state === 'pending' && r.repairBug) state = await settleBase(r);
   if (!state || state.state === 'pending') return undefined;
-  if (state.state === 'green') {
-    r.repairBug = undefined;
-    return undefined;
-  }
+  if (state.state === 'unknown') return undefined;
   const blocked = (failed: BaseState['failed'], why = '') => {
     r.baseBlocked = `${BASE} is red (${names(failed)})${why}${r.repairBug ? `, Bug ${r.repairBug.url}` : ''}`;
     return undefined;
   };
+  if (state.state === 'green') {
+    const shared = sharedOnPulls(r);
+    if (shared.length === 0) {
+      r.repairBug = undefined;
+      return undefined;
+    }
+    // red on several pull requests, green on the base tip: the base repair path without a rerun (#1500)
+    return r.repairBug ? blocked(shared, ' after its repair') : fileBaseBug(r, shared);
+  }
   // red again after its repair: no second rerun, no second Bug
   if (r.repairBug) return blocked(state.failed, ' after its repair');
   r.log(`${BASE} is red (${names(state.failed)}), reruns the failed jobs`, 'warn');
@@ -130,11 +136,33 @@ export async function checkBase(r: RepositoryRun): Promise<Item | undefined> {
     if (state.state === 'green') r.log(`${BASE}: green after rerun (flake)`, 'ok');
     return undefined;
   }
-  if (r.repairs >= BASE_REPAIRS) return blocked(state.failed, `: ${BASE_REPAIRS} repairs used`);
+  return fileBaseBug(r, state.failed);
+}
+
+/** The checks that fail on several open pull requests with unrelated diffs; unreadable: none. */
+function sharedOnPulls(r: RepositoryRun): BaseState['failed'] {
   try {
-    r.repairBug = r.tracker.reportBaseRed(state.failed, await r.actEnv());
+    return r.tracker.sharedRed();
   } catch (error) {
-    return blocked(state.failed, `: no Bug filed (${firstLine(error)})`);
+    r.log(`${r.options.base}: pull request checks unreadable: ${firstLine(error)}`, 'warn');
+    return [];
+  }
+}
+
+async function fileBaseBug(
+  r: RepositoryRun,
+  failed: BaseState['failed'],
+): Promise<Item | undefined> {
+  const BASE = r.options.base;
+  const blocked = (why: string) => {
+    r.baseBlocked = `${BASE} is red (${names(failed)})${why}${r.repairBug ? `, Bug ${r.repairBug.url}` : ''}`;
+    return undefined;
+  };
+  if (r.repairs >= BASE_REPAIRS) return blocked(`: ${BASE_REPAIRS} repairs used`);
+  try {
+    r.repairBug = r.tracker.reportBaseRed(failed, await r.actEnv());
+  } catch (error) {
+    return blocked(`: no Bug filed (${firstLine(error)})`);
   }
   r.repairs += 1;
   r.log(`${BASE} is still red: delivers ${r.repairBug.url} first`, 'warn');
