@@ -749,6 +749,9 @@ describe('leafStep off the pass path', () => {
       '(tier standard)',
       '(tier strong)',
     ]);
+    // the start of each fix session carries its tier, so the result line names it
+    const fixStarts = starts(out.actions).filter((x) => / fix \d$/.test(x.name));
+    expect(fixStarts.map((x) => x.tier)).toEqual(['fast', 'fast', 'standard', 'strong']);
   });
 
   it('refuses a fifth fix round by limits: hand-over with the needs-decision reason', async () => {
