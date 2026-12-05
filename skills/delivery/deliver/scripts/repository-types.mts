@@ -26,6 +26,8 @@ export type RepositoryOptions = {
   max: number;
   /** At most this many role sessions at once in this repository (`deliver.parallel`, `--parallel`); 1 works one issue after the other. */
   parallel: number;
+  /** Slots of the machine-wide pool shared by all loops (`deliver.machineSessions`); 0 or unset: off. */
+  machineSessions?: number;
   sessionMinutes: number;
   mergeMinutes: number;
   handoverMinutes: number;
