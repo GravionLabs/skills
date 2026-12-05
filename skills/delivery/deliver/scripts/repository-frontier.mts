@@ -9,11 +9,14 @@ import { type LeafSetup, driveItem } from './repository-drive.mts';
 import type { RepositoryRun } from './repository-run.mts';
 import { awaitBlockers, awaitHandovers } from './repository-waits.mts';
 import type { Item } from './tracker.mts';
+import { overlaps, parseTouches } from './touches.mts';
 
 type Frontier = {
   running: Map<number, Promise<void>>;
   /** The items started in this run (--max counts them). */
   started: number;
+  /** The `Touches:` paths of the running items. */
+  touches: Map<number, string[]>;
 };
 
 /** The plan before the first session: what starts, and what waits and why. */
@@ -36,7 +39,7 @@ export function logPlan(r: RepositoryRun): void {
  * with it, their items stay resumable by their labels.
  */
 export async function workFrontier(r: RepositoryRun, leaf: LeafSetup): Promise<string | undefined> {
-  const f: Frontier = { running: new Map(), started: 0 };
+  const f: Frontier = { running: new Map(), started: 0, touches: new Map() };
   const { milestone, max } = r.options;
   for (let first = true; ; first = false) {
     try {
@@ -146,10 +149,37 @@ async function select(
   }
   r.waiting = [];
   for (const { item, reason } of inPickOrder(candidates, (i) => r.tracker.waitReason(i))) {
-    if (reason) r.waiting.push(`#${item.id} ${reason}`);
-    else if (starts.length < room) starts.push(item);
+    if (reason) {
+      r.waiting.push(`#${item.id} ${reason}`);
+      continue;
+    }
+    if (starts.length >= room) continue;
+    // a leaf whose `Touches:` overlaps a running or just chosen leaf waits until that one ends
+    const mine = parseTouches(item.body);
+    const clash = clashing(f, starts, mine);
+    if (clash) {
+      r.waiting.push(`#${item.id} waits for #${clash.id}: both touch ${clash.path}`);
+      r.log(`#${item.id} waits for #${clash.id}: both touch ${clash.path}`, 'info');
+    } else starts.push(item);
   }
   return starts;
+}
+
+function clashing(
+  f: Frontier,
+  starts: Item[],
+  mine: string[],
+): { id: number; path: string } | undefined {
+  if (mine.length === 0) return undefined;
+  const others = [
+    ...f.touches,
+    ...starts.map((s): [number, string[]] => [s.id, parseTouches(s.body)]),
+  ];
+  for (const [id, theirs] of others) {
+    const path = overlaps(mine, theirs);
+    if (path) return { id, path };
+  }
+  return undefined;
 }
 
 function start(r: RepositoryRun, leaf: LeafSetup, f: Frontier, item: Item, open: number): void {
@@ -160,7 +190,11 @@ function start(r: RepositoryRun, leaf: LeafSetup, f: Frontier, item: Item, open:
   r.log(progressLine(begun, r.total, width), 'info');
   r.emit('task.started', { task: `issue-${item.id}`, subject: r.tracker.itemSubject(item) });
   f.started += 1;
+  f.touches.set(item.id, parseTouches(item.body));
   // a failing tracker or git call sets the issue aside, it does not end the run
-  const work = driveItem(r, leaf, item).finally(() => f.running.delete(item.id));
+  const work = driveItem(r, leaf, item).finally(() => {
+    f.running.delete(item.id);
+    f.touches.delete(item.id);
+  });
   f.running.set(item.id, work);
 }

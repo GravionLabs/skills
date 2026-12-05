@@ -70,15 +70,15 @@ stateDiagram-v2
   merge --> merged: merge-approved pass
   implement --> ended: question, failure, refused start
   fix --> ended: question, failure, refused start
-  review --> ended: third fix round, failure, guard, refused start
-  merge --> ended: third fix round, failure, guard
+  review --> ended: fifth fix round, failure, guard, refused start
+  merge --> ended: fifth round, failure, guard
   merged --> [*]
   ended --> [*]: class
 ```
 
 - Start: the tracker alone decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`; none for a pull request the guard hands over.
 - `approve`: only the reviewed commit is merged; a later push hands over. A red check: failed jobs rerun once, then a fix round.
-- `changes`: fix round with `--review-file`; at most 2 per issue and run (a merge conflict does not count: it has its own 3 `update` rounds), a third sets aside as `needs-decision`.
+- `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
 - A worker without result gets one second try per step; `blocked` hands over with its question. A harness failure (exit ≠ 0, no `result:`) waits 5, 15, 60 minutes; the fourth in a row ends the run (exit 5).
 - After its own merge the flow closes the issue. Several open pull requests: none merged, hand over.
 
@@ -109,12 +109,12 @@ With `--milestone`, once nothing is open: `/retro --milestone <M> --post` (`deli
 
 ## Waiting and ends
 
-- Handed-over pull requests: polled every 60 s up to `handoverMinutes`; a conflict gets one repair.
-- Blockers: polled every 60 s up to `waitMinutes`.
-- Red base: rerun once, else `[Bug] fix: <base> is red` is delivered first; at most 2 per run.
-- Rate limit: wait, at most 3 times.
+- Handed-over pull requests: polled every 60 s to `handoverMinutes`; a conflict gets one repair.
+- Blockers: polled every 60 s to `waitMinutes`.
+- Red base: rerun once, else `[Bug] fix: <base> is red` goes first; at most 2 per run.
+- Rate limit: wait, at most 3 in a row.
 - Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login.
-- Stop: Ctrl-C or the `stop` file; run again to resume. Worktrees go after a merge; Windows: `taskkill /T`.
+- Stop: Ctrl-C or `stop` file; run again to resume. `.worktrees/wt-<nr>` (also old `<repo>-wt-<nr>`) goes after a merge (`worktrees.mts`); Windows: `taskkill /T`.
 
 | Exit | Meaning                        |
 | :--- | :----------------------------- |

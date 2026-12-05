@@ -72,6 +72,8 @@ export function startAction(issue: number, started: RunEvent, config: ProjectCon
       base,
       model: String(d.model),
       ...(str(d.effort) && { effort: str(d.effort) }),
+      // a fix round of a raised tier (#1509) names it for the results
+      ...(str(d.tier) && { tier: str(d.tier) }),
       env: workerEnv(config.deliver),
     };
   }
