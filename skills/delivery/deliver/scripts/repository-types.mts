@@ -28,6 +28,8 @@ export type RepositoryOptions = {
   parallel: number;
   /** Slots of the machine-wide pool shared by all loops (`deliver.machineSessions`); 0 or unset: off. */
   machineSessions?: number;
+  /** Above this 1-minute load per core no session starts (`deliver.maxLoad`); 0 or unset: off. */
+  maxLoad?: number;
   sessionMinutes: number;
   mergeMinutes: number;
   handoverMinutes: number;

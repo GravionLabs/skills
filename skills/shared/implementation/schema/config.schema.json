@@ -302,6 +302,11 @@
           "type": "integer",
           "minimum": 0
         },
+        "maxLoad": {
+          "description": "The load brake of deliver-loop: before a role session starts, the 1-minute load average divided by the core count must not be above this (default 1.5); otherwise the loop logs 'waiting for load' every minute and waits. Running sessions are not touched. 0 turns the brake off. --max-load wins.",
+          "type": "number",
+          "minimum": 0
+        },
         "requireReady": {
           "description": "Only leaves whose ready mark verifies (label ready and a marker with the hash of the current body, planner refine) start; every other open leaf waits as not ready (default false).",
           "type": "boolean"

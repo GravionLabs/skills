@@ -5,6 +5,7 @@ import { createWriteStream, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { mergedMeanwhile } from './gates/merged-meanwhile.mts';
+import { waitForLoad } from './load-brake.mts';
 import { killTree, launch, promptPath } from './process.mts';
 import { createScratch } from './scratch.mts';
 import {
@@ -76,6 +77,12 @@ export async function startSession(
     writeFileSync(issueFile, `# ${item.title}\n\n${item.url}\n\n${item.body}\n`);
     prompt += ` --issue-file ${promptPath(issueFile)}`;
   }
+  // the load brake: no session starts while the machine is busy (`deliver.maxLoad`)
+  await waitForLoad({
+    maxLoad: r.options.maxLoad ?? 0,
+    onWait: (load) => r.log(`waiting for load (${load.toFixed(2)} per core)`, 'dim'),
+    stopped: () => r.signal.stopped,
+  });
   // waits for a free slot: at most `parallel` sessions run at once, the slot is freed when the process ended
   const free = await r.slots.acquire();
   try {
