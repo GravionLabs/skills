@@ -37,6 +37,12 @@ const persisted = (out: Outcome) => ({
   handovers: out.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover')),
   fixRounds: limits({ events: out.events as RunEvent[], issue: ID, kind: 'fix', repo: 'fake/repo' })
     .evidence.count,
+  updates: limits({
+    events: out.events as RunEvent[],
+    issue: ID,
+    kind: 'update',
+    repo: 'fake/repo',
+  }).evidence.count,
 });
 
 describe('an earlier pull request in conflict that changes a protected path (#1229)', () => {
@@ -56,7 +62,8 @@ describe('an earlier pull request in conflict that changes a protected path (#12
     expect(now).toMatchObject({
       stage: 'handover',
       merges: [],
-      fixRounds: 1,
+      fixRounds: 0,
+      updates: 1,
     });
     // the one repair session; no review or implementer session starts on the protected paths
     expect(step.sessions).toHaveLength(1);

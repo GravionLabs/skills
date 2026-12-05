@@ -161,6 +161,31 @@ describe('deliver loop: parallel sessions', () => {
     profile.expectRun(out.events as ProfileEvent[]);
   });
 
+  it('does not run leaves with overlapping Touches at the same time (#1502)', async () => {
+    const touching = (id: number, touches?: string) => ({
+      ...item(id),
+      ...(touches && { body: `Touches: ${touches}` }),
+    });
+    const out = await loop(
+      {
+        items: [
+          touching(61, 'src/lib.rs'),
+          touching(62, 'src/'),
+          touching(63, 'docs/'),
+          touching(64),
+        ],
+        sessionMs: 300,
+      },
+      { parallel: 3 },
+    );
+    expect(out.status).toBe(0);
+    const [a, b, c, d] = [61, 62, 63, 64].map((id) => implementers(out.spans, id)[0]!);
+    expect(b.at).toBeGreaterThanOrEqual(a.end);
+    expect(overlap(a, c) && overlap(a, d)).toBe(true);
+    expect(out.log).toContain('#62 waits for #61: both touch src');
+    expect(out.results.map((r) => r.outcome)).toEqual(['merged', 'merged', 'merged', 'merged']);
+  });
+
   it('starts a blocked issue after its blocker merged, beside an independent one', async () => {
     const out = await loop(
       { items: [item(52, [51]), item(51), item(53)], sessionMs: 300 },

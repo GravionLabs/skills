@@ -177,6 +177,12 @@ const persisted = (out: Outcome, id: number) => ({
   handovers: out.comments.filter((c) => c.marker.startsWith('<!-- deliver-handover')).length,
   fixRounds: limits({ events: out.events as RunEvent[], issue: id, kind: 'fix', repo: 'fake/repo' })
     .evidence.count,
+  updates: limits({
+    events: out.events as RunEvent[],
+    issue: id,
+    kind: 'update',
+    repo: 'fake/repo',
+  }).evidence.count,
 });
 
 /** The second tries of the implement step of an issue. */
@@ -224,10 +230,10 @@ const ENDS: Record<
     'handover',
     0,
     1,
-    2,
-    3,
+    4,
+    5,
     'aside',
-    'needs-decision: review still asks for changes after 2 fix rounds (src/a.ts: broken; unmet: it works)',
+    'needs-decision: review still asks for changes after 4 fix rounds (src/a.ts: broken; unmet: it works)',
   ],
   206: [2, 'handover', 0, 1, 0, 0, 'aside', 'session ended without a pull request'],
   207: [0, null, 1, 0, 0, 1, 'merged'],
@@ -305,7 +311,7 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     [
       'the limit of fix rounds',
       205,
-      (id) => pbi(id, { verdicts: ['changes', 'changes', 'changes'] }),
+      (id) => pbi(id, { verdicts: ['changes', 'changes', 'changes', 'changes', 'changes'] }),
     ],
     ['a session without a pull request', 206, (id) => pbi(id, { noPull: true })],
     [
@@ -344,7 +350,14 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     const step = await inStep(make(id));
     const [status, stage, merges, handovers, fixRounds, reviews, outcome, reason] = ENDS[id]!;
     expect(step.status).toBe(status);
-    expect(persisted(step, id)).toEqual({ stage, merges, handovers, fixRounds });
+    // a conflict repair is an update round, counted apart from the fix rounds (#1501): both sum to the column
+    const { updates, ...now } = persisted(step, id);
+    expect({ ...now, fixRounds: Number(now.fixRounds) + Number(updates) }).toEqual({
+      stage,
+      merges,
+      handovers,
+      fixRounds,
+    });
     expect(step.reviews).toHaveLength(reviews);
     expect(step.results.map((r) => [r.issue, r.outcome, r.reason])).toEqual([
       [id, outcome, reason],
@@ -359,14 +372,12 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     profile.expectRun(step.events as never);
   });
 
-  it('spends both fix rounds on a conflict that stays', async () => {
+  it('spends the three updates, no fix round, on a conflict that stays', async () => {
     const step = await inStep(pbi(226, { conflictHeads: ['abc123'] }));
     expect(step.status).toBe(2);
     expect(step.merges).toEqual([]);
-    expect(persisted(step, 226).fixRounds).toBe(2);
-    expect(step.results[0]!.reason).toBe(
-      'conflicts with release/next (no fix round left: 2 per run)',
-    );
+    expect(persisted(step, 226)).toMatchObject({ fixRounds: 0, updates: 3 });
+    expect(step.results[0]!.reason).toBe('conflicts with release/next (no update left: 3 per run)');
     profile.expectRun(step.events as never);
   });
 
@@ -375,7 +386,7 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     expect(step.sessions).toHaveLength(2);
     expect(step.results.map((r) => r.reason)).toEqual(['session timeout']);
     expect(step.status).toBe(2);
-    expect(persisted(step, 221)).toEqual({
+    expect(persisted(step, 221)).toMatchObject({
       stage: 'handover',
       merges: 0,
       handovers: 1,
@@ -473,7 +484,12 @@ describe('deliver loop: the leaf flow (#1194)', () => {
     expect([...step.stdout.matchAll(/in a row\): waits (\d+) min/g)].map((m) => m[1])).toEqual([
       '5',
     ]);
-    expect(persisted(step, id)).toEqual({ stage: null, merges: 1, handovers: 0, fixRounds: 0 });
+    expect(persisted(step, id)).toMatchObject({
+      stage: null,
+      merges: 1,
+      handovers: 0,
+      fixRounds: 0,
+    });
     expect(retries(step, id)).toBe(1);
     profile.expectRun(step.events as never);
   });
@@ -586,3 +602,46 @@ async function lead(
     process.env = saved.env;
   }
 }
+
+describe('repair phase (#1503)', () => {
+  const RED = { state: 'red', detail: 'ci red' };
+  const issues = [
+    { id: 301, title: '[PBI] feat: set aside for red' },
+    { id: 302, title: '[PBI] feat: new issue' },
+  ];
+
+  it('repairs a pull request set aside for red before it starts a new issue', async () => {
+    const out = await loop({ items: issues, earlierPull: [301], gates: [RED, READY] });
+    expect(out.stdout).toContain('repair: #301 (red)');
+    expect(out.results.map((r) => r.issue)[0]).toBe(301);
+    expect(out.results.map((r) => r.issue)).toContain(302);
+  });
+
+  it('--repair starts no new issue', async () => {
+    const out = await loop(
+      { items: issues, earlierPull: [301], gates: [RED, READY] },
+      { args: ['--repair'] },
+    );
+    expect(out.stdout).toContain('repair: #301 (red)');
+    expect(out.results.map((r) => r.issue)).toEqual([301]);
+  });
+
+  it('lists a pull request with commits of someone else and repairs nothing', async () => {
+    const out = await loop(
+      { items: issues, earlierPull: [301], gates: [RED], foreignCommits: [301] },
+      { args: ['--repair'] },
+    );
+    expect(out.stdout).toContain('#301 red, not repaired');
+    expect(out.sessions).toHaveLength(0);
+    expect(out.results.filter((r) => r.issue)).toEqual([]);
+  });
+
+  it('lists a pull request handed over by rule, green or red, and repairs nothing', async () => {
+    const out = await loop(
+      { items: issues, earlierPull: [301], gates: [RED], handedOver: { 301: 'protected-paths' } },
+      { args: ['--repair'] },
+    );
+    expect(out.stdout).toContain('#301 red, not repaired (handed over: protected-paths)');
+    expect(out.sessions).toHaveLength(0);
+  });
+});

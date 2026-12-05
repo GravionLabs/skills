@@ -1,8 +1,9 @@
-// The worktrees of the loop (`<repo>-wt-<nr>` and `<repo>-wt-<nr>-review`, beside the checkout) are removed after the
-// merge, at the end of a run and by `--clean`. One rule guards all three: a worktree with uncommitted changes or a
+// The worktrees of the loop (`<repo>/.worktrees/wt-<nr>` and `wt-<nr>-review`; before #1506 `<repo>-wt-<nr>` beside the
+// checkout) are removed after the merge, at the end of a run and by `--clean`. One rule guards all three: a worktree with uncommitted changes or a
 // commit that is on no remote is never removed; it is kept and named.
 
 import { execFileSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 export type Removal = { dir: string; removed: boolean; reason?: string };
@@ -73,19 +74,58 @@ const native = (dir: string): string => {
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 };
 
-/** The worktrees of the loop of a checkout: `<root>-wt-*`, without the main worktree. */
+/** The folder of the worktrees of the loop, the same one poimen uses. */
+export const worktreesDir = (root: string): string => path.join(root, '.worktrees');
+
+/** The worktree `<root>/.worktrees/wt-<name>`; the folder is kept out of `git status` before the first one. */
+export function worktreePath(root: string, name: string | number): string {
+  ensureWorktreesExcluded(root);
+  return path.join(worktreesDir(root), `wt-${name}`);
+}
+
+/** Adds `/.worktrees/` to `.git/info/exclude` unless an ignore rule covers the folder already (written once). */
+export function ensureWorktreesExcluded(root: string): void {
+  try {
+    mkdirSync(worktreesDir(root), { recursive: true });
+    try {
+      git(root, 'check-ignore', '--quiet', '.worktrees/wt-x');
+      return;
+    } catch {
+      // not ignored yet
+    }
+    const exclude = path.resolve(root, git(root, 'rev-parse', '--git-path', 'info/exclude'));
+    mkdirSync(path.dirname(exclude), { recursive: true });
+    const text = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
+    // a bare clone: check-ignore fails there, so the file itself says whether the entry exists
+    if (text.split(/\r?\n/).some((line) => line.trim() === '/.worktrees/')) return;
+    appendFileSync(exclude, `${text && !text.endsWith('\n') ? '\n' : ''}/.worktrees/\n`);
+  } catch {
+    // an unreadable checkout has no worktree to hide
+  }
+}
+
+/** Name of a worktree of the loop: `wt-<name>` below `.worktrees/`, or the old `<root>-wt-<name>` beside the checkout. */
+function loopName(root: string, dir: string): string | undefined {
+  const d = native(dir);
+  const r = native(root);
+  const below = `${path.join(r, '.worktrees')}${path.sep}wt-`;
+  if (d.startsWith(below)) return d.slice(below.length);
+  if (d.startsWith(`${r}-wt-`)) return d.slice(`${r}-wt-`.length);
+  return undefined;
+}
+
+/** The worktrees of the loop of a checkout (below `.worktrees/` and beside it), without the main worktree. */
 export function loopWorktrees(root: string): string[] {
-  const prefix = `${native(root)}-wt-`;
   return git(root, 'worktree', 'list', '--porcelain')
     .split('\n')
     .filter((line) => line.startsWith('worktree '))
     .map((line) => path.resolve(line.slice('worktree '.length).trim()))
-    .filter((dir) => native(dir).startsWith(prefix));
+    .filter((dir) => loopName(root, dir) !== undefined);
 }
 
-/** The number a worktree of the loop belongs to (`…-wt-12` and `…-wt-12-review`), else `undefined`. */
+/** The number a worktree of the loop belongs to (`wt-12` and `wt-12-review`, either place), else `undefined`. */
 export function issueOfWorktree(root: string, dir: string): number | undefined {
-  const found = /^(\d+)(-review)?$/.exec(native(dir).slice(`${native(root)}-wt-`.length));
+  const found = /^(\d+)(-review)?$/.exec(loopName(root, dir) ?? '');
   return found ? Number(found[1]) : undefined;
 }
 

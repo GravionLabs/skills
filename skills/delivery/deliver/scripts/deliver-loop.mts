@@ -16,6 +16,7 @@ import { adoptLegacyEnv, unknownConfigKeys } from './legacy.mts';
 import { workerEnv } from './worker-env.mts';
 import { protectedList } from './protected-paths.mts';
 import { objectiveBlockers, objectiveQueue, parseObjective, planObjective } from './objective.mts';
+import { appendRunIndex, repositoryRuns, repositorySlug } from './state-dir.mts';
 import { objectiveFolders, objectiveStatus, objectiveStream } from './objective-report.mts';
 import { type Unit, runObjective, unitName } from './objective-run.mts';
 import { MergeLocks, Slots } from './parallel.mts';
@@ -68,6 +69,8 @@ const parsed = (() => {
         max: { type: 'string', default: '0' },
         parallel: { type: 'string' },
         'max-sessions': { type: 'string' },
+        'machine-sessions': { type: 'string' },
+        'max-load': { type: 'string' },
         model: { type: 'string' },
         'review-model': { type: 'string' },
         'review-harness': { type: 'string' },
@@ -76,6 +79,7 @@ const parsed = (() => {
         'handover-minutes': { type: 'string' },
         'wait-minutes': { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
+        repair: { type: 'boolean', default: false },
         clean: { type: 'boolean', default: false },
         'ignore-blockers': { type: 'boolean', default: false },
         'allow-no-required-checks': { type: 'boolean', default: false },
@@ -87,7 +91,7 @@ const parsed = (() => {
     // an unknown option or a missing value: one line, no stack trace
     const message = (error as Error).message.split('\n')[0];
     console.error(
-      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --dry-run, --clean, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
+      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --machine-sessions, --max-load, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --dry-run, --repair, --clean, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
     );
     process.exit(1);
   }
@@ -100,8 +104,11 @@ const fail = (message: string, code: number): never => {
   process.exit(code);
 };
 
+// `--repair` alone repairs the loop's own open pull requests of the base: it needs no selection
+const repairOnly = opt.repair && opt.milestone === undefined && opt.feature === undefined;
 if (
   !opt.clean &&
+  !(repairOnly && opt.issues === undefined && opt.objective === undefined && !bareObjective) &&
   [opt.milestone, opt.feature, opt.issues, opt.objective, bareObjective || undefined].filter(
     (value) => value !== undefined,
   ).length !== 1
@@ -162,6 +169,8 @@ const config: {
     parallel?: unknown;
     workerEnv?: unknown;
     maxSessions?: unknown;
+    machineSessions?: unknown;
+    maxLoad?: unknown;
     review?: unknown;
     retro?: unknown;
   };
@@ -191,6 +200,15 @@ if (!Number.isInteger(PARALLEL) || PARALLEL < 1)
 const MAX_SESSIONS = Number(opt['max-sessions'] ?? config.deliver?.maxSessions ?? 3);
 if (isObjectiveRun && (!Number.isInteger(MAX_SESSIONS) || MAX_SESSIONS < 1))
   fail('--max-sessions (deliver.maxSessions) needs a whole number from 1', 64);
+// The slots of all loops of this machine: the flag, then the config, else 4; 0 turns the pool off.
+const MACHINE_SESSIONS = Number(opt['machine-sessions'] ?? config.deliver?.machineSessions ?? 4);
+if (!Number.isInteger(MACHINE_SESSIONS) || MACHINE_SESSIONS < 0)
+  fail('--machine-sessions (deliver.machineSessions) needs a whole number from 0', 64);
+// The load brake: no session starts while the 1-minute load per core is above this; the flag, then the config, else
+// 1.5; 0 turns it off.
+const MAX_LOAD = Number(opt['max-load'] ?? config.deliver?.maxLoad ?? 1.5);
+if (!Number.isFinite(MAX_LOAD) || MAX_LOAD < 0)
+  fail('--max-load (deliver.maxLoad) needs a number from 0', 64);
 // the step script takes the models from the config layers: a flag that would change them is refused rather than
 // ignored
 const stepRefused = ['model', 'review-model'].filter((name) => opt[name as 'model'] !== undefined);
@@ -211,7 +229,7 @@ const RELEASE_BASE = mergeBase({ type: 'pbi' }).evidence.base as string;
 const BASE: string =
   opt.base ??
   config.deliver?.base ??
-  (opt.milestone || opt.feature
+  (opt.milestone || opt.feature || opt.repair
     ? RELEASE_BASE
     : (attempt('git', ['ls-remote', '--symref', 'origin', 'HEAD'], root)?.match(
         /^ref: refs\/heads\/(\S+)\s+HEAD/m,
@@ -308,7 +326,8 @@ const TOKEN_SOURCE = app ? 'GitHub App' : FIXED_TOKEN ? 'DELIVER_SESSION_TOKEN' 
 const runId = `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${process.pid}`;
 // an Objective run has its run folder below the per-user events directory, with one folder per repository
 const folders = !isObjectiveRun ? undefined : objectiveFolders(eventsDirectory(), commonDir, runId);
-const runDir = folders?.run ?? path.join(commonDir, 'deliver', runId);
+// a run of one repository has it in the state directory of the user (state-dir.mts): it outlives the checkout
+const runDir = folders?.run ?? path.join(repositoryRuns(root), runId);
 // OSC 7501 to the controlling terminal (ADR 0007): the events stay the source for displays. The terminal is opened
 // with the first report: a dry run reports nothing.
 const report = (() => {
@@ -354,7 +373,7 @@ const trackerContext = {
   },
   log: (text: string) => log(text, 'warn'),
 };
-const nextMode = opt.milestone === NEXT;
+const nextMode = opt.milestone === NEXT && !opt.repair;
 const loadFor = (milestone: string | undefined) =>
   loadTracker(trackerName, {
     ...trackerContext,
@@ -363,7 +382,7 @@ const loadFor = (milestone: string | undefined) =>
     selection: {
       milestone,
       feature: opt.feature,
-      issues: opt.issues?.split(',').map((nr) => nr.trim()),
+      issues: opt.issues?.split(',').map((nr) => nr.trim()) ?? (repairOnly ? [] : undefined),
     },
   }).catch((error) => fail(`tracker: ${firstLine(error)}`, 64));
 // `--milestone next` names no milestone yet: each run of the loop below loads the tracker of its own
@@ -430,9 +449,12 @@ if (chosen.ref !== undefined && opt['dry-run']) {
 }
 const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issues'> = {
   dryRun: opt['dry-run'],
+  repair: opt.repair,
   allowNoRequiredChecks: opt['allow-no-required-checks'],
   max: MAX,
   parallel: PARALLEL,
+  machineSessions: MACHINE_SESSIONS,
+  maxLoad: MAX_LOAD,
   sessionMinutes: SESSION_MINUTES,
   mergeMinutes: MERGE_MINUTES,
   handoverMinutes: HANDOVER_MINUTES,
@@ -449,8 +471,9 @@ if (chosen.ref !== undefined) process.exit(await objectiveRun(chosen.ref));
 const tokenSource = app
   ? makeSource(app, tracker.repo, SESSION_MINUTES * 60_000, appMint)
   : undefined;
-const runOf = async (milestone: string | undefined, selected = tracker) =>
-  await runRepository({
+const runOf = async (milestone: string | undefined, selected = tracker) => {
+  const start = new Date().toISOString();
+  const result = await runRepository({
     root,
     options: {
       ...options,
@@ -468,6 +491,31 @@ const runOf = async (milestone: string | undefined, selected = tracker) =>
     signal,
     out: output,
   });
+  // one line per run in runs.jsonl of the state directory; a dry run leaves nothing
+  if (!opt['dry-run'])
+    appendRunIndex({
+      repository: repositorySlug(root),
+      run: runId,
+      start,
+      end: new Date().toISOString(),
+      base: BASE,
+      options: {
+        ...(milestone && { milestone }),
+        ...(opt.feature && { feature: opt.feature }),
+        ...(opt.issues && { issues: opt.issues }),
+        max: MAX,
+        parallel: PARALLEL,
+        exitCode: result.exitCode,
+      },
+      counts: {
+        merged: result.merged.length,
+        aside: result.aside.size,
+        waiting: result.waiting.length,
+        handedOver: result.handedOver.size,
+      },
+    });
+  return result;
+};
 if (nextMode) {
   const { exitCode } = await runMilestones({
     milestones: () => tracker.milestones(tracker.repo),

@@ -2,7 +2,9 @@
 // repository and base branch (`MergeLocks`). Waiters are served in order. A run of one repository has one `Slots` of
 // `deliver.parallel` (`--parallel`). An Objective run shares one `Slots` of `deliver.maxSessions` (`--max-sessions`)
 // across its repositories: each repository holds a view (`within`) of `deliver.parallel` that takes every slot from
-// the shared one too.
+// the shared one too. With `machineSessions` every holder also takes a slot of the machine-wide pool (machine-slots.mts).
+
+import type { MachineSlots } from './machine-slots.mts';
 
 /**
  * At most `limit` holders at a time. `onChange` hears the number of holders after every change. With `shared`, a
@@ -14,6 +16,7 @@ export class Slots {
   #shared: Slots | undefined;
   /** The own limit of a view; a slot of `#shared` is taken only while one of these is held. */
   #own: Slots | undefined;
+  #machine: { pool: MachineSlots; onWait: () => void; stopped: () => boolean } | undefined;
   #active = 0;
   #waiting: (() => void)[] = [];
   constructor(limit: number, onChange: (active: number) => void = () => {}, shared?: Slots) {
@@ -30,12 +33,37 @@ export class Slots {
     return new Slots(limit, onChange, this);
   }
 
+  /** Adds the machine layer: after a slot here, a holder also takes one of the machine-wide `pool`. */
+  withMachine(pool: MachineSlots, onWait: () => void, stopped: () => boolean): this {
+    this.#machine = { pool, onWait, stopped };
+    return this;
+  }
+
   get active(): number {
     return this.#active;
   }
 
   /** Resolves once a slot is free; the returned function frees it again (a second call does nothing). */
   async acquire(): Promise<() => void> {
+    const free = await this.#local();
+    const machine = this.#machine;
+    if (!machine) return free;
+    try {
+      const freeMachine = await machine.pool.acquire(machine.onWait, machine.stopped);
+      let freed = false;
+      return () => {
+        if (freed) return;
+        freed = true;
+        freeMachine();
+        free();
+      };
+    } catch (error) {
+      free();
+      throw error;
+    }
+  }
+
+  async #local(): Promise<() => void> {
     if (this.#shared) return this.#both(this.#shared);
     if (this.#active >= this.limit) await new Promise<void>((turn) => this.#waiting.push(turn));
     else this.#active += 1;

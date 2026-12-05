@@ -73,6 +73,30 @@ describe('deliver loop: base check', () => {
     expect(out.sessions.map((s) => s.id)).toEqual([900, 81]);
   });
 
+  it('files one Bug for a check red on several pull requests, green on the base tip (#1500)', async () => {
+    const sharedRed = [{ name: 'e2e', url: 'https://example.test/runs/7', pulls: [1, 2] }];
+    const out = await loop({ items, base: ['green'], sharedRed });
+    expect(out.status).toBe(0);
+    expect(out.calls).not.toContain('rerun');
+    expect(out.calls.filter((c) => c === 'baseBug')).toHaveLength(1);
+    expect(out.sessions.map((s) => s.id)).toEqual([900, 81]);
+  });
+
+  it('files one Bug when the job was skipped on the base tip and is red on several pull requests (#1500)', async () => {
+    const sharedRed = [{ name: 'e2e', url: 'https://example.test/runs/7', pulls: [1, 2] }];
+    const out = await loop({ items, base: ['unknown'], sharedRed });
+    expect(out.status).toBe(0);
+    expect(out.calls).not.toContain('rerun');
+    expect(out.calls.filter((c) => c === 'baseBug')).toHaveLength(1);
+    expect(out.sessions.map((s) => s.id)).toEqual([900, 81]);
+  });
+
+  it('starts the issue when the base is unknown and no check is shared', async () => {
+    const out = await loop({ items, base: ['unknown'] });
+    expect(out.calls).not.toContain('baseBug');
+    expect(out.sessions.map((s) => s.id)).toEqual([81]);
+  });
+
   it('works the Bug of a red base in a milestone run although the milestone does not hold it', async () => {
     const out = await loop({ items, base: ['red', 'red', 'green'] }, { milestone: true });
     expect(out.status).toBe(0);
@@ -160,7 +184,7 @@ describe('deliver loop', () => {
     expect(out.stdout).toMatch(/#12 start: .*\n.* \[█{20}\] 2 of 2\n/);
     expect(out.stdout).not.toContain('\x1b');
     // merged: the worktree of the issue is gone
-    expect(existsSync(path.join(root, 'repo-wt-11'))).toBe(false);
+    expect(existsSync(path.join(root, 'repo', '.worktrees', 'wt-11'))).toBe(false);
   });
 
   it('waits until a merged issue is closed so the issue it blocked is delivered in the same run', async () => {

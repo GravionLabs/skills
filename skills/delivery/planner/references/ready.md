@@ -41,6 +41,7 @@ Milestone points follow [ADR 0010](https://github.com/GravionLabs/skills/blob/ma
 - Size S or M (size L: split, see `## Refine` in `SKILL.md`).
 - A `## Risk` section with `Level: low|medium|high.` and a reason (`risk.md`); without it the item is not ready, and `refine --check` reports it as a question.
 - A `Tier: <tier> — <reason>` line (`refine` adds a missing one, `SKILL.md` `## Refine`).
+- A `Touches: <path>, <dir>/, …` line (`plan-schema.md`), shared registration files included. A missing line is a gap: `refine` proposes it from the code (the files of the change and how the last comparable change was made), asks the owner nothing; `refine --check` reports it.
 - `## Protected paths` passes.
 
 ## Bug
@@ -73,7 +74,7 @@ A PBI or Bug that passes its list, has no open decision and was accepted by the 
 - `node <skill-dir>/scripts/ready-mark.mts hash|set|verify <nr>` (the hash is never computed by the model). `set` adds the label, removes `needs-refinement` and `needs-decision`, and writes the comment, or edits the one it finds; an unchanged issue is left as it is (one comment, not two). `verify` is a gate (`pass`, or `fail` with the `reason`): the label is present and the hash of the current body equals the marker of an owner, member or collaborator.
 - Who may set it: `refine`, only after the owner's answer (`## Ready summary`), or the owner by hand. A label without a matching marker counts as not ready.
 - A check that fails (`refine`) removes `ready`, deletes nothing else and reports the gaps. `refine --check` is read-only: it reports `ready: true|false`.
-- Not marked: Objectives, Epics, Features. Nothing reads the mark yet (executors are out of scope).
+- Not marked: Objectives, Epics, Features. Readers: `next-issue` of `deliver` with `deliver.requireReady`, and `guard`.
 
 ## Ready summary
 

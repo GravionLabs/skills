@@ -5,6 +5,7 @@ import { createWriteStream, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { mergedMeanwhile } from './gates/merged-meanwhile.mts';
+import { waitForLoad } from './load-brake.mts';
 import { killTree, launch, promptPath } from './process.mts';
 import { createScratch } from './scratch.mts';
 import {
@@ -76,6 +77,12 @@ export async function startSession(
     writeFileSync(issueFile, `# ${item.title}\n\n${item.url}\n\n${item.body}\n`);
     prompt += ` --issue-file ${promptPath(issueFile)}`;
   }
+  // the load brake: no session starts while the machine is busy (`deliver.maxLoad`)
+  await waitForLoad({
+    maxLoad: r.options.maxLoad ?? 0,
+    onWait: (load) => r.log(`waiting for load (${load.toFixed(2)} per core)`, 'dim'),
+    stopped: () => r.signal.stopped,
+  });
   // waits for a free slot: at most `parallel` sessions run at once, the slot is freed when the process ended
   const free = await r.slots.acquire();
   try {
@@ -223,7 +230,7 @@ export async function repairConflict(
   worktree: string,
   sessions: Session[],
 ): Promise<string | undefined> {
-  const gate = r.allowed(item, 'fix');
+  const gate = r.allowed(item, 'update');
   if (r.signal.stopped || r.repairTried.has(item.id) || gate.result !== 'pass') return undefined;
   const read = (): Gate | undefined => {
     try {
@@ -237,9 +244,9 @@ export async function repairConflict(
   r.log(`#${item.id} ${pull.url} has a conflict, one repair session`, 'warn');
   r.repairTried.add(item.id);
   const fix = Number(gate.evidence.count) + 1;
-  r.counted(item, 'fix', `fix-${fix}`, `${pull.url} has a conflict, one repair session`, fix);
+  r.counted(item, 'update', `update-${fix}`, `${pull.url} has a conflict, one repair session`, fix);
   r.mark(item, 'goes-on');
-  const task = { ...implementer(r, item), step: `fix-${fix}` };
+  const task = { ...implementer(r, item), step: `update-${fix}` };
   const ran = await runSession(r, item, worktree, sessions, task);
   if (r.signal.stopped) return undefined;
   if (ran.reason) return `conflict not repaired: ${ran.reason}`;

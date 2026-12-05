@@ -21,11 +21,17 @@ export type RepositoryOptions = {
   /** The base branch of the pull requests. */
   base: string;
   dryRun: boolean;
+  /** `--repair`: only the repair phase, no new issue and no release (#1503). */
+  repair?: boolean;
   allowNoRequiredChecks: boolean;
   /** At most this many issues, 0: no limit. */
   max: number;
   /** At most this many role sessions at once in this repository (`deliver.parallel`, `--parallel`); 1 works one issue after the other. */
   parallel: number;
+  /** Slots of the machine-wide pool shared by all loops (`deliver.machineSessions`); 0 or unset: off. */
+  machineSessions?: number;
+  /** Above this 1-minute load per core no session starts (`deliver.maxLoad`); 0 or unset: off. */
+  maxLoad?: number;
   sessionMinutes: number;
   mergeMinutes: number;
   handoverMinutes: number;

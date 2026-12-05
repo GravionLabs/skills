@@ -17,7 +17,7 @@ import type {
   TrackerContext,
 } from '../../../../../skills/delivery/deliver/scripts/tracker.mts';
 import {
-  HOLD_LABELS,
+  holdLabel,
   blockReason,
   blockerState,
   isKind,
@@ -122,10 +122,16 @@ export type Scenario = {
   releaseTests?: number[];
   /** Commits of the base branch beyond the default branch, default 1. */
   releaseCommits?: number;
+  /** The checks red on several pull requests with unrelated diffs. */
+  sharedRed?: { name: string; url: string; pulls: number[] }[];
   /** Open pull requests into the base branch that are not of the milestone. */
   foreignPulls?: { id: number; title: string; url: string; branch: string }[];
+  /** Pull requests by item with a commit of another author (`loopPulls`). */
+  foreignCommits?: number[];
+  /** The kind of the hand-over comment by item (`loopPulls`), e.g. `protected-paths`. */
+  handedOver?: Record<number, string>;
   /** One entry per baseState() call, the last one repeats. `throw` is a failing tracker call. */
-  base?: ('green' | 'pending' | 'red' | 'throw')[];
+  base?: ('green' | 'pending' | 'red' | 'unknown' | 'throw')[];
   /** Items whose pull request is already merged before the loop starts the item. */
   mergedBefore?: number[];
   /**
@@ -414,7 +420,7 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
       // a leaf of a tree is judged by its labels and the blockers of its issue
       const own = repository(item.repo ?? repo)?.issues?.find((i) => i.number === item.id);
       if (!named && own && !scenario.items.some((i) => i.id === item.id)) {
-        const held = item.labels.find((label) => HOLD_LABELS.includes(label));
+        const held = holdLabel(item.labels);
         const blocked = { repo: item.repo ?? repo, number: item.id };
         return (
           held ??
@@ -533,6 +539,19 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
         }),
       };
     },
+    loopPulls() {
+      return scenario.items
+        .filter((i) => existsSync(path.join(dir, `pr-${i.id}`)) && !closed.has(i.id))
+        .map((i) => {
+          const item = this.items().find((x) => x.id === i.id)!;
+          return {
+            item,
+            pull: this.pullOf(item)!,
+            foreign: (scenario.foreignCommits ?? []).includes(i.id),
+            ...(scenario.handedOver?.[i.id] && { handed: scenario.handedOver[i.id] }),
+          };
+        });
+    },
     mergedPullOf(item: Item): Pull | undefined {
       const sessions = path.join(dir, 'sessions.jsonl');
       const started =
@@ -639,6 +658,8 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
       };
     },
     failedChecks: () => [{ name: 'ci', log: 'FAILED test x' }],
+    // the failure goes once the Bug that repairs the base is delivered
+    sharedRed: () => (baseBug ? [] : (scenario.sharedRed ?? [])),
     rerunFailed: () => record({ call: 'rerun' }),
     rerunChecks: () => {
       record({ call: 'rerunChecks' });

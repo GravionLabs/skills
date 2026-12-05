@@ -53,8 +53,8 @@ export type Gate =
 
 /** The check runs of the head of the base branch. `failed` names the red checks with the URL of their run. */
 export type BaseState = {
-  state: 'green' | 'pending' | 'red';
-  failed: { name: string; url: string }[];
+  state: 'green' | 'pending' | 'red' | 'unknown';
+  failed: { name: string; url: string; pulls?: number[] }[];
 };
 
 /**
@@ -198,6 +198,12 @@ export interface Tracker extends ObjectiveReader {
   /** The open pull request of the item, found by its branch `<type>/<id>-…`; more than one: the oldest, the rest in `others`. */
   pullOf(item: Item): Pull | undefined;
   /**
+   * The loop's own open pull requests into the base branch whatever the selection (head `<type>/<nr>-…` and a
+   * closing keyword for `<nr>`, whose issue is open), oldest first. `foreign`: a commit of another author, a person
+   * works on it. Optional: a tracker without it has no repair phase.
+   */
+  loopPulls?(): { item: Item; pull: Pull; foreign: boolean; handed?: string }[];
+  /**
    * A pull request of the item that is already merged into the base branch, merged after the item was last
    * opened (a reopened item with an old merged pull request is still work), and that closes the item (a closing
    * keyword or a closing reference; a merged pull request that does not, such as an ADR step, is no delivery). The item is delivered.
@@ -223,6 +229,12 @@ export interface Tracker extends ObjectiveReader {
   requiredChecks(): string[];
   /** The check runs of the head of the base branch (the required checks, all runs when none can be read). */
   baseState(): BaseState;
+  /**
+   * The checks that are red with the same job name on two or more open pull requests into the base branch (the release
+   * pull request counts) whose diffs share no file: not caused by any of them, so a base failure (#1500). `url` is a
+   * failed run, `pulls` the pull requests. Throws when it cannot be read.
+   */
+  sharedRed(): { name: string; url: string; pulls: number[] }[];
   /** Reruns the failed jobs of the last red `baseState()`. `env` is the environment of the session token. */
   rerunFailed(env: Record<string, string>): void;
   /**

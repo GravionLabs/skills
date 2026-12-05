@@ -19,6 +19,15 @@ const VERSION = /\((v?\d+\.\d+\.\d+[^()\s]*)\)\s*$/;
 export const DEFERRED = 'deferred';
 /** Labels that hold an item back: the loop never starts it (`Tracker.waitReason`, `planObjective`). */
 export const HOLD_LABELS = ['needs-decision', 'needs-refinement', 'interactive', 'release-test'];
+/** A decision PBI of a map is a question, not work: any label `decision:<type>` holds it back (#1397). */
+export const DECISION_PREFIX = 'decision:';
+
+/** The label that holds an item back: a hold label or a `decision:<type>` label (any case), else undefined. */
+export function holdLabel(labels: readonly string[]): string | undefined {
+  return labels.find(
+    (label) => HOLD_LABELS.includes(label) || label.toLowerCase().startsWith(DECISION_PREFIX),
+  );
+}
 
 export type IssueRef = { repo: string; number: number };
 export type Requirement = { repo: string } & (
@@ -322,7 +331,7 @@ export function objectivePlan(ref: string, reader: ObjectiveReader): ObjectivePl
     const featureWaits = waiting(feature.requires);
     const leaves = feature.work.map((item): PlanLeaf => {
       const itemRef = { repo: item.repo, number: item.number };
-      const hold = item.labels.find((label) => HOLD_LABELS.includes(label));
+      const hold = holdLabel(item.labels);
       const blocked = blockReason(itemRef, reader.blockers(itemRef), reader);
       // `blocked` repeats a `Requires:` line of the Feature
       const reasons = [

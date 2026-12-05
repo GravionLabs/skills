@@ -24,6 +24,7 @@ import { endCases, release } from './repository-release.mts';
 import { RepositoryRun } from './repository-run.mts';
 import type { RepositoryContext, RepositoryResult } from './repository-types.mts';
 import { summarize } from './repository-summary.mts';
+import { repairPhase } from './repository-repair.mts';
 import { repairHandedOver } from './repository-waits.mts';
 import { sweepScratch } from './scratch.mts';
 
@@ -88,6 +89,9 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   }
   signal.watch(path.join(r.runDir, 'stop'));
   const leaf = leafSetup(r);
+  // what earlier runs left red, conflicting or set aside goes before new issues; `--repair` runs only this
+  await repairPhase(r, leaf);
+  if (r.options.repair) return summarize(r, { retro: {}, error: '' });
   logPlan(r);
   const failed = await workFrontier(r, leaf);
   if (failed !== undefined) {

@@ -12,6 +12,8 @@ export const CONFIG_KEYS = [
   'requireReady',
   'parallel',
   'maxSessions',
+  'machineSessions',
+  'maxLoad',
   'workerEnv',
   'review',
   'retro',

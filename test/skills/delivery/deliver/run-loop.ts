@@ -68,7 +68,12 @@ export type Scenario = {
   goMod?: { base?: string; head?: string };
   packagesProps?: { base?: string; head?: string };
   blocked?: string;
-  earlierPull?: boolean;
+  /** The pull requests exist before the run: all items, or the listed ones. */
+  earlierPull?: boolean | number[];
+  /** The pull requests with a commit of another author (`loopPulls`). */
+  foreignCommits?: number[];
+  /** The kind of the hand-over comment by item (`loopPulls`). */
+  handedOver?: Record<number, string>;
   twoPulls?: number[];
   lingers?: boolean;
   hangs?: boolean;
@@ -81,6 +86,7 @@ export type Scenario = {
   closeAfterCalls?: number;
   releaseTests?: number[];
   releaseCommits?: number;
+  sharedRed?: { name: string; url: string; pulls: number[] }[];
   foreignPulls?: { id: number; title: string; url: string; branch: string }[];
   base?: string[];
   mergedBefore?: number[];
@@ -188,7 +194,9 @@ export function loop(
   // a further run of the case counts its calls from the start, as one tracker per run did
   for (const name of ['gate-calls', 'file-reads']) rmSync(path.join(dir, name), { force: true });
   if (scenario.earlierPull)
-    for (const item of scenario.items) writeFileSync(path.join(dir, `pr-${item.id}`), '');
+    for (const item of scenario.items)
+      if (scenario.earlierPull === true || scenario.earlierPull.includes(item.id))
+        writeFileSync(path.join(dir, `pr-${item.id}`), '');
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     NO_COLOR: '1',
@@ -197,6 +205,7 @@ export function loop(
     HOME: dir,
     USERPROFILE: dir,
     AGENT_EVENTS_DIR: path.join(dir, 'events'),
+    DELIVER_STATE_DIR: path.join(dir, 'state'),
     DELIVER_TRACKER_DIR: path.join(helpers, 'tracker'),
     DELIVER_HARNESS: JSON.stringify(['node', path.join(helpers, 'fake-harness.mjs'), dir]),
     DELIVER_TICK_MS: '1',
@@ -225,6 +234,9 @@ export function loop(
         // no wait for handed-over pull requests unless a test asks for one
         ...(options.args?.includes('--handover-minutes') ? [] : ['--handover-minutes', '0']),
         ...(options.args?.includes('--wait-minutes') ? [] : ['--wait-minutes', '0']),
+        // no load brake unless a test asks for one: on a busy CI runner the load per core is above the default and a
+        // session would wait a whole poll round (60 s), longer than the test timeout
+        ...(options.args?.includes('--max-load') ? [] : ['--max-load', '0']),
         // the cases are written for one issue after the other unless a test asks for parallel sessions
         ...(options.parallel === 'default' ? [] : ['--parallel', String(options.parallel ?? 1)]),
         ...(options.args ?? []),
@@ -303,7 +315,7 @@ export function loop(
         eventsFile,
         events: existsSync(eventsFile) ? lines(eventsFile) : [],
         // below the git directory, also for an Objective run, whose run folder is in the events directory
-        log: results ? readFileSync(path.join(repo, '.git', 'deliver', 'loop.log'), 'utf8') : '',
+        log: results ? readFileSync(loopLog(results), 'utf8') : '',
       });
     });
   });
@@ -348,4 +360,10 @@ export function fixture(): void {
   afterAll(() => {
     rmSync(root, { recursive: true, force: true });
   });
+}
+
+/** The loop log: below the state directory for one repository, below the git directory for an Objective run. */
+function loopLog(results: string): string {
+  const own = path.join(path.dirname(path.dirname(results)), 'loop.log');
+  return existsSync(own) ? own : path.join(repo, '.git', 'deliver', 'loop.log');
 }

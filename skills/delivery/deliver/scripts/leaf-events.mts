@@ -1,5 +1,4 @@
 // The events of the leaf flow (leaf.mts): how they are read and written, and what they say about a worker or a task.
-import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { Tone } from './events.mts';
@@ -15,6 +14,7 @@ import type {
   Report,
 } from './leaf-types.mts';
 import { WORKER_STEP } from './leaf-types.mts';
+import { repositoryRuns } from './state-dir.mts';
 import { writeReport } from './run-report.mts';
 import { sessionOf } from './worker-record.mts';
 
@@ -103,14 +103,9 @@ export function branchOf(issue: { number: number; title: string }, level: string
   return `${type}/${issue.number}-${slug || 'issue'}`;
 }
 
-/** The run folder of the caller: `<git-common-dir>/deliver/<run>`, outside every worktree. */
+/** The run folder of the caller: `<state directory>/<owner>/<repo>/<run>` (`state-dir.mts`), outside every worktree. */
 export function runFolder(cwd: string, run: string): string {
-  const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
-  return path.join(common, 'deliver', run);
+  return path.join(repositoryRuns(cwd), run);
 }
 
 /**
