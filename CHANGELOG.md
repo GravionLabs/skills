@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.17.1] — 2026-12-05
+
+### Security
+- Renovate opens one grouped pull request on release/next (#1523) (#1524)
+
+
 ## [6.17.0] — 2026-12-05
 
 ### Bug Fixes
