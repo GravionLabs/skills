@@ -5,6 +5,28 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.17.0] — 2026-12-05
+
+### Bug Fixes
+- **ci**: Issues runs on pull_request instead of pull_request_target (#1496) (#1497)
+- **github-release**: The deletion rule does not keep release/next when the owner merges the release PR (#1038) (#1525)
+
+
+### Features
+- **deliver**: Machine-wide pool of session slots (#1493) (#1505)
+- **deliver**: Load brake before a session starts (#1494) (#1507)
+- **deliver**: A conflict with the base uses no fix round (#1501) (#1511)
+- **deliver**: Run data in one state directory with a run index (#1504) (#1513)
+- **deliver**: Loop worktrees are created below .worktrees/ of the repository (#1506) (#1508)
+- **deliver**: Fix rounds go up to four with a stronger tier from the third round (#1509) (#1515)
+- **deliver**: Leaves that touch the same files do not run at the same time (#1502) (#1512)
+- **deliver**: A check that fails on several pull requests counts as a base failure (#1500) (#1510)
+- **deliver**: Every run first repairs its red and conflicting pull requests (#1503) (#1514)
+- **github-issue**: The PBI template asks for what the ready list checks (#1463) (#1520)
+- **deliver**: Never start an issue with a decision:<type> label (#1397) (#1521)
+- **planner**: Touches names shared registration files, a shared file is no blocker (#1518) (#1519)
+
+
 ## [6.16.1] — 2026-12-04
 
 ### Bug Fixes
