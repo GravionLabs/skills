@@ -122,10 +122,12 @@ export type Scenario = {
   releaseTests?: number[];
   /** Commits of the base branch beyond the default branch, default 1. */
   releaseCommits?: number;
+  /** The checks red on several pull requests with unrelated diffs. */
+  sharedRed?: { name: string; url: string; pulls: number[] }[];
   /** Open pull requests into the base branch that are not of the milestone. */
   foreignPulls?: { id: number; title: string; url: string; branch: string }[];
   /** One entry per baseState() call, the last one repeats. `throw` is a failing tracker call. */
-  base?: ('green' | 'pending' | 'red' | 'throw')[];
+  base?: ('green' | 'pending' | 'red' | 'unknown' | 'throw')[];
   /** Items whose pull request is already merged before the loop starts the item. */
   mergedBefore?: number[];
   /**
@@ -639,6 +641,8 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
       };
     },
     failedChecks: () => [{ name: 'ci', log: 'FAILED test x' }],
+    // the failure goes once the Bug that repairs the base is delivered
+    sharedRed: () => (baseBug ? [] : (scenario.sharedRed ?? [])),
     rerunFailed: () => record({ call: 'rerun' }),
     rerunChecks: () => {
       record({ call: 'rerunChecks' });

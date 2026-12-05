@@ -53,8 +53,8 @@ export type Gate =
 
 /** The check runs of the head of the base branch. `failed` names the red checks with the URL of their run. */
 export type BaseState = {
-  state: 'green' | 'pending' | 'red';
-  failed: { name: string; url: string }[];
+  state: 'green' | 'pending' | 'red' | 'unknown';
+  failed: { name: string; url: string; pulls?: number[] }[];
 };
 
 /**
@@ -223,6 +223,12 @@ export interface Tracker extends ObjectiveReader {
   requiredChecks(): string[];
   /** The check runs of the head of the base branch (the required checks, all runs when none can be read). */
   baseState(): BaseState;
+  /**
+   * The checks that are red with the same job name on two or more open pull requests into the base branch (the release
+   * pull request counts) whose diffs share no file: not caused by any of them, so a base failure (#1500). `url` is a
+   * failed run, `pulls` the pull requests. Throws when it cannot be read.
+   */
+  sharedRed(): { name: string; url: string; pulls: number[] }[];
   /** Reruns the failed jobs of the last red `baseState()`. `env` is the environment of the session token. */
   rerunFailed(env: Record<string, string>): void;
   /**
