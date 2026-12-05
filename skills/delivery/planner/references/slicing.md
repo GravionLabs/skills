@@ -8,6 +8,7 @@ Adapted from `to-tickets` in [mattpocock/skills](https://github.com/mattpocock/s
 - Each item fits one fresh session: a reader can finish it from its body without re-exploring. Too big for that → split; too small to verify alone → merge.
 - Slice by behavior, not by layer. "Add column", "add endpoint", "add UI" as three items is a horizontal split; one item per user-visible behavior is the target.
 - Order by risk and dependency: unknowns and shared foundations first, each `blocked_by` only what it truly needs, so independent items can run in parallel.
+- A shared file is no reason for `blocked_by`. Two items that edit the same file (a command list, a ratchet baseline, an index) name it in `Touches:` of both; the loop serializes them only while both would run, `blocked_by` serializes them forever. Example: two PBIs each add a Tauri command and edit `src-tauri/src/lib.rs`; both list `src-tauri/src/lib.rs` in `Touches:`, neither is `blocked_by` the other.
 
 ## Cross-repository prerequisites
 

@@ -41,6 +41,7 @@ Milestone points follow [ADR 0010](https://github.com/GravionLabs/skills/blob/ma
 - Size S or M (size L: split, see `## Refine` in `SKILL.md`).
 - A `## Risk` section with `Level: low|medium|high.` and a reason (`risk.md`); without it the item is not ready, and `refine --check` reports it as a question.
 - A `Tier: <tier> — <reason>` line (`refine` adds a missing one, `SKILL.md` `## Refine`).
+- A `Touches: <path>, <dir>/, …` line (`plan-schema.md`), shared registration files included. A missing line is a gap: `refine` proposes it from the code (the files of the change and how the last comparable change was made), asks the owner nothing; `refine --check` reports it.
 - `## Protected paths` passes.
 
 ## Bug
