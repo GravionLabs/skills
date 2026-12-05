@@ -79,14 +79,17 @@ Each child references its parent with a `Part of #NNN` line in its **Parent** se
 
 ### PBI
 
-| Section             | Content                                                  |
-| ------------------- | -------------------------------------------------------- |
-| Overview            | User story or concise description of the increment       |
-| Background          | Context, constraints, prior art                          |
-| Parent              | `Part of #NNN` (feature)                                 |
-| Acceptance Criteria | Testable Given/When/Then or bullet criteria              |
-| Technical Notes     | Implementation hints, affected files/packages (optional) |
-| Definition of Done  | Code + tests + docs criteria                             |
+| Section             | Content                                                           |
+| ------------------- | ----------------------------------------------------------------- |
+| Overview            | One concise description of the increment                          |
+| Current behavior    | What the system does today, as behavior; symbols, no line numbers |
+| Desired behavior    | What it does when done, as behavior, not as steps                 |
+| Parent              | `Parent Feature: #NNN`                                            |
+| Acceptance Criteria | Testable criteria                                                 |
+| Technical Notes     | Files and symbols (no line numbers) and a `Tests: <seam>` line    |
+| Risk                | `Level: low\|medium\|high.` and a reason                          |
+| Out of scope        | What the PBI does not change                                      |
+| Size, Tier          | `Size: S\|M` and `Tier: <tier> — <reason>` lines at the end       |
 
 ### Bug
 

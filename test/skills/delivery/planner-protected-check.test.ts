@@ -82,6 +82,18 @@ describe('check-protected', () => {
     expect(r.check().status).toBe(0);
   });
 
+  it('--fix adds a missing Technical Notes section before ## Risk', () => {
+    const body = 'Parent Feature: #1\n\n## Risk\n\nLevel: low. x.\n\n## Out of scope\n\n- y\n';
+    const r = run([{ id: 'p1', files: ['./.github/workflows/ci.yml'], labels: ['pbi'], body }], {
+      args: ['--fix'],
+    });
+    expect(r.status).toBe(0);
+    expect(r.read().items[0].body).toMatch(
+      /## Technical Notes\n\nProtected paths[^\n]*`\.github\/workflows\/ci\.yml`\n\n## Risk\n\nLevel: low/,
+    );
+    expect(r.check().status).toBe(0);
+  });
+
   it('allows a manifest change the Technical Notes declare dependency-only', () => {
     const files = [manifest, 'Cargo.toml'];
     const r = run([

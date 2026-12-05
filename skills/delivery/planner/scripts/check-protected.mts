@@ -18,10 +18,10 @@ function stop(message: string): never {
   process.exit(64);
 }
 
-/** The body with `line` at the end of its Technical Notes; the section is added before the Definition of Done. */
+/** The body with `line` at the end of its Technical Notes; the section is added before `## Risk`, else before the Definition of Done of an older body. */
 function addNote(body: string, line: string): string {
   const range = rules.notesRange(body);
-  const done = /^##[ \t]+Definition of Done/im.exec(body);
+  const done = /^##[ \t]+(?:Risk|Definition of Done)\b/im.exec(body);
   const at = range ? range[1] : (done?.index ?? body.length);
   const head = body.slice(0, at).trimEnd();
   const tail = body.slice(at);
