@@ -114,10 +114,12 @@ export async function fixRound(
   if (held) return held;
   const n = Number(limit.evidence.count) + 1;
   const d = fieldsOf(w.started, 'deliver');
-  const of = `fix round ${n} of ${Number(limit.evidence.limit)}`;
+  // a conflict with the base is an update of the branch, counted apart from the fix rounds (#1501)
+  const kind = extra.conflict ? 'update' : 'fix';
+  const of = `${kind} round ${n} of ${Number(limit.evidence.limit)}`;
   s.emit('step.started', {
     task: s.task,
-    step: { name: `fix-${n}`, n, text: why ? `${of}: ${why}` : of },
+    step: { name: `${kind}-${n}`, n, text: why ? `${of}: ${why}` : of },
     deliver: {
       role: 'implementer',
       base: w.base,
@@ -126,7 +128,7 @@ export async function fixRound(
       model: d.model,
       ...(str(d.effort) && { effort: d.effort }),
       ...(str(d.risk) && { risk: d.risk }),
-      counted: 'fix',
+      counted: kind,
       ...extra,
       ...(s.backmerge && { backmerge: s.backmerge }),
     },

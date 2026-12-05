@@ -225,7 +225,7 @@ export type LeafInput = {
 
 export const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 /** The steps a worker runs. */
-export const WORKER_STEP = /^(implement|fix-\d+|review-\d+)$/;
+export const WORKER_STEP = /^(implement|fix-\d+|update-\d+|review-\d+)$/;
 /** The gates whose `owner` hands the issue over; `owner` of another gate ends the task. */
 export const HANDOVER_GATES = new Set(['guard', 'merge-approved', 'limits']);
 

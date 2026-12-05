@@ -37,7 +37,7 @@ const FIXTURE: RunEvent[] = [
 
 describe('limits', () => {
   it('knows two kinds and passes both while the count is below the limit', () => {
-    expect(LIMITS).toEqual({ fix: 2, retry: 1 });
+    expect(LIMITS).toEqual({ fix: 2, update: 3, retry: 1 });
     expect(limits({ events: FIXTURE, issue: 8, kind: 'fix' })).toMatchObject({
       result: 'pass',
       evidence: { kind: 'fix', issue: 8, count: 0, limit: 2 },
@@ -83,7 +83,7 @@ describe('limits', () => {
     for (const kind of ['merge', 'review', 'conflict', 'timeout', 'harness', 'resume'])
       expect(limits({ events: FIXTURE, issue: 7, kind })).toMatchObject({
         result: 'usage',
-        reason: expect.stringContaining('one of fix, retry'),
+        reason: expect.stringContaining('one of fix, update, retry'),
       });
     expect(limits({ events: FIXTURE, issue: 0, kind: 'fix' }).result).toBe('usage');
     expect(limits({ events: FIXTURE, issue: 7, kind: 'retry' }).result).toBe('usage');
