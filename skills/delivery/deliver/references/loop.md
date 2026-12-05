@@ -4,7 +4,7 @@
 
 ## Flags and settings
 
-One selection, else exit 64 (`--clean` needs none). A flag wins over the `deliver` key of `.agents/config.json`. The parser in `deliver-loop.mts` is the list; a test compares both.
+One selection, else exit 64 (`--clean` needs none). A flag wins over the `deliver` config key. The parser in `deliver-loop.mts` is the list, a test compares.
 
 | Flag                         | Key               | Default                | Meaning                                       |
 | :--------------------------- | :---------------- | :--------------------- | :-------------------------------------------- |
@@ -45,13 +45,13 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 - Unknown `deliver` keys are ignored with a warning; `DELIVER_MIN_*` is read as `DELIVER_*` with a warning.
 - Rust: `workerEnv: { "RUSTC_WRAPPER": "sccache" }`, no shared `CARGO_TARGET_DIR`.
 
-`machineSessions` is the pool of all loops of the user on this machine: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots` (default `~/.local/state/agent-events/slots`), taken after the repository slot and freed when the session ends. A lock of a dead process is reused. Without a free slot the loop logs `waiting for a machine slot` and waits.
+`machineSessions` is the pool of all loops on this machine: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots` (default `~/.local/state/agent-events/slots`), taken after the repository slot and freed when the session ends. A dead process's lock is reused. Without a free slot it logs `waiting for a machine slot` and waits.
 
 `maxLoad`: before a session starts, the 1-minute load average per core must not be above it, else the loop logs `waiting for load` every minute and waits. Running sessions are not touched.
 
 ## Repair phase
 
-Every run first repairs its own open pull requests (`<type>/<nr>-…`) that are red, conflicting or `agent:handover`, with a fresh budget. Commits of another author or `needs-decision`: listed, not repaired. `--repair`: only this phase.
+Every run first repairs its own open pull requests (`<type>/<nr>-…`) that are red, conflicting or `agent:handover`, each with a fresh budget. Foreign commits or `needs-decision`: listed only. `--repair`: only this phase.
 
 ## Flow
 
@@ -89,7 +89,7 @@ An end without a merge has a `class`, the start of the hand-over comment: `owner
 - Level: `Level:` of `## Risk` of the pull request, at least the issue's (ADR 0020). None: handed over.
 - No level hands over (ADR 0022, #1459): it sets the review tier and `risk-raised`; a merge at `high` gets a comment.
 - Ready issue: merged within its plan (#1427); a level above the issue's adds `risk-raised`.
-- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, 400 lines, 15 files, 40,000 characters); `low` on `fast`: light review.
+- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, 400 lines, 15 files, 40,000 characters); `low` on `fast`: light.
 - Only the loop writes `agent:handover` (ADR 0017). A mark never authorizes a merge (ADR 0013).
 - Comments are written once, first line a marker (`<!-- deliver-handover: … -->`).
 
@@ -99,7 +99,7 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 ## Objective run
 
-`--objective <o>/<r>#<nr>` works one frontier over repositories, each in a clone (`scripts/objective-run.mts`). A unit is the milestone of open, not `deferred` Features; it starts when its `Requires:` hold (polled every 60 s). `--dry-run` prints the plan. Run folder `<events dir>/deliver/<run>/<owner>/<repo>/`; its `stop` file stops it. The last line `partly released` (exit 0): only `deferred` Features are open.
+`--objective <o>/<r>#<nr>` works one frontier over repositories, each in a clone (`scripts/objective-run.mts`). A unit is the milestone of open, not `deferred` Features; it starts when its `Requires:` hold (polled every 60 s). `--dry-run`: the plan. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`; its `stop` file stops it. The last line `partly released` (exit 0): only `deferred` Features are open.
 
 Blockers: open `blocked-by`, unmet `Requires:`.
 
@@ -112,9 +112,9 @@ With `--milestone`, once nothing is open: `/retro --milestone <M> --post` (`deli
 - Handed-over pull requests: polled every 60 s up to `handoverMinutes`; a conflict gets one repair.
 - Blockers: polled every 60 s up to `waitMinutes`.
 - Red base: rerun once, else `[Bug] fix: <base> is red` is delivered first; at most 2 per run.
-- Rate limit: wait and repeat, at most 3 times.
+- Rate limit: wait, at most 3 times.
 - Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login.
-- Stop: Ctrl-C or the `stop` file; run again to resume. Worktrees go after a merge; `taskkill /T` ends a session on Windows.
+- Stop: Ctrl-C or the `stop` file; run again to resume. Worktrees go after a merge; Windows: `taskkill /T`.
 
 | Exit | Meaning                        |
 | :--- | :----------------------------- |
