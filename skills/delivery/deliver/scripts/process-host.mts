@@ -9,6 +9,7 @@ import { createWriteStream, existsSync, mkdirSync, writeFileSync } from 'node:fs
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { killTree, launch } from './process.mts';
+import { worktreePath } from './worktrees.mts';
 import { createScratch } from './scratch.mts';
 
 export const WAKE = 'block';
@@ -45,7 +46,7 @@ export type VerbResult = {
 };
 
 export type ProcessHostOptions = {
-  /** The checkout; the worktrees go beside it, as the loop names them. */
+  /** The checkout; the worktrees go below its `.worktrees/`. */
   root: string;
   /** The run folder: the session logs and reports. */
   runDir: string;
@@ -152,10 +153,7 @@ export function processHost(options: ProcessHostOptions) {
   const workers = new Map<string, Worker>();
   const sleep = (seconds: number) => new Promise((done) => setTimeout(done, seconds * tick));
   const worktreeOf = (issue: number, role: WorkerStart['role']) =>
-    path.join(
-      path.dirname(root),
-      `${path.basename(root)}-wt-${issue}${role === 'reviewer' ? '-review' : ''}`,
-    );
+    worktreePath(root, `${issue}${role === 'reviewer' ? '-review' : ''}`);
 
   /** The implementer works in the loop's worktree of the issue, the reviewer in a fresh one at the reviewed commit. */
   function worktree(start: WorkerStart, issue: number): string {

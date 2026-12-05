@@ -35,8 +35,8 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.reviews[0]?.prompt).toMatch(
       /^\/deliver-review 301 --base main --pr https:\/\/example\.test\/pull\/401 --no-comment --issue-file \S+301\.issue\.md(\n\nLight review.*)?$/s,
     );
-    expect(path.basename(out.reviews[0]?.cwd ?? '')).toBe('repo-wt-301-review');
-    expect(existsSync(path.join(root, 'repo-wt-301-review'))).toBe(false);
+    expect(path.basename(out.reviews[0]?.cwd ?? '')).toBe('wt-301-review');
+    expect(existsSync(path.join(root, 'repo', '.worktrees', 'wt-301-review'))).toBe(false);
     expect(out.merges).toHaveLength(1);
     expect(out.results[0]).toMatchObject({ reviews: [{ round: 1, verdict: 'approve' }] });
     expect(steps(out)).toEqual(['review round 1: approve']);

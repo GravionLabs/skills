@@ -105,12 +105,12 @@ With `--milestone`, once nothing is open: `/retro --milestone <M> --post` (`deli
 
 ## Waiting and ends
 
-- Handed-over pull requests: polled every 60 s up to `handoverMinutes`; a conflict gets one repair.
-- Blockers: polled every 60 s up to `waitMinutes`.
-- Red base: rerun once, else `[Bug] fix: <base> is red` is delivered first; at most 2 per run.
-- Rate limit: wait and repeat, at most 3 in a row.
+- Handed-over pull requests: polled every 60 s to `handoverMinutes`; a conflict gets one repair.
+- Blockers: polled every 60 s to `waitMinutes`.
+- Red base: rerun once, else `[Bug] fix: <base> is red` goes first; at most 2 per run.
+- Rate limit: wait, at most 3 in a row.
 - Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login.
-- Stop: Ctrl-C or the `stop` file; run again to resume. Worktrees are removed after a merge (`scripts/worktrees.mts`); `taskkill /T` ends a session on Windows.
+- Stop: Ctrl-C or `stop` file; run again to resume. `.worktrees/wt-<nr>` (also old `<repo>-wt-<nr>`) goes after a merge (`worktrees.mts`); Windows: `taskkill /T`.
 
 | Exit | Meaning                        |
 | :--- | :----------------------------- |
