@@ -33,6 +33,7 @@ describe('Repair-ReleaseNext.ps1', () => {
         if (a[0] === 'repo') return { rest: 'GravionLabs/demo' };
         if (a[0] === 'api' && a.includes('graphql')) return { rest: ${JSON.stringify({ data: { repository: { pullRequests: { nodes } } } })} };
         if (a[0] === 'api' && a.includes('.default_branch')) return { rest: 'main' };
+        if (a[0] === 'api' && a.some((x) => String(x).includes('milestones'))) return { rest: [[{ title: 'M001' }]] };
         if (a[0] === 'api') return { rest: '' };
         if (a[1] === 'edit') {
           if (a[2] === process.env.FAKE_EDIT_FAILS) throw new Error('edit refused');
