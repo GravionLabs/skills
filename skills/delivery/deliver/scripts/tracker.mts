@@ -202,7 +202,7 @@ export interface Tracker extends ObjectiveReader {
    * closing keyword for `<nr>`, whose issue is open), oldest first. `foreign`: a commit of another author, a person
    * works on it. Optional: a tracker without it has no repair phase.
    */
-  loopPulls?(): { item: Item; pull: Pull; foreign: boolean }[];
+  loopPulls?(): { item: Item; pull: Pull; foreign: boolean; handed?: string }[];
   /**
    * A pull request of the item that is already merged into the base branch, merged after the item was last
    * opened (a reopened item with an old merged pull request is still work), and that closes the item (a closing

@@ -126,6 +126,8 @@ export type Scenario = {
   foreignPulls?: { id: number; title: string; url: string; branch: string }[];
   /** Pull requests by item with a commit of another author (`loopPulls`). */
   foreignCommits?: number[];
+  /** The kind of the hand-over comment by item (`loopPulls`), e.g. `protected-paths`. */
+  handedOver?: Record<number, string>;
   /** One entry per baseState() call, the last one repeats. `throw` is a failing tracker call. */
   base?: ('green' | 'pending' | 'red' | 'throw')[];
   /** Items whose pull request is already merged before the loop starts the item. */
@@ -544,6 +546,7 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
             item,
             pull: this.pullOf(item)!,
             foreign: (scenario.foreignCommits ?? []).includes(i.id),
+            ...(scenario.handedOver?.[i.id] && { handed: scenario.handedOver[i.id] }),
           };
         });
     },

@@ -72,6 +72,8 @@ export type Scenario = {
   earlierPull?: boolean | number[];
   /** The pull requests with a commit of another author (`loopPulls`). */
   foreignCommits?: number[];
+  /** The kind of the hand-over comment by item (`loopPulls`). */
+  handedOver?: Record<number, string>;
   twoPulls?: number[];
   lingers?: boolean;
   hangs?: boolean;

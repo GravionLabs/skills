@@ -635,4 +635,13 @@ describe('repair phase (#1503)', () => {
     expect(out.sessions).toHaveLength(0);
     expect(out.results.filter((r) => r.issue)).toEqual([]);
   });
+
+  it('lists a pull request handed over by rule, green or red, and repairs nothing', async () => {
+    const out = await loop(
+      { items: issues, earlierPull: [301], gates: [RED], handedOver: { 301: 'protected-paths' } },
+      { args: ['--repair'] },
+    );
+    expect(out.stdout).toContain('#301 red, not repaired (handed over: protected-paths)');
+    expect(out.sessions).toHaveLength(0);
+  });
 });

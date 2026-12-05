@@ -749,7 +749,7 @@ export function create({
           return undefined; // unreadable: every pull request counts as a person's
         }
       })();
-      const found: { item: Item; pull: Pull; foreign: boolean }[] = [];
+      const found: { item: Item; pull: Pull; foreign: boolean; handed?: string }[] = [];
       const pulls = list<PullRecord>(`repos/${repo}/pulls?state=open&base=${base}&per_page=100`);
       for (const p of pulls.sort((a, b) => a.number - b.number)) {
         if (p.head.repo?.full_name !== repo) continue;
@@ -760,10 +760,18 @@ export function create({
         const authors = list<{ author: { login: string } | null }>(
           `repos/${repo}/pulls/${p.number}/commits?per_page=100`,
         ).map((c) => c.author?.login);
+        // the newest hand-over comment of the loop names why the issue was handed over (`reasonKind`)
+        const marks = login
+          ? list<Comment>(`repos/${repo}/issues/${nr}/comments?per_page=100`)
+              .filter((c) => c.user?.login === login)
+              .map((c) => /^<!-- deliver-handover: (\S+) /.exec(c.body ?? '')?.[1])
+              .filter((k) => k !== undefined)
+          : [];
         found.push({
           item: toItem(issue),
           pull: { id: p.number, title: p.title, url: p.html_url, branch: p.head.ref },
           foreign: !login || authors.some((a) => a !== login),
+          ...(marks.length > 0 && { handed: marks[marks.length - 1] }),
         });
       }
       return found;
