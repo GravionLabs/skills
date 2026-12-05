@@ -226,6 +226,9 @@ export function loop(
         // no wait for handed-over pull requests unless a test asks for one
         ...(options.args?.includes('--handover-minutes') ? [] : ['--handover-minutes', '0']),
         ...(options.args?.includes('--wait-minutes') ? [] : ['--wait-minutes', '0']),
+        // no load brake unless a test asks for one: on a busy CI runner the load per core is above the default and a
+        // session would wait a whole poll round (60 s), longer than the test timeout
+        ...(options.args?.includes('--max-load') ? [] : ['--max-load', '0']),
         // the cases are written for one issue after the other unless a test asks for parallel sessions
         ...(options.parallel === 'default' ? [] : ['--parallel', String(options.parallel ?? 1)]),
         ...(options.args ?? []),
