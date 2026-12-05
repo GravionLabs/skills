@@ -39,6 +39,6 @@ Details that matter for a caller:
 - `merge-base`: `--base`, else `main` for a Bug labeled `hotfix` (evidence `branch`, `backmerge`), else `deliver.base`, else `release/next`.
 - `merged-meanwhile`: evidence `commits`, `files`, `file` (`<state dir>/<owner>/<repo>/<run>/<issue>.merged-meanwhile.md`, never committed).
 - `app-token`: settings `DELIVER_APP_ID` and `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`; the file has mode 0600, the token is never printed; `usage` for half-set settings or a file inside a checkout.
-- `limits`: kind `fix` (2 per issue and run) or `retry` with a step (`implement`, `fix-<n>`, `review-<n>`; one per step); counts `step.started` events with `deliver.counted`.
+- `limits`: kind `fix` (2 per issue and run), `update` (3 per issue and run: a conflict with the base resolved by a session, step `update-<n>`) or `retry` with a step (`implement`, `fix-<n>`, `review-<n>`; one per step); counts `step.started` events with `deliver.counted`.
 - `release-gate`: first match; `evidence.retroDone` says whether the retro comment exists, run the retro only when `false`.
 - `next-issue`: with `deliver.requireReady` only a leaf with a valid ready mark is ready, the others wait as `not ready`.
