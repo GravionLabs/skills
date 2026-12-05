@@ -57,6 +57,17 @@
     ]
   },
   {
+    "skill": "ng-helix",
+    "shouldTrigger": [
+      "Build a settings dialog with Helix fields, a select and a switch",
+      "Ask for confirmation with HxConfirmationService before deleting a row in our helix-ui app"
+    ],
+    "shouldNotTrigger": [
+      "Add an AG Grid table with server-side rows to this page",
+      "Write a TestBed test for an Angular service without any UI"
+    ]
+  },
+  {
     "skill": "ng-implementation",
     "shouldTrigger": [
       "Convert this Angular component to standalone with signals",
@@ -64,6 +75,7 @@
     ],
     "shouldNotTrigger": [
       "Add an ag-grid table to my Angular page",
+      "Which inputs does the Helix hx-message component take?",
       "Scaffold a new Angular workspace with Vitest and ESLint"
     ]
   },
@@ -373,12 +385,15 @@
     "shouldNotTrigger": ["Add a UI style guide to this project", "Summarize the open pull requests"]
   },
   {
-    "skill": "poimen-lead",
+    "skill": "host-poimen",
     "shouldTrigger": [
+      "Check the poimen host adapter: start, wait for and read one worker",
+      "The brief says start-worker and wait-any; we are in poimen, which MCP tools are these?",
       "I run in poimen. Split this refactor across three worker agents, one worktree each, wait for them and collect their reports.",
       "Use the poimen MCP tools to start workers for these independent tasks and wait for their results."
     ],
     "shouldNotTrigger": [
+      "Add pagination to the users endpoint and its tests",
       "Rename the config key in this Rust crate and update its tests",
       "Write release notes for the last milestone"
     ]

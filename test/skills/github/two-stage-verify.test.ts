@@ -10,17 +10,15 @@ const standalone = read('github/github-issue/references/standalone-issue.md');
 const implementation = read('shared/implementation/SKILL.md');
 
 describe('two-stage verify rule (#447, #771)', () => {
-  it('implementation owns the rule: targeted tests per commit, one full run before the PR, never red', () => {
+  it('implementation owns the rule: targeted tests per commit, the full run is CI, never red', () => {
     expect(implementation).not.toContain('build + full test suite');
     expect(implementation).toMatch(
       /Build passes when the stack compiles and compiled sources changed/,
     );
     expect(implementation).toMatch(/targeted tests pass/);
     expect(implementation).toMatch(/never the full suite/);
-    expect(implementation).toMatch(/one full run before the pull request/);
-    expect(implementation).toMatch(
-      /after a fix round again only when the fix touched code outside/,
-    );
+    expect(implementation).toMatch(/not run in a `deliver` session/);
+    expect(implementation).toMatch(/deliver\.localFullSuite/);
     expect(implementation).toMatch(/Never commit red/);
     expect(implementation).not.toMatch(/Final-Verify/);
   });

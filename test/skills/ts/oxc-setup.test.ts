@@ -28,16 +28,29 @@ describe('oxc setup (ADR 0006, #770)', () => {
     expect(ng.jsPlugins).toEqual(['@angular-eslint/eslint-plugin']);
     expect(ng.rules['@angular-eslint/component-max-inline-declarations']).toEqual([
       'error',
-      // only inline templates are errors; the default limits for styles (3) and animations (15) are lifted (#790)
-      { template: 0, styles: 1000, animations: 1000 },
+      // inline templates up to 3 lines (ADR 0013); the default limits for styles (3) and animations (15) are lifted (#790)
+      { template: 3, styles: 1000, animations: 1000 },
     ]);
     expect(ng.ignorePatterns).toContain('lint-probe/**');
   });
 
-  it('ESLint lints Angular templates only, without processInlineTemplates', () => {
+  it('ESLint lints inline templates through processInlineTemplates and external ones in .html', () => {
     const cfg = read(`${skill}/templates/angular/eslint.config.mjs`);
     expect(cfg).toContain("files: ['**/*.html']");
-    expect(cfg).not.toMatch(/files: \['\*\*\/\*\.ts'\]|processor:/);
+    expect(cfg).toContain("files: ['**/*.ts']");
+    expect(cfg).toContain('processor: angular.processInlineTemplates');
+    expect(cfg).toContain('templateRecommended');
+  });
+
+  it('the probe has a 4-line and a 3-line inline template; ESLint lints probe.ts', () => {
+    const probe = read(`${skill}/templates/angular/lint-probe/probe.ts`);
+    const check = read(`${skill}/templates/angular/lint-probe/check.mjs`);
+    const lines = [...probe.matchAll(/template: `([^`]*)`/g)].map((m) => m[1].split('\n').length);
+    expect(lines).toHaveLength(2);
+    expect(Math.max(...lines)).toBeGreaterThan(3);
+    expect(Math.min(...lines)).toBeLessThanOrEqual(3);
+    expect(check).toContain("'click-events-have-key-events'");
+    expect(check).toContain("'probe.html', 'probe.ts'");
   });
 
   it('every probe rule is broken in the probe files and expected by the check', () => {
@@ -58,6 +71,31 @@ describe('oxc setup (ADR 0006, #770)', () => {
     expect(s).toContain('exists, kept.');
     expect(s).toContain('node lint-probe/check.mjs');
   });
+
+  it.skipIf(spawnSync('pwsh', ['-NoProfile', '-Command', '1']).status !== 0)(
+    'Angular: ESLint runs on templates and component files, lint-staged also on *.ts',
+    () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oxc-ng-'));
+      try {
+        fs.writeFileSync(path.join(dir, 'package.json'), '{}');
+        fs.writeFileSync(path.join(dir, 'angular.json'), '');
+        const r = spawnSync(
+          'pwsh',
+          ['-NoProfile', '-File', path.join(packages, skill, 'scripts/Setup-Oxc.ps1'), '-WhatIf'],
+          { cwd: dir, encoding: 'utf8' },
+        );
+        expect(r.status).toBe(0);
+        const p = JSON.parse(r.stdout);
+        expect(p.scripts.lint).toContain(
+          'eslint --no-error-on-unmatched-pattern "**/*.html" "**/*.ts"',
+        );
+        expect(p.lintStaged['*.ts'][0]).toBe('eslint --fix --no-error-on-unmatched-pattern');
+        expect(p.lintStaged['*.html'][0]).toContain('eslint --fix');
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   it('the old setup skills are gone and the create-project skills point to setup-oxc-husky', () => {
     expect(fs.existsSync(path.join(packages, 'ts/setup-biome-husky'))).toBe(false);

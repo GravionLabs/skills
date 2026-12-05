@@ -2,10 +2,11 @@
   "delivery": [
     "deliver",
     "deliver-review",
+    "deliver-triage",
     "grill-me",
     "handoff",
+    "host-poimen",
     "planner",
-    "poimen-lead",
     "retro",
     "roadmap",
     "skills-manage"
@@ -34,6 +35,7 @@
   "ng": [
     "ng-ag-grid",
     "ng-create-project",
+    "ng-helix",
     "ng-implementation",
     "ng-test"
   ],

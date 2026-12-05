@@ -8,11 +8,7 @@ assignees: ''
 
 ## Overview
 
-User story or concise description of the increment.
-
-## Background
-
-Context, constraints, prior art.
+One concise description of the increment.
 
 ## Current behavior
 
@@ -28,17 +24,21 @@ Parent Feature: #NNN
 
 ## Acceptance Criteria
 
-- [ ]
+- [ ] Testable criterion
 
 ## Technical Notes
 
-<!-- Optional: implementation hints, affected files/packages. -->
+- Files: files and symbols to change (no line numbers)
+
+Tests: <seam> (the public interface the tests go through)
+
+## Risk
+
+Level: low|medium|high. What could break and for whom (a persisted format, a migration, authentication, a protected path). The floor of the pull request's level.
 
 ## Out of scope
 
 What this PBI does not change.
 
-## Definition of Done
-
-- Implementation merged with tests
-- Docs updated where applicable
+Size: S|M
+Tier: <tier> — <reason>

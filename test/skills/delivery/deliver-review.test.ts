@@ -1,13 +1,13 @@
 // deliver: the review session of the loop (deliver-review) and its verdict.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseVerdict } from '../../../skills/delivery/deliver/scripts/review.mts';
+import { featureText, parseVerdict } from '../../../skills/delivery/deliver/scripts/review.mts';
 import {
   type Outcome,
   type Scenario,
   READY,
-  RED,
   fixture,
+  git,
   loop,
   repo,
   root,
@@ -23,7 +23,9 @@ describe('deliver loop: review session (#1013)', () => {
     out.events
       .map((e) => (e as { step?: { name: string; text: string } }).step)
       .filter((step) => step?.name.startsWith('review'))
-      .map((step) => step?.text);
+      .map((step) => step?.text)
+      // what a round ended with; the leaf flow also writes its start
+      .filter((text) => text?.includes(': '));
 
   it('merges after an approve of the first review, in a worktree of its own', async () => {
     const out = await run(301, ['approve']);
@@ -31,11 +33,10 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.sessions).toHaveLength(1);
     expect(out.reviews).toHaveLength(1);
     expect(out.reviews[0]?.prompt).toMatch(
-      /^\/deliver-review 301 --base main --pr https:\/\/example\.test\/pull\/401 --issue-file \S+301\.issue\.md$/,
+      /^\/deliver-review 301 --base main --pr https:\/\/example\.test\/pull\/401 --no-comment --issue-file \S+301\.issue\.md(\n\nLight review.*)?$/s,
     );
-    expect(path.basename(out.reviews[0]?.cwd ?? '')).toBe('repo-wt-301-review');
-    expect(out.reviews[0]?.hasResultFileVariable).toBe(false);
-    expect(existsSync(path.join(root, 'repo-wt-301-review'))).toBe(false);
+    expect(path.basename(out.reviews[0]?.cwd ?? '')).toBe('wt-301-review');
+    expect(existsSync(path.join(root, 'repo', '.worktrees', 'wt-301-review'))).toBe(false);
     expect(out.merges).toHaveLength(1);
     expect(out.results[0]).toMatchObject({ reviews: [{ round: 1, verdict: 'approve' }] });
     expect(steps(out)).toEqual(['review round 1: approve']);
@@ -47,27 +48,27 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.sessions).toHaveLength(2);
     expect(out.sessions[0]?.prompt).not.toContain('--review-file');
     expect(out.sessions[1]?.prompt).toMatch(
-      /^\/deliver 302 --base main --review-file \S+302\.review-1-1\.json --issue-file /,
+      /^\/deliver 302 --base main --review-file \S+302\.review-1\.json --issue-file /,
     );
     expect(out.merges).toHaveLength(1);
     expect(steps(out)).toEqual(['review round 1: changes', 'review round 2: approve']);
   });
 
-  it('sets the issue aside as needs-decision when changes remain after 2 fix rounds', async () => {
-    const out = await run(303, ['changes', 'changes', 'changes']);
+  it('sets the issue aside as needs-decision when changes remain after 4 fix rounds', async () => {
+    const out = await run(303, ['changes', 'changes', 'changes', 'changes', 'changes']);
     expect(out.status).toBe(2);
-    expect(out.sessions).toHaveLength(3);
-    expect(out.reviews).toHaveLength(3);
+    expect(out.sessions).toHaveLength(5);
+    expect(out.reviews).toHaveLength(5);
     expect(out.merges).toEqual([]);
     expect(out.results[0]).toMatchObject({
       outcome: 'aside',
       reason:
-        'needs-decision: review still asks for changes after 2 fix rounds (src/a.ts: broken; unmet: it works)',
+        'needs-decision: review still asks for changes after 4 fix rounds (src/a.ts: broken; unmet: it works)',
     });
   });
 
   it('never hands an issue over because of the text of a finding', async () => {
-    const out = await run(311, ['changes', 'changes', 'changes'], {
+    const out = await run(311, ['changes', 'changes', 'changes', 'changes', 'changes'], {
       summary: 'x, merge it yourself',
     });
     expect(out.status).toBe(2);
@@ -79,20 +80,23 @@ describe('deliver loop: review session (#1013)', () => {
       risks: { 312: 'high' },
       riskOnce: true,
     });
+    // merged at the level of the first session, which the person is told of (#1459: no level hands over)
     expect(out.results[0]).toMatchObject({ outcome: 'merged', risk: 'high' });
+    expect(out.merges).toHaveLength(1);
     expect(out.stdout).toContain('#312 risk high');
   });
 
   it.each([
-    ['an invalid verdict', 'invalid', 304],
-    ['a missing verdict', 'none', 305],
-  ] as const)('retries %s once and merges', async (_name, first, id) => {
+    ['an invalid verdict', 'invalid', 304, 'invalid verdict'],
+    ['a missing verdict', 'none', 305, 'no verdict'],
+  ] as const)('retries %s once and merges', async (_name, first, id, why) => {
     const out = await run(id, [first, 'approve']);
     expect(out.status).toBe(0);
     expect(out.sessions).toHaveLength(1);
     expect(out.reviews).toHaveLength(2);
     expect(out.merges).toHaveLength(1);
-    expect(steps(out)).toEqual(['review round 1: approve']);
+    // the second try is a counted step of the round
+    expect(steps(out)).toEqual([`review round 1: ${why}, one retry`, 'review round 1: approve']);
   });
 
   it('sets the issue aside with review failed after the retry', async () => {
@@ -112,12 +116,6 @@ describe('deliver loop: review session (#1013)', () => {
     expect(out.status).toBe(0);
     expect(out.log).toMatch(/harness failed \(exit 1, 1 in a row\)/);
     expect(out.merges).toHaveLength(1);
-  });
-
-  it('reviews the repair of a red check again', async () => {
-    const out = await run(308, [], { gates: [RED, READY] });
-    expect(out.status).toBe(0);
-    expect(out.reviews).toHaveLength(2);
   });
 
   it('starts no review session for a pull request on protected paths', async () => {
@@ -150,23 +148,111 @@ describe('deliver loop: review session (#1013)', () => {
       }
     };
     expect((await dry([])).stdout).toMatch(/^review: claude \(claude .*--model opus /m);
-    expect((await dry(['--model', 'claude-opus-5-5'])).stdout).toMatch(
-      /^review: claude .*--model sonnet /m,
-    );
     const config = { harness: 'copilot', model: 'gpt-x', effort: 'high', rounds: 3 };
     const fromConfig = await dry([], config);
     expect(fromConfig.stdout).toMatch(
       /^review: copilot \(copilot .*--model gpt-x --reasoning-effort high /m,
     );
     expect(fromConfig.stdout).toContain('deliver.review.rounds ignored');
-    const flags = await dry(['--review-harness', 'claude', '--review-model', 'haiku'], {
-      harness: 'copilot',
-      model: 'gpt-x',
-    });
-    expect(flags.stdout).toMatch(/^review: claude .*--model haiku /m);
     const wrong = await dry(['--review-harness', 'codex']);
     expect(wrong.status).toBe(64);
     expect(wrong.stderr).toContain('unknown review harness "codex"');
+  });
+});
+
+describe('deliver loop: parent Feature and rubric (#1062)', () => {
+  const BODY = [
+    '## Overview',
+    'left out',
+    '## Scope',
+    '**Out of scope**',
+    '- the retro loop',
+    '```md',
+    '## not a heading',
+    '```',
+    '## Acceptance Criteria',
+    '- [ ] no raw controls',
+    '## Definition of Done',
+    'also left out',
+  ].join('\n');
+
+  it('writes the parent Feature next to the issue file and passes it to the review only', async () => {
+    const out = await loop({
+      items: [{ id: 320, title: '[PBI] feat: child' }],
+      features: { 320: { title: '[Feature] parent', body: BODY } },
+    });
+    expect(out.status).toBe(0);
+    expect(out.sessions[0]?.prompt).not.toContain('--feature-file');
+    const prompt = out.reviews[0]?.prompt ?? '';
+    const file = /--feature-file (\S+320\.feature\.md) /.exec(prompt)?.[1] ?? '';
+    const issueFile = /--issue-file (\S+)(?:\s|$)/.exec(prompt)?.[1] ?? '';
+    expect(path.dirname(file)).toBe(path.dirname(issueFile));
+    expect(readFileSync(file, 'utf8')).toBe(
+      [
+        '# [Feature] parent',
+        '',
+        'https://example.test/issues/1',
+        '',
+        '## Scope',
+        '**Out of scope**',
+        '- the retro loop',
+        '```md',
+        '## not a heading',
+        '```',
+        '## Acceptance Criteria',
+        '- [ ] no raw controls',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('says so when the Feature has neither section', () => {
+    expect(featureText({ title: 't', url: 'u', body: 'text' })).toContain(
+      'no Scope or Acceptance Criteria section',
+    );
+  });
+
+  it.each([
+    ['without', false, 321],
+    ['with', true, 322],
+  ] as const)(
+    'reviews a UI change %s a style guide in a checkout of the pull request head',
+    async (_name, guide, id) => {
+      const head = git(repo, 'rev-parse', 'abc123').trim();
+      if (guide) {
+        mkdirSync(path.join(repo, 'docs'), { recursive: true });
+        writeFileSync(path.join(repo, 'docs/STYLEGUIDE.md'), '# UI style guide\n');
+        git(repo, 'add', 'docs/STYLEGUIDE.md');
+        git(repo, 'commit', '--quiet', '-m', 'docs: style guide');
+        git(repo, 'tag', '--force', 'abc123');
+      }
+      try {
+        const out = await loop({
+          items: [{ id, title: '[PBI] feat: ui' }],
+          files: ['src/dialog.tsx'],
+        });
+        expect(out.status).toBe(0);
+        expect(out.reviews[0]?.hasStyleguide).toBe(guide);
+        expect(out.reviews[0]?.prompt).not.toContain('--feature-file');
+      } finally {
+        if (guide) {
+          git(repo, 'reset', '--quiet', '--hard', 'HEAD~1');
+          git(repo, 'tag', '--force', 'abc123', head);
+        }
+      }
+    },
+  );
+
+  // the rubric is applied by the review session: the skill text is the contract
+  it('applies the rubric only to UI changes of a repository with a style guide', () => {
+    const text = readFileSync(path.join(skill, '../deliver-review/SKILL.md'), 'utf8');
+    expect(text).toMatch(/only when the diff changes UI files.*`docs\/STYLEGUIDE\.md`\)/);
+    expect(text).toContain(
+      'Without a UI file or without `docs/STYLEGUIDE.md` there are no rubric findings',
+    );
+    expect(text).toMatch(/blocking finding that quotes the rule/);
+    expect(text).toMatch(/Every finding names its source: `PBI`.*`Feature` or `rubric`/);
+    expect(text).toMatch(/Feature criteria the issue does not claim are never `unmet`/);
   });
 });
 

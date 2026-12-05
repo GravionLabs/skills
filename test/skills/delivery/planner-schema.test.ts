@@ -256,6 +256,20 @@ describe('planner without removed dependencies', () => {
     for (const t of ['fast', 'standard', 'strong']) expect(tiers).toContain(`\`${t}\``);
   });
 
+  it('states the tier rules: fast only for small routine changes, strong for interface and architecture changes (#1219)', () => {
+    const tiers = doc.slice(doc.indexOf('## Tiers'));
+    const row = (t: string) => tiers.split('\n').find((l) => l.startsWith(`| \`${t}\``)) ?? '';
+    expect(row('fast')).toMatch(
+      /size S and only one of: docs, tests for existing behavior, lint or format fixes/,
+    );
+    expect(row('fast')).toMatch(/a UI change of text, style or layout in at most two files/);
+    expect(row('strong')).toMatch(/an architecture change across packages, crates or modules/);
+    expect(row('strong')).toMatch(/a new or changed public interface used by another package/);
+    expect(row('standard')).toMatch(
+      /a change that touches several packages without changing an interface between them/,
+    );
+  });
+
   it('has no instruction to close, edit or create an issue and no merged-children lines', () => {
     expect(md).not.toMatch(/gh issue (close|edit|create)|\bclose them\b/);
     expect(md).not.toContain('already merged');
@@ -267,7 +281,7 @@ describe('objective plans across repositories (#541)', () => {
   const objective = () => ({
     ...clone(),
     parent_issue: 3,
-    parent_repo: 'GravionLabs/telos',
+    parent_repo: 'GravionLabs/skills',
     input_type: 'objective',
     level: 'feature',
     questions: [],

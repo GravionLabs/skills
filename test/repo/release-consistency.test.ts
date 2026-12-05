@@ -35,8 +35,8 @@ describe('removed names are gone from skills and AGENTS.md', () => {
 });
 
 describe('skill descriptions', () => {
-  it('ng-implementation says Angular 21+', () => {
-    expect(read('skills/ng/ng-implementation/SKILL.md')).toMatch(/^description: 'Angular 21\+/m);
+  it('ng-implementation says Angular 22.3+', () => {
+    expect(read('skills/ng/ng-implementation/SKILL.md')).toMatch(/^description: 'Angular 22\.3\+/m);
   });
 
   it('diagnose and retro name no removed role', () => {
@@ -47,10 +47,8 @@ describe('skill descriptions', () => {
     expect(retro).toContain('run or session');
   });
 
-  it('implementation asks for one full run before the pull request', () => {
-    expect(read('skills/shared/implementation/SKILL.md')).toContain(
-      'one full run before the pull request',
-    );
+  it('implementation leaves the full run to CI in a deliver session', () => {
+    expect(read('skills/shared/implementation/SKILL.md')).toContain('CI is the full run');
   });
 });
 

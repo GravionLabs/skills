@@ -12,7 +12,7 @@ const validate = new Ajv2020({ allErrors: true, strict: false }).compile(schema)
 
 // The deliver key of .agents/config.json holds the settings of deliver.
 describe('config schema: deliver', () => {
-  it('accepts base, tracker, harness, handoverMinutes, protectedPaths and review', () => {
+  it('accepts base, tracker, harness, handoverMinutes, parallel, maxSessions, protectedPaths and review', () => {
     expect(
       validate({
         deliver: {
@@ -20,6 +20,8 @@ describe('config schema: deliver', () => {
           tracker: 'github',
           harness: 'copilot',
           handoverMinutes: 30,
+          parallel: 3,
+          maxSessions: 5,
           protectedPaths: ['.github/'],
           review: { model: 'opus', harness: 'claude', effort: 'high' },
         },
@@ -32,13 +34,53 @@ describe('config schema: deliver', () => {
     { base: '' },
     { protectedPaths: 'x' },
     { handoverMinutes: -1 },
+    // removed with the ready rollout (#1459)
+    { mergeRisk: 'high' },
     { handoverMinutes: 1.5 },
-    { parallel: 3 },
+    { parallel: 0 },
+    { parallel: 1.5 },
+    { maxSessions: 0 },
+    { maxSessions: 1.5 },
     { roles: {} },
     { review: { harness: 'codex' } },
     { review: { effort: 'huge' } },
     { review: { rounds: 3 } },
   ])('rejects %j', (deliver) => {
     expect(validate({ deliver })).toBe(false);
+  });
+});
+
+describe('config schema: models', () => {
+  it('accepts the review by risk', () => {
+    expect(
+      validate({
+        models: { roles: { review: 'risk' }, reviewByRisk: { low: 'fast', medium: 'strong' } },
+      }),
+    ).toBe(true);
+  });
+
+  it('accepts tiers per harness and roles', () => {
+    expect(
+      validate({
+        models: {
+          tiers: { claude: { strong: 'claude-opus-5-5[1m]' }, copilot: { fast: 'x' } },
+          roles: { implement: 'tier', review: 'strong' },
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    { tiers: { codex: {} } },
+    { tiers: { claude: { huge: 'x' } } },
+    { tiers: { claude: { fast: 'two words' } } },
+    { roles: { boss: 'fast' } },
+    { roles: { review: 'huge' } },
+    { roles: { retro: 'risk' } },
+    { reviewByRisk: { low: 'risk' } },
+    { reviewByRisk: { critical: 'strong' } },
+    { effort: 'high' },
+  ])('rejects %j', (models) => {
+    expect(validate({ models })).toBe(false);
   });
 });

@@ -15,6 +15,10 @@ publicHoistPattern:
   - cytoscape-cose-bilkent
   - '@braintree/sanitize-url'
 
+overrides:
+  # VitePress 1 asks for Vite 5, which gets no security fixes: Vite 6 is what @vitejs/plugin-vue 5 still supports (#1292).
+  'vite@^5': ^6.4.6
+
 allowBuilds:
   '@ast-grep/cli': true
   esbuild: true
@@ -23,7 +27,7 @@ allowBuilds:
 # 7 days, in minutes: a younger release reaches neither the lockfile nor an install (GravionLabs/ci#239).
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  # Renovate security update: pnpm@11.11.0
-  - pnpm@11.11.0
   # Renovate security update: vitest@4.1.11
   - vitest@4.1.11
+  # Renovate security update: vite@6.4.6
+  - vite@6.4.6

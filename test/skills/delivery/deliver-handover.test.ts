@@ -1,12 +1,17 @@
 // deliver: the comments of the loop on the issue (#1015): hand-over reason and review summary, posted once.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { handoverNote, reasonKind } from '../../../skills/delivery/deliver/scripts/handover.mts';
+import {
+  handoverNote,
+  leafExecutor,
+  reasonKind,
+} from '../../../skills/delivery/deliver/scripts/handover.mts';
+import { type Verdict, markBody } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { create } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
-import { fixture, loop, skill } from './deliver/run-loop';
+import { fixture, loop, repo, skill } from './deliver/run-loop';
 
 fixture();
 
@@ -37,20 +42,89 @@ describe('handoverNote', () => {
   });
 });
 
+describe('handoverNote: the writer named', () => {
+  const reason = 'needs-decision: review still asks for changes after 2 fix rounds (x)';
+
+  it('keeps the loop wording without an executor', () => {
+    const { body } = handoverNote({ reason, planned: false, head: 'abc', urls: [] });
+    expect(body).toContain('The deliver loop hands this issue to you.');
+    expect(body).toContain('then start the loop again.');
+    expect(body).not.toContain('deliver-loop');
+  });
+
+  it('names deliver-loop and the command that starts it again', () => {
+    const { body } = handoverNote({
+      reason,
+      planned: false,
+      head: 'abc',
+      urls: [],
+      executor: leafExecutor(1249),
+    });
+    expect(body).toContain('The deliver-loop run hands this issue to you.');
+    expect(body).toContain('then start it again with `deliver-loop --issues 1249`.');
+    expect(body).not.toContain('deliver loop');
+    expect(body).not.toContain('start the loop again');
+  });
+
+  it('keeps the marker of the reason and the head', () => {
+    const { marker } = handoverNote({
+      reason,
+      planned: false,
+      head: 'abc',
+      urls: [],
+      executor: leafExecutor(1),
+    });
+    expect(marker).toBe('<!-- deliver-handover: changes-remain abc -->');
+  });
+});
+
+describe('markBody: the writer named', () => {
+  const approve: Verdict = { verdict: 'approve', findings: [], unmet: [] };
+
+  it('keeps the loop wording and the mark without an executor', () => {
+    const body = markBody(approve, 'abc', 'low');
+    expect(body.split('\n')).toEqual([
+      '<!-- deliver-review: approve abc risk=low -->',
+      'The deliver loop recorded the review verdict `approve` for abc.',
+    ]);
+  });
+
+  it('names deliver-loop and keeps the mark line byte-identical', () => {
+    const legacy = markBody(approve, 'abc', 'low');
+    const lead = markBody(approve, 'abc', 'low', leafExecutor(1249));
+    expect(lead.split('\n')[0]).toBe(legacy.split('\n')[0]);
+    expect(lead.split('\n').at(-1)).toBe(
+      'The deliver-loop run recorded the review verdict `approve` for abc.',
+    );
+  });
+});
+
 describe('deliver loop: issue comments', () => {
   const run = (id: number, extra: Parameters<typeof loop>[0] | object) =>
     loop({ items: [{ id, title: '[PBI] feat: told' }], ...extra });
 
-  it('summarizes every review round without the findings', async () => {
-    const out = await run(701, { verdicts: ['changes', 'approve'] });
-    expect(out.comments.map((c) => c.marker)).toEqual([
+  it('summarizes every review round without the findings, only with deliver.review.issueNote (#1456)', async () => {
+    const config = path.join(repo, '.agents', 'config.json');
+    mkdirSync(path.dirname(config), { recursive: true });
+    writeFileSync(config, JSON.stringify({ deliver: { review: { issueNote: true } } }));
+    const out = await run(701, { verdicts: ['changes', 'approve'] }).finally(() =>
+      rmSync(config, { force: true }),
+    );
+    // beside them the text of each review, which the leaf flow posts for the reviewer
+    const notes = out.comments.filter((c) => c.marker.includes('deliver-review-summary'));
+    expect(notes.map((c) => c.marker)).toEqual([
       '<!-- deliver-review-summary: 1 changes abc123 -->',
       '<!-- deliver-review-summary: 2 approve abc123 -->',
     ]);
-    const first = out.comments[0]?.body;
+    const first = notes[0]?.body;
     expect(first).toContain('- Blocking findings: 1');
     expect(first).toContain('https://example.test/pull/801');
     expect(first).not.toContain('broken');
+  });
+
+  it('writes no summary of a review round on the issue by default (#1456)', async () => {
+    const out = await run(704, { verdicts: ['changes', 'approve'] });
+    expect(out.comments.filter((c) => c.marker.includes('deliver-review-summary'))).toEqual([]);
   });
 
   it('tells the reason, the pull request and the next step of a hand-over', async () => {
@@ -70,7 +144,10 @@ describe('deliver loop: issue comments', () => {
   });
 
   it('points a person at a merged pull request of high risk', async () => {
-    const out = await run(704, { risks: { 704: 'high' } });
+    const out = await loop({
+      items: [{ id: 704, title: '[PBI] feat: told' }],
+      risks: { 704: 'high' },
+    });
     expect(out.comments.at(-1)?.marker).toBe('<!-- deliver-handover: high-risk abc123 -->');
   });
 });
@@ -139,7 +216,33 @@ describe('deliver skill: feature pull requests are transport', () => {
 
   it('states the rule and creates the pull request without review notes or reviewer', () => {
     expect(text).toContain('Feature pull requests are transport');
-    expect(text).toContain('pass no `review_notes`');
-    expect(text).toContain('pass no `add_reviewer`');
+    expect(text).toContain('no review notes');
+    expect(text).toContain('requests no reviewer');
+  });
+});
+
+describe('GitHub tracker: closeIssue (fake gh)', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'deliver-close-'));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['open', [['api', '-X', 'PATCH', 'repos/o/r/issues/7', '-f', 'state=closed']]],
+    ['closed', []],
+  ])('writes only to an open issue (%s)', (state, writes) => {
+    const fake = createFakeGh(
+      dir,
+      `(call) => call.args[0] === 'repo' ? { rest: 'o/r' } : { rest: { state: '${state}' } }`,
+    );
+    for (const [k, v] of Object.entries(fake.env())) if (v !== undefined) vi.stubEnv(k, v);
+    const context = { cwd: dir, base: 'release/next', selection: {}, trustAuthors: false };
+    create(context).closeIssue({ id: 7, title: '', url: '', labels: [], body: '' });
+    const written = fake.calls().filter((call) => call.args.includes('PATCH'));
+    expect(written.map((call) => call.args.slice(0, 6))).toEqual(writes);
   });
 });

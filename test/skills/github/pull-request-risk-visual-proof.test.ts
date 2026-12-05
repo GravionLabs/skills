@@ -32,7 +32,7 @@ describe('github-pull-request Risk and Visual proof', () => {
   });
 
   it('release mode has neither section', () => {
-    expect(release).not.toContain('## Risk');
+    expect(release).not.toMatch(/## Risk(?!s above plan)/);
     expect(release).not.toContain('## Visual proof');
     expect(skill).toMatch(/not in release mode/);
   });

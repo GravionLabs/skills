@@ -16,7 +16,10 @@ describe('planner protected paths (#752)', () => {
   });
 
   it('the loop reads the shared file and keeps no second copy', () => {
-    expect(loop).toContain('protected-paths.json');
+    expect(loop).toContain("from './protected-paths.mts'");
+    expect(read('delivery/deliver/scripts/protected-paths.mts')).toContain(
+      '../protected-paths.json',
+    );
     // the comparators are keyed by file name (#967, #970, #971), the list itself is not copied
     expect(loop).not.toContain("'Directory.Packages.props'");
   });
@@ -28,13 +31,19 @@ describe('planner protected paths (#752)', () => {
     for (const entry of list) expect(section).not.toContain(`\`${entry}\``);
   });
 
-  it('the slicing rules cut an interactive PBI and advise delivering it first', () => {
-    const section = slicing.split('## Protected paths')[1];
-    expect(section).toMatch(/own PBI/);
-    expect(section).toMatch(/only the files that trigger the guard/);
-    expect(section).toContain('`interactive`');
+  it('the slicing rules cut a workflow change into its own PBI without a label', () => {
+    const section = slicing.split('## Protected paths')[1]!.split('## The label')[0]!;
+    expect(section).toMatch(/\.github\/workflows\/` is still cut into its own PBI/);
+    expect(section).toMatch(/no `interactive` label/);
     expect(section).toMatch(/`blocked_by` only when it needs the change/);
-    expect(section).toContain('/deliver <nr>');
+  });
+
+  it('interactive has one definition in slicing.md and the github-issue label table', () => {
+    const words =
+      'The label `interactive` marks work that needs a person while it is done: a portal or store, secrets, a device test. The loop skips it;';
+    expect(slicing).toContain(words);
+    expect(read('github/github-issue/SKILL.md')).toContain(words);
+    expect(slicing).toContain('/deliver <nr>');
   });
 
   it('SKILL.md points to the section and the schema allows labels', () => {

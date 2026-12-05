@@ -78,6 +78,6 @@ describe('skill texts name the gate key', () => {
     const t = read('skills/delivery/deliver/SKILL.md');
     expect(t).toContain('`gate`');
     expect(t).toContain('Invoke-Gate.ps1');
-    expect(t).toContain('full suite still runs once before the pull request');
+    expect(t).toContain('deliver.localFullSuite');
   });
 });

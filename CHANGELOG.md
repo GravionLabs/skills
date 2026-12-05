@@ -5,11 +5,300 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [5.15.0] — 2026-11-26
+## [6.15.0] — 2026-12-04
+
+### Features
+- **deliver**: A leaf run refuses an issue that is not ready (#1372)
+- **deliver**: A leaf run refuses an issue that is not ready (#1372) (#1466)
+
+
+## [6.14.0] — 2026-12-04
+
+### Features
+- **github-release**: The release pull request lists the risks above plan (#1428)
+- **deliver**: The loop changes of release/next move to main, the lead changes are dropped (#1464) (#1465)
+
+
+## [6.13.0] — 2026-12-04
+
+### Features
+- **deliver**: The guard merges a ready issue's pull request within its plan and records a raised risk (#1427)
+- **deliver**: The guard merges a ready issue's pull request within its plan and records a raised risk (#1427) (#1460)
+
+
+## [6.12.0] — 2026-12-04
+
+### Features
+- **deliver**: Next-issue returns only leaves with a valid ready mark (#1371)
+- **deliver**: Next-issue returns only leaves with a valid ready mark (#1371) (#1436)
+
+
+## [6.11.0] — 2026-12-04
+
+### Features
+- **planner**: Refine shows one summary per list and sets ready on the owner's answer (#1420)
+- **planner**: Refine shows one summary per list and sets ready on the owner's answer (#1420) (#1437)
+
+
+## [6.10.0] — 2026-12-04
+
+### Bug Fixes
+- **deliver**: A closed cross-repository blocker holds; only a Requires: line waits for a release (#1433)
+- **deliver**: A closed cross-repository blocker holds; only a Requires: line waits for a release (#1433) (#1435)
+
+
+### Features
+- **planner**: Refine sets the ready mark and records the accepted text (#1370)
+- **planner**: Refine sets the ready mark and records the accepted text (#1370) (#1434)
+
+
+## [6.9.0] — 2026-12-04
+
+### Bug Fixes
+- **github-issue**: Checked is a plan marker, never passed as a label (#1369)
+
 
 ### Documentation
-- Update CHANGELOG.md for v5.15.0 [skip ci]
+- **github-issue**: Keep create-from-plan within 60 lines (#1369)
 
+
+### Features
+- **github-issue**: The readiness labels are created by sync-labels (#1369)
+- **github-issue**: The readiness labels are created by sync-labels (#1369) (#1432)
+
+
+## [6.8.0] — 2026-12-04
+
+### Documentation
+- **adr**: Ready is the acceptance and the loop merges what stays within the ready issue (#1426)
+- **adr**: Ready is the acceptance and the loop merges what stays within the ready issue (#1426) (#1430)
+
+
+### Features
+- **planner**: Interactive marks only work that needs a person, a named protected path needs no label (#1429)
+- **planner**: Interactive marks only work that needs a person, a named protected path needs no label (#1429) (#1431)
+
+
+## [6.7.0] — 2026-12-03
+
+### Features
+- **deliver-lead**: Write progress events with delivered and total leaves (#1363) (#1374)
+- **deliver-lead**: Close a worker once its report is read and name it #<n> <role> (#1364) (#1375)
+- **deliver-lead**: Record session, model, duration and token usage of every worker step (#1365) (#1377)
+- **deliver-lead**: Write a run report with a Mermaid flow per leaf and cost totals (#1367) (#1379)
+- **deliver-lead**: --retro runs the retro for Feature, Epic and milestone runs (#1368) (#1380)
+- **planner**: PBIs carry an expected risk that the implementer and the gates use as a floor (#1366) (#1378)
+
+
+## [6.6.0] — 2026-12-02
+
+### Bug Fixes
+- **ng-create-project**: Scaffold with the Angular 22.3 CLI defaults (#1341) (#1351)
+
+
+### Documentation
+- **adr**: Inline Angular templates up to 3 lines (#1345) (#1355)
+- **ng-implementation**: Component scaffold and MCP reference for Angular 22.3 (#1339) (#1357)
+- **ng-ag-grid**: Examples follow the Angular 22 conventions (#1342) (#1358)
+- **ng-implementation**: Version notes for the Angular 22.3 APIs (#1338) (#1348)
+
+
+### Features
+- **ng-test**: Vitest through the Angular 22.3 unit-test builder (#1340) (#1349)
+- **setup-oxc-husky**: Lint inline Angular templates up to 3 lines (#1346) (#1361)
+- **ng-implementation**: Conventions and review rules for Angular 22.3 (#1337) (#1356)
+
+
+## [6.5.0] — 2026-12-02
+
+### Bug Fixes
+- **deliver-lead**: A refused worker start hands the issue over (#1309) (#1322)
+- Release/next is red (PR checks passed) (#1333) (#1334)
+
+
+### Features
+- **deliver-lead**: A Feature run works several leaves at once with one lead (#1316) (#1325)
+
+
+### Refactoring
+- **deliver-lead**: A Feature run drives its leaf itself, without a leaf lead per issue (#1311) (#1324)
+- **deliver-lead**: Two host verbs, the wait carries the report (#1317) (#1326)
+- **deliver-lead**: A start reads the state from GitHub, without --resume and event replay (#1312) (#1327)
+- **deliver-lead**: One label, two counters, no conflict step, four classes of ends (#1318) (#1328)
+- **deliver-lead**: The script closes the issue after its merge without reading workflows (#1321) (#1330)
+- **deliver**: The risk level is read from the pull request, not from a result file (#1319) (#1329)
+- **deliver**: The loop runs the leaf flow by default (#1313) (#1331)
+- **deliver**: Remove the loop's own issue flow (#1314) (#1332)
+- **deliver-lead**: The host removes worker worktrees, the scripts remove nothing (#1320) (#1335)
+
+
+## [6.4.0] — 2026-12-01
+
+### Features
+- **host-poimen**: Workers of a deliver-lead run open in the lead's space (#1304) (#1305)
+
+
+## [6.3.1] — 2026-11-29
+
+### Bug Fixes
+- **vault-clip**: Keep clippings verbatim and name their gaps (#1295) (#1296)
+- Delivery runs remove the scratch files of their agents (#1298) (#1299)
+
+
+## [6.3.0] — 2026-11-29
+
+### Bug Fixes
+- **deliver**: A resume never merges on a review comment alone (#1222) (#1232)
+- **deliver**: The third harness wait of 60 minutes is never waited (#1191) (#1233)
+- **deliver-lead**: Restarts of a resumed leaf are bounded by the limits (#1223) (#1235)
+- **deliver**: --session-minutes sets the wait budget of the step flow (#1228) (#1236)
+- **deliver-lead**: A harness failure waits and retries in the step flow as in the loop (#1227) (#1237)
+- **deliver-lead**: Leaf reviews use the review settings of the loop and write the round notes (#1225) (#1241)
+- **deliver**: The first stage write crashes in a repository without agent:* labels (#1242) (#1250)
+- **deliver-lead**: Workers cannot run /deliver and /deliver-review (#1243) (#1251)
+- **deliver-lead**: A Feature run waits for a merged leaf that nobody closes (#1245) (#1253)
+- **host-claude-code**: An isolated worker cannot write its result and verdict files with the file tools (#1247) (#1254)
+- **deliver-lead**: Passing gate results are not in agent-events (#1244) (#1255)
+- **host-claude-code**: The review comment of a worker is denied by the permission classifier (#1246) (#1256)
+- **deliver-lead**: A leaf lead on the fast tier misreports the merge (#1248) (#1257)
+- **deliver-lead**: Hand-over and verdict comments name the deliver loop (#1249) (#1252)
+- **deliver-lead**: The events of a delivered leaf say it is not delivered (#1258) (#1263)
+- **implementation**: The lint step fails for a plain JavaScript project (#1261) (#1264)
+- **deliver-lead**: A delivered Feature stays open without closing automation (#1260) (#1265)
+- **deliver-lead**: Worktrees and branches stay after a merge (#1259) (#1268)
+- **host-claude-code**: Isolated agents run commands the worktree guard refuses (#1262) (#1269)
+- **deliver-lead**: The branch of a locked worktree is neither removed nor named (#1288) (#1289)
+- **code-review**: Reviewers look for Format-Changed.ps1 under the language skill (#1286) (#1290)
+- **deliver-lead**: A review gets no parent Feature file (#1287) (#1291)
+
+
+### Documentation
+- **planner**: Tier table sends more routine work to fast and less to strong (#1219) (#1230)
+- Objectives live in the leading repository, not in a coordination repository (#1266) (#1267)
+
+
+### Features
+- **deliver**: Shared result contract for gate scripts (JSON and exit code) (#1155) (#1195)
+- **deliver**: Merged-meanwhile gate script lists commits merged on the base since a workspace was created (#1165) (#1199)
+- **deliver**: Merge-base gate script names the base branch of an issue (#1159) (#1201)
+- **deliver**: Next-issue gate script returns the next ready leaf of a tree (#1161) (#1204)
+- Host adapters host-poimen, host-orca and host-claude-code (#1168, #1169, #1170) (#1202)
+- **deliver-lead**: Leaf step script delivers a PBI or Bug on the pass path (#1181) (#1210)
+- **deliver-lead**: The deliver-lead skill routes an issue to the leaf flow (#1184) (#1211)
+- **deliver-lead**: Leaf step handles changes, retry, owner hand-over and limits (#1182) (#1212)
+- **deliver-lead**: A new lead resumes a leaf from its agent:* label and agent-events (#1183) (#1213)
+- **deliver-lead**: Tree flow delivers the leaves of a Feature, Epic or milestone (#1185) (#1214)
+- **deliver**: Deliver-loop drives the leaf flow through the step script of deliver-lead (#1194) (#1215)
+- **deliver**: Review tier follows the implementer's risk level (#1218) (#1234)
+- **deliver-lead**: The leaf flow repairs a merge conflict once (#1224) (#1238)
+- **deliver**: Effort of implementer sessions follows their tier (#1220) (#1239)
+- **deliver-lead**: An earlier pull request with protected paths gets the conflict repair before a session (#1229) (#1240)
+
+
+### Refactoring
+- **deliver**: Verify-verdict gate script for the review verdict file (#1157) (#1197)
+- **deliver**: Stage get|set gate script over the agent:* labels (#1160) (#1198)
+- **deliver**: Guard gate script for protected paths, manifest diffs and merge risk (#1156) (#1200)
+- **deliver**: Objective plan gate script with --json (#1162) (#1203)
+- **deliver**: Release-gate gate script for release/next (#1163) (#1206)
+- **deliver**: Limits gate script counts fix rounds, review retries, conflict repairs and timeouts from agent-events (#1166) (#1205)
+- **deliver**: App-token gate script mints a token per repository (#1164) (#1207)
+- **deliver**: Merge-approved gate script that merges only the reviewed commit (#1158) (#1208)
+- Fold poimen-lead into host-poimen (#1171) (#1209)
+- **deliver**: Move the loop docs out of SKILL.md into references/loop.md (#1217) (#1231)
+
+
+## [6.2.0] — 2026-11-28
+
+### Features
+- **skills**: Target Node.js 26 and pnpm 12 in templates and new projects (#1187)
+
+
+## [6.1.0] — 2026-11-28
+
+### Documentation
+- The Objective mode of deliver-loop in the skill, references and site (#1130) (#1178)
+- **adr**: Delivery runs as host-neutral workflow skills next to the loop (#1139) (#1149)
+
+
+### Features
+- **deliver**: Read an Objective and evaluate its Requires across repositories (#1118) (#1133)
+- **deliver**: --objective with --dry-run prints the plan of an Objective (#1119) (#1134)
+- **deliver**: An Objective run clones the repositories it works on (#1120) (#1135)
+- **deliver**: Parallel sessions in one repository with deliver.parallel (#1121) (#1136)
+- **deliver-triage**: Role session that judges one attention case within fixed actions (#1126) (#1148)
+- **deliver**: Deliver.parallel counts per repository with default 1 (#1137) (#1150)
+- **deliver**: An Objective run works one frontier across its repositories (#1122) (#1138)
+- **deliver**: Run folder, report and events of an Objective run (#1124) (#1173)
+- **deliver**: Stop and resume an Objective run (#1125) (#1175)
+- **deliver**: The loop starts deliver-triage on an attention event and applies its result (#1127) (#1176)
+- **deliver**: Report open pull requests of other milestones before the release gate (#1128) (#1177)
+- **deliver**: One GitHub App token per repository of an Objective run (#1123) (#1172)
+- Reference host-verbs.md names the host verbs a workflow skill uses (#1167) (#1174)
+
+
+### Refactoring
+- **deliver**: The milestone loop runs as a module per repository (#1117) (#1131)
+
+
+## [6.0.1] — 2026-11-28
+
+### Documentation
+- **adr**: Deliver-triage takes an issue out of the run instead of deferring it (#1114) (#1115)
+
+
+## [6.0.0] — 2026-11-27
+
+### Bug Fixes
+- **github-release**: The changelog skips the release tooling's own commits (#1089)
+- ⚠️ **Breaking**: **deliver**: Deliver and publish events follow the agent-events profile rule (#1112) (#1113)
+
+
+### Documentation
+- **adr**: Milestones hold Features as a roadmap and record what a release shipped (#1076) (#1068)
+- **github-issue**: The milestone rule of ADR 0010 and Requires on a Feature (#1069) (#1099)
+- **adr**: Objective runs in three layers: loop code, deliver-triage, poimen as host (#1081) (#1105)
+- **deliver**: An orchestrator starts subagents and panes with the resolved model (#1087) (#1108)
+- **site**: The delivery model from Objective to release, guides and references updated (#1083) (#1111)
+
+
+### Features
+- **retro**: The deliver run folder as the metrics source (#1057) (#1088)
+- **retro**: Escaped findings per milestone (#1058) (#1091)
+- **deliver**: A retro session before the release PR posts its drafts as a checklist (#1059) (#1092)
+- **retro**: An Objective retro aggregates the milestone retros (#1060) (#1093)
+- **retro**: File the ticked drafts of a retro comment (#1061) (#1094)
+- **deliver-review**: Review against the parent Feature and the style guide rubric (#1062) (#1095)
+- **github-release**: Finish checks the publish run and the tag before it closes the milestone (#1064) (#1096)
+- **planner**: Protected paths checked against the planned files (#1065) (#1097)
+- **deliver**: Events for merge, hand-over, set-aside and the end of a milestone (#1066) (#1098)
+- **github-milestone**: Assign Features without their PBIs, PBIs get their milestone at merge (#1070) (#1100)
+- **planner**: Planner and roadmap plan Features into milestones, never PBIs (#1071) (#1101)
+- **deliver**: --milestone works the PBIs below its Features, --feature works one Feature (#1072) (#1102)
+- **github-release**: Cut makes sure an open milestone exists (#1073) (#1103)
+- **deliver**: A models setting and a resolver for the model of a role (#1085) (#1106)
+- **deliver**: The loop picks the implementer model by the PBI tier and the other roles by the resolver (#1086) (#1107)
+- **github-milestone**: Migrate mode moves open milestones to Features only (#1074) (#1104)
+- **deliver**: A risk-high pull request is handed over instead of merged (#1063) (#1109)
+- **deliver**: Events in the per-user directory with their origin (#1078) (#1110)
+
+
+## [5.16.0] — 2026-11-26
+
+### Documentation
+- **ng-implementation**: Style-lint uses the Helix lint preset (#1031) (#1047)
+- **github-release**: A release job that fails after the merge is completed by a re-run (#1039) (#1049)
+
+
+### Features
+- **ng-helix**: Skill with Helix components and form and dialog recipes (#1042) (#1050)
+- **ng-helix**: Helix-desktop reference (#1044) (#1051)
+- **ng-helix**: Migration from raw controls and lint preset wiring (#1045) (#1052)
+- **ng-helix**: Testing Helix components by role and keyboard (#1046) (#1053)
+- **ng-helix**: Tokens and theming reference (#1043) (#1054)
+
+
+## [5.15.0] — 2026-11-26
 
 ### Features
 - **ui-styleguide**: Form field and dialog rules in the templates and fill.md (#1026) (#1032)
@@ -20,10 +309,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 
 ## [5.14.0] — 2026-11-26
-
-### Documentation
-- Update CHANGELOG.md for v5.14.0 [skip ci]
-
 
 ### Features
 - **deliver**: Review runs as its own session with its own model (#1013) (#1018)
@@ -39,19 +324,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [5.13.0] — 2026-11-25
 
-### Documentation
-- Update CHANGELOG.md for v5.13.0 [skip ci]
-
-
 ### Features
 - **vault**: Vault-pdf writes notes as PDF through nixe and a headless browser (#1006) (#1007)
 
 
 ## [5.12.0] — 2026-11-25
-
-### Documentation
-- Update CHANGELOG.md for v5.12.0 [skip ci]
-
 
 ### Features
 - **vault**: Vault-inbox proposes the import and files only after the approval (#999) (#1002)
@@ -60,10 +337,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 
 ## [5.11.0] — 2026-11-24
-
-### Documentation
-- Update CHANGELOG.md for v5.11.0 [skip ci]
-
 
 ### Features
 - **github**: Github-triage for issues filed by others (#957) (#992)
@@ -78,7 +351,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - **github-issue**: Gh 2.94 shortcuts, open-blocker count and the close --comment trap (#954) (#989)
-- Update CHANGELOG.md for v5.10.0 [skip ci]
 
 
 ### Features
@@ -91,10 +363,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [5.9.0] — 2026-11-24
 
-### Documentation
-- Update CHANGELOG.md for v5.9.0 [skip ci]
-
-
 ### Features
 - **deliver**: A dependency-only change of Cargo.toml is not protected (#970) (#979)
 - **deliver**: A catalog-only change of pnpm-workspace.yaml is not protected (#971) (#981)
@@ -104,10 +372,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 
 ## [5.8.0] — 2026-11-24
-
-### Documentation
-- Update CHANGELOG.md for v5.8.0 [skip ci]
-
 
 ### Features
 - **deliver**: Repair the conflict of a handed-over pull request before handing it over (#965) (#969)
@@ -120,7 +384,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - **site**: Evaluate mattpocock/skills on the frameworks page (#950) (#963)
-- Update CHANGELOG.md for v5.7.0 [skip ci]
 
 
 ### Features
@@ -130,28 +393,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **skills-manage**: The groups vault and school (#927) (#944)
 
 
-## [5.6.2] — 2026-11-23
-
-### Documentation
-- Update CHANGELOG.md for v5.6.2 [skip ci]
-
-
-## [5.6.1] — 2026-11-23
-
-### Documentation
-- Update CHANGELOG.md for v5.6.1 [skip ci]
-
-
 ## [5.6.0] — 2026-11-23
 
 ### Bug Fixes
 - Deliver opens a second pull request for an issue that already has one (#928) (#935)
 - **deliver-loop**: Merged PR that does not close the PBI makes the loop stall (#893) (#936)
 - **deliver**: An incomplete run reports done with a warning, not error, over OSC 7501 (#921) (#937)
-
-
-### Documentation
-- Update CHANGELOG.md for v5.6.0 [skip ci]
 
 
 ### Features
@@ -165,10 +412,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [5.5.0] — 2026-11-21
 
-### Documentation
-- Update CHANGELOG.md for v5.5.0 [skip ci]
-
-
 ### Features
 - **deliver**: The loop repeats its OSC 7501 status as a heartbeat (#912) (#913)
 
@@ -177,10 +420,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Bug Fixes
 - **ci**: The release job gets 30 minutes (#909) (#910)
-
-
-### Documentation
-- Update CHANGELOG.md for v5.4.1 [skip ci]
 
 
 ## [5.4.0] — 2026-11-21
@@ -197,7 +436,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Language implementation skills name the gate (#810) (#863)
 - Derive a first style guide from an existing UI repository (#822) (#873)
 - .agents/proof/ is gitignored in this repository and named in after-install (#832) (#883)
-- Update CHANGELOG.md for v5.4.0 [skip ci]
 
 
 ### Features
@@ -255,19 +493,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **shared**: Implementation runs fast static checks first and limits the full-suite rerun (#794) (#797)
 
 
-### Documentation
-- Update CHANGELOG.md for v5.3.0 [skip ci]
-
-
 ### Features
 - **deliver**: Report the loop state with OSC 7501 (#581) (#787)
 - **deliver**: The TypeScript loop applies the harness failure and session timeout rules (#681) (#795)
-
-
-## [5.2.1] — 2026-11-20
-
-### Documentation
-- Update CHANGELOG.md for v5.2.1 [skip ci]
 
 
 ## [5.2.0] — 2026-11-20
@@ -279,7 +507,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - **adr**: Oxlint and oxfmt are the lint and format standard (#769) (#782)
-- Update CHANGELOG.md for v5.2.0 [skip ci]
 
 
 ### Features
@@ -288,12 +515,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **deliver**: The report names the PBIs that wait for a handed-over PR (#753) (#776)
 - **deliver**: Progress bar with x of y at the start of each issue in the loop output (#780) (#781)
 - **ts**: Setup-oxc-husky replaces the Biome and the Prettier/ESLint setup skills (#770) (#783)
-
-
-## [5.1.1] — 2026-11-19
-
-### Documentation
-- Update CHANGELOG.md for v5.1.1 [skip ci]
 
 
 ## [5.1.0] — 2026-11-18
@@ -309,10 +530,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **deliver**: The loop merges into the default branch with a merge commit (#740) (#742)
 
 
-### Documentation
-- Update CHANGELOG.md for v5.1.0 [skip ci]
-
-
 ### Features
 - **deliver**: A pull request handed over for protected paths does not look like a failure (#713) (#723)
 - **deliver**: The loop checks release/next before every PBI and repairs a red one (#674) (#731)
@@ -325,18 +542,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **deps**: Renovate opens its pull requests against the default branch (#737)
 
 
-### Documentation
-- Update CHANGELOG.md for v5.0.2 [skip ci]
-
-
 ## [5.0.1] — 2026-11-18
 
 ### Bug Fixes
 - **deps**: 7-day minimum release age (#730)
-
-
-### Documentation
-- Update CHANGELOG.md for v5.0.1 [skip ci]
 
 
 ## [5.0.0] — 2026-11-16
@@ -352,7 +561,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Documentation
 - **deliver**: Merge row of the preflight table names the missing release/next (#649) (#665)
 - **deliver**: Site, shim and installer describe the new loop (#695) (#711)
-- Update CHANGELOG.md for v5.0.0 [skip ci]
 
 
 ### Features
@@ -398,7 +606,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **deliver**: Document ignored invalid Requires refs and stale context.md removal (#596) (#627)
 - Refresh ROADMAP.md with M015 to M017 and the releases up to v4.3.1 (#638) (#639)
 - **adr**: The deliver loop runs as TypeScript on Node behind a host interface (#612) (#622)
-- Update CHANGELOG.md for v4.4.0 [skip ci]
 
 
 ### Features
@@ -424,7 +631,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - **implementation**: One wording for the background-persistence rule (#579) (#591)
-- Update CHANGELOG.md for v4.3.1 [skip ci]
 
 
 ### Performance
@@ -435,10 +641,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Bug Fixes
 - Contract-change rule reads the label from the PR, deliver sets it on the PBI (#570) (#571)
-
-
-### Documentation
-- Update CHANGELOG.md for v4.3.0 [skip ci]
 
 
 ### Features
@@ -460,7 +662,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - **adr**: ADR 0004 Objectives coordinate milestones across repositories (#533) (#549)
-- Update CHANGELOG.md for v4.2.0 [skip ci]
 
 
 ### Features
@@ -480,10 +681,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **github-release**: Move release/next by fast-forward instead of deleting it (#530)
 
 
-### Documentation
-- Update CHANGELOG.md for v4.1.3 [skip ci]
-
-
 ## [4.1.2] — 2026-11-10
 
 ### Bug Fixes
@@ -491,15 +688,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **deliver**: Control-session run test uses its own events dir, Select and Watch event ownership stated (#517)
 
 
-### Documentation
-- Update CHANGELOG.md for v4.1.2 [skip ci]
-
-
 ## [4.1.1] — 2026-11-10
-
-### Documentation
-- Update CHANGELOG.md for v4.1.1 [skip ci]
-
 
 ### Refactoring
 - **deliver**: Emit agent-events core plus deliver profile (#452) (#518)
@@ -511,10 +700,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **github-release**: Recognize the local path of release-branch.yml (#506)
 - **deliver**: A nested session's run.finished no longer sets the loop result to done (#463)
 - **deliver**: Loop sets a wait ceiling that does not cut a subagent off (#461)
-
-
-### Documentation
-- Update CHANGELOG.md for v4.1.0 [skip ci]
 
 
 ### Features
@@ -534,7 +719,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - **github-issue**: The RC of a desktop app installs side by side (#504)
-- Update CHANGELOG.md for v4.0.0 [skip ci]
 
 
 ### Features
@@ -570,7 +754,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Set milestones only through github-milestone assign (#440) (#449)
 - **adr**: The progress event format lives in agent-events (#451) (#456)
 - M<nnn> milestone format in skills and guides (#436) (#444)
-- Update CHANGELOG.md for v3.4.0 [skip ci]
 
 
 ### Features
@@ -590,10 +773,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Bug Fixes
 - **docs**: AGENTS.md says github-project is not in this repository (#428) (#430)
 - Github-project live tests exceed the time budget and hit the worker timeout (#429) (#431)
-
-
-### Documentation
-- Update CHANGELOG.md for v3.3.0 [skip ci]
 
 
 ### Features
@@ -620,7 +799,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **adr**: Agent progress events replace status.json (#381) (#380)
 - **github-release**: Issues close on merge into release/next (#382) (#396)
 - **adr**: Displays read the progress events (#420) (#418)
-- Update CHANGELOG.md for v3.2.0 [skip ci]
 
 
 ### Features
@@ -653,10 +831,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **delivery**: Control session handles the loop result max reached (#360) (#365)
 
 
-### Documentation
-- Update CHANGELOG.md for v3.1.0 [skip ci]
-
-
 ### Features
 - **shared**: Project-setup with format per language and .editorconfig (#306) (#315)
 - **shared**: Lint key in the project config, runner and project-setup choice (#307) (#317)
@@ -684,10 +858,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [3.0.0] — 2026-11-05
 
-### Documentation
-- Update CHANGELOG.md for v3.0.0 [skip ci]
-
-
 ### Refactoring
 - **delivery**: Rename skill-manage to skills-manage (#299) (#300)
 - **skills**: Remove the obsolete group (#302) (#303)
@@ -697,7 +867,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - README, AGENTS and docs name skill-manage (#293) (#298)
-- Update CHANGELOG.md for v2.2.0 [skip ci]
 
 
 ### Features
@@ -714,10 +883,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **skills-install**: -Update reports a failing newMembers child process (#286) (#288)
 
 
-### Documentation
-- Update CHANGELOG.md for v2.1.0 [skip ci]
-
-
 ### Features
 - **statusline**: Context warning threshold follows the context window size (#289) (#294)
 
@@ -726,7 +891,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - **skills-install**: After-install.md names the ng-ag-grid rename (#279) (#280)
-- Update CHANGELOG.md for v2.0.1 [skip ci]
 
 
 ## [2.0.0] — 2026-11-04
@@ -748,7 +912,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Stale loop and milestone wording, group table cell test (#229) (#260)
 - Migrating legacy x.y.z milestones to M<n>, tamias as example (#243) (#263)
 - Refresh ROADMAP.md to M<n> and 1.6.0 with the roadmap skill (#248) (#268)
-- Update CHANGELOG.md for v2.0.0 [skip ci]
 
 
 ### Features
@@ -777,9 +940,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - Herdr page with the GravionLabs herdr plugins (#177) (#208)
-- Update CHANGELOG.md for v1.4.1 [skip ci]
 - Guides and AGENTS.md mention the loop features of 1.5.0 (#219) (#225)
-- Update CHANGELOG.md for v1.5.0 [skip ci]
 
 
 ### Features
@@ -798,10 +959,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **deliver**: Loop console output is cut at 120 characters and uncolored (#202)
 
 
-### Documentation
-- Update CHANGELOG.md for v1.4.1 [skip ci]
-
-
 ## [1.4.0] — 2026-11-02
 
 ### Documentation
@@ -815,7 +972,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Concept pages for the issue model and skill composition (#178) (#195)
 - Troubleshooting page (#179) (#196)
 - Guide for learning from runs with retro and lessons (#176) (#198)
-- Update CHANGELOG.md for v1.4.0 [skip ci]
 
 
 ### Features
@@ -829,18 +985,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **deliver**: Name PRs and issues as full URLs (#199)
 
 
-### Documentation
-- Update CHANGELOG.md for v1.3.2 [skip ci]
-
-
 ## [1.3.1] — 2026-11-02
 
 ### Bug Fixes
 - **deliver**: Propose a space-first herdr sidebar layout (#158)
-
-
-### Documentation
-- Update CHANGELOG.md for v1.3.1 [skip ci]
 
 
 ## [1.3.0] — 2026-11-01
@@ -852,7 +1000,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - **delivery**: Herdr sidebar layout starts with the repo (#149) (#150)
-- Update CHANGELOG.md for v1.3.0 [skip ci]
 
 
 ### Features
@@ -876,10 +1023,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **ci**: Recreate release/next after the release (#133)
 
 
-### Documentation
-- Update CHANGELOG.md for v1.2.1 [skip ci]
-
-
 ## [1.2.0] — 2026-11-01
 
 ### Bug Fixes
@@ -894,7 +1037,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Documentation
 - Roadmap records v1.1.0 and plans 1.2.0 (#85)
 - Overview, roadmap and governance page for 1.2.0 (#112) (#129)
-- Update CHANGELOG.md for v1.2.0 [skip ci]
 
 
 ### Features
@@ -928,7 +1070,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Roadmap records v1.0.2 and plans 1.1.0 (#73) (#74)
 - Roadmap moves the herdr plugin of #17 to herdr-plugins (#17) (#75)
 - Roadmap plans Node.js 26 in 1.1.0 and lists the open issues (#72) (#76)
-- Update CHANGELOG.md for v1.1.0 [skip ci]
 
 
 ### Features
@@ -956,7 +1097,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Roadmap lists the lessons PBIs and puts herdr in 1.2.0 (#14) (#31)
 - **delivery**: Skills-install warns that a global skill copy can shadow the project install (#48) (#51)
 - Roadmap records retro #6 and the workflow.js decision (#6) (#58)
-- Update CHANGELOG.md for v1.0.2 [skip ci]
 
 
 ### Features
@@ -979,10 +1119,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **test**: Group paths in the ported routing test; trigger evals are not ported yet
 
 
-### Documentation
-- Update CHANGELOG.md for v1.0.1 [skip ci]
-
-
 ### Features
 - Port the unreleased apm-hub release/next (#881-#907)
 
@@ -993,10 +1129,6 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Dead runner link in working mode; vitest failures as CI annotations
 - **test**: Group paths in the remaining tests; skill names in backticks stay bare
 - **statusline**: Installed skill path stays flat (.claude/skills/context-statusline)
-
-
-### Documentation
-- Update CHANGELOG.md for v1.0.0 [skip ci]
 
 
 ### Features

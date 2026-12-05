@@ -1,0 +1,207 @@
+// #1218: the review tier follows the risk level of the pull request, with a floor from the diff. The loop
+// over the fake harness (the same scenarios as the leaf flow in deliver-leaf.test.ts), and the floor itself.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { reviewFloor } from '../../../skills/delivery/deliver/scripts/review-floor.mts';
+import { protectedList } from '../../../skills/delivery/deliver/scripts/protected-paths.mts';
+import type { DiffFile, Tracker } from '../../../skills/delivery/deliver/scripts/tracker.mts';
+import {
+  ADDED_CHARACTERS,
+  create,
+} from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
+import { createFakeGh } from '../../helpers/fake-gh';
+import { type Scenario, fixture, loop } from './deliver/run-loop';
+
+fixture();
+
+describe('deliver loop: the review model by risk', () => {
+  async function run(id: number, more: Partial<Scenario>) {
+    const title = `[PBI] feat: risk ${id}`;
+    const out = await loop(
+      {
+        items: [{ id, title }],
+        repositories: {
+          'fake/repo': { issues: [{ number: id, title, labels: ['pbi'], body: '' }] },
+        },
+        shared: true,
+        ...more,
+      },
+      { args: ['--base', 'release/next'] },
+    );
+    // 3: a high risk is handed over after the review
+    expect([0, 3]).toContain(out.status);
+    return out.results[0]!.sessions!.filter((s) => s.role === 'review').map(
+      ({ model, tier, tierFrom }) => [model, tier, tierFrom],
+    );
+  }
+  const haiku = ['haiku', 'fast', 'risk'];
+
+  it('reviews a low risk with haiku and a high one with opus', async () => {
+    expect(await run(601, { risks: { 601: 'low' } })).toEqual([haiku]);
+    expect(await run(602, { risks: { 602: 'high' } })).toEqual([['opus', 'strong', 'risk']]);
+  });
+
+  it('reviews a low risk on a large diff with opus', async () => {
+    const diff = [{ path: 'src/a.ts', lines: 401, characters: 900 }];
+    expect(await run(603, { risks: { 603: 'low' }, diff })).toEqual([['opus', 'strong', 'floor']]);
+  });
+
+  it('reviews again with opus after a fix round that raises the risk to high', async () => {
+    expect(await run(604, { risks: { 604: ['low', 'high'] }, verdicts: ['changes'] })).toEqual([
+      haiku,
+      ['opus', 'strong', 'risk'],
+    ]);
+  });
+});
+
+describe('reviewFloor', () => {
+  const floor = (diff: DiffFile[] | 'throw', files: Record<string, string[]> = {}) =>
+    reviewFloor({
+      tracker: {
+        diffOf: () => {
+          if (diff === 'throw') throw new Error('HTTP 500\nmore');
+          return diff;
+        },
+        // [base, head] of a file
+        fileAt: (sha: string, file: string) => files[file]?.[sha === 'base' ? 0 : 1],
+      } as unknown as Tracker,
+      refs: () => ({ base: 'base', head: 'head' }),
+      protectedPaths: () => protectedList(undefined),
+    });
+  const many = (count: number, lines: number): DiffFile[] =>
+    Array.from({ length: count }, (_, i) => ({ path: `src/${i}.ts`, lines, characters: 20 }));
+
+  it('passes 400 lines in 15 unprotected files', () => {
+    const big = { path: 'src/big.ts', lines: 386, characters: 40_000 - 14 * 20 };
+    expect(floor([...many(14, 1), big])).toBeUndefined();
+  });
+
+  it('passes a rename without a content change', () => {
+    const renamed = { path: 'b.png', previousPath: 'a.png', lines: 0, characters: 0 };
+    expect(floor([renamed])).toBeUndefined();
+  });
+
+  it.each<[string, DiffFile[] | 'throw', string]>([
+    ['401 lines', [{ path: 'a.ts', lines: 401, characters: 900 }], 'changes more than 400 lines'],
+    [
+      '40001 characters in two files',
+      [
+        { path: 'a.js', lines: 1, characters: 40_000 },
+        { path: 'b.js', lines: 1, characters: 1 },
+      ],
+      'changes more than 40000 characters in added lines',
+    ],
+    [
+      'a file without diff text',
+      [{ path: 'a.bin', lines: 0 }],
+      'the diff cannot be read (no diff of a.bin)',
+    ],
+    ['16 files', many(16, 0), 'changes more than 15 files'],
+    [
+      'a protected path',
+      [{ path: '.github/workflows/ci.yml', lines: 1, characters: 20 }],
+      'changes protected paths (.github/workflows/ci.yml)',
+    ],
+    [
+      'a rename out of a protected path',
+      [{ path: 'a.md', previousPath: '.claude/a.md', lines: 0, characters: 0 }],
+      'changes protected paths (.claude/a.md)',
+    ],
+    ['an unreadable diff', 'throw', 'the diff cannot be read (HTTP 500)'],
+  ])('applies for %s', (_, diff, reason) => {
+    expect(floor(diff)).toBe(reason);
+  });
+
+  it('judges a manifest as the guard does: dependencies alone are no hit', () => {
+    const diff = [{ path: 'package.json', lines: 2, characters: 40 }];
+    const pkg = (version: string, scripts = {}) =>
+      JSON.stringify({ dependencies: { a: version }, scripts });
+    expect(floor(diff, { 'package.json': [pkg('1'), pkg('2')] })).toBeUndefined();
+    expect(floor(diff, { 'package.json': [pkg('1'), pkg('1', { x: 'y' })] })).toContain(
+      'package.json: scripts',
+    );
+  });
+});
+
+// the fake `gh` is a POSIX script
+describe.skipIf(process.platform === 'win32')('diffOf of the GitHub tracker', () => {
+  /** `blob`: the blob of every file at the merge base. */
+  function diffOf(answer: object[], blob = 'old') {
+    const dir = mkdtempSync(path.join(tmpdir(), 'diff-of-'));
+    const fake = createFakeGh(
+      dir,
+      `(call) => { const all = call.args.join(' ');
+        return { rest: all.includes('compare/b...h') ? ${JSON.stringify(JSON.stringify(answer))}
+          : all.includes('contents/') ? '${blob}' : 'o/r' }; }`,
+    );
+    const saved = process.env.PATH;
+    process.env.PATH = `${fake.bin}${path.delimiter}${saved}`;
+    try {
+      const context = { cwd: dir, base: 'main', selection: {}, trustAuthors: false };
+      return create(context).diffOf('b', 'h');
+    } finally {
+      process.env.PATH = saved;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const file = {
+    filename: 'b.ts',
+    previous_filename: null,
+    status: 'modified',
+    sha: 'new',
+    additions: 3,
+    deletions: 2,
+    characters: 50,
+  };
+  const renamed = {
+    ...file,
+    filename: 'c.png',
+    previous_filename: 'a.png',
+    status: 'renamed',
+    additions: 0,
+    deletions: 0,
+    characters: null,
+  };
+
+  it('sums added and deleted lines and keeps the old name of a rename', () => {
+    expect(diffOf([file, { ...file, filename: 'c.ts', previous_filename: 'a.ts' }])).toEqual([
+      { path: 'b.ts', lines: 5, characters: 50 },
+      { path: 'c.ts', previousPath: 'a.ts', lines: 5, characters: 50 },
+    ]);
+  });
+
+  it('leaves the characters of a file without a patch unset', () => {
+    expect(diffOf([{ ...file, additions: 0, deletions: 0, characters: null }])).toEqual([
+      { path: 'b.ts', lines: 0 },
+    ]);
+  });
+
+  it('counts a rename without a patch as empty only for the same content', () => {
+    const entry = { path: 'c.png', previousPath: 'a.png', lines: 0 };
+    expect(diffOf([renamed], 'new')).toEqual([{ ...entry, characters: 0 }]);
+    expect(diffOf([renamed], 'old')).toEqual([entry]);
+  });
+
+  // the fake `gh` runs no jq: the filter is run on its own, where jq is installed
+  it.skipIf(spawnSync('jq', ['--version']).status !== 0)(
+    'counts the characters of the added lines only',
+    () => {
+      const count = (patch?: string) =>
+        spawnSync('jq', [ADDED_CHARACTERS], {
+          input: JSON.stringify({ patch }),
+          encoding: 'utf8',
+        }).stdout.trim();
+      const long = 'x'.repeat(50_000);
+      expect(count(`@@ -1,2 +1,2 @@ ${long}\n ${long}\n-${long}\n+abc\n+\n+de`)).toBe('5');
+      expect(count('@@ -1 +0,0 @@\n-gone')).toBe('0');
+      expect(count()).toBe('null');
+    },
+  );
+
+  it('throws for a file without its line counts', () => {
+    expect(() => diffOf([{ ...file, additions: null }])).toThrow('incomplete diff');
+  });
+});

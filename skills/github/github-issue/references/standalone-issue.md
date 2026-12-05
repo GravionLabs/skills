@@ -14,7 +14,7 @@ Applies to: **PBI**, **Bug**, **Feature** (no PBIs). A legacy `[Task]` sub-issue
 ## Phase 2 — Implement
 
 5. Identify "done" from the issue's type-specific sections:
-   - **PBI**: Acceptance Criteria + Definition of Done
+   - **PBI**: Acceptance Criteria
    - **Bug**: Expected Behavior must be restored; Definition of Done requires a regression test
    - **Feature**: Definition of Done (scope)
 6. Explore: read the files the issue names and their direct neighbours before changing anything.
