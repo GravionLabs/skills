@@ -110,7 +110,7 @@ With `--milestone`, once nothing is open: `/retro --milestone <M> --post` (`deli
 - Red base: rerun once, else `[Bug] fix: <base> is red` is delivered first; at most 2 per run.
 - Rate limit: wait and repeat, at most 3 in a row.
 - Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login.
-- Stop: Ctrl-C or the `stop` file; run again to resume. Worktrees are removed after a merge (`scripts/worktrees.mts`); `taskkill /T` ends a session on Windows.
+- Stop: Ctrl-C or the `stop` file; run again to resume. Worktrees (`<repo>/.worktrees/wt-<nr>`, kept out of `git status` by `.git/info/exclude`) are removed after a merge (`scripts/worktrees.mts`; also the old `<repo>-wt-<nr>` beside the checkout); `taskkill /T` ends a session on Windows.
 
 | Exit | Meaning                        |
 | :--- | :----------------------------- |

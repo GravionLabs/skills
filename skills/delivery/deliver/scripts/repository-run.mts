@@ -1,6 +1,6 @@
 // The state of the run of one repository (run-repository.mts): what it was given, what it has done with each issue,
 // and the small acts every part of the run shares (the limits gate, the stage label, a note on the issue, the events).
-import path from 'node:path';
+import { worktreePath } from './worktrees.mts';
 import type { Origin } from './event-dir.mts';
 import { type Emit, reasonCode } from './events.mts';
 import type { RepositoryContext, RepositoryOptions } from './repository-types.mts';
@@ -360,9 +360,9 @@ export class RepositoryRun {
     return env;
   }
 
-  /** The worktree of an issue (or of the retro, a triage case) beside the checkout. */
+  /** The worktree of an issue (or of the retro, a triage case) below `.worktrees/` of the checkout. */
   worktree(name: string | number): string {
-    return path.join(path.dirname(this.root), `${path.basename(this.root)}-wt-${name}`);
+    return worktreePath(this.root, name);
   }
 
   /** Whether `#<id>` is merged in this run. */

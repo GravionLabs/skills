@@ -112,7 +112,7 @@ describe('merged-meanwhile', () => {
 describe('deliver loop: merged-meanwhile', () => {
   it('names the file in the prompt of an implementer session whose base moved', async () => {
     // the worktree an earlier run left behind
-    workspace(`${path.basename(repo)}-wt-51`);
+    workspace(path.relative(root, path.join(repo, '.worktrees', 'wt-51')));
     foreignMerge('meanwhile.txt');
 
     const out = await loop({ items: [{ id: 51, title: '[PBI] feat: item 51' }] });
