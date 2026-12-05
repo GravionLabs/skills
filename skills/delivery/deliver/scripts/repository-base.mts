@@ -108,19 +108,21 @@ export async function checkBase(r: RepositoryRun): Promise<Item | undefined> {
   let state = readBase(r);
   if (state?.state === 'pending' && r.repairBug) state = await settleBase(r);
   if (!state || state.state === 'pending') return undefined;
-  if (state.state === 'unknown') return undefined;
   const blocked = (failed: BaseState['failed'], why = '') => {
     r.baseBlocked = `${BASE} is red (${names(failed)})${why}${r.repairBug ? `, Bug ${r.repairBug.url}` : ''}`;
     return undefined;
   };
-  if (state.state === 'green') {
+  if (state.state === 'green' || state.state === 'unknown') {
+    // unknown: a required job was skipped on the base tip and is red on pull requests, the case of #1500
     const shared = sharedOnPulls(r);
     if (shared.length === 0) {
-      r.repairBug = undefined;
+      if (state.state === 'green') r.repairBug = undefined;
       return undefined;
     }
-    // red on several pull requests, green on the base tip: the base repair path without a rerun (#1500)
-    return r.repairBug ? blocked(shared, ' after its repair') : fileBaseBug(r, shared);
+    // red on several pull requests, not red on the base tip: the base repair path without a rerun (#1500).
+    // After the repair, old pull requests keep their red check until they are updated: no second Bug, no block.
+    if (r.repairBug) return undefined;
+    return fileBaseBug(r, shared);
   }
   // red again after its repair: no second rerun, no second Bug
   if (r.repairBug) return blocked(state.failed, ' after its repair');

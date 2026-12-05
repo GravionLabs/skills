@@ -127,7 +127,7 @@ export type Scenario = {
   /** Open pull requests into the base branch that are not of the milestone. */
   foreignPulls?: { id: number; title: string; url: string; branch: string }[];
   /** One entry per baseState() call, the last one repeats. `throw` is a failing tracker call. */
-  base?: ('green' | 'pending' | 'red' | 'throw')[];
+  base?: ('green' | 'pending' | 'red' | 'unknown' | 'throw')[];
   /** Items whose pull request is already merged before the loop starts the item. */
   mergedBefore?: number[];
   /**
