@@ -1,11 +1,12 @@
 // The commits and files merged on the base of a workspace since its fork point (ADR 0012, Parallelism):
 // `node merged-meanwhile.mts <workspace> --base <branch> --issue <nr> [--run <run>]`, the run defaults to
-// DELIVER_RUN. The list goes to `<git-common-dir>/deliver/<run>/<issue>.merged-meanwhile.md`, outside every
+// DELIVER_RUN. The list goes to `<state directory>/<owner>/<repo>/<run>/<issue>.merged-meanwhile.md` (state-dir.mts), outside every
 // worktree, so no session commits it. Contract of the result: result.mts.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { repositoryRuns } from '../state-dir.mts';
 import { parseArgs } from 'node:util';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
@@ -34,7 +35,7 @@ export type MergedMeanwhile = {
   /** The base branch on origin, without `origin/`. */
   base: string;
   issue: number;
-  /** The run folder the file goes to; else `<git-common-dir>/deliver/<run>`. One of the two is needed. */
+  /** The run folder the file goes to; else `<state directory>/<owner>/<repo>/<run>`. One of the two is needed. */
   run?: string;
   runDir?: string;
 };
@@ -57,13 +58,7 @@ export function mergedMeanwhile(input: MergedMeanwhile): GateResult {
   if (!Number.isInteger(issue) || issue < 1) return usage('the issue is a number from 1');
   if (!input.runDir && (!run || !/^[\w-][\w.-]*$/.test(run)))
     return usage('name the run (--run, else DELIVER_RUN): letters, digits, ".", "_" and "-"');
-  const runDir =
-    input.runDir ??
-    path.join(
-      git(workspace, ['rev-parse', '--path-format=absolute', '--git-common-dir']).trim(),
-      'deliver',
-      run!,
-    );
+  const runDir = input.runDir ?? path.join(repositoryRuns(workspace), run!);
   const file = path.resolve(runDir, `${issue}.merged-meanwhile.md`);
   // the list of an earlier call is not the answer of this one
   rmSync(file, { force: true });

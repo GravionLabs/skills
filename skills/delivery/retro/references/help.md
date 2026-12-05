@@ -17,7 +17,7 @@ Retrospective on a finished run: measures it, ranks improvements to the agent en
 
 - `#<issue>` (or the bare number): analyse the PRs of that issue.
 - `<session-id>`: analyse that session.
-- `--run <path>`: analyse that `deliver` run folder (`<git-common-dir>/deliver/<run>/`); repeatable.
+- `--run <path>`: analyse that `deliver` run folder (`<state dir>/<owner>/<repo>/<run>/`, older runs `<git-common-dir>/deliver/<run>/`); repeatable.
 - `--milestone <M>`: analyse the newest run folders with issues of that milestone; several runs merge by issue, the last result per issue wins. Adds the row `loop review: <x> changes requested, <y> escaped` with links to the escaped findings (other reviews, follow-up PBIs and Bugs, Bugs within 7 days of the release).
 - `--post` (with `--milestone`): post the report as one comment with the marker `<!-- retro: <M> -->` on the Feature that holds most of the milestone's issues, else on the release PR (`--release-pr <url>`); drafts are `- [ ]` checklist items with `<details>`; a rerun edits the comment. Asks nothing and writes nothing else; the `deliver` loop runs it after a milestone. With `--run <path> --issue <nr>` the comment goes on that Feature or Epic with the marker `<!-- retro: #<nr> -->` (edited on rerun).
 - `--objective <owner>/<repo>#<nr>`: aggregate the milestone retros (comments `<!-- retro: <M> -->` on the Features) of every repository of the `[Objective]`, plus the Objective's own comments. One metrics line per repository (`no retro` without one), candidates that hold for two or more repositories first, marked with those repositories, each with evidence links. With `--post` one comment `<!-- retro: objective -->` on the Objective, edited on rerun. Run it when every repository is released.
@@ -43,7 +43,7 @@ Drafts are shown as text. No issue, PR, file or lesson is created, edited or pus
 /retro --milestone M016
 /retro --objective GravionLabs/helix#1204 --post
 /retro file https://github.com/o/r/issues/60#issuecomment-1
-/retro --run .git/deliver/20261126T193530-28755
+/retro --run ~/.local/state/gravionlabs/deliver/acme/widgets/20261126T193530-28755
 /retro
 /retro help
 ```

@@ -404,7 +404,9 @@ describe('leafStep on the pass path', () => {
     // the lint script of `code-review` step 4 lives there (#1286)
     expect(reviewer!.brief).toContain(path.join(skills, 'shared/implementation/SKILL.md'));
     expect(commandOf(implementer!.brief)).toBe('/deliver 12 --base release/next');
-    expect(reviewer!.env.DELIVER_REVIEW_FILE).toMatch(/deliver\/[^/]+\/12\.review-1\.json$/);
+    expect(reviewer!.env.DELIVER_REVIEW_FILE).toMatch(
+      /deliver\/[^/]+\/[^/]+\/[^/]+\/12\.review-1\.json$/,
+    );
     // an isolated worker writes a draft in its worktree and moves it with one plain command (#1247)
     const draft = 'deliver-draft-12.review-1.json';
     expect(reviewer!.brief).toContain('Never write that path with the file tool');
