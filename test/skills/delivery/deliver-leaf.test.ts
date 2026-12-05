@@ -1228,6 +1228,19 @@ describe('leafStep gives a merge conflict a fix round (#1224)', () => {
     expect(fixCount(out.events)).toBe(0);
   });
 
+  it('a check red on other pull requests but not matched for this one still gets a fix round (#1500)', async () => {
+    const out = await lead(12, {
+      tracker: {
+        ...SHARED,
+        base: ['green'],
+        sharedRed: [{ name: 'ci', url: 'https://example.test/runs/2', pulls: [113, 114] }],
+      },
+      override: redFirst(2),
+      repeat: false,
+    });
+    expect(fixCount(out.events)).toBe(1);
+  });
+
   it('a check of its own red next to one red on the base too still gets a fix round, listing only its own (#1440)', async () => {
     const MIXED = { result: 'fail', reason: 'red: ci, lint', evidence: { red: ['ci', 'lint'] } };
     let calls = 0;
