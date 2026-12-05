@@ -27,7 +27,7 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 | `--handover-minutes`         | `handoverMinutes` | 120                    | wait for handed-over PRs; 0: exit 3 at once   |
 | `--wait-minutes`             | `waitMinutes`     | 120                    | wait for blockers; 0: exit 2 at once          |
 | `--dry-run`                  |                   |                        | print the order, start nothing                |
-| `--repair`                   |                   |                        | only the repair phase; no selection needed    |
+| `--repair`                   |                   |                        | only the repair phase                         |
 | `--clean`                    |                   |                        | remove worktrees of earlier runs              |
 | `--ignore-blockers`          |                   |                        | ignore `blocked-by` and `Requires:`           |
 | `--allow-no-required-checks` |                   |                        | accept a base without required checks         |
@@ -45,13 +45,13 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 - Unknown `deliver` keys are ignored with a warning; `DELIVER_MIN_*` is read as `DELIVER_*` with a warning.
 - Rust: `workerEnv: { "RUSTC_WRAPPER": "sccache" }`, no shared `CARGO_TARGET_DIR`.
 
-`machineSessions` is the pool of all loops on this machine: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots` (default `~/.local/state/agent-events/slots`), taken after the repository slot and freed when the session ends. A dead process's lock is reused. Without a free slot it logs `waiting for a machine slot` and waits.
+`machineSessions` is the pool of all loops on this machine: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots`, taken after the repository slot and freed when the session ends. A dead process's lock is reused. Without a free slot it logs `waiting for a machine slot` and waits.
 
 `maxLoad`: before a session starts, the 1-minute load average per core must not be above it, else the loop logs `waiting for load` every minute and waits. Running sessions are not touched.
 
 ## Repair phase
 
-Every run first repairs its own open pull requests (`<type>/<nr>-…`) that are red, conflicting or `agent:handover`, each with a fresh budget. Foreign commits or `needs-decision`: listed only. `--repair`: only this phase.
+Every run first repairs its own open pull requests (`<type>/<nr>-…`) that are red, conflicting or `agent:handover`, each with a fresh budget. Foreign commits, `needs-decision`: listed. `--repair`: this only.
 
 ## Flow
 
