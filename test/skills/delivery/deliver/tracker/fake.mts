@@ -17,7 +17,7 @@ import type {
   TrackerContext,
 } from '../../../../../skills/delivery/deliver/scripts/tracker.mts';
 import {
-  HOLD_LABELS,
+  holdLabel,
   blockReason,
   blockerState,
   isKind,
@@ -420,7 +420,7 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
       // a leaf of a tree is judged by its labels and the blockers of its issue
       const own = repository(item.repo ?? repo)?.issues?.find((i) => i.number === item.id);
       if (!named && own && !scenario.items.some((i) => i.id === item.id)) {
-        const held = item.labels.find((label) => HOLD_LABELS.includes(label));
+        const held = holdLabel(item.labels);
         const blocked = { repo: item.repo ?? repo, number: item.id };
         return (
           held ??
