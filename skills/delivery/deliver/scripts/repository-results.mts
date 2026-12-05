@@ -2,7 +2,7 @@
 // review rounds and sessions. `retro` reads them.
 import { appendFileSync } from 'node:fs';
 import path from 'node:path';
-import { readRunEvents } from './gates/limits.mts';
+import { countOf, readRunEvents } from './gates/limits.mts';
 import type { processHost } from './process-host.mts';
 import { PHASES, type Review, phaseMinutes, roleOfWorker } from './repository-common.mts';
 import type { RepositoryRun } from './repository-run.mts';
@@ -40,6 +40,7 @@ export function writeResult(
       minutes,
       phases,
       reviews: reviewsOf(r, item),
+      updates: updatesOf(r, item),
       sessions: hostSessions.map((session) => {
         const { role, model, effort, tier, tierFrom, exit } = session;
         // the loop passes the review effort itself, the step script the implementer's
@@ -70,4 +71,11 @@ function reviewsOf(r: RepositoryRun, item: Item): Review[] {
     const found = /^review round (\d+): (approve|changes|failed)$/.exec(text);
     return found ? [{ round: Number(found[1]), verdict: found[2] as Review['verdict'] }] : [];
   });
+}
+
+/** The updates of the branch with the base (a conflict resolved by a session), counted apart from the fix rounds. */
+function updatesOf(r: RepositoryRun, item: Item): number {
+  const unit = r.options.unit;
+  const events = readRunEvents(r.eventDir!, r.eventRun) ?? [];
+  return countOf(events, item.id, 'update', unit?.repo);
 }

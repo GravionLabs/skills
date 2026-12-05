@@ -8,8 +8,10 @@ import { pathToFileURL } from 'node:url';
 import { eventsDirectory } from '../event-dir.mts';
 import { type GateResult, gateMain, UsageError } from './result.mts';
 
-/** Fix rounds per issue and run (a conflict at the merge is one); the next one hands the issue over. */
+/** Fix rounds per issue and run (findings, a red check); the next one hands the issue over. */
 export const FIX_ROUNDS = 2;
+/** Updates of the branch with the base per pull request and run (a conflict resolved by a session); separate from the fix rounds. */
+export const UPDATE_ROUNDS = 3;
 /**
  * Second tries per worker step: a step that ended without a result (a timeout, `error`, `gone`, a harness failure, no
  * valid verdict) starts once more; the next time hands the issue over.
@@ -24,7 +26,7 @@ export const HARNESS_WAITS_MINUTES: readonly number[] = [5, 15, 60];
 export const BASE_REPAIRS = 2;
 
 /** How many counted sessions each kind allows: `fix` per issue and run, `retry` per step of it. */
-export const LIMITS = { fix: FIX_ROUNDS, retry: STEP_RETRIES } as const;
+export const LIMITS = { fix: FIX_ROUNDS, update: UPDATE_ROUNDS, retry: STEP_RETRIES } as const;
 export type LimitKind = keyof typeof LIMITS;
 export const LIMIT_KINDS = Object.keys(LIMITS) as LimitKind[];
 
@@ -32,6 +34,7 @@ export type RunEvent = Record<string, unknown> & { type?: unknown };
 
 const OWNER_REASON: Record<LimitKind, string> = {
   fix: `needs-decision: review still asks for changes after ${FIX_ROUNDS} fix rounds`,
+  update: `needs-decision: the branch conflicts with the base after ${UPDATE_ROUNDS} updates`,
   retry: `no second try left: the step ran ${STEP_RETRIES + 1} times`,
 };
 

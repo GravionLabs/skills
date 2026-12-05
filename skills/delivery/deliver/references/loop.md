@@ -74,7 +74,7 @@ stateDiagram-v2
 - Start: the tracker alone decides (ADR 0016), whatever the label.
 - Review: fresh worktree at the head, `--no-comment`; the flow posts the text. No review for a pull request the guard hands over.
 - `approve`: only the reviewed commit is merged; a later push hands over. A red check: failed jobs rerun once, then a fix round.
-- `changes`: fix round with `--review-file`; at most 2 per issue and run (a merge conflict counts), a third sets aside as `needs-decision`.
+- `changes`: fix round with `--review-file`; at most 2 per issue and run (a merge conflict does not count: it has its own 3 `update` rounds), a third sets aside as `needs-decision`.
 - A worker without result gets one second try per step; `blocked` hands over with its question. A harness failure (exit ≠ 0, no `result:`) waits 5, 15, 60 minutes; the fourth in a row ends the run (exit 5).
 - After its own merge the flow closes the issue. Several open pull requests: none merged, hand over.
 
