@@ -78,6 +78,7 @@ const parsed = (() => {
         'handover-minutes': { type: 'string' },
         'wait-minutes': { type: 'string' },
         'dry-run': { type: 'boolean', default: false },
+        repair: { type: 'boolean', default: false },
         clean: { type: 'boolean', default: false },
         'ignore-blockers': { type: 'boolean', default: false },
         'allow-no-required-checks': { type: 'boolean', default: false },
@@ -89,7 +90,7 @@ const parsed = (() => {
     // an unknown option or a missing value: one line, no stack trace
     const message = (error as Error).message.split('\n')[0];
     console.error(
-      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --machine-sessions, --max-load, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --dry-run, --clean, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
+      `deliver-loop: ${message}. Options: --milestone, --feature, --issues, --objective, --base, --tracker, --harness, --max, --parallel, --max-sessions, --machine-sessions, --max-load, --model, --review-model, --review-harness, --session-minutes, --merge-minutes, --handover-minutes, --wait-minutes, --dry-run, --repair, --clean, --ignore-blockers, --allow-no-required-checks, --trust-authors, --no-retro.`,
     );
     process.exit(1);
   }
@@ -102,8 +103,11 @@ const fail = (message: string, code: number): never => {
   process.exit(code);
 };
 
+// `--repair` alone repairs the loop's own open pull requests of the base: it needs no selection
+const repairOnly = opt.repair && opt.milestone === undefined && opt.feature === undefined;
 if (
   !opt.clean &&
+  !(repairOnly && opt.issues === undefined && opt.objective === undefined && !bareObjective) &&
   [opt.milestone, opt.feature, opt.issues, opt.objective, bareObjective || undefined].filter(
     (value) => value !== undefined,
   ).length !== 1
@@ -224,7 +228,7 @@ const RELEASE_BASE = mergeBase({ type: 'pbi' }).evidence.base as string;
 const BASE: string =
   opt.base ??
   config.deliver?.base ??
-  (opt.milestone || opt.feature
+  (opt.milestone || opt.feature || opt.repair
     ? RELEASE_BASE
     : (attempt('git', ['ls-remote', '--symref', 'origin', 'HEAD'], root)?.match(
         /^ref: refs\/heads\/(\S+)\s+HEAD/m,
@@ -367,7 +371,7 @@ const trackerContext = {
   },
   log: (text: string) => log(text, 'warn'),
 };
-const nextMode = opt.milestone === NEXT;
+const nextMode = opt.milestone === NEXT && !opt.repair;
 const loadFor = (milestone: string | undefined) =>
   loadTracker(trackerName, {
     ...trackerContext,
@@ -376,7 +380,7 @@ const loadFor = (milestone: string | undefined) =>
     selection: {
       milestone,
       feature: opt.feature,
-      issues: opt.issues?.split(',').map((nr) => nr.trim()),
+      issues: opt.issues?.split(',').map((nr) => nr.trim()) ?? (repairOnly ? [] : undefined),
     },
   }).catch((error) => fail(`tracker: ${firstLine(error)}`, 64));
 // `--milestone next` names no milestone yet: each run of the loop below loads the tracker of its own
@@ -443,6 +447,7 @@ if (chosen.ref !== undefined && opt['dry-run']) {
 }
 const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issues'> = {
   dryRun: opt['dry-run'],
+  repair: opt.repair,
   allowNoRequiredChecks: opt['allow-no-required-checks'],
   max: MAX,
   parallel: PARALLEL,

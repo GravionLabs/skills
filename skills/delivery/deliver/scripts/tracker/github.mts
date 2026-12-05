@@ -741,6 +741,34 @@ export function create({
       );
     },
 
+    loopPulls() {
+      const login = (() => {
+        try {
+          return gh('api', 'user', '--jq', '.login');
+        } catch {
+          return undefined; // unreadable: every pull request counts as a person's
+        }
+      })();
+      const found: { item: Item; pull: Pull; foreign: boolean }[] = [];
+      const pulls = list<PullRecord>(`repos/${repo}/pulls?state=open&base=${base}&per_page=100`);
+      for (const p of pulls.sort((a, b) => a.number - b.number)) {
+        if (p.head.repo?.full_name !== repo) continue;
+        const nr = Number(/^[a-z]+\/(\d+)-/.exec(p.head.ref)?.[1]);
+        if (!nr || !closesIssue(p.body, nr) || found.some((f) => f.item.id === nr)) continue;
+        const issue = api<Issue>(`repos/${repo}/issues/${nr}`);
+        if (issue.state !== 'open' || issue.pull_request) continue;
+        const authors = list<{ author: { login: string } | null }>(
+          `repos/${repo}/pulls/${p.number}/commits?per_page=100`,
+        ).map((c) => c.author?.login);
+        found.push({
+          item: toItem(issue),
+          pull: { id: p.number, title: p.title, url: p.html_url, branch: p.head.ref },
+          foreign: !login || authors.some((a) => a !== login),
+        });
+      }
+      return found;
+    },
+
     mergedPullOf(item: Item): Pull | undefined {
       // the issue counts as opened at its creation or at its last reopening
       const issue = api<Issue & { created_at: string }>(`repos/${repo}/issues/${item.id}`);
