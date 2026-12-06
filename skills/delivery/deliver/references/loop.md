@@ -101,8 +101,6 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 `--objective <o>/<r>#<nr>` works one frontier over repositories, each in a clone (`scripts/objective-run.mts`). A unit is the milestone of open, not `deferred` Features; it starts when its `Requires:` hold (polled/60 s). `--dry-run`: plan. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`, `stop` file stops it. The last line `partly released` (exit 0): only `deferred` Features are open.
 
-Blockers: open `blocked-by`, unmet `Requires:`.
-
 ## Retro and release
 
 With `--milestone`, once nothing is open: `/retro --milestone <M> --post` (`deliver.retro.enabled`, default `false`; `deliver.retro.model`; `--no-retro`; once per release), then the release pull request into the default branch, never merged, with `Retro: <url>`. `release/next` is cut if missing.
@@ -113,8 +111,8 @@ With `--milestone`, once nothing is open: `/retro --milestone <M> --post` (`deli
 - Blockers: polled every 60 s to `waitMinutes`.
 - Red base: rerun once, else `[Bug] fix: <base> is red` goes first; at most 2 per run.
 - Rate limit: wait, at most 3 in a row.
-- Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login.
-- Stop: Ctrl-C or `stop` file; run again to resume. `.worktrees/wt-<nr>` goes after a merge (`worktrees.mts`); Windows: `taskkill /T`.
+- Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login. Setup: [guide](https://gravionlabs.github.io/skills/guides/machine-setup).
+- Stop: Ctrl-C or `stop` file; run again to resume. `.worktrees/wt-<nr>` goes after a merge; Windows: `taskkill /T`.
 
 | Exit | Meaning                        |
 | :--- | :----------------------------- |
