@@ -4,7 +4,7 @@
 
 ## Flags and settings
 
-One selection, else exit 64 (`--clean` needs none). A flag wins over the `deliver` config key. `machineSessions`, `maxLoad`, `workerEnv` also come from the [machine config](machine-config.md) `$XDG_CONFIG_HOME/gravionlabs/deliver.json`. Setting up a machine (GitHub App, sccache, limits): [guide](https://gravionlabs.github.io/skills/guides/machine-setup).
+One selection, else exit 64 (`--clean` needs none). A flag wins over the `deliver` config key. `machineSessions`, `maxLoad`, `workerEnv` also come from the [machine config](machine-config.md) `$XDG_CONFIG_HOME/gravionlabs/deliver.json`.
 
 | Flag                         | Key               | Default                | Meaning                                       |
 | :--------------------------- | :---------------- | :--------------------- | :-------------------------------------------- |
