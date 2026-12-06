@@ -4,7 +4,7 @@
 
 ## Flags and settings
 
-One selection, else exit 64 (`--clean` needs none). A flag wins over the `deliver` config key. The parser of `deliver-loop.mts` is the list.
+One selection, else exit 64 (`--clean` needs none). A flag wins over the `deliver` config key. `machineSessions`, `maxLoad`, `workerEnv` also come from the [machine config](machine-config.md) `$XDG_CONFIG_HOME/gravionlabs/deliver.json`.
 
 | Flag                         | Key               | Default                | Meaning                                       |
 | :--------------------------- | :---------------- | :--------------------- | :-------------------------------------------- |
@@ -43,7 +43,6 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 - `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` is read from the config at the merge base.
 - `localFullSuite` (default `false`) is read by `/deliver`: `true` runs the full suite before the pull request.
 - Unknown `deliver` keys are ignored with a warning; `DELIVER_MIN_*` is read as `DELIVER_*` with a warning.
-- Rust: `workerEnv: { "RUSTC_WRAPPER": "sccache" }`, no shared `CARGO_TARGET_DIR`.
 
 `machineSessions` is the pool of all loops on this machine: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots`, taken after the repository slot and freed when the session ends. A dead process's lock is reused. Without a free slot it logs `waiting for a machine slot` and waits.
 
@@ -115,7 +114,7 @@ With `--milestone`, once nothing is open: `/retro --milestone <M> --post` (`deli
 - Red base: rerun once, else `[Bug] fix: <base> is red` goes first; at most 2 per run.
 - Rate limit: wait, at most 3 in a row.
 - Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login.
-- Stop: Ctrl-C or `stop` file; run again to resume. `.worktrees/wt-<nr>` (also old `<repo>-wt-<nr>`) goes after a merge (`worktrees.mts`); Windows: `taskkill /T`.
+- Stop: Ctrl-C or `stop` file; run again to resume. `.worktrees/wt-<nr>` goes after a merge (`worktrees.mts`); Windows: `taskkill /T`.
 
 | Exit | Meaning                        |
 | :--- | :----------------------------- |

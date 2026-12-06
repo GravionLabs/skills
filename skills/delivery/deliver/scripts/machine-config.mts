@@ -1,0 +1,73 @@
+// The machine config `$XDG_CONFIG_HOME/gravionlabs/deliver.json`: what depends on the machine, not on the repository
+// (`machineSessions`, `maxLoad`, `workerEnv`). A missing file is no error; an unreadable one is wrong input, exit 64.
+import { readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { UsageError } from './gates/result.mts';
+
+export type MachineConfig = {
+  /** The file the values come from, named in errors and in the run log. */
+  file: string;
+  machineSessions?: unknown;
+  maxLoad?: unknown;
+  workerEnv?: unknown;
+};
+export type Source = 'flag' | 'machine config' | 'repository config' | 'default';
+export type Resolved = { value: unknown; source: Source };
+
+const KEYS = ['machineSessions', 'maxLoad', 'workerEnv'];
+
+/** `$XDG_CONFIG_HOME/gravionlabs/deliver.json`, `~/.config/…` without it, `%APPDATA%\…` on Windows. */
+export function machineConfigPath(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: string = process.platform,
+  home: string = os.homedir(),
+): string {
+  if (platform === 'win32' && !env.XDG_CONFIG_HOME)
+    return path.join(
+      env.APPDATA || path.join(home, 'AppData', 'Roaming'),
+      'gravionlabs',
+      'deliver.json',
+    );
+  return path.join(
+    env.XDG_CONFIG_HOME || path.join(home, '.config'),
+    'gravionlabs',
+    'deliver.json',
+  );
+}
+
+/** The machine config, `undefined` without a file; invalid JSON or an unknown key is a usage error naming the file. */
+export function readMachineConfig(file: string = machineConfigPath()): MachineConfig | undefined {
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw new UsageError(`${file} is not readable: ${(error as Error).message}`);
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new UsageError(`${file} is not valid JSON: ${(error as Error).message}`);
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new UsageError(`${file} is an object with the keys ${KEYS.join(', ')}`);
+  const unknown = Object.keys(value).find((key) => !KEYS.includes(key));
+  if (unknown !== undefined)
+    throw new UsageError(`${file}: unknown key "${unknown}" (known: ${KEYS.join(', ')})`);
+  return { file, ...(value as object) };
+}
+
+/** The order of a machine setting: flag, machine config, repository config, default. */
+export function resolveSetting(
+  flag: unknown,
+  machine: unknown,
+  repository: unknown,
+  fallback: unknown,
+): Resolved {
+  if (flag !== undefined) return { value: flag, source: 'flag' };
+  if (machine !== undefined) return { value: machine, source: 'machine config' };
+  if (repository !== undefined) return { value: repository, source: 'repository config' };
+  return { value: fallback, source: 'default' };
+}

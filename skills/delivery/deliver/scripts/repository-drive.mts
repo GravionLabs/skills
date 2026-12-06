@@ -30,6 +30,7 @@ import { writeResult } from './repository-results.mts';
 import { cleanup, untilClosed } from './repository-waits.mts';
 import { type HarnessName, readLayers } from './resolve-model.mts';
 import { type Item, type Pull, type Tracker, loadTracker } from './tracker.mts';
+import { readMachineConfig } from './machine-config.mts';
 import { workerEnv } from './worker-env.mts';
 
 /** What every item of the run passes to the leaf flow. */
@@ -68,7 +69,7 @@ export function leafSetup(r: RepositoryRun): LeafSetup {
         model: options.review.model,
         issueNote: project?.review?.issueNote === true,
       },
-      workerEnv: workerEnv(project),
+      workerEnv: workerEnv(project, readMachineConfig()),
     },
   };
   const trackers = new Map<string, Promise<Tracker>>();
