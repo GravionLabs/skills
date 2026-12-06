@@ -1,0 +1,67 @@
+# Set up a machine for the loop
+
+What the machine that runs [`deliver-loop`](deliver.md) needs besides the skills: a GitHub App for the sessions, a shared Rust build cache and limits that fit its cores.
+
+## GitHub App for the sessions
+
+Without an app every worker session uses the owner's login and shares its 5 000 requests per hour; parallel loops exhaust it. With an app each installation has its own rate limit (at least 5 000 per hour, more in an organization), apart from the owner's. The token has only the permissions below (least privilege). The merge keeps the owner's login.
+
+1. Open _Settings → Developer settings → **GitHub Apps**_ and create a new app. Not _OAuth Apps_: a client ID `Iv23…` is a GitHub App, `Ov23…` an OAuth App. An OAuth App has a client secret and no private key; delete one created by mistake.
+2. Switch the webhook off.
+3. Repository permissions: _Contents_, _Pull requests_ and _Issues_, each read and write. Nothing else.
+4. _Where can this GitHub App be installed?_ **Only on this account.**
+5. On the app's _General_ page, generate a private key. Store it outside any checkout with mode `0600`, for example `~/.config/gravionlabs/deliver-app.pem`.
+6. _Install App_ on the organization: all repositories or the ones the loop works on. An app that is created but not installed makes the mint answer 404 on `/repos/<owner>/<repo>/installation`.
+7. Export the app ID and the key file in the profile of the shell that starts the loop (`~/.zshenv`, `~/.bashrc`, the PowerShell profile):
+
+```sh
+export DELIVER_APP_ID=<app id>
+export DELIVER_APP_KEY_FILE=~/.config/gravionlabs/deliver-app.pem
+```
+
+Check it:
+
+```powershell
+node <skill-dir>/scripts/gates/app-token.mts <owner>/<repo> --out <file>   # answers pass
+deliver-loop … --dry-run                                                     # prints "session token: GitHub App"
+```
+
+A token lives 60 minutes, so run the loop with `--session-minutes 55` (the default is 90). A running loop keeps its environment: restart it after you set the variables. See also [The session token](deliver.md#the-session-token).
+
+## Shared Rust build cache
+
+sccache shares compiled crates between the worktrees of all loops.
+
+1. Install it: `cargo install sccache --locked` or the system package manager.
+2. Set it in `~/.cargo/config.toml`:
+
+   ```toml
+   [build]
+   rustc-wrapper = "sccache"
+   ```
+
+   Never in a repository's `.cargo/config.toml`, and not as `RUSTC_WRAPPER` in `workerEnv` of a repository: cargo fails where sccache is missing, CI included (it caches with rust-cache).
+
+3. Raise `SCCACHE_CACHE_SIZE` above the 10 GB default (for example `40G`) in the environment of the server. It applies after `sccache --stop-server`.
+4. Set `CARGO_INCREMENTAL=0` for the loop workers only (`workerEnv` of the machine config below), because sccache does not cache incremental builds.
+5. Check the hits with `sccache --show-stats`.
+
+Do not share a `CARGO_TARGET_DIR` between worktrees: concurrent builds block each other on its lock.
+
+## Limits per machine
+
+`machineSessions`, `maxLoad` and the Rust limits of the workers (`CARGO_BUILD_JOBS`, `RUST_TEST_THREADS`) depend on the cores of the machine, so they belong in the [machine config](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/machine-config.md) `~/.config/gravionlabs/deliver.json`, not in a repository. Example for a 16-thread machine running two sessions at a time, each with 8 build jobs and 4 test threads:
+
+```json
+{
+  "machineSessions": 2,
+  "maxLoad": 16,
+  "workerEnv": {
+    "CARGO_BUILD_JOBS": "8",
+    "RUST_TEST_THREADS": "4",
+    "CARGO_INCREMENTAL": "0"
+  }
+}
+```
+
+The log names the source of each setting at the start (`machineSessions 2 (machine config)`).
