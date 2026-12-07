@@ -48,6 +48,38 @@ sccache shares compiled crates between the worktrees of all loops.
 3. Raise `SCCACHE_CACHE_SIZE` above the 10 GB default (for example `40G`) in the environment of the server. It applies after `sccache --stop-server`.
 4. Set `CARGO_INCREMENTAL=0` for the loop workers only (`workerEnv` of the machine config below), because sccache does not cache incremental builds.
 5. Check the hits with `sccache --show-stats`.
+6. Keep one server running that no session started (below).
+
+### Who starts the server
+
+A cargo call through sccache starts a server when none runs, and the server inherits the environment of that call. Every worker session of the loop has a `TMPDIR` of its own, which the loop removes when the session ends. A server started from inside a session keeps writing its temporary files there, outlives the session and then fails every compile of every loop and of your own builds; agents work around it with `RUSTC_WRAPPER=` and build without the cache.
+
+The loop therefore starts the server itself before it starts a session (with its own environment and `SCCACHE_IDLE_TIMEOUT=0`, so it does not exit between sessions) and logs `sccache server started by the loop`. `DELIVER_BUILD_CACHE=off` turns that off. A server that is already running is left alone, also a broken one: stop it with `sccache --stop-server`.
+
+Better still, run the server as a user service, so it is there before any loop or session builds. Linux (systemd), `~/.config/systemd/user/sccache.service`:
+
+```ini
+[Unit]
+Description=sccache server shared by all builds
+
+[Service]
+Environment=SCCACHE_START_SERVER=1 SCCACHE_NO_DAEMON=1 SCCACHE_IDLE_TIMEOUT=0 SCCACHE_CACHE_SIZE=40G
+Environment=TMPDIR=%h/.cache/sccache-tmp
+ExecStartPre=/usr/bin/mkdir -p %h/.cache/sccache-tmp
+ExecStart=%h/.cargo/bin/sccache
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+```sh
+sccache --stop-server; systemctl --user daemon-reload; systemctl --user enable --now sccache
+```
+
+`sccache` without arguments and with `SCCACHE_START_SERVER=1 SCCACHE_NO_DAEMON=1` is the server in the foreground; `sccache --start-server` forks and exits, and systemd then stops the unit with its server.
+
+On macOS a launchd agent with the same environment does the same.
 
 Do not share a `CARGO_TARGET_DIR` between worktrees: concurrent builds block each other on its lock.
 

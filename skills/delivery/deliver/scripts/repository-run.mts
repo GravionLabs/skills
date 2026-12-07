@@ -1,6 +1,7 @@
 // The state of the run of one repository (run-repository.mts): what it was given, what it has done with each issue,
 // and the small acts every part of the run shares (the limits gate, the stage label, a note on the issue, the events).
 import { worktreePath } from './worktrees.mts';
+import { ensureBuildCache } from './build-cache.mts';
 import type { Origin } from './event-dir.mts';
 import { type Emit, reasonCode } from './events.mts';
 import type { RepositoryContext, RepositoryOptions } from './repository-types.mts';
@@ -336,6 +337,8 @@ export class RepositoryRun {
     // the merge keeps the login of the user
     const sessionToken = source ? await source.current() : undefined;
     if (sessionToken?.renewed) this.log('app token minted for this session', 'dim');
+    // the shared sccache server is started by the loop, never by a session with its own TMPDIR (#1554)
+    ensureBuildCache((text) => this.log(text, 'dim'));
     const token = sessionToken?.token ?? fixed;
     const env: NodeJS.ProcessEnv = {
       // -p stops subagents 10 minutes after the last turn unless the ceiling is off
