@@ -5,6 +5,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.18.0] — 2026-12-07
+
+### Documentation
+- **deliver**: Guide to set up a machine for the loop (GitHub App, sccache, limits) (#1546) (#1549)
+
+
+### Features
+- **deliver**: A machine config sets machineSessions, maxLoad and workerEnv per machine (#1545) (#1547)
+
+
 ## [6.17.1] — 2026-12-05
 
 ### Security
