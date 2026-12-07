@@ -11,8 +11,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@types/node": "^26.0.0",
-    "mermaid": "^12.2.0",
+    "@types/node": "^26.6.11",
+    "mermaid": "^12.4.0",
     "typescript": "^7.0.2",
     "vitepress": "^1.6.4",
     "vitepress-plugin-mermaid": "^2.0.17",
