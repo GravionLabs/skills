@@ -210,3 +210,56 @@ export function tokenSources(
     return source;
   };
 }
+
+/** A read token is renewed when less than this is left, and handed out only while more than `READ_USABLE_MS` is left. */
+export const READ_RENEW_MS = 20 * 60_000;
+export const READ_USABLE_MS = 5 * 60_000;
+/** After a failed mint the next one waits this long. */
+export const READ_RETRY_MS = 5 * 60_000;
+
+/**
+ * The installation token for the loop's own reads (#1553), synchronous for the synchronous tracker: the token of
+ * `repo` when one is valid, else nothing (the caller reads with the owner's login). A token is minted in the
+ * background on first use and renewed when less than `READ_RENEW_MS` is left; a failed mint is reported once per
+ * failure to `onError` and tried again after `READ_RETRY_MS`. It never throws.
+ */
+export function readTokens(
+  settings: AppSettings,
+  {
+    mint = mintToken,
+    now = Date.now,
+    onError,
+  }: {
+    mint?: (settings: AppSettings, repo: string) => Promise<AppToken>;
+    now?: () => number;
+    onError?: (repo: string, error: Error) => void;
+  } = {},
+): (repo: string) => string | undefined {
+  type Held = { token?: AppToken; pending?: boolean; failedAt?: number };
+  const held = new Map<string, Held>();
+  return (repo) => {
+    const key = repo.toLowerCase();
+    let entry = held.get(key);
+    if (!entry) held.set(key, (entry = {}));
+    const at = now();
+    const left = entry.token ? entry.token.expiresAt - at : -1;
+    const retry = entry.failedAt === undefined || at - entry.failedAt >= READ_RETRY_MS;
+    if (left < READ_RENEW_MS && !entry.pending && retry) {
+      const own = entry;
+      own.pending = true;
+      mint(settings, repo).then(
+        (token) => {
+          own.token = token;
+          own.failedAt = undefined;
+          own.pending = false;
+        },
+        (error: unknown) => {
+          own.failedAt = now();
+          own.pending = false;
+          onError?.(repo, error instanceof Error ? error : new Error(String(error)));
+        },
+      );
+    }
+    return entry.token && left > READ_USABLE_MS ? entry.token.token : undefined;
+  };
+}
