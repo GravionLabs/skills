@@ -31,3 +31,6 @@ process.env.GH_CONFIG_DIR ??= path.join(
   'gh',
 );
 process.env.XDG_CONFIG_HOME = path.join(state, 'config');
+
+// #1554: a loop case never starts the machine's sccache server
+process.env.DELIVER_BUILD_CACHE = 'off';
