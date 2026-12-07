@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { appSettings, tokenSource as makeSource, tokenSources } from './app-token.mts';
+import { appSettings, readTokens, tokenSource as makeSource, tokenSources } from './app-token.mts';
 import { cloneCheckouts } from './checkout.mts';
 import { eventsDirectory, pruneRuns, runOrigin } from './event-dir.mts';
 import { type Emit, openEvents, uuid7 } from './events.mts';
@@ -390,7 +390,22 @@ const makeEvents = (): EventSink & { isOpen(): boolean } => {
 };
 const events = makeEvents();
 const trackerName = opt.tracker ?? config.deliver?.tracker ?? 'github';
+// #1553: the loop's own reads of issues, pull requests and milestones use the app's limit, not the owner's; a dry run
+// mints nothing
+const readToken =
+  app && !opt['dry-run']
+    ? readTokens(app, {
+        mint: (settings, repo) => appMint(settings, repo),
+        onError: (repo, error) =>
+          log(
+            `app token for the loop's reads of ${repo}: ${firstLine(error)}; reads use your login`,
+            'warn',
+          ),
+      })
+    : undefined;
+if (readToken) log('loop reads: GitHub App (writes and merges: your login)', 'dim');
 const trackerContext = {
+  readToken,
   trustAuthors: opt['trust-authors'],
   requireReady: config.deliver?.requireReady === true,
   stopFile: path.join(runDir, 'stop'),

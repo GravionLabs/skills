@@ -94,6 +94,11 @@ export type TrackerContext = {
   onExhausted?: (error: Error) => void;
   /** Progress lines of a rate-limit wait. */
   log?: (text: string) => void;
+  /**
+   * The installation token of the GitHub App for `repo` when one is valid (#1553): plain reads of the repository's
+   * issues, pull requests and milestones use it instead of the owner's login. Default: every call uses the login.
+   */
+  readToken?: (repo: string) => string | undefined;
 };
 
 /** An issue of any repository, as `readObjective` reads it (`objective.mts`). */

@@ -4,7 +4,7 @@ What the machine that runs [`deliver-loop`](deliver.md) needs besides the skills
 
 ## GitHub App for the sessions
 
-Without an app every worker session uses the owner's login and shares its 5 000 requests per hour; parallel loops exhaust it. With an app each installation has its own rate limit (at least 5 000 per hour, more in an organization), apart from the owner's. The token has only the permissions below (least privilege). The merge keeps the owner's login.
+Without an app every worker session uses the owner's login and shares its 5 000 requests per hour; parallel loops exhaust it. With an app each installation has its own rate limit (at least 5 000 per hour, more in an organization), apart from the owner's. The token has only the permissions below (least privilege). The loop's own reads of the repository's issues, pull requests and milestones (planning, the waits) also use the app; writes, the merge and reads the app has no permission for (checks, Actions, rulesets) keep the owner's login, and a read the token cannot answer is asked again with the login.
 
 1. Open _Settings → Developer settings → **GitHub Apps**_ and create a new app. Not _OAuth Apps_: a client ID `Iv23…` is a GitHub App, `Ov23…` an OAuth App. An OAuth App has a client secret and no private key; delete one created by mistake.
 2. Switch the webhook off.

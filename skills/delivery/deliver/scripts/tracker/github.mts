@@ -290,6 +290,36 @@ export function primaryWait(answer: string, nowSeconds: number): number | undefi
   }
 }
 
+// Flags that make `gh api` write (a field turns the default method into POST).
+const WRITE_FLAGS = ['-X', '--method', '-f', '-F', '--field', '--raw-field', '--input'];
+// What an installation token of the repository answers like the owner's login: its issues, pull requests,
+// milestones and comparisons. Not sub-issues and parents (they can lie in repositories the token cannot see).
+const APP_ROUTE = /^(issues|pulls|milestones|compare)(\/|\?|$)/;
+
+/**
+ * Whether a `gh` call of the tracker is a plain read of `repo` that the app's installation token answers exactly as
+ * the owner's login (#1553). Writes, identity (`api user`), checks, statuses, Actions, rulesets, search, GraphQL and
+ * other repositories stay with the login: the app lacks those permissions or sees less, and a smaller answer must
+ * never pass for the real one.
+ */
+export function appReadable(args: string[], repo: string): boolean {
+  const own = repo.toLowerCase();
+  if (args[0] === 'api') {
+    if (args.some((a) => WRITE_FLAGS.includes(a) || a.startsWith('--method='))) return false;
+    const route = (args[1] ?? '').replace(/^\//, '');
+    const prefix = `repos/${own}/`;
+    if (!route.toLowerCase().startsWith(prefix)) return false;
+    const rest = route.slice(prefix.length);
+    return APP_ROUTE.test(rest) && !/\/(sub_issues|parent)(\/|\?|$)/.test(rest);
+  }
+  if (args[0] === 'pr' && args[1] === 'view') {
+    const at = args.indexOf('--repo');
+    const json = args[args.indexOf('--json') + 1] ?? '';
+    return at > 0 && args[at + 1]?.toLowerCase() === own && !/statusCheckRollup/.test(json);
+  }
+  return false;
+}
+
 const tickMs = (): number => Number(process.env.DELIVER_TICK_MS ?? 1000);
 // a blocking sleep: the tracker is synchronous, so a signal handler does not run during a wait (the `stop` file does)
 const pause = (ms: number): void => {
@@ -307,6 +337,7 @@ export function create({
   onStop,
   onExhausted,
   log,
+  readToken,
 }: TrackerContext): Tracker {
   const run = (args: string[], env?: Record<string, string>): string =>
     execFileSync('gh', args, {
@@ -327,10 +358,28 @@ export function create({
     }
     return !(stopFile && existsSync(stopFile));
   };
+  // the repository the app's read token belongs to; unknown until `repo` below is resolved
+  let own: string | undefined = named;
+  let appReadFailed = false;
   // an argument that is an object is an environment added to the process: the token of the session
   const gh = (...input: (string | Record<string, string>)[]): string => {
     const env = input.find((a): a is Record<string, string> => typeof a === 'object');
     const args = input.filter((a): a is string => typeof a === 'string');
+    // a plain read of the repository goes through the app's token; whatever fails there is asked again with the login
+    const token = !env && own && readToken && appReadable(args, own) ? readToken(own) : undefined;
+    if (token) {
+      try {
+        return run(args, { GH_TOKEN: token, GITHUB_TOKEN: token });
+      } catch (error) {
+        if (!appReadFailed) {
+          appReadFailed = true;
+          const why = ((error as { stderr?: string }).stderr ?? '').trim().split('\n')[0];
+          log?.(
+            `a read with the app token failed, this one and later failures read with your login: ${why}`,
+          );
+        }
+      }
+    }
     for (;;) {
       try {
         const out = run(args, env);
@@ -368,6 +417,7 @@ export function create({
   const list = <T,>(route: string): T[] =>
     (JSON.parse(gh('api', route, '--paginate', '--slurp')) as T[][]).flat();
   const repo = named ?? gh('repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner');
+  own = repo;
 
   const findMilestone = (title: string): Milestone | undefined =>
     list<Milestone>(`repos/${repo}/milestones?state=all&per_page=100`).find(
