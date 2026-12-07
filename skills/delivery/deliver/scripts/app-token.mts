@@ -4,19 +4,29 @@
 import { execSync } from 'node:child_process';
 import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { adoptLegacyEnv } from './legacy.mts';
 
 /** Contents, pull requests and issues. No `workflows`, no `administration`. */
 export const APP_PERMISSIONS = { contents: 'write', pull_requests: 'write', issues: 'write' };
 
-/** `commandDir`: the working directory of the key command, default the one of the process. */
+/**
+ * `commandDir`: the working directory of the key command, default the one of the process. `from`: where the settings
+ * came from, for the run log.
+ */
 export type AppSettings = {
   appId: string;
   keyFile?: string;
   keyCommand?: string;
   commandDir?: string;
+  from?: 'environment' | 'machine config';
 };
+/** The part of the machine config `appSettings` reads: its file (for errors) and its `app`. */
+export type MachineApp = { file: string; app?: unknown };
 export type AppToken = { token: string; expiresAt: number };
+
+const APP_KEYS = ['appId', 'keyFile', 'keyCommand'];
 
 /** A mint call that GitHub answered with an error status. */
 export class MintError extends Error {
@@ -30,18 +40,54 @@ export class MintError extends Error {
   }
 }
 
-/** The app settings of the environment, else nothing. A half-set configuration is an error. */
-export function appSettings(source: NodeJS.ProcessEnv = process.env): AppSettings | undefined {
+/**
+ * The app settings: of the environment when any of its variables is set (a half-set configuration is an error), else
+ * the `app` of the machine config (`{ appId, keyFile | keyCommand }`, a `keyFile` with `~/` below `home`), else nothing.
+ */
+export function appSettings(
+  source: NodeJS.ProcessEnv = process.env,
+  machine?: MachineApp,
+  home: string = os.homedir(),
+): AppSettings | undefined {
   const env = { ...source };
   adoptLegacyEnv(env);
   const appId = env.DELIVER_APP_ID;
   const keyFile = env.DELIVER_APP_KEY_FILE;
   const keyCommand = env.DELIVER_APP_KEY_COMMAND;
-  if (!appId && !keyFile && !keyCommand) return undefined;
+  if (!appId && !keyFile && !keyCommand) return machineApp(machine, home);
   if (!appId) throw new Error('DELIVER_APP_ID is missing');
   if (!keyFile === !keyCommand)
     throw new Error('set exactly one of DELIVER_APP_KEY_FILE or DELIVER_APP_KEY_COMMAND');
-  return { appId, keyFile, keyCommand };
+  return { appId, keyFile, keyCommand, from: 'environment' };
+}
+
+/** The `app` of the machine config, else nothing; a wrong shape is an error that names the file. */
+function machineApp(machine: MachineApp | undefined, home: string): AppSettings | undefined {
+  if (!machine || machine.app === undefined) return undefined;
+  const { file, app } = machine;
+  const wrong = (why: string) =>
+    new Error(`${file}: "app" ${why} (an object with appId and keyFile or keyCommand)`);
+  if (!app || typeof app !== 'object' || Array.isArray(app)) throw wrong('is no object');
+  const value = app as Record<string, unknown>;
+  const unknown = Object.keys(value).find((key) => !APP_KEYS.includes(key));
+  if (unknown !== undefined) throw wrong(`has the unknown key "${unknown}"`);
+  const appId = typeof value.appId === 'number' ? String(value.appId) : value.appId;
+  if (typeof appId !== 'string' || !appId) throw wrong('has no appId');
+  const text = (key: 'keyFile' | 'keyCommand') => {
+    const v = value[key];
+    if (v === undefined) return undefined;
+    if (typeof v !== 'string' || !v) throw wrong(`has an empty or non-text ${key}`);
+    return v;
+  };
+  const keyFile = text('keyFile');
+  const keyCommand = text('keyCommand');
+  if (!keyFile === !keyCommand) throw wrong('needs exactly one of keyFile or keyCommand');
+  return {
+    appId,
+    keyFile: keyFile?.startsWith('~/') ? path.join(home, keyFile.slice(2)) : keyFile,
+    keyCommand,
+    from: 'machine config',
+  };
 }
 
 const base64url = (value: string): string => Buffer.from(value).toString('base64url');
@@ -162,5 +208,58 @@ export function tokenSources(
     let source = sources.get(key);
     if (!source) sources.set(key, (source = tokenSource(settings, repo, minimumMs, mint)));
     return source;
+  };
+}
+
+/** A read token is renewed when less than this is left, and handed out only while more than `READ_USABLE_MS` is left. */
+export const READ_RENEW_MS = 20 * 60_000;
+export const READ_USABLE_MS = 5 * 60_000;
+/** After a failed mint the next one waits this long. */
+export const READ_RETRY_MS = 5 * 60_000;
+
+/**
+ * The installation token for the loop's own reads (#1553), synchronous for the synchronous tracker: the token of
+ * `repo` when one is valid, else nothing (the caller reads with the owner's login). A token is minted in the
+ * background on first use and renewed when less than `READ_RENEW_MS` is left; a failed mint is reported once per
+ * failure to `onError` and tried again after `READ_RETRY_MS`. It never throws.
+ */
+export function readTokens(
+  settings: AppSettings,
+  {
+    mint = mintToken,
+    now = Date.now,
+    onError,
+  }: {
+    mint?: (settings: AppSettings, repo: string) => Promise<AppToken>;
+    now?: () => number;
+    onError?: (repo: string, error: Error) => void;
+  } = {},
+): (repo: string) => string | undefined {
+  type Held = { token?: AppToken; pending?: boolean; failedAt?: number };
+  const held = new Map<string, Held>();
+  return (repo) => {
+    const key = repo.toLowerCase();
+    let entry = held.get(key);
+    if (!entry) held.set(key, (entry = {}));
+    const at = now();
+    const left = entry.token ? entry.token.expiresAt - at : -1;
+    const retry = entry.failedAt === undefined || at - entry.failedAt >= READ_RETRY_MS;
+    if (left < READ_RENEW_MS && !entry.pending && retry) {
+      const own = entry;
+      own.pending = true;
+      mint(settings, repo).then(
+        (token) => {
+          own.token = token;
+          own.failedAt = undefined;
+          own.pending = false;
+        },
+        (error: unknown) => {
+          own.failedAt = now();
+          own.pending = false;
+          onError?.(repo, error instanceof Error ? error : new Error(String(error)));
+        },
+      );
+    }
+    return entry.token && left > READ_USABLE_MS ? entry.token.token : undefined;
   };
 }

@@ -1019,6 +1019,33 @@ describe('deliver loop', () => {
         false,
       );
     });
+    it.each(['needs-refinement', 'release-test', 'decision:adr'])(
+      'ends at once when only %s leaves are left (#1561)',
+      async (label) => {
+        const out = await loop(
+          { items: [{ id: 194, title: '[PBI] feat: held', labels: [label] }] },
+          { args: wait },
+        );
+        expect(out.status).toBe(2);
+        expect(out.sessions).toEqual([]);
+        expect(out.stdout).not.toContain('waiting for blockers');
+      },
+    );
+
+    it('still waits for a blocker beside a held leaf (#1561)', async () => {
+      const out = await loop(
+        {
+          items: [
+            { id: 195, title: '[PBI] feat: held', labels: ['needs-refinement'] },
+            { id: 196, title: '[PBI] feat: after it', blockedBy: [900] },
+          ],
+          closeBlockersAfterWaitReasons: 4,
+        },
+        { args: wait },
+      );
+      expect(out.stdout).toContain('waiting for blockers (up to 120 min): 1 leaves');
+      expect(out.sessions.map((s) => s.id)).toEqual([196]);
+    });
   });
 
   describe('waiting for handed-over pull requests', () => {

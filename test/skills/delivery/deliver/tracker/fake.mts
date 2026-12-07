@@ -428,6 +428,8 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
           reader.readyReason?.(blocked)
         );
       }
+      const ownHold = holdLabel(scenario.items.find((i) => i.id === item.id)?.labels ?? []);
+      if (ownHold) return ownHold;
       waitReasonCalls += 1;
       const outside =
         scenario.closeBlockersAfterWaitReasons !== undefined &&

@@ -27,6 +27,7 @@ describe('deliver legacy names', () => {
       appId: '7',
       keyFile: '/k',
       keyCommand: undefined,
+      from: 'environment',
     });
   });
 
