@@ -51,9 +51,11 @@ Pass `[modules]="modules"` on `<ag-grid-angular>` (type `Module[]`) when grids n
 
 ## AG Grid MCP server (`ag-mcp`)
 
-`npx ag-mcp` gives the assistant version-specific AG Grid docs, examples and API refs. Node 26 LTS; no install, no `devDependencies` entry (npx fetches the latest CLI).
+`npx -y ag-mcp@1.0.0` gives the assistant version-specific AG Grid docs, examples and API refs. Node 26 LTS; no install, no `devDependencies` entry. Always with the pinned version: without one, npx runs whatever npm serves at each client start.
 
-Client config files and the server block: the MCP reference of `ng-implementation` (skill name, not a path). Command: `npx ag-mcp`.
+Client config files and the server block: the MCP reference of `ng-implementation` (skill name, not a path). Command: `npx -y ag-mcp@1.0.0`.
+
+Moving the pin: read the changelog of `ag-mcp` (`npm view ag-mcp versions`, release notes on npm), then change the version in every client config file of the project and in this reference and the MCP reference of `ng-implementation` together.
 
 Restart the client, then verify: VS Code chat `@ag-mcp`; Claude Code `claude mcp list`. Prompts: `/ag-mcp:quick-start` (scaffold a grid), `/ag-mcp:upgrade-grid` (migration plan); tool `search_docs`.
 
