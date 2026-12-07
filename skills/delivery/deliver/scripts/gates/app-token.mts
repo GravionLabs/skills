@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Gate `app-token <repo> --out <file>` (references/gates.md): mints an installation token of the GitHub App for one
 // repository and writes it to a file only its owner reads. The token is never part of the result. The loop mints
-// through `appMint`. Settings come from the environment only, never from a file of the checkout.
+// through `appMint`. Settings come from the environment, else from the machine config (`app`), never from a file of the
+// checkout.
 import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
@@ -23,6 +24,7 @@ import {
   appSettings,
   mintToken,
 } from '../app-token.mts';
+import { machineConfigPath, readMachineConfig } from '../machine-config.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
 const USAGE = 'app-token <owner>/<name> --out <file>';
@@ -140,13 +142,13 @@ export async function appTokenCommand(
     throw new UsageError(USAGE);
   let settings: AppSettings | undefined;
   try {
-    settings = appSettings(env);
+    settings = appSettings(env, readMachineConfig(machineConfigPath(env)));
   } catch (error) {
     throw new UsageError(`github app: ${(error as Error).message}`);
   }
   if (!settings)
     throw new UsageError(
-      'github app: set DELIVER_APP_ID with DELIVER_APP_KEY_FILE or DELIVER_APP_KEY_COMMAND',
+      'github app: set DELIVER_APP_ID with DELIVER_APP_KEY_FILE or DELIVER_APP_KEY_COMMAND, or "app" in the machine config',
     );
   if (settings.keyFile) settings.keyFile = keyFileOutside(settings.keyFile, cwd);
   const file = outFile(values.out, cwd);

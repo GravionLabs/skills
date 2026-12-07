@@ -12,21 +12,24 @@ Without an app every worker session uses the owner's login and shares its 5 000 
 4. _Where can this GitHub App be installed?_ **Only on this account.**
 5. On the app's _General_ page, generate a private key. Store it outside any checkout with mode `0600`, for example `~/.config/gravionlabs/deliver-app.pem`.
 6. _Install App_ on the organization: all repositories or the ones the loop works on. An app that is created but not installed makes the mint answer 404 on `/repos/<owner>/<repo>/installation`.
-7. Export the app ID and the key file in the profile of the shell that starts the loop (`~/.zshenv`, `~/.bashrc`, the PowerShell profile):
+7. Name the app ID and the key file in the [machine config](#limits-per-machine) `~/.config/gravionlabs/deliver.json`:
 
-```sh
-export DELIVER_APP_ID=<app id>
-export DELIVER_APP_KEY_FILE=~/.config/gravionlabs/deliver-app.pem
+```json
+{
+  "app": { "appId": "<app id>", "keyFile": "~/.config/gravionlabs/deliver-app.pem" }
+}
 ```
+
+A key from a password manager: `"keyCommand": "op read op://…"` instead of `keyFile`. The machine config is read however the loop is started. Exports in the shell profile (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE`) still work and win over the file, but a loop started without a shell (an agent host such as poimen `start_shell`, a service) never sees them and silently uses your login.
 
 Check it:
 
 ```powershell
 node <skill-dir>/scripts/gates/app-token.mts <owner>/<repo> --out <file>   # answers pass
-deliver-loop … --dry-run                                                     # prints "session token: GitHub App"
+deliver-loop … --dry-run                                                     # prints "session token: GitHub App (machine config)"
 ```
 
-A token lives 60 minutes, so run the loop with `--session-minutes 55` (the default is 90). A running loop keeps its environment: restart it after you set the variables. See also [The session token](deliver.md#the-session-token).
+A token lives 60 minutes, so run the loop with `--session-minutes 55` (the default is 90). A running loop keeps its settings: restart it after you change them. See also [The session token](deliver.md#the-session-token).
 
 ## Shared Rust build cache
 

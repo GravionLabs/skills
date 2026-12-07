@@ -345,17 +345,21 @@ if (process.env.DELIVER_REPOS_DIR && inside(process.env.DELIVER_REPOS_DIR)) {
 // (the matching rules: protected-paths.mts, which `planner` uses too).
 const PROTECTED: string[] = protectedList(config.deliver?.protectedPaths);
 // The session acts with a token instead of the login of the user: an installation token of the GitHub App
-// (DELIVER_APP_ID and a key file or command), else DELIVER_SESSION_TOKEN (a token limited to this repository). An
-// Objective run holds one installation token per repository (`tokenSources`).
+// (DELIVER_APP_ID and a key file or command, else `app` of the machine config), else DELIVER_SESSION_TOKEN (a token
+// limited to this repository). An Objective run holds one installation token per repository (`tokenSources`).
 const app = (() => {
   try {
-    return appSettings();
+    return appSettings(process.env, machine);
   } catch (error) {
     return fail(`github app: ${(error as Error).message}`, 64);
   }
 })();
 const FIXED_TOKEN = app ? undefined : process.env.DELIVER_SESSION_TOKEN;
-const TOKEN_SOURCE = app ? 'GitHub App' : FIXED_TOKEN ? 'DELIVER_SESSION_TOKEN' : undefined;
+const TOKEN_SOURCE = app
+  ? `GitHub App (${app.from})`
+  : FIXED_TOKEN
+    ? 'DELIVER_SESSION_TOKEN'
+    : undefined;
 const runId = `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${process.pid}`;
 // an Objective run has its run folder below the per-user events directory, with one folder per repository
 const folders = !isObjectiveRun ? undefined : objectiveFolders(eventsDirectory(), commonDir, runId);
