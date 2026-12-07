@@ -4,6 +4,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { CLOSED } from './gates/merge-approved.mts';
+import { holdLabel } from './objective.mts';
 import {
   MORE_PULLS,
   type Session,
@@ -167,17 +168,27 @@ function closedByPerson(r: RepositoryRun, nr: number, item: Item, pull: Pull) {
   appendRow(r, nr, item, pull, { outcome: 'aside', reason: 'closed by a person' });
 }
 
-/** Why a waiting leaf stays without a change by itself: a hold of a person, an author without write access. */
-const NO_WAIT = /^#\d+ (needs-decision|interactive|author has no write access)\b/;
+/**
+ * Whether a waiting line (`#<nr> <reason>`) stays without a change by itself: a hold label
+ * (`holdLabel`: `needs-decision`, `needs-refinement`, `interactive`, `release-test`, `decision:*`)
+ * or an author without write access; only a person changes it.
+ */
+export function waitsForPerson(line: string): boolean {
+  const reason = line.replace(/^#\d+ /, '');
+  return (
+    holdLabel([reason.split(/\s/, 1)[0] ?? '']) !== undefined ||
+    /^author has no write access\b/.test(reason)
+  );
+}
 
 /**
  * Nothing runs, nothing can start and open leaves wait for a blocker, a `Requires:` or readiness: reads the tracker
- * every 60 s for up to `waitMinutes`. Leaves held by `needs-decision` or `interactive` alone do not count.
+ * every 60 s for up to `waitMinutes`. Leaves held by a hold label or an author without write access do not count.
  * Returns true when something may start now (the loop selects again), false on time over, stop or nothing to wait for.
  */
 export async function awaitBlockers(r: RepositoryRun): Promise<boolean> {
   const { waitMinutes, unit, dryRun } = r.options;
-  const pending = () => r.waiting.filter((line) => !NO_WAIT.test(line));
+  const pending = () => r.waiting.filter((line) => !waitsForPerson(line));
   if (waitMinutes === 0 || unit || dryRun || pending().length === 0) return false;
   const until = deadline(waitMinutes);
   r.log(`waiting for blockers (up to ${waitMinutes} min): ${pending().length} leaves`, 'warn');
