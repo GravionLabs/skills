@@ -1,7 +1,7 @@
 {
   "name": "gravionlabs-skills-tools",
   "version": "1.0.0",
-  "packageManager": "pnpm@12.22.0",
+  "packageManager": "pnpm@12.25.1",
   "description": "Checks, docs generator and tests for the GravionLabs skills",
   "scripts": {
     "generate": "node scripts/generate-skill-list.mjs",
@@ -18,16 +18,16 @@
     "lint:ps": "pwsh scripts/Invoke-ScriptAnalysis.ps1"
   },
   "dependencies": {
-    "yaml": "^2.8.3"
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@ast-grep/cli": "^0.51.2",
-    "@types/node": "^26.0.0",
+    "@ast-grep/cli": "^0.51.3",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^4.1.12",
     "ajv": "^8.20.0",
-    "oxfmt": "0.78.0",
-    "oxlint": "1.93.0",
-    "oxlint-tsgolint": "7.0.2007",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12"
   }
