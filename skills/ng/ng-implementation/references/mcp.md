@@ -29,7 +29,7 @@ One table for every MCP server of this package (Angular CLI above, `ag-mcp` belo
 
 ## AG Grid server (`ag-mcp`)
 
-Block for the same files, with the root key of the table: `{ "mcpServers": { "ag-mcp": { "command": "npx", "args": ["ag-mcp"] } } }`. Usage and prompts: skill `ng-ag-grid`.
+Block for the same files, with the root key of the table: `{ "mcpServers": { "ag-mcp": { "command": "npx", "args": ["-y", "ag-mcp@1.0.0"] } } }`. The version is pinned: without one, npx runs whatever npm serves at each client start. Usage, prompts and moving the pin: skill `ng-ag-grid`.
 
 ## Default tools (Angular CLI 22.3)
 
