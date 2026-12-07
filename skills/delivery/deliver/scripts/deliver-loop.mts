@@ -13,6 +13,7 @@ import { mergeBase } from './gates/merge-base.mts';
 import { type Report, finishReport, programStatus } from './program-status.mts';
 import { HARNESSES } from './harness.mts';
 import { adoptLegacyEnv, unknownConfigKeys } from './legacy.mts';
+import { readMachineConfig, resolveSetting } from './machine-config.mts';
 import { workerEnv } from './worker-env.mts';
 import { protectedList } from './protected-paths.mts';
 import { objectiveBlockers, objectiveQueue, parseObjective, planObjective } from './objective.mts';
@@ -200,15 +201,33 @@ if (!Number.isInteger(PARALLEL) || PARALLEL < 1)
 const MAX_SESSIONS = Number(opt['max-sessions'] ?? config.deliver?.maxSessions ?? 3);
 if (isObjectiveRun && (!Number.isInteger(MAX_SESSIONS) || MAX_SESSIONS < 1))
   fail('--max-sessions (deliver.maxSessions) needs a whole number from 1', 64);
-// The slots of all loops of this machine: the flag, then the config, else 4; 0 turns the pool off.
-const MACHINE_SESSIONS = Number(opt['machine-sessions'] ?? config.deliver?.machineSessions ?? 4);
+// The machine config (`$XDG_CONFIG_HOME/gravionlabs/deliver.json`): invalid JSON or an unknown key ends the run.
+const machine = (() => {
+  try {
+    return readMachineConfig();
+  } catch (error) {
+    return fail((error as Error).message, 64);
+  }
+})();
+// The slots of all loops of this machine: the flag, then the machine config, then the config, else 4; 0 turns the pool off.
+const sessionsSetting = resolveSetting(
+  opt['machine-sessions'],
+  machine?.machineSessions,
+  config.deliver?.machineSessions,
+  4,
+);
+const MACHINE_SESSIONS = Number(sessionsSetting.value);
 if (!Number.isInteger(MACHINE_SESSIONS) || MACHINE_SESSIONS < 0)
-  fail('--machine-sessions (deliver.machineSessions) needs a whole number from 0', 64);
-// The load brake: no session starts while the 1-minute load per core is above this; the flag, then the config, else
-// 1.5; 0 turns it off.
-const MAX_LOAD = Number(opt['max-load'] ?? config.deliver?.maxLoad ?? 1.5);
+  fail(
+    `--machine-sessions (machineSessions of ${sessionsSetting.source}) needs a whole number from 0`,
+    64,
+  );
+// The load brake: no session starts while the 1-minute load per core is above this; the flag, then the machine
+// config, then the config, else 1.5; 0 turns it off.
+const loadSetting = resolveSetting(opt['max-load'], machine?.maxLoad, config.deliver?.maxLoad, 1.5);
+const MAX_LOAD = Number(loadSetting.value);
 if (!Number.isFinite(MAX_LOAD) || MAX_LOAD < 0)
-  fail('--max-load (deliver.maxLoad) needs a number from 0', 64);
+  fail(`--max-load (maxLoad of ${loadSetting.source}) needs a number from 0`, 64);
 // the step script takes the models from the config layers: a flag that would change them is refused rather than
 // ignored
 const stepRefused = ['model', 'review-model'].filter((name) => opt[name as 'model'] !== undefined);
@@ -216,9 +235,23 @@ if (stepRefused.length)
   fail(`--${stepRefused.join(', --')} is not read: set models in .agents/config.json`, 64);
 // the environment every worker session gets; a name that would change the gates ends the run before it starts
 try {
-  workerEnv(config.deliver);
+  workerEnv(config.deliver, machine);
 } catch (error) {
   fail((error as Error).message, 64);
+}
+if (machine) {
+  const envSource =
+    config.deliver?.workerEnv !== undefined && machine.workerEnv !== undefined
+      ? 'machine config over repository config'
+      : machine.workerEnv !== undefined
+        ? 'machine config'
+        : config.deliver?.workerEnv !== undefined
+          ? 'repository config'
+          : 'default';
+  log(
+    `machineSessions ${MACHINE_SESSIONS} (${sessionsSetting.source}), maxLoad ${MAX_LOAD} (${loadSetting.source}), workerEnv (${envSource})`,
+    'dim',
+  );
 }
 for (const warning of legacyWarnings) log(warning, 'warn');
 const configWarning = unknownConfigKeys(config.deliver);

@@ -25,6 +25,22 @@ describe('deliver.workerEnv', () => {
     expect(() => workerEnv({ workerEnv: { 'A B': 'x' } })).toThrow(/variable name/);
   });
 
+  it('merges the machine config over the repository, the machine wins', () => {
+    const machine = { file: '/m/deliver.json', workerEnv: { CARGO_BUILD_JOBS: '4', A: 'machine' } };
+    expect(workerEnv({ workerEnv: { A: 'repo', B: 'repo' } }, machine)).toEqual({
+      CARGO_BUILD_JOBS: '4',
+      A: 'machine',
+      B: 'repo',
+    });
+    expect(workerEnv(undefined, machine)).toEqual({ CARGO_BUILD_JOBS: '4', A: 'machine' });
+  });
+
+  it('refuses a name of the machine config and names its file', () => {
+    expect(() =>
+      workerEnv({}, { file: '/m/deliver.json', workerEnv: { GITHUB_TOKEN: 'x' } }),
+    ).toThrow(/\/m\/deliver\.json.*GITHUB_TOKEN.*refused/);
+  });
+
   it('is a known key of deliver', () => {
     expect(unknownConfigKeys({ workerEnv: {} })).toBeUndefined();
   });
