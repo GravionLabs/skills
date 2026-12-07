@@ -16,3 +16,18 @@ const state = path.join(root ?? os.tmpdir(), `state-${process.env.VITEST_POOL_ID
 delete process.env.AGENT_EVENTS_DIR;
 process.env.XDG_STATE_HOME = state;
 process.env.LOCALAPPDATA = state;
+
+// #1552: the loop reads the GitHub App from the environment, else from the machine config (`deliver.json`) below
+// XDG_CONFIG_HOME; no test may use the owner's (a case that needs an app sets its own). gh keeps its login directory.
+for (const name of [
+  'DELIVER_APP_ID',
+  'DELIVER_APP_KEY_FILE',
+  'DELIVER_APP_KEY_COMMAND',
+  'DELIVER_SESSION_TOKEN',
+])
+  delete process.env[name];
+process.env.GH_CONFIG_DIR ??= path.join(
+  process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config'),
+  'gh',
+);
+process.env.XDG_CONFIG_HOME = path.join(state, 'config');

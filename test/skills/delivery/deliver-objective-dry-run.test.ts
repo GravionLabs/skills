@@ -82,7 +82,7 @@ describe('deliver-loop --objective', () => {
     [
       'the GitHub App',
       { DELIVER_APP_ID: '4242', DELIVER_APP_KEY_FILE: 'unread.pem' },
-      (repo: string) => `GitHub App, a token of ${repo}`,
+      (repo: string) => `GitHub App (environment), a token of ${repo}`,
     ],
     [
       'DELIVER_SESSION_TOKEN',
