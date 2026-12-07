@@ -5,6 +5,20 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.19.0] — 2026-12-07
+
+### Bug Fixes
+- **deliver**: No worker session starts the shared sccache server (#1554) (#1557)
+- **ng-ag-grid**: Pin the version of the ag-mcp server (#1559) (#1563)
+- **ts-create-project**: No secret and no write permissions for pull requests in the CI template (#1560) (#1564)
+- **deliver**: Every hold label ends the blocker wait (#1561) (#1562)
+
+
+### Features
+- **deliver**: The machine config names the GitHub App of the loop (#1552) (#1555)
+- **deliver**: The loop reads issues and pull requests with the app token (#1553) (#1556)
+
+
 ## [6.18.0] — 2026-12-07
 
 ### Documentation
