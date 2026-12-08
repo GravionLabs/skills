@@ -938,14 +938,35 @@ describe('leafStep off the pass path', () => {
         { reason: 'deliver.workflow-push' },
       ]);
       expect(out.comments).toHaveLength(1);
-      expect(out.comments[0]!.marker).toBe('<!-- deliver-handover: workflow-push none -->');
+      expect(out.comments[0]!.marker).toBe(`<!-- deliver-handover: workflow-push ${commit} -->`);
       const body = out.comments[0]!.body;
       expect(body).toContain(`branch ${branch}, commit ${commit}`);
       expect(body).toMatch(
         new RegExp(`push it with \`git -C '.+' push origin ${commit}:refs/heads/${branch}\``),
       );
       profile.expectRun(out.events);
+
+      // a later run with a new commit: another marker, so `commentOnce` posts the new command
+      git(repo, 'switch', '-q', branch);
+      git(
+        repo,
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@t',
+        'commit',
+        '-q',
+        '--amend',
+        '-m',
+        'ci: 2',
+      );
+      const second = git(repo, 'rev-parse', 'HEAD').trim();
+      git(repo, 'switch', '-q', 'release/next');
+      const again = await lead(12, { host: { implementer: { noPull: true } } });
+      expect(again.comments[0]!.marker).toBe(`<!-- deliver-handover: workflow-push ${second} -->`);
+      expect(again.comments[0]!.body).toContain(`push origin ${second}:refs/heads/${branch}`);
     } finally {
+      git(repo, 'switch', '-q', 'release/next');
       git(repo, 'branch', '-q', '-D', branch);
     }
   });

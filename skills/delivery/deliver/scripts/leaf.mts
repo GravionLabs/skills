@@ -564,7 +564,8 @@ async function implemented(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
     return handOver(workflowPushReason(s.cwd, stuck), undefined, {
       endClass: 'owner-decides',
       word: '',
-      head: pull ? at.compareRefs(pull).head : 'none',
+      // the marker of the comment: a new commit is a new comment, never the command of an old one
+      head: stuck.commit,
     });
   }
   if (!pull) return end('session ended without a pull request');
