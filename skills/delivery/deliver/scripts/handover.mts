@@ -4,10 +4,22 @@
 import { createHash } from 'node:crypto';
 import { type Verdict, reviewerText } from './review.mts';
 
+const WORKFLOW_PUSH = 'workflow change not pushed';
+const PUSH_WITH = 'push it with: ';
+
+/** The reason of a workflow commit the App cannot push (#1569): the permission, the branch, the commit, the command. */
+export const workflowPushReason = (
+  root: string,
+  { branch, commit }: { branch: string; commit: string },
+): string =>
+  `${WORKFLOW_PUSH}: the GitHub App of the loop has no workflows permission (branch ${branch}, commit ${commit}); ` +
+  `${PUSH_WITH}git -C '${root.replaceAll("'", `'\\''`)}' push origin ${commit}:refs/heads/${branch}`;
+
 /** The reason of the loop as one word of the marker; the first match wins. */
 const KINDS: [RegExp, string][] = [
   [/^needs-decision: review still asks/, 'changes-remain'],
   [/^needs-decision/, 'needs-decision'],
+  [new RegExp(`^${WORKFLOW_PUSH}`), 'workflow-push'],
   [/more than one open pull request/, 'more-pulls'],
   [/changes protected paths/, 'protected-paths'],
   [/could not read the changed files/, 'files-unreadable'],
@@ -40,7 +52,9 @@ export const leafExecutor = (issue: number): Executor => ({
   next: `deliver-loop --issues ${issue}`,
 });
 
-const NEXT: Record<string, (again: string) => string> = {
+const NEXT: Record<string, (again: string, reason: string) => string> = {
+  'workflow-push': (again, reason) =>
+    `Check the diff of the commit (the pushed branch can run its workflows), push it with \`${reason.split(PUSH_WITH)[1]}\`, then ${again}.`,
   'changes-remain': (again) =>
     `Read the findings on the pull request, fix them or adjust this issue, then ${again}.`,
   'needs-decision': (again) =>
@@ -92,7 +106,7 @@ export function handoverNote(input: {
     `- Reason: \`${reason}\``,
     `- Pull request: ${input.urls.length ? input.urls.join(', ') : 'none'}`,
     ...(input.risk ? [`- Risk: ${input.risk}`] : []),
-    `- Next step: ${NEXT[kind]?.(again) ?? (input.planned ? MERGE(again) : FIX(again))}`,
+    `- Next step: ${NEXT[kind]?.(again, reason) ?? (input.planned ? MERGE(again) : FIX(again))}`,
   ].join('\n');
   return { marker, body };
 }
