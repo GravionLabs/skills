@@ -42,19 +42,19 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 - `review.issueNote` (default `false`) writes the review summary on the issue too. `review.model` defaults to the role `review`.
 - `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` is read from the config at the merge base.
 - `localFullSuite` (default `false`) is read by `/deliver`: `true` runs the full suite before the pull request.
-- Unknown `deliver` keys are ignored with a warning; `DELIVER_MIN_*` is read as `DELIVER_*` with a warning.
+- Unknown `deliver` keys are ignored and `DELIVER_MIN_*` is read as `DELIVER_*`, each with a warning.
 
-`machineSessions` is the pool of all loops on this machine: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots`, taken after the repository slot and freed when the session ends. A dead process's lock is reused. Without a free slot it logs `waiting for a machine slot` and waits.
+`machineSessions` is the pool of all loops on this machine: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots` taken after the repository slot, freed at the session's end. A dead process's lock is reused. No free slot: it logs `waiting for a machine slot` and waits.
 
-`maxLoad`: before a session starts, the 1-minute load average per core must not be above it, else the loop logs `waiting for load` every minute and waits. Running sessions are not touched.
+`maxLoad`: before a session starts, the 1-minute load average per core must not be above it, else the loop logs `waiting for load` each minute and waits; running sessions stay.
 
 ## Repair phase
 
-Every run first repairs its own open pull requests (`<type>/<nr>-…`) that are red, conflicting or `agent:handover`, each with a fresh budget. Foreign commits, `needs-decision`: listed. `--repair`: only this.
+A run first repairs its open pull requests (`<type>/<nr>-…`) that are red, conflicting or `agent:handover`, each with a fresh budget. Foreign commits, `needs-decision`: listed. `--repair`: only this.
 
 ## Flow
 
-`leafStep` (`scripts/leaf.mts`, [leaf driver](orchestration.md#leaf-driver)) delivers each issue in every mode. Each call reads the events and the tracker and returns one action: `start-worker`, `wait-any` or `end`. By hand: `step.mts leaf <nr> --run <run>`. `--report` writes `report.md` (flow and cost).
+`leafStep` (`scripts/leaf.mts`, [leaf driver](orchestration.md#leaf-driver)) delivers each issue in every mode. Each call reads events and tracker and returns one action: `start-worker`, `wait-any` or `end`. By hand: `step.mts leaf <nr> --run <run>`. `--report` writes `report.md` (flow and cost).
 
 ```mermaid
 stateDiagram-v2
@@ -75,13 +75,13 @@ stateDiagram-v2
   ended --> [*]: class
 ```
 
-- Start: the tracker alone decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`; none if the guard hands over.
+- Start: the tracker alone decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`, from round 2 `--previous` (rubric blocks only where named or changed); none if the guard hands over.
 - `approve`: only the reviewed commit merges; a later push hands over. A red check: failed jobs rerun once, then a fix round.
 - `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
 - A worker without result gets one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0, no `result:`) waits 5, 15, 60 min; the fourth in a row ends the run (exit 5).
-- After its own merge the flow closes the issue. Several open pull requests: hand over, merge none.
+- After its merge the flow closes the issue. Several open pull requests: hand over.
 
-An end without a merge has a `class`, the start of the hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
+An end without a merge has a `class`, the start of its hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 
 ## Risk and labels
 
