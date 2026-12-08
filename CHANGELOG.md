@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.20.1] — 2026-12-08
+
+### Bug Fixes
+- **deliver**: A workflow change is stranded because the App cannot push it (#1569) (#1571)
+
+
 ## [6.20.0] — 2026-12-08
 
 ### Features
