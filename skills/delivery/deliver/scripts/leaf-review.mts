@@ -1,8 +1,8 @@
 // The review rounds of the leaf flow (leaf.mts): the model of a reviewer, its Feature file, the start of a round and
 // what a verdict leaves on the pull request and the issue. Every end of a task is in leaf.mts.
 import path from 'node:path';
-import { rmSync } from 'node:fs';
-import { reviewRound, type RunEvent } from './gates/limits.mts';
+import { existsSync, rmSync } from 'node:fs';
+import { previousVerdictFile, reviewRound, type RunEvent } from './gates/limits.mts';
 import type { GateResult } from './gates/result.mts';
 import { leafExecutor, reviewComment, reviewNote } from './handover.mts';
 import { fieldsOf } from './leaf-events.mts';
@@ -101,7 +101,7 @@ function reviewModel(s: LeafState, at: Tracker, pull: Pull, head: string, body: 
 
 /**
  * The next review round of the open pull request `pull` at `head`: its verdict file is new, its model picked and its
- * Feature read. `start` writes its `step.started`; `feature` says whether the Feature could be read.
+ * Feature read; from the second round on it names the verdict file of the round before. `start` writes its `step.started`; `feature` says whether the Feature could be read.
  */
 export function prepareReview(
   s: LeafState,
@@ -115,6 +115,9 @@ export function prepareReview(
   const round = reviewRound(all, issue, repo);
   const verdictFile = path.join(runDir, `${issue}.review-${round}.json`);
   rmSync(verdictFile, { force: true });
+  // a later round blocks on rubric findings only where the round before named them or the code changed (#1566)
+  const before = previousVerdictFile(all, issue, repo);
+  const previousFile = before && before !== verdictFile && existsSync(before) ? before : undefined;
   const body = s.tracker.issue({ repo, number: issue })?.body ?? '';
   const picked = reviewModel(s, w.at, pull, head, body);
   const feature = readFeature(s, `review-${round}`, false);
@@ -132,6 +135,7 @@ export function prepareReview(
         head,
         ...picked,
         verdictFile,
+        ...(previousFile && { previousFile }),
         ...(!failed && feature.file && { featureFile: feature.file }),
         // a failed read before this attempt used the second try of the step
         ...((failed || feature.retried) && { counted: 'retry' }),

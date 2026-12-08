@@ -81,6 +81,28 @@ export function reviewRound(events: RunEvent[], issue: number, repo?: string): n
   return finished.length + 1;
 }
 
+/**
+ * The verdict file of the last finished `review-<n>` step of the issue that asked for changes: the `--previous` of the
+ * next round (#1566). `undefined` before the first such round.
+ */
+export function previousVerdictFile(
+  events: RunEvent[],
+  issue: number,
+  repo?: string,
+): string | undefined {
+  const files = events
+    .filter(
+      (event) =>
+        event.type === 'step.finished' &&
+        ofIssue(event, issue, repo) &&
+        /^review-\d+$/.test(String(stepOf(event).name)) &&
+        deliverOf(event).verdict === 'changes',
+    )
+    .map((event) => deliverOf(event).verdictFile)
+    .filter((file): file is string => typeof file === 'string' && file !== '');
+  return files.at(-1);
+}
+
 /** The counted sessions of `kind` for `issue`: for `retry` those of `step`, the name of its step. */
 export function countOf(
   events: RunEvent[],

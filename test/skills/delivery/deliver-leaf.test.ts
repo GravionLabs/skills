@@ -1993,10 +1993,13 @@ describe('leafStep passes the parent Feature to the review (#1287)', () => {
     });
     expect(out.report).toMatchObject({ outcome: 'merged' });
     expect(reviewers(out.actions)).toHaveLength(2);
-    for (const start of reviewers(out.actions)) {
-      const file = path.join(path.dirname(start.env.DELIVER_REVIEW_FILE!), '12.feature.md');
+    for (const [round, start] of reviewers(out.actions).entries()) {
+      const dir = path.dirname(start.env.DELIVER_REVIEW_FILE!);
+      const file = path.join(dir, '12.feature.md');
+      // from the second round on: the verdict file of the round before (#1566)
+      const previous = round === 0 ? '' : ` --previous ${path.join(dir, '12.review-1.json')}`;
       expect(commandOf(start.brief)).toBe(
-        `/deliver-review 12 --base release/next --pr https://example.test/pull/112 --feature-file ${file} --no-comment`,
+        `/deliver-review 12 --base release/next --pr https://example.test/pull/112 --feature-file ${file}${previous} --no-comment`,
       );
       expect(readFileSync(file, 'utf8')).toBe(
         featureText({ ...FEATURE, url: 'https://example.test/issues/1' }),
@@ -2012,6 +2015,8 @@ describe('leafStep passes the parent Feature to the review (#1287)', () => {
   it('passes no flag without a parent Feature', async () => {
     const out = await lead(12);
     expect(reviewers(out.actions)[0]!.brief).not.toContain('--feature-file');
+    // a first round has no round before it (#1566)
+    expect(reviewers(out.actions)[0]!.brief).not.toContain('--previous');
   });
 
   it('reads the Feature once more after a failed read, which uses the retry of the round', async () => {
