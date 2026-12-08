@@ -120,8 +120,10 @@ import {
   RETRY_LIMIT_S,
   UNREPORTED_OK_S,
 } from './leaf-types.mts';
+import { workflowPushReason } from './handover.mts';
 import { type Verdict, findingsLine } from './review.mts';
 import type { Pull, Tracker } from './tracker.mts';
+import { unpushedWorkflows } from './worktrees.mts';
 
 export * from './leaf-types.mts';
 export { GUARD_BRIEF, SCRATCH_BRIEF } from './leaf-brief.mts';
@@ -537,7 +539,7 @@ async function reviewerDone(
   };
 }
 
-/** The implementer finished: its pull request goes to a review round, unless it asked a question or has none. */
+/** The implementer finished: its pull request goes to a review round, unless it asked a question, left a workflow commit or has none. */
 async function implemented(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
   const { handOver, end, beforeSession } = f;
   const { at, base } = w;
@@ -549,6 +551,17 @@ async function implemented(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
       s.prNumber = pull.id;
     }
     return handOver('needs-decision', undefined, {
+      endClass: 'owner-decides',
+      word: '',
+      head: pull ? at.compareRefs(pull).head : 'none',
+    });
+  }
+  // a workflow commit of this session stayed local: the App cannot push it, a person does (#1569)
+  const stuck = w.cd.resumed ? undefined : unpushedWorkflows(s.cwd, s.issue, pull?.branch);
+  if (stuck) {
+    s.pr = pull?.url;
+    s.prNumber = pull?.id;
+    return handOver(workflowPushReason(s.cwd, stuck), undefined, {
       endClass: 'owner-decides',
       word: '',
       head: pull ? at.compareRefs(pull).head : 'none',

@@ -921,6 +921,35 @@ describe('leafStep off the pass path', () => {
     },
   );
 
+  it('hands over a workflow commit the App could not push with the command to push it', async () => {
+    const branch = 'fix/12-release';
+    git(repo, 'switch', '-q', '-c', branch);
+    mkdirSync(path.join(repo, '.github/workflows'), { recursive: true });
+    writeFileSync(path.join(repo, '.github/workflows/release.yml'), 'on: push\n');
+    git(repo, 'add', '.github');
+    git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'ci: release');
+    const commit = git(repo, 'rev-parse', 'HEAD').trim();
+    git(repo, 'switch', '-q', 'release/next');
+    try {
+      const out = await lead(12, { host: { implementer: { noPull: true } } });
+      expect(out.report).toMatchObject({ outcome: 'ended', class: 'owner-decides' });
+      expect(out.report.reason).toMatch(/^workflow change not pushed: .* no workflows permission/);
+      expect(ofType(out.events, 'deliver.aside')).toMatchObject([
+        { reason: 'deliver.workflow-push' },
+      ]);
+      expect(out.comments).toHaveLength(1);
+      expect(out.comments[0]!.marker).toBe('<!-- deliver-handover: workflow-push none -->');
+      const body = out.comments[0]!.body;
+      expect(body).toContain(`branch ${branch}, commit ${commit}`);
+      expect(body).toMatch(
+        new RegExp(`push it with \`git -C '.+' push origin ${commit}:refs/heads/${branch}\``),
+      );
+      profile.expectRun(out.events);
+    } finally {
+      git(repo, 'branch', '-q', '-D', branch);
+    }
+  });
+
   it('ends without a pull request, and acts on no report', async () => {
     const none = await lead(12, { host: { implementer: { noPull: true } } });
     expect(none.report).toMatchObject({ reason: 'session ended without a pull request' });
@@ -1623,6 +1652,7 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     // `deliver.requireReady`: `not ready` or `not ready: changed since its acceptance` (#1372)
     ['unready', 'owner-decides'],
     ["'session ended without a pull request'", 'failed'],
+    ['workflowPushReason(s.cwd, stuck)', 'owner-decides'],
     ['`the pull request goes into ${target}, not into ${base}`', 'failed'],
     // a person merges: by the rule, or by the word of guard and merge-approved
     ["`${MORE_PULLS} (${[pull.url, ...others].join(', ')})${HANDS_OFF}`", 'owner-merges'],

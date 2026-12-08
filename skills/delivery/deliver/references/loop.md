@@ -80,6 +80,7 @@ stateDiagram-v2
 - `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
 - A worker without result gets one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0, no `result:`) waits 5, 15, 60 min; the fourth in a row ends the run (exit 5).
 - After its merge the flow closes the issue. Several open pull requests: hand over.
+- The App has no `workflows` permission. A session that leaves a workflow commit unpushed on its branch hands over as `workflow-push` (`owner-decides`), with branch, commit and push command (#1569).
 
 An end without a merge has a `class`, the start of its hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 

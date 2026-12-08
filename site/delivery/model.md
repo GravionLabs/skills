@@ -112,6 +112,8 @@ The loop writes one label, `agent:handover`, on an issue that waits for a person
 - **Hand-over:** the pull request is ready but yours to merge (protected paths, no risk level, a push after the review). The loop waits for your merge and goes on with independent issues.
 - **Set-aside:** the issue cannot continue in this run (an open question, failed review or checks, a session timeout). The reason is written on the issue.
 
+The GitHub App of the loop has no `workflows` permission, so GitHub refuses a push that changes `.github/workflows/`. The session still does the work. The commit stays local, and the hand-over comment names the missing permission, the branch, the commit and the push command. Check the diff before you push (a pushed branch can run its workflows), then start the loop again: it continues the branch and opens the pull request.
+
 ## Ready is the acceptance
 
 Only the owner sets `ready`, and with it the owner accepts the scope, decisions and risks of the issue. The loop then merges the pull request of a ready issue, whatever its risk level, when its review approves it and its checks are green. A protected path the ready issue names is merged, while an unnamed one and every change under `.github/workflows/` go to you ([ADR 0022](https://github.com/GravionLabs/skills/blob/main/docs/adr/0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md)).
