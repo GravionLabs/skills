@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { WORKFLOWS } from './protected-paths.mts';
 
 export type Removal = { dir: string; removed: boolean; reason?: string };
 
@@ -52,6 +53,51 @@ export function unsafeReason(dir: string): string | undefined {
     // when the state cannot be read, nothing is deleted
     return 'state unreadable';
   }
+}
+
+export type UnpushedWorkflows = { branch: string; commit: string };
+
+/**
+ * The newest branch `<type>/<issue>-<slug>` of a checkout (only `branch`, when given) with a commit on no remote that
+ * changes a workflow: the App of the loop has no `workflows` permission, so GitHub refuses that push (#1569). The
+ * name ends up in a command a person runs, so a name with other characters is never returned. Unreadable: nothing.
+ */
+export function unpushedWorkflows(
+  root: string,
+  issue: number,
+  branch?: string,
+): UnpushedWorkflows | undefined {
+  const named = new RegExp(`^[a-z]+/${issue}-[A-Za-z0-9._/-]*$`);
+  try {
+    const branches = git(
+      root,
+      'for-each-ref',
+      '--sort=-committerdate',
+      '--format=%(refname:strip=2)',
+      'refs/heads',
+    )
+      .split('\n')
+      .filter((name) => named.test(name) && (!branch || name === branch));
+    for (const name of branches) {
+      const ref = `refs/heads/${name}`;
+      const files = git(
+        root,
+        'log',
+        '--format=',
+        '--name-only',
+        '--no-renames',
+        '-z',
+        ref,
+        '--not',
+        '--remotes',
+      );
+      if (files.split(/[\0\n]/).some((file) => file.startsWith(WORKFLOWS)))
+        return { branch: name, commit: git(root, 'rev-parse', ref) };
+    }
+  } catch {
+    // no checkout to read: the flow goes on with what the tracker says
+  }
+  return undefined;
 }
 
 /** Removes one worktree unless it holds work that is not pushed; `dryRun` only says what would happen. */

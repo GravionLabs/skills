@@ -25,6 +25,7 @@ const STARTS: [string, string][] = [
   ['session timeout', 'session-timeout'],
   ['no risk level ', 'merge-risk'],
   ['session ended without a pull request', 'no-pull-request'],
+  ['workflow change not pushed', 'workflow-push'],
   ['review failed', 'review-failed'],
   ['resume limit', 'resume-limit'],
   ['red: ', 'checks-red'],
