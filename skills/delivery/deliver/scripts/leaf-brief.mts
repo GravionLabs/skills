@@ -81,6 +81,8 @@ export function startAction(issue: number, started: RunEvent, config: ProjectCon
   const head = String(d.head);
   const featureFile = str(d.featureFile);
   const feature = featureFile ? ` --feature-file ${promptPath(featureFile)}` : '';
+  const previousFile = str(d.previousFile);
+  const previous = previousFile ? ` --previous ${promptPath(previousFile)}` : '';
   return {
     do: 'start-worker',
     role: 'reviewer',
@@ -91,7 +93,7 @@ export function startAction(issue: number, started: RunEvent, config: ProjectCon
       SCRATCH_BRIEF,
       ...skillBrief(
         'deliver-review',
-        `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)}${feature} --no-comment`,
+        `/deliver-review ${issue} --base ${base} --pr ${String(d.pr)}${feature}${previous} --no-comment`,
         ['code-review', 'implementation', 'lessons'],
       ),
       ...(d.tier === 'fast' && d.tierFrom === 'risk'
