@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.20.0] — 2026-12-08
+
+### Features
+- **deliver-review**: Rubric findings in one pass, later rounds block only on changed lines (#1566) (#1567)
+
+
 ## [6.19.0] — 2026-12-07
 
 ### Bug Fixes
