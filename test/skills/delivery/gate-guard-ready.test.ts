@@ -103,9 +103,11 @@ describe('readyOf', () => {
     id: 1,
     body: markComment(bodyHash(body), '2026-12-04'),
     authorAssociation: 'OWNER',
+    author: 'owner',
   };
   const tracker = (state: Partial<{ body: string; labels: string[]; comments: unknown[] }>) => ({
     issueMark: () => ({ body, labels: ['ready'], comments: [mark], ...state }) as never,
+    canWrite: (login: string) => login !== 'reader',
   });
 
   it('names the files of the Technical Notes of a ready issue', async () => {
@@ -117,6 +119,7 @@ describe('readyOf', () => {
     ['no label', { labels: [] }],
     ['an edit after the mark', { body: `${body}more\n` }],
     ['a mark of an outsider', { comments: [{ ...mark, authorAssociation: 'NONE' }] }],
+    ['a mark of an author without write access', { comments: [{ ...mark, author: 'reader' }] }],
   ])('is no ready issue with %s', async (_name, state) => {
     await expect(readyOf(tracker(state), 7)).resolves.toBeUndefined();
   });
@@ -165,7 +168,11 @@ describe('guard CLI of a ready issue', () => {
   }) => {
     const body = `## Risk\n\nLevel: medium. Why.\n\n## Technical notes\n\nFiles: \`${notes}\`.\n`;
     writeFileSync(path.join(fake, 'body-7'), `## Risk\n\nLevel: ${risk}. x.\n${extra}`);
-    const mark = { body: markComment(bodyHash(body), '2026-12-04'), authorAssociation: 'OWNER' };
+    const mark = {
+      body: markComment(bodyHash(body), '2026-12-04'),
+      authorAssociation: 'OWNER',
+      author: 'owner',
+    };
     writeFileSync(
       path.join(fake, 'scenario.json'),
       JSON.stringify({

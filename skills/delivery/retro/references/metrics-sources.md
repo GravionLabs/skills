@@ -55,7 +55,7 @@ gh pr list --state all --limit 1000 --json number,url,title,headRefName,body,mer
    gh pr view <pr> --json comments,reviews
    ```
 
-   A review with the state `CHANGES_REQUESTED`, or a comment whose review heading says `changes` (`## Review of #12: changes`) or that holds `"verdict": "changes"`. Authors with write access only (`OWNER`, `MEMBER`, `COLLABORATOR`). The last such comment before each `changes` mark of the loop is the comment of `deliver-review` and does not count.
+   A review with the state `CHANGES_REQUESTED`, or a comment whose review heading says `changes` (`## Review of #12: changes`) or that holds `"verdict": "changes"`. Authors with the association `OWNER`, `MEMBER` or `COLLABORATOR` only. The last such comment before each `changes` mark of the loop is the comment of `deliver-review` and does not count.
 
 2. `follow-up`: a PBI or Bug created after the first merge of a PR of the milestone whose body names an issue or PR of the milestone (`Follow-up of #n`, `found in #n`, an audit top fix: `#n`, `owner/repo#n` or its URL). Lines that start with `Parent`, `Blocked by`, `Depends on` or `Blocks` do not count.
 

@@ -17,6 +17,7 @@ const HANDLER = `(call, ctx) => {
     html_url: 'https://example.test/' + number,
     body: '',
     author_association: 'OWNER',
+    user: { login: 'owner' },
     labels: [{ name: label }],
     repository_url: 'https://api.github.com/repos/o/r',
     ...extra,
@@ -120,5 +121,84 @@ describe('GitHub tracker: selections (fake gh)', () => {
     expect(made.items().map((i) => i.id)).toEqual([3, 12, 25, 900]);
     // closed by its merge
     expect(made.items().map((i) => i.id)).toEqual([3, 12, 25]);
+  });
+});
+
+// One issue per author below Feature #10: `reader` and `triager` only read, `flaky` cannot be read the first time.
+const AUTHORS = `(call, ctx) => {
+  const route = call.args[1];
+  if (call.args[0] === 'repo') return { rest: 'o/r' };
+  const permission = /^repos\\/o\\/r\\/collaborators\\/([^/]+)\\/permission$/.exec(route);
+  if (permission) {
+    const login = permission[1];
+    if (login === 'flaky' && ctx.count('flaky') === 1) throw new Error('gh: Forbidden (HTTP 403)');
+    return { rest: { permission: { writer: 'write', boss: 'admin', flaky: 'write' }[login] ?? 'read' } };
+  }
+  const issue = (number, login, association = 'COLLABORATOR') => ({
+    number, title: '[PBI] x', state: 'open', html_url: 'u', body: '', labels: [{ name: 'pbi' }],
+    author_association: association, user: { login },
+    repository_url: 'https://api.github.com/repos/o/r',
+  });
+  if (route.includes('issues/10/sub_issues'))
+    return { rest: [[
+      issue(1, 'writer'), issue(2, 'boss', 'OWNER'), issue(3, 'writer'), issue(4, 'reader', 'MEMBER'),
+      issue(5, 'reader', 'MEMBER'), issue(6, 'flaky'), issue(7, 'stranger', 'NONE'),
+    ]] };
+  if (route.includes('dependencies/blocked_by')) return { rest: [[]] };
+  if (route.endsWith('/parent')) throw new Error('gh: Not Found (HTTP 404)');
+  const own = /^repos\\/o\\/r\\/issues\\/(\\d+)$/.exec(route);
+  if (own) return { rest: issue(Number(own[1]), 'writer') };
+  throw new Error('unexpected ' + call.args.join(' '));
+}`;
+
+describe('GitHub tracker: the author of an issue (fake gh)', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'deliver-authors-'));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const tracker = (trustAuthors = false) => {
+    const fake = createFakeGh(dir, AUTHORS);
+    for (const [k, v] of Object.entries(fake.env())) if (v !== undefined) vi.stubEnv(k, v);
+    const made = create({
+      cwd: dir,
+      base: 'release/next',
+      selection: { feature: '10' },
+      trustAuthors,
+    });
+    const reads = () =>
+      fake
+        .calls()
+        .map((c) => /collaborators\/([^/]+)\/permission/.exec(c.args[1] ?? '')?.[1])
+        .filter(Boolean);
+    return { made, reads };
+  };
+
+  it('delivers write and admin, holds read access and an unreadable permission', () => {
+    const { made, reads } = tracker();
+    const waits = made.items().map((item) => made.waitReason(item));
+    const refused = 'author has no write access (member), --trust-authors delivers it';
+    expect(waits).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      refused,
+      refused,
+      'author permission could not be read, --trust-authors delivers it',
+      'author has no write access (none), --trust-authors delivers it',
+    ]);
+    // one read per login, none for an author outside the trusted associations
+    expect(reads()).toEqual(['writer', 'boss', 'reader', 'flaky']);
+    // a failed read is not cached
+    expect(made.waitReason(made.items()[5]!)).toBeUndefined();
+  });
+
+  it('reads no permission with --trust-authors', () => {
+    const { made, reads } = tracker(true);
+    expect(made.items().map((item) => made.waitReason(item))).toEqual(Array(7).fill(undefined));
+    expect(reads()).toEqual([]);
   });
 });

@@ -109,7 +109,7 @@ describe.skipIf(process.platform === 'win32')('retro file: file-drafts.mts (fake
   });
 
   it.each([
-    ['an author without write access', comment(), 'NONE', 'write access'],
+    ['an author outside the repository', comment(), 'NONE', 'no owner, member or collaborator'],
     ['a comment without the marker', '## Drafts\n', 'OWNER', 'not a retro comment'],
   ])('refuses %s', (_, body, association, message) => {
     const ran = setup(body, association).run('list', url);

@@ -84,6 +84,8 @@ export type TrackerContext = {
   selection: Selection;
   /** Deliver items of any author. Default: only authors with write access, whose text nobody else can change. */
   trustAuthors: boolean;
+  /** The write permissions read in this run, shared by its trackers (`writeAccess`). Default: one per tracker. */
+  permissions?: Map<string, boolean>;
   /** `deliver.requireReady`: only leaves with a verified ready mark can start (`readyReason`). Default: no. */
   requireReady?: boolean;
   /** The `stop` file of the run folder: a rate-limit wait ends when it exists. */
@@ -178,8 +180,10 @@ export interface Tracker extends ObjectiveReader {
   issueMark?(nr: number): {
     body: string;
     labels: string[];
-    comments: { id: number; body: string; authorAssociation: string }[];
+    comments: { id: number; body: string; authorAssociation: string; author?: string }[];
   };
+  /** Whether the login may write to the repository, for the ready mark of `issueMark`; `undefined`: not readable. */
+  canWrite?(login: string): boolean | undefined;
   /** Adds a label to the pull request (`risk-raised`, #1427); optional, a tracker without it records nothing. */
   labelPull?(pull: Pull, label: string): void;
   /** Re-runs one CI job by its numeric id. `env` is the environment of the session token. */

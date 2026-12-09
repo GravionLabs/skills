@@ -55,7 +55,9 @@ function readComment(url: string) {
     throw new Error('not a retro comment: the first line is no `<!-- retro: … -->` marker');
   // anyone can write the marker
   if (!TRUSTED.includes(comment.author_association) && comment.user.type !== 'Bot')
-    throw new Error('the author of the comment has no write access to the repository');
+    throw new Error(
+      'the author of the comment is no owner, member or collaborator of the repository',
+    );
   return { repo, number: Number(number), id, body: comment.body };
 }
 

@@ -7,6 +7,7 @@ import { type ReviewMark, type Verdict, markBody, parseMark } from '../review.mt
 import { DEFERRED, blockReason, holdLabel, isKind, objectiveLeaves } from '../objective.mts';
 import { verifyMark } from '../../../planner/scripts/ready-mark.mts';
 import { syncLabels } from '../sync-labels.mts';
+import { TRUSTED, writeAccess } from '../write-access.mts';
 import type {
   BaseState,
   DiffFile,
@@ -23,9 +24,6 @@ import type {
   TrackerContext,
 } from '../tracker.mts';
 
-// only these can change the text of an issue they wrote; anyone can write a comment
-const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
-
 type Issue = {
   number: number;
   title: string;
@@ -35,7 +33,7 @@ type Issue = {
   author_association: string;
   labels: { name: string }[];
   pull_request?: unknown;
-  user?: { type?: string };
+  user?: { type?: string; login?: string } | null;
   milestone?: { number: number } | null;
 };
 type Milestone = { number: number; title: string; html_url: string; created_at?: string };
@@ -50,6 +48,7 @@ type RestIssue = {
   repository_url: string;
   body: string | null;
   author_association?: string;
+  user?: { login?: string } | null;
   labels: { name: string }[];
   milestone?: { title: string } | null;
 };
@@ -169,6 +168,21 @@ type Comment = {
   updated_at: string;
   user: { login: string } | null;
 };
+
+type MarkRecord = {
+  id: number;
+  body: string | null;
+  author_association: string;
+  user?: { login?: string } | null;
+};
+
+/** A comment as the ready mark reads it. */
+const markComment = (c: MarkRecord) => ({
+  id: c.id,
+  body: c.body ?? '',
+  authorAssociation: c.author_association,
+  author: c.user?.login,
+});
 
 /**
  * The marks (`<!-- deliver-review: approve <sha> risk=high -->`) of the comments, oldest first. Only a comment of
@@ -338,6 +352,7 @@ export function create({
   onExhausted,
   log,
   readToken,
+  permissions,
 }: TrackerContext): Tracker {
   const run = (args: string[], env?: Record<string, string>): string =>
     execFileSync('gh', args, {
@@ -418,6 +433,13 @@ export function create({
     (JSON.parse(gh('api', route, '--paginate', '--slurp')) as T[][]).flat();
   const repo = named ?? gh('repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner');
   own = repo;
+  // read with the login: the app has no permission for it (`appReadable`)
+  const access = writeAccess((route) => gh('api', route), permissions);
+  /** Whether the author may write to `of`; `undefined` when that could not be read. */
+  const mayWrite = (of: string, association: string, login?: string): boolean | undefined => {
+    if (!TRUSTED.includes(association)) return false;
+    return login ? access(of, login) : undefined;
+  };
 
   const findMilestone = (title: string): Milestone | undefined =>
     list<Milestone>(`repos/${repo}/milestones?state=all&per_page=100`).find(
@@ -432,10 +454,13 @@ export function create({
     return found;
   };
 
-  // the author association of every issue read as work, by `owner/repo#n`
-  const authors = new Map<string, string>();
+  // the author of every issue read as work, by `owner/repo#n`
+  const authors = new Map<string, { association: string; login?: string }>();
   const toItem = (issue: Issue): Item => {
-    authors.set(`${repo}#${issue.number}`, issue.author_association);
+    authors.set(`${repo}#${issue.number}`, {
+      association: issue.author_association,
+      login: issue.user?.login,
+    });
     return {
       id: issue.number,
       title: issue.title,
@@ -522,7 +547,10 @@ export function create({
         (issue) => {
           const read = tracked(issue);
           if (issue.author_association)
-            authors.set(`${read.repo}#${read.number}`, issue.author_association);
+            authors.set(`${read.repo}#${read.number}`, {
+              association: issue.author_association,
+              login: issue.user?.login,
+            });
           return read;
         },
       ),
@@ -549,15 +577,11 @@ export function create({
       })),
     ...(requireReady && {
       readyReason: (ref: { repo: string; number: number }) => {
-        // the check of `ready-mark.mts verify`, read-only: the label, the marker of a trusted author, the body hash
+        // the check of `ready-mark.mts verify`, read-only: the label, the marker of an author with write access, the body hash
         const issue = api<RestIssue>(`repos/${ref.repo}/issues/${ref.number}`);
-        const comments = list<{ id: number; body: string | null; author_association: string }>(
+        const comments = list<MarkRecord>(
           `repos/${ref.repo}/issues/${ref.number}/comments?per_page=100`,
-        ).map((c) => ({
-          id: c.id,
-          body: c.body ?? '',
-          authorAssociation: c.author_association,
-        }));
+        ).map(markComment);
         const refused = () => {
           throw new Error('the ready mark is only read here');
         };
@@ -572,6 +596,7 @@ export function create({
             removeLabel: refused,
             postComment: refused,
             editComment: refused,
+            canWrite: (login) => access(ref.repo, login),
           },
           ref.number,
         );
@@ -739,8 +764,13 @@ export function create({
     parentFeature(item: Item): Item | undefined {
       const parent = featureAbove(item.id);
       if (!parent) return undefined;
-      if (!trustAuthors && !TRUSTED.includes(parent.author_association)) {
-        log?.(`#${item.id} parent #${parent.number} ignored: its author has no write access`);
+      const allowed = trustAuthors || mayWrite(repo, parent.author_association, parent.user?.login);
+      if (!allowed) {
+        const why =
+          allowed === false
+            ? 'its author has no write access'
+            : 'the permission of its author could not be read';
+        log?.(`#${item.id} parent #${parent.number} ignored: ${why}`);
         return undefined;
       }
       return toItem(parent);
@@ -787,11 +817,13 @@ export function create({
 
     issueMark(nr: number) {
       const issue = api<Issue>(`repos/${repo}/issues/${nr}`);
-      const comments = list<{ id: number; body: string | null; author_association: string }>(
-        `repos/${repo}/issues/${nr}/comments?per_page=100`,
-      ).map((c) => ({ id: c.id, body: c.body ?? '', authorAssociation: c.author_association }));
+      const comments = list<MarkRecord>(`repos/${repo}/issues/${nr}/comments?per_page=100`).map(
+        markComment,
+      );
       return { body: issue.body ?? '', labels: issue.labels.map((l) => l.name), comments };
     },
+
+    canWrite: (login: string) => access(repo, login),
 
     labelPull(pull: Pull, label: string): void {
       gh('api', '-X', 'POST', `repos/${repo}/issues/${pull.id}/labels`, '-f', `labels[]=${label}`);
@@ -835,9 +867,13 @@ export function create({
       const held = holdLabel(item.labels);
       if (held) return held;
       const own = item.repo ?? repo;
-      const author = authors.get(`${own}#${item.id}`) ?? 'NONE';
-      if (!trustAuthors && !TRUSTED.includes(author)) {
-        return `author has no write access (${author.toLowerCase()}), --trust-authors delivers it`;
+      if (!trustAuthors) {
+        const { association, login } = authors.get(`${own}#${item.id}`) ?? { association: 'NONE' };
+        const allowed = mayWrite(own, association, login);
+        if (allowed === undefined)
+          return 'author permission could not be read, --trust-authors delivers it';
+        if (!allowed)
+          return `author has no write access (${association.toLowerCase()}), --trust-authors delivers it`;
       }
       return (
         blockReason(
@@ -1108,7 +1144,9 @@ export function create({
         (i) =>
           !i.pull_request &&
           (i.body ?? '').includes(BASE_RED_MARKER) &&
-          (trustAuthors || TRUSTED.includes(i.author_association) || i.user?.type === 'Bot'),
+          (trustAuthors ||
+            i.user?.type === 'Bot' ||
+            mayWrite(repo, i.author_association, i.user?.login) === true),
       );
       if (open) {
         baseBugs.add(open.number);
@@ -1377,19 +1415,18 @@ export function create({
     retroComment(marker: string): string | undefined {
       // one list for the Feature and the release pull request; the retro is younger than the milestone
       const since = selection.milestone ? milestone().created_at : undefined;
-      return list<{
+      const newestFirst = list<{
         body: string | null;
         html_url: string;
         author_association: string;
-        user: { type?: string } | null;
-      }>(`repos/${repo}/issues/comments?per_page=100${since ? `&since=${since}` : ''}`)
-        .filter(
-          // anyone can write the marker
-          (c) =>
-            (c.body ?? '').startsWith(marker) &&
-            (TRUSTED.includes(c.author_association) || c.user?.type === 'Bot'),
-        )
-        .at(-1)?.html_url;
+        user: { type?: string; login?: string } | null;
+      }>(`repos/${repo}/issues/comments?per_page=100${since ? `&since=${since}` : ''}`).reverse();
+      return newestFirst.find(
+        // anyone can write the marker
+        (c) =>
+          (c.body ?? '').startsWith(marker) &&
+          (c.user?.type === 'Bot' || mayWrite(repo, c.author_association, c.user?.login) === true),
+      )?.html_url;
     },
 
     linkRetro(pull: Pull, url: string): void {
