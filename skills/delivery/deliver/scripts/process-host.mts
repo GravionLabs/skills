@@ -11,6 +11,7 @@ import { createInterface } from 'node:readline';
 import { killTree, launch } from './process.mts';
 import { worktreePath } from './worktrees.mts';
 import { createScratch } from './scratch.mts';
+import { plain } from './worker-record.mts';
 
 export const WAKE = 'block';
 
@@ -45,6 +46,9 @@ export type VerbResult = {
   failure?: 'harness';
 };
 
+/** The agent session of a worker, for a reader of the run to find its transcript (`deliver.session`). */
+export type AgentSession = { harness: string; id: string; cwd: string };
+
 export type ProcessHostOptions = {
   /** The checkout; the worktrees go below its `.worktrees/`. */
   root: string;
@@ -56,7 +60,12 @@ export type ProcessHostOptions = {
     prompt: string;
     model: string;
     effort?: string;
+    sessionId?: string;
   }): string[];
+  /** The harness of a session of `role`; `id` when the loop names the session itself (passed to `command`). */
+  session?(role: WorkerStart['role']): { harness: string; id?: string };
+  /** Once per worker, as soon as its session id is known and the first wait for its handle began. */
+  onSession?(handle: string, session: AgentSession): void;
   /** The prompt of a start; default the slash command the brief names. */
   prompt?(start: WorkerStart, issue: number): string | undefined;
   /** The environment of a session (token, run id); the host adds the file variables of the start. */
@@ -100,6 +109,10 @@ type Worker = Session & {
   closed: boolean;
   result?: string;
   log: string;
+  agent?: AgentSession;
+  /** A wait for the handle began: the step script has recorded the worker (`deliver.worker`). */
+  awaited?: boolean;
+  announced?: boolean;
 };
 
 /** The variables that name the file of a session: a session gets only its own. */
@@ -121,6 +134,18 @@ export function resultLine(line: string): string | undefined {
     }
   }
   return RESULT_LINE.test(text) ? text : undefined;
+}
+
+/** The session id of the `init` record of a Claude Code stream-json session. */
+export function initSessionId(line: string): string | undefined {
+  if (!line.startsWith('{')) return undefined;
+  try {
+    const record = JSON.parse(line) as { type?: string; subtype?: string; session_id?: unknown };
+    if (record?.type !== 'system' || record.subtype !== 'init') return undefined;
+    return plain(record.session_id);
+  } catch {
+    return undefined;
+  }
 }
 
 /** The slash command of a brief: the first code span after `run`. */
@@ -182,6 +207,12 @@ export function processHost(options: ProcessHostOptions) {
     const report = path.join(runDir, `${worker.handle}.report.md`);
     writeFileSync(report, `outcome: ${worker.result}\nexit: ${worker.exit}\nlog: ${worker.log}\n`);
     return report;
+  }
+
+  function announce(worker: Worker): void {
+    if (!worker.awaited || !worker.agent || worker.announced) return;
+    worker.announced = true;
+    options.onSession?.(worker.handle, worker.agent);
   }
 
   /** A handle the run folder has no session of yet. */
@@ -278,9 +309,11 @@ export function processHost(options: ProcessHostOptions) {
         startedAt: Date.now(),
       } as Worker;
       worker.closed = false;
+      const session = options.session?.(role);
+      const named = (id: string) => ({ harness: session!.harness, id, cwd: path.resolve(cwd) });
       let child: ChildProcess;
       try {
-        child = launch(options.command({ role, prompt, model, effort }), {
+        child = launch(options.command({ role, prompt, model, effort, sessionId: session?.id }), {
           cwd,
           stdio: ['ignore', 'pipe', 'inherit'],
           env,
@@ -292,6 +325,7 @@ export function processHost(options: ProcessHostOptions) {
         return { error: `the harness did not start: ${firstLine(error)}` };
       }
       scratch.started(child.pid);
+      if (session?.id) worker.agent = named(session.id);
       const out = createWriteStream(log);
       worker.ended = new Promise<void>((done) => {
         worker.child = child;
@@ -313,6 +347,13 @@ export function processHost(options: ProcessHostOptions) {
               finished = true;
               killTree(child);
             }, options.graceMs);
+          }
+          if (!worker.agent && session?.harness === 'claude') {
+            const id = initSessionId(line);
+            if (id) {
+              worker.agent = named(id);
+              announce(worker);
+            }
           }
           options.onLine?.(handle, line);
         });
@@ -346,6 +387,10 @@ export function processHost(options: ProcessHostOptions) {
       const known = handles.map((handle) => workers.get(handle));
       const unknown = handles.find((_, index) => !known[index]);
       if (unknown !== undefined) return { handle: unknown, state: 'error' };
+      for (const worker of known) {
+        worker!.awaited = true;
+        announce(worker!);
+      }
       const state = (worker: Worker): VerbResult => ({
         handle: worker.handle,
         state: worker.result ? 'done' : 'error',
