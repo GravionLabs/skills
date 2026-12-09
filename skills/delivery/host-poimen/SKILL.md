@@ -27,7 +27,7 @@ Once poimen ships its own tool skill (`poimen skills get`, poimen#1344), read to
 - A brief of your own says where scratch files go ([host-verbs.md](references/host-verbs.md), `## Scratch files`). This host sets no `TMPDIR` per worker: the worker removes its own.
 - Worktrees: poimen removes the worktrees it created for its workers (GravionLabs/poimen#1556). This adapter removes none; a worktree poimen leaves is a person's to remove.
 - Send a `blocked` worker no text: pass its question to the owner. Never answer a permission or secret question for the owner.
-- `close` of an action (`host-verbs.md`, `## Closing a worker`): before you go on, `stop_terminal` with `mode: close` on each handle named. Only these; on `running` (an agent still in it) leave it and name it in your report. A worker the report lists under `open` stays open for the owner.
+- `close` of an action (`host-verbs.md`, `## Closing a worker`): before you go on, `stop_terminal` with `mode: close` and `force: true` on each handle named. Only these, and only workers whose `succeeded` report you have read: poimen refuses a close of a running terminal, and a worker's agent still runs after its `report_done`, so `force` is needed. A worker that is not named, failed, is blocked or was handed back is never closed with `force`; leave it and name it in your report. A worker the report lists under `open` stays open for the owner.
 - Every start gets the model of `node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <t>] [--harness <h>]` ([orchestration.md](../deliver/references/orchestration.md)), passed as `model`. Never let a worker inherit one.
 
 `start_agent` cannot set an effort: the `effort` of a start action is ignored, the worker runs at the default of its harness.
@@ -43,7 +43,7 @@ For an interactive session that splits a task itself.
 - **Verify a report yourself** against the acceptance check; a report is a claim. Integrate the results, then report one summary.
 - **Ask the owner before more than a few workers;** no recursive workers without need.
 - **Never end or take over a worker's terminal while it works;** a worker that is `blocked` or asks is the owner's.
-- **Close your finished workers:** once you read a `succeeded` result and the run needs the worker no more (`close` of an action), `stop_terminal` with `mode: close` on its handle, so no tab is left. A worker that failed, is blocked or handed back stays open and goes into your report. Only workers you started; on `running` (an agent still in it) leave it and name it in your report.
+- **Close your finished workers:** once you read a `succeeded` result and the run needs the worker no more (`close` of an action), `stop_terminal` with `mode: close` and `force: true` on its handle, so no tab is left; `force` is needed because the agent still runs after its `report_done`. Only for a worker whose `succeeded` report you read. A worker that failed, is blocked or handed back stays open and goes into your report, never closed with `force`. Only workers you started; leave any other `running` terminal and name it in your report.
 
 ## Check
 
