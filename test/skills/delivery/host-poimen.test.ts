@@ -61,6 +61,17 @@ describe('host-poimen', () => {
     expect(skill).toContain('binds a worker only to the issue the workflow action names');
   });
 
+  it('maps a start detached at a commit to worktree {ref} (#1353)', () => {
+    expect(skill).toContain('worktree: {ref: <head>}');
+    expect(skill).toContain('poimen#1586');
+  });
+
+  it('names the fallback of a poimen without {ref} and that its branch goes with the worktree (#1353)', () => {
+    expect(skill).toContain('without `{ref}`');
+    expect(skill).toContain('review/<nr>-round-<n>');
+    expect(skill).toContain('removed with the worktree');
+  });
+
   it('passes the model of the resolver to every start', () => {
     expect(skill).toContain('resolve-model.mts <role>');
   });
