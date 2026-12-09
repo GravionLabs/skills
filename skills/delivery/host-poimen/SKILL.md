@@ -28,7 +28,7 @@ Once poimen ships its own tool skill (`poimen skills get`, poimen#1344), read to
 - Worktrees: poimen removes the worktrees it created for its workers (GravionLabs/poimen#1556). This adapter removes none; a worktree poimen leaves is a person's to remove.
 - Send a `blocked` worker no text: pass its question to the owner. Never answer a permission or secret question for the owner.
 - `close` of an action (`host-verbs.md`, `## Closing a worker`): before you go on, `stop_terminal` with `mode: close` and `force: true` on each handle named. Only these, and only workers whose `succeeded` report you have read: poimen refuses a close of a running terminal, and a worker's agent still runs after its `report_done`, so `force` is needed. A worker that is not named, failed, is blocked or was handed back is never closed with `force`; leave it and name it in your report. A worker the report lists under `open` stays open for the owner.
-- Every start gets the model of `node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <t>] [--harness <h>]` ([orchestration.md](../deliver/references/orchestration.md)), passed as `model`. Never let a worker inherit one.
+- Every start gets the model of `node <deliver-skill-dir>/scripts/resolve-model.mts <role> [--tier <t>] [--harness <h>]` ([orchestration.md](../deliver/references/orchestration.md)), passed as `model`. Never let a worker inherit one. A reviewer start that carries its own `harness` and `model` (the second review of `models.secondReview`) is started with those, not with the review harness.
 
 `start_agent` cannot set an effort: the `effort` of a start action is ignored, the worker runs at the default of its harness.
 
