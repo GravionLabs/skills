@@ -2,6 +2,7 @@
 // flow of the item, the driver (leaf-driver.mts) runs its verbs as child processes (process-host.mts). Labels, events,
 // gates, limits, hand-over and merge happen in `leafStep`; the loop around the driver keeps the frontier, the stop
 // request, the slots and the output of the run.
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { reasonCode } from './events.mts';
@@ -106,7 +107,7 @@ function workerPrompt(r: RepositoryRun, item: Item, brief: string) {
 
 /** The child-process host of the workers of one item. */
 function hostOf(r: RepositoryRun, item: Item): Host {
-  const { harness, review, harnessOverride, sessionMinutes } = r.options;
+  const { harness, harnessName, review, harnessOverride, sessionMinutes } = r.options;
   const shown: Session = {
     exit: null,
     turns: 0,
@@ -118,12 +119,20 @@ function hostOf(r: RepositoryRun, item: Item): Host {
   return processHost({
     root: r.root,
     runDir: r.runDir,
-    command: ({ role, prompt, model, effort }) =>
+    command: ({ role, prompt, model, effort, sessionId }) =>
       harnessOverride
         ? [...harnessOverride, prompt]
         : role === 'reviewer'
-          ? review.harness.command({ prompt, model, effort: review.effort })
-          : harness.command({ prompt, model, effort }),
+          ? review.harness.command({ prompt, model, effort: review.effort, sessionId })
+          : harness.command({ prompt, model, effort, sessionId }),
+    session: (role) => {
+      const [name, used] =
+        role === 'reviewer' ? [review.harnessName, review.harness] : [harnessName, harness];
+      // an override gets no flag, so an id of the loop would name no session
+      const id = !harnessOverride && used.takesSessionId ? randomUUID() : undefined;
+      return { harness: name, ...(id && { id }) };
+    },
+    onSession: (handle, session) => r.emit('deliver.session', { deliver: { handle, session } }),
     prompt: (start) => workerPrompt(r, item, start.brief),
     env: () => r.sessionEnv(),
     acquire: () => r.slots.acquire(),

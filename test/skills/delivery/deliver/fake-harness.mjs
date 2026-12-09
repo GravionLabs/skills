@@ -38,6 +38,11 @@ const hang = async () => {
 };
 // scenario.sessionMs: every implementer and review session works this long before it answers
 const working = () => new Promise((done) => setTimeout(done, scenario.sessionMs ?? 0));
+// scenario.init: implementer and review sessions start like a Claude Code stream, `session-<pid>` as their id
+if (scenario.init && command)
+  console.log(
+    JSON.stringify({ type: 'system', subtype: 'init', session_id: `session-${process.pid}` }),
+  );
 if (command === 'deliver-review') {
   // a review session is recorded in reviews.jsonl; scenario.verdicts (by review index, default approve):
   // 'approve', 'changes', 'invalid', 'none' (no file) or 'fail' (exit 1 without a file)
