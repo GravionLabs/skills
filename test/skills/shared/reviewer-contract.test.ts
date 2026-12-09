@@ -271,6 +271,20 @@ describe('spec section', () => {
     expect(fx.expected.notes.length).toBeGreaterThan(0);
   });
 
+  it('the eval case: a blocking item carries its evidence level', () => {
+    const fx = JSON.parse(
+      fs.readFileSync(
+        path.resolve(__dirname, '../../../evals/code-review/blocking-evidence.json'),
+        'utf-8',
+      ),
+    );
+    expect(validate(fx.expected)).toBe(true);
+    const [b] = fx.expected.blocking;
+    expect(['stated', 'cited', 'reasoned', 'ran', 'reproduced']).toContain(b.evidence);
+    expect(b.evidence).toBe('reasoned');
+    expect(fx.diff).toContain(b.file);
+  });
+
   describe('smell baseline', () => {
     const smells = read('references/smells.md');
     const names = [
