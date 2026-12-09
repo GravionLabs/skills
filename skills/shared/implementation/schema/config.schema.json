@@ -214,6 +214,16 @@
             "medium": { "$ref": "#/$defs/tier" },
             "high": { "$ref": "#/$defs/tier" }
           }
+        },
+        "secondReview": {
+          "description": "A pull request of risk level high gets a second review on this harness and model next to the first in every review round; a finding both raise is marked consensus. Absent: one review.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["harness", "model"],
+          "properties": {
+            "harness": { "enum": ["claude", "copilot"] },
+            "model": { "type": "string", "minLength": 1 }
+          }
         }
       }
     },

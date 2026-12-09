@@ -56,7 +56,9 @@ export function openWorker(events: RunEvent[], issue: number): OpenWorker | unde
   if (seqOf(ended) > seqOf(started)) return undefined;
   const step = stepName(started);
   const after = (event: RunEvent) => seqOf(event) > seqOf(started);
-  if (own.some((e) => e.type === 'step.finished' && stepName(e) === step && after(e)))
+  // the round of a second reviewer is finished by the step of the round
+  const round = step.replace(/-second$/, '');
+  if (own.some((e) => e.type === 'step.finished' && stepName(e) === round && after(e)))
     return undefined;
   const name = workerName(issue, started);
   const worker = events.find((event) => {

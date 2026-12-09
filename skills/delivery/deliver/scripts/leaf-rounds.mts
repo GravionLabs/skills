@@ -23,7 +23,7 @@ import { riskOfBody } from './review.mts';
 import { fixRoundTier, issueTier } from './session-models.mts';
 import { RISK_RAISED } from './sync-labels.mts';
 import type { Pull, Tracker } from './tracker.mts';
-import { plain, workerRecord } from './worker-record.mts';
+import { type WorkerRecord, plain, workerRecord } from './worker-record.mts';
 
 /** The expected level of the issue (`## Risk` of the issue), the floor the implementer's pull request states. */
 function expectedRisk(body: string): { risk?: string } {
@@ -192,7 +192,7 @@ export function retryStart(
     deliver.featureFile = featureFile;
     deliver.verdictFile = path.join(
       s.runDir,
-      `${s.issue}.review-${String(fieldsOf(started, 'step').n)}.${attempt}.json`,
+      `${s.issue}.review-${String(fieldsOf(started, 'step').n)}${d.second ? '.second' : ''}.${attempt}.json`,
     );
     rmSync(String(deliver.verdictFile), { force: true });
   }
@@ -224,6 +224,29 @@ export function recordWorker(s: LeafState, w: StepAt, result: StepResult, name: 
  * The `step.finished` of a worker step, with the record of its session (#1365): the host's own word for its harness,
  * model and session wins over the step's.
  */
+export function sessionRecord(
+  s: LeafState,
+  w: StepAt,
+  worker: RunEvent,
+  answer: StepResult,
+): WorkerRecord {
+  const known = fieldsOf(worker, 'deliver');
+  const configured = s.config.deliver?.harness ?? 'claude';
+  return workerRecord({
+    harness:
+      answer.harness ??
+      str(w.cd.harness) ??
+      (w.role === 'reviewer' ? s.input.reviewHarness : undefined) ??
+      configured,
+    model: answer.model ?? w.cd.model,
+    session: answer.session ?? known.session,
+    usage: answer.usage,
+    started: Date.parse(String(worker.ts ?? '')) || s.now(),
+    ended: s.now(),
+  });
+}
+
+/** The `step.finished` of a worker step with the record of its session. */
 export function finishWorkerStep(
   s: LeafState,
   w: StepAt,
@@ -232,17 +255,7 @@ export function finishWorkerStep(
   text: string,
   recorded: Body,
 ): void {
-  const known = fieldsOf(worker, 'deliver');
-  const configured = s.config.deliver?.harness ?? 'claude';
-  const record = workerRecord({
-    harness:
-      answer.harness ?? (w.role === 'reviewer' ? s.input.reviewHarness : undefined) ?? configured,
-    model: answer.model ?? w.cd.model,
-    session: answer.session ?? known.session,
-    usage: answer.usage,
-    started: Date.parse(String(worker.ts ?? '')) || s.now(),
-    ended: s.now(),
-  });
+  const record = sessionRecord(s, w, worker, answer);
   s.emit(
     'step.finished',
     {

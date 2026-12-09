@@ -80,6 +80,8 @@ type Leaf = {
   /** How the leaf flow ended; `undefined`: it did not end in this run. */
   end?: { kind: 'merged' | 'handover' | 'stop'; text: string };
   merged: boolean;
+  /** Rounds of a high-risk review without `models.secondReview`: `second review: not configured`. */
+  secondMissing: number;
 };
 
 /** `leaf.mts` writes these without a `task`: they name the leaf in `deliver.issue`. */
@@ -152,7 +154,10 @@ function leavesOf(events: RunEvent[]): Leaf[] {
       const cls = plain(fieldsOf(done, 'deliver').class);
       end = { kind: 'stop', text: `stop${cls ? `: ${cls}` : ''}` };
     }
-    return { issue, nodes, end, merged };
+    const secondMissing = own.filter(
+      (e) => e.type === 'step.started' && fieldsOf(e, 'deliver').secondReview === 'not configured',
+    ).length;
+    return { issue, nodes, end, merged, secondMissing };
   });
 }
 
@@ -262,6 +267,8 @@ export function renderReport(events: RunEvent[], run: string): string {
     );
     if (leaf.nodes.length) out.push('```');
     out.push('');
+    if (leaf.secondMissing)
+      out.push(`second review: not configured (${leaf.secondMissing} high-risk round(s))`, '');
     const total = row(`#${leaf.issue}`);
     for (const node of leaf.nodes) {
       addNode(total, node);

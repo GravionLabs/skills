@@ -9,7 +9,7 @@ import type { Item, Tracker } from './tracker.mts';
 
 export type Verdict = {
   verdict: 'approve' | 'changes';
-  findings: { severity: 'blocking'; file: string; summary: string }[];
+  findings: { severity: 'blocking'; file: string; summary: string; consensus?: true }[];
   unmet: string[];
 };
 
@@ -38,6 +38,32 @@ export function parseVerdict(content: string): Verdict | undefined {
   if (!valid || !unmet.every(text)) return undefined;
   if ((findings.length + unmet.length === 0) !== (verdict === 'approve')) return undefined;
   return { verdict, findings, unmet } as Verdict;
+}
+
+/**
+ * The verdict of a round with two reviewers: `changes` when either says `changes`, every finding and unmet criterion
+ * of both, and a finding with the same file and summary in both marked `consensus`. `approve` only when both approve.
+ */
+export function mergeVerdicts(first: Verdict, second: Verdict): Verdict {
+  const key = (f: Verdict['findings'][number]) => JSON.stringify([f.file, f.summary]);
+  const inSecond = new Set(second.findings.map(key));
+  const inFirst = new Set(first.findings.map(key));
+  const findings: Verdict['findings'] = [];
+  const seen = new Set<string>();
+  for (const f of [...first.findings, ...second.findings]) {
+    if (seen.has(key(f))) continue;
+    seen.add(key(f));
+    const both = inFirst.has(key(f)) && inSecond.has(key(f));
+    findings.push({
+      severity: 'blocking',
+      file: f.file,
+      summary: f.summary,
+      ...(both && { consensus: true as const }),
+    });
+  }
+  const unmet = [...new Set([...first.unmet, ...second.unmet])];
+  const approve = first.verdict === 'approve' && second.verdict === 'approve';
+  return { verdict: approve ? 'approve' : 'changes', findings, unmet };
 }
 
 /** The `comment` of the file content: the review text of a reviewer that posts none itself (`--no-comment`). */

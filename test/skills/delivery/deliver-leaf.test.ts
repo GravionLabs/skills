@@ -1669,6 +1669,8 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     // no verdict after the second try, or the Feature of the review cannot be read
     ['`review failed: ${checked.reason}`', 'failed'],
     ['`review failed: ${feature.problem}`', 'failed'],
+    ['`review failed: ${started.problem}`', 'failed'],
+    ["'review failed: the first verdict is gone'", 'failed'],
     ["'needs-decision'", 'owner-decides'],
     // `deliver.requireReady`: `not ready` or `not ready: changed since its acceptance` (#1372)
     ['unready', 'owner-decides'],
@@ -2212,5 +2214,74 @@ describe('leafStep closes a worker once its report is read (#1364)', () => {
       const out = await lead(12);
       expect(out.report).toMatchObject({ outcome: 'merged' });
     });
+  });
+});
+
+// #1586: a high-risk round has a second reviewer on the configured harness and model
+describe('leafStep: the second review of a high-risk pull request', () => {
+  const layers: ConfigLayer[] = [
+    {
+      source: 'repository',
+      file: 'config.json',
+      config: { models: { secondReview: { harness: 'copilot', model: 'gpt-5.5' } } },
+    },
+  ];
+  const reviewers = (actions: Action[]) => starts(actions).filter((a) => a.role === 'reviewer');
+
+  it('starts two reviewers for the same head at risk high and merges when both approve', async () => {
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { implementer: { risk: 'high' } },
+    });
+    const both = reviewers(out.actions);
+    expect(both.map((a) => a.name)).toEqual(['#12 review 1', '#12 review 1-second']);
+    expect(both[1]).toMatchObject({ harness: 'copilot', model: 'gpt-5.5' });
+    expect(both[1]!.head).toBe(both[0]!.head);
+    expect(both[1]!.env.DELIVER_REVIEW_FILE!.endsWith('12.review-1.second.json')).toBe(true);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    profile.expectRun(out.events);
+  });
+
+  it('fails the round like a failed first verdict when the second verdict is missing', async () => {
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { implementer: { risk: 'high' }, reviewer: [{}, { verdict: 'none' }] },
+    });
+    expect(out.report).toMatchObject({ outcome: expect.not.stringMatching(/^merged$/) });
+    expect(reviewers(out.actions).map((a) => a.name)).toEqual([
+      '#12 review 1',
+      '#12 review 1-second',
+      '#12 review 1-second try 2',
+    ]);
+  });
+
+  it('merges to changes when only the second reviewer asks for changes, and a fix round follows', async () => {
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { implementer: { risk: 'high' }, reviewer: [{}, { verdict: 'changes' }, {}, {}] },
+    });
+    expect(starts(out.actions).map((a) => a.role)).toEqual([
+      'implementer',
+      'reviewer',
+      'reviewer',
+      'implementer',
+      'reviewer',
+      'reviewer',
+    ]);
+  });
+
+  it('runs one reviewer without the key, at risk high too', async () => {
+    const out = await lead(12, { tracker: SHARED, host: { implementer: { risk: 'high' } } });
+    expect(reviewers(out.actions).map((a) => a.name)).toEqual(['#12 review 1']);
+  });
+
+  it('runs one reviewer at risk low or medium with the key', async () => {
+    for (const risk of ['low', 'medium']) {
+      const out = await lead(12, { layers, tracker: SHARED, host: { implementer: { risk } } });
+      expect(reviewers(out.actions)).toHaveLength(1);
+    }
   });
 });

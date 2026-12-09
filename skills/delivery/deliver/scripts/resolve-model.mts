@@ -23,6 +23,36 @@ export const DEFAULT_REVIEW_BY_RISK: Record<string, Tier> = {
   high: 'strong',
 };
 
+/** `models.secondReview`: the harness and model of the second reviewer of a high-risk pull request. */
+export type SecondReview = { harness: HarnessName; model: string };
+
+/** The checked `models.secondReview` of one config file; throws for a wrong one, `undefined` when absent. */
+function secondOf(value: unknown, file: string): SecondReview | undefined {
+  if (value === undefined) return undefined;
+  if (!isObject(value)) throw new Error(`${file}: models.secondReview is an object`);
+  const { harness, model } = value;
+  if (!HARNESS_NAMES.includes(harness as HarnessName))
+    throw new Error(
+      `${file}: models.secondReview.harness is one of ${HARNESS_NAMES.join(', ')}: ${JSON.stringify(harness)}`,
+    );
+  if (typeof model !== 'string' || !MODEL_TOKEN.test(model))
+    throw new Error(
+      `${file}: models.secondReview.model is no model name (one token of letters, digits and . _ : / -): ${JSON.stringify(model)}`,
+    );
+  return { harness: harness as HarnessName, model };
+}
+
+/** `models.secondReview` of the layers, the last layer that sets it wins; `undefined`: one review only. */
+export function secondReview(layers: ConfigLayer[] | undefined): SecondReview | undefined {
+  let found: SecondReview | undefined;
+  for (const { file, config } of layers ?? []) {
+    const models = isObject(config) ? config.models : undefined;
+    const set = secondOf(isObject(models) ? models.secondReview : undefined, file);
+    if (set) found = set;
+  }
+  return found;
+}
+
 /** The reasoning efforts each harness knows; harness.mts passes one on the command line. */
 export const EFFORTS: Record<(typeof HARNESS_NAMES)[number], string[]> = {
   claude: ['low', 'medium', 'high', 'xhigh', 'max'],
@@ -142,6 +172,7 @@ export function resolveModel(input: {
         'roles',
         'reviewByRisk',
         'effort',
+        'secondReview',
       ]),
     );
     for (const [name, entries] of section(root.tiers, 'models.tiers', HARNESS_NAMES))
@@ -161,6 +192,7 @@ export function resolveModel(input: {
       const tier = oneOf(`tier in ${file}: models.reviewByRisk.${level}`, value, TIERS);
       byRisk.set(level, { value: tier, source });
     }
+    secondOf(root.secondReview, file);
     for (const [tier, value] of section(root.effort, 'models.effort', TIERS)) {
       if (!knownEfforts.includes(value as string))
         throw new Error(

@@ -112,6 +112,7 @@ export function startAction(issue: number, started: RunEvent, config: ProjectCon
     base,
     head,
     model: String(d.model),
+    ...(str(d.harness) && { harness: str(d.harness) }),
     ...(str(d.effort) && { effort: str(d.effort) }),
     ...(str(d.tier) && { tier: str(d.tier) }),
     ...(str(d.tierFrom) && { tierFrom: str(d.tierFrom) }),
