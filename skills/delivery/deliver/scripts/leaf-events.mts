@@ -275,32 +275,57 @@ export function closeWorkers(input: LeafInput, action: Action): Action {
             (d.repo ?? repo) === repo
           );
         });
-  const over =
-    worker !== undefined &&
-    events.some(
+  const finished = (step: unknown) =>
+    events.filter(
       (event) =>
+        worker !== undefined &&
         event.type === 'step.finished' &&
         event.task === `issue-${issue}` &&
-        stepName(event) === fieldsOf(worker, 'deliver').step &&
+        stepName(event) === step &&
         seqOf(event) > seqOf(worker),
     );
+  const step = worker === undefined ? undefined : String(fieldsOf(worker, 'deliver').step);
+  const over = step !== undefined && finished(step).length > 0;
   const kept = action.do === 'end' && action.report.outcome !== 'merged';
   if (over && !kept) {
     const emit = input.view
       ? viewWriter(input.view, events)
       : eventWriter(input.events!, run, events, now);
-    if (
-      !events.some(
-        (event) => event.type === 'deliver.closed' && fieldsOf(event, 'deliver').handle === handled,
+    // the second reviewer of a round ends the round: its first reviewer closes with it (#1586)
+    const first = /-second$/.test(step)
+      ? finished(step.replace(/-second$/, ''))
+          .map((event) => fieldsOf(event, 'deliver').firstHandle)
+          .find((h): h is string => typeof h === 'string')
+      : undefined;
+    const handles = [handled!, ...(first === undefined ? [] : [first])];
+    for (const handle of handles) {
+      if (
+        events.some(
+          (event) =>
+            event.type === 'deliver.closed' && fieldsOf(event, 'deliver').handle === handle,
+        )
       )
-    ) {
-      const { repo: _repo, ...d } = fieldsOf(worker, 'deliver');
+        continue;
+      const record =
+        handle === handled
+          ? worker
+          : events.find((event) => {
+              const d = fieldsOf(event, 'deliver');
+              return (
+                event.type === 'deliver.worker' &&
+                d.handle === handle &&
+                d.issue === issue &&
+                (d.repo ?? repo) === repo
+              );
+            });
+      if (!record) continue;
+      const { repo: _repo, ...d } = fieldsOf(record, 'deliver');
       emit('deliver.closed', { deliver: { ...d, repo } });
     }
-    action.close = [handled!];
+    action.close = handles;
   }
   if (action.do === 'end') {
-    const open = leftOpen(events, repo, issue).filter((w) => w.handle !== action.close?.[0]);
+    const open = leftOpen(events, repo, issue).filter((w) => !action.close?.includes(w.handle));
     if (open.length > 0) action.report = { ...action.report, open };
     // a run of its own ends with its leaf
     if (input.progress) {

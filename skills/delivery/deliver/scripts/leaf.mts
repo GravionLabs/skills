@@ -444,7 +444,12 @@ async function workerStep(s: LeafState, f: Flow, w: StepAt): Promise<Action | un
         {
           task: s.task,
           step: { ...fieldsOf(w.current, 'step'), name: w.name.replace(/-second$/, ''), text },
-          deliver: { ...(verdict.round.deliver as Body), worker: verdict.round.worker },
+          deliver: {
+            ...(verdict.round.deliver as Body),
+            worker: verdict.round.worker,
+            // the first reviewer is closed with the second one: the round is over (#1586)
+            ...(typeof w.cd.firstHandle === 'string' && { firstHandle: w.cd.firstHandle }),
+          },
         },
         text.endsWith('changes') ? 'warning' : 'success',
       );
@@ -556,7 +561,7 @@ async function reviewerDone(
   // a high-risk round with `models.secondReview`: the second reviewer starts on the same head next to the first (#1586)
   if (!isSecond(w) && typeof w.cd.second === 'object' && w.cd.second !== null) {
     const record = sessionRecord(s, w, worker, answer);
-    const started = startSecond(s, w, record);
+    const started = startSecond(s, w, record, String(fieldsOf(worker, 'deliver').handle));
     if ('problem' in started)
       return {
         action: handOver(`review failed: ${started.problem}`, 'limits', {

@@ -246,6 +246,7 @@ export function startSecond(
   s: LeafState,
   w: StepAt,
   firstWorker: unknown,
+  firstHandle: string,
 ): { started: true } | { problem: string } {
   const { cd, current } = w;
   const second = cd.second as { harness: string; model: string };
@@ -269,6 +270,7 @@ export function startSecond(
       firstModel: model,
       firstHarness: s.input.reviewHarness ?? s.config.deliver?.harness ?? 'claude',
       firstWorker,
+      firstHandle,
       mergedFile: path.join(s.runDir, `${s.issue}.review-${round}.merged.json`),
       ...(feature.file && { featureFile: feature.file }),
       ...(feature.retried && { counted: 'retry' }),

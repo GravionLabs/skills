@@ -2240,7 +2240,27 @@ describe('leafStep: the second review of a high-risk pull request', () => {
     expect(both[1]!.head).toBe(both[0]!.head);
     expect(both[1]!.env.DELIVER_REVIEW_FILE!.endsWith('12.review-1.second.json')).toBe(true);
     expect(out.report).toMatchObject({ outcome: 'merged' });
+    // the round ends with the second verdict: both reviewers close at the merge, none stays open
+    expect(out.actions.at(-1)).toMatchObject({ close: ['w3-reviewer', 'w2-reviewer'] });
+    expect(ofType(out.events, 'deliver.closed')).toMatchObject([
+      { deliver: { handle: 'w1-implementer' } },
+      { deliver: { handle: 'w3-reviewer', step: 'review-1-second' } },
+      { deliver: { handle: 'w2-reviewer', step: 'review-1' } },
+    ]);
+    expect(out.report).not.toHaveProperty('open');
     profile.expectRun(out.events);
+  });
+
+  it('closes both reviewers of a changes round when the fix round starts', async () => {
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { implementer: { risk: 'high' }, reviewer: [{}, { verdict: 'changes' }, {}, {}] },
+    });
+    const fix = out.actions.findIndex((a) => a.do === 'start-worker' && a.name === '#12 fix 1');
+    expect(out.actions[fix]).toMatchObject({ close: ['w3-reviewer', 'w2-reviewer'] });
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    expect(out.report).not.toHaveProperty('open');
   });
 
   it('fails the round like a failed first verdict when the second verdict is missing', async () => {
