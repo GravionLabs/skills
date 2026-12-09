@@ -22,6 +22,11 @@
       "fast": true
     },
     {
+      "name": "agents-md",
+      "command": "node skills/shared/agents-md/scripts/check-agents-md.mts",
+      "fast": true
+    },
+    {
       "name": "secret-allowlist",
       "command": "node skills/shared/secret-scan/scripts/check-allowlist.mts",
       "fast": true
