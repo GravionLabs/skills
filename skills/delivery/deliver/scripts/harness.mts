@@ -12,6 +12,8 @@ export type HarnessInput = {
   effort?: string;
   /** Shell command prefixes (`git push`) the session may not run. */
   deny?: string[];
+  /** The UUID of the new session, for a harness with `takesSessionId`; the others ignore it. */
+  sessionId?: string;
 };
 
 export type Harness = {
@@ -21,6 +23,8 @@ export type Harness = {
   efforts: string[];
   /** The stream is the stream-json of Claude Code: the loop reads steps, cost and context from it. */
   claudeStream: boolean;
+  /** The CLI starts a session under the id the loop names; Claude Code names its own id in its stream. */
+  takesSessionId?: boolean;
 };
 
 export const HARNESSES: Record<string, Harness> = {
@@ -51,11 +55,13 @@ export const HARNESSES: Record<string, Harness> = {
   copilot: {
     defaultModel: DEFAULT_TIERS.copilot.standard,
     claudeStream: false,
+    takesSessionId: true,
     efforts: EFFORTS.copilot,
-    command: ({ prompt, model, effort, deny = [] }) => [
+    command: ({ prompt, model, effort, deny = [], sessionId }) => [
       'copilot',
       '-p',
       prompt,
+      ...(sessionId ? ['--session-id', sessionId] : []),
       ...(model ? ['--model', model] : []),
       ...(effort ? ['--reasoning-effort', effort] : []),
       '--allow-all-tools',

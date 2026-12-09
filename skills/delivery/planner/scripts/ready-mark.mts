@@ -10,15 +10,20 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type GateResult, UsageError, gateMain } from '../../deliver/scripts/gates/result.mts';
+import { TRUSTED, writeAccess } from '../../deliver/scripts/write-access.mts';
 
 const USAGE = 'usage: ready-mark.mts hash|set|verify <nr> [--repo <owner/name>]';
 export const READY = 'ready';
 export const HOLD_LABELS = ['needs-refinement', 'needs-decision'];
 const MARKER = /^<!-- ready: sha256=([0-9a-f]{64}) -->/;
-// only these may write a mark that counts: the owner, a member or a collaborator
-const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 
-export type Comment = { id: number; body: string; authorAssociation: string };
+export type Comment = {
+  id: number;
+  body: string;
+  authorAssociation: string;
+  /** The login of the author; without it the comment is no mark. */
+  author?: string;
+};
 export type IssueState = { body: string; labels: string[]; comments: Comment[] };
 
 /** The tracker calls the mark needs; the default is `gh`, a test passes a fake. */
@@ -28,6 +33,8 @@ export interface MarkPort {
   removeLabel(nr: number, label: string): void;
   postComment(nr: number, body: string): void;
   editComment(id: number, body: string): void;
+  /** Whether the login may write to the repository; `undefined` when that could not be read. */
+  canWrite(login: string): boolean | undefined;
 }
 
 /** SHA-256 (hex) of the body; line endings are normalized because the tracker may store CRLF. */
@@ -42,10 +49,17 @@ export function markComment(hash: string, date: string): string {
   return `${markerOf(hash)}\nReady: checked on ${date}, accepted by the owner.`;
 }
 
-const markers = (comments: Comment[]) =>
-  comments.filter((c) => TRUSTED.has(c.authorAssociation) && MARKER.test(c.body));
+// only the marker of an author with write access counts; the association saves the read for anyone else
+const markers = (port: MarkPort, comments: Comment[]) =>
+  comments.filter(
+    (c) =>
+      MARKER.test(c.body) &&
+      TRUSTED.includes(c.authorAssociation) &&
+      !!c.author &&
+      port.canWrite(c.author) === true,
+  );
 
-/** `pass` when the label is present and the last marker of a trusted author holds the hash of the current body. */
+/** `pass` when the label is present and the last marker of an author with write access holds the current hash. */
 export function verifyMark(port: MarkPort, nr: number): GateResult {
   const evidence: Record<string, unknown> = { issue: nr };
   const state = port.issue(nr);
@@ -53,7 +67,7 @@ export function verifyMark(port: MarkPort, nr: number): GateResult {
   evidence.hash = hash;
   if (!state.labels.some((l) => l.toLowerCase() === READY))
     return { result: 'fail', reason: `#${nr} has no label ${READY}`, evidence };
-  const last = markers(state.comments).at(-1);
+  const last = markers(port, state.comments).at(-1);
   if (!last) return { result: 'fail', reason: `#${nr} has no ready marker comment`, evidence };
   const recorded = MARKER.exec(last.body)![1]!;
   evidence.recorded = recorded;
@@ -80,7 +94,7 @@ export function setMark(port: MarkPort, nr: number, date: string): GateResult {
       changed.push(`-${hold}`);
     }
   }
-  const [first] = markers(state.comments);
+  const [first] = markers(port, state.comments);
   if (!first) {
     port.postComment(nr, markComment(hash, date));
     changed.push('comment');
@@ -99,7 +113,9 @@ export function setMark(port: MarkPort, nr: number, date: string): GateResult {
 export function ghPort(repo: string): MarkPort {
   const gh = (...args: string[]) =>
     execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const access = writeAccess((route) => gh('api', route));
   return {
+    canWrite: (login) => access(repo, login),
     issue(nr) {
       const view = JSON.parse(
         gh('issue', 'view', String(nr), '--repo', repo, '--json', 'body,labels'),
@@ -109,7 +125,7 @@ export function ghPort(repo: string): MarkPort {
         '--paginate',
         `repos/${repo}/issues/${nr}/comments?per_page=100`,
         '--jq',
-        '.[]|{id,body,authorAssociation:.author_association}',
+        '.[]|{id,body,authorAssociation:.author_association,author:.user.login}',
       );
       const comments = out
         .split('\n')

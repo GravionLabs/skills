@@ -30,7 +30,7 @@ export type Retro = { milestone: string; url: string; feature: string; body: str
 
 const list = <T,>(route: string): T[] => gh<T[][]>('api', '--paginate', '--slurp', route).flat();
 
-/** Anyone can write a comment: only authors with write access and apps installed on the repository count. */
+/** Anyone can write a comment: only owners, members, collaborators and apps installed on the repository count. */
 const comments = (repo: string, number: number): Comment[] =>
   list<Comment>(`repos/${repo}/issues/${number}/comments?per_page=100`).filter(
     (c) => TRUSTED.includes(c.author_association) || c.user?.type === 'Bot',

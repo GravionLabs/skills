@@ -38,6 +38,20 @@ const hang = async () => {
 };
 // scenario.sessionMs: every implementer and review session works this long before it answers
 const working = () => new Promise((done) => setTimeout(done, scenario.sessionMs ?? 0));
+// scenario.init: implementer and review sessions start like a Claude Code stream, `session-<pid>` as their id
+if (scenario.init && command)
+  console.log(
+    JSON.stringify({ type: 'system', subtype: 'init', session_id: `session-${process.pid}` }),
+  );
+// scenario.rateLimit: an implementer, review or retro session prints a rate_limit_event line of its stream (#1550)
+const rateLimit = () =>
+  console.log(
+    JSON.stringify({
+      type: 'rate_limit_event',
+      rate_limit_info: { status: 'allowed', resetsAt: 1 },
+    }),
+  );
+if (scenario.rateLimit && command) rateLimit();
 if (command === 'deliver-review') {
   // a review session is recorded in reviews.jsonl; scenario.verdicts (by review index, default approve):
   // 'approve', 'changes', 'invalid', 'none' (no file) or 'fail' (exit 1 without a file)
@@ -112,6 +126,7 @@ if (prompt.startsWith('/retro ')) {
         : 0,
     })}\n`,
   );
+  if (scenario.rateLimit) rateLimit();
   const mode = scenario.retro ?? 'post';
   if (mode === 'fail') process.exit(1);
   if (mode === 'hang') {

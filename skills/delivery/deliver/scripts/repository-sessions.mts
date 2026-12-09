@@ -18,6 +18,7 @@ import {
 } from './repository-common.mts';
 import type { RepositoryRun } from './repository-run.mts';
 import { finishedResult, noteBlocked, plainLine, render } from './repository-stream.mts';
+import { limitsReporterOf } from './limits-report.mts';
 import type { Gate, Item, Pull } from './tracker.mts';
 
 /** A session that never ran: stopped before it started. */
@@ -124,6 +125,7 @@ async function launchSession(
   // the answer of an earlier session is not the answer of this one
   if (task.output) rmSync(task.output.file, { force: true });
   const session: Session = { ...notStarted(task), ...(effort && { effort }) };
+  const report = limitsReporterOf(r);
   const out = createWriteStream(file);
   return new Promise((done) => {
     let child: ReturnType<typeof launch>;
@@ -156,8 +158,10 @@ async function launchSession(
           killTree(child);
         }, RESULT_GRACE_MS);
       }
-      if (task.harness.claudeStream) render(r.say, line, session);
-      else {
+      if (task.harness.claudeStream) {
+        render(r.say, line, session);
+        report(line, env.CLAUDE_CONFIG_DIR);
+      } else {
         // no stream format: the plain lines of the harness, without color codes and empty lines
         const plain = plainLine(line);
         if (plain) {

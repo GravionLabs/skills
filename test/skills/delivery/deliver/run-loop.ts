@@ -76,6 +76,10 @@ export type Scenario = {
   handedOver?: Record<number, string>;
   twoPulls?: number[];
   lingers?: boolean;
+  /** Implementer and review sessions print the `init` record of a Claude Code stream. */
+  init?: boolean;
+  /** Implementer, review and retro sessions print a `rate_limit_event` line of their stream (#1550). */
+  rateLimit?: boolean;
   hangs?: boolean;
   /** The sessions that never end: `<id>` (implementer) or `review:<id>`. */
   hangsOn?: string[];

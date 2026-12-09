@@ -8,7 +8,7 @@
 node scripts/file-drafts.mts list <comment url>
 ```
 
-The URL ends in `#issuecomment-<id>`. The script refuses a comment without the `<!-- retro: … -->` marker or of an author without write access. It returns only ticked items without a `filed:` note:
+The URL ends in `#issuecomment-<id>`. The script refuses a comment without the `<!-- retro: … -->` marker or of an author who is no owner, member or collaborator. It returns only ticked items without a `filed:` note:
 
 - `pbis[]`: `key`, `title`, `repo`, `draft`. The script has created the label `retro` in `repo` when it was missing.
 - `lessons[]`: `key`, `repo`, `id`, `content`: the lesson file with `status: approved`, passed by `Get-Lessons.ps1 -Check`.

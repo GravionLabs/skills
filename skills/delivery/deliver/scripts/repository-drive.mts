@@ -2,9 +2,11 @@
 // flow of the item, the driver (leaf-driver.mts) runs its verbs as child processes (process-host.mts). Labels, events,
 // gates, limits, hand-over and merge happen in `leafStep`; the loop around the driver keeps the frontier, the stop
 // request, the slots and the output of the run.
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { reasonCode } from './events.mts';
+import { limitsReporterOf } from './limits-report.mts';
 import { HANDS_OFF, guardCli } from './gates/guard.mts';
 import { readRunEvents } from './gates/limits.mts';
 import { mergeApprovedCli } from './gates/merge-approved.mts';
@@ -45,6 +47,17 @@ export type LeafSetup = {
 type Host = ReturnType<typeof processHost>;
 type Outcome = Awaited<ReturnType<typeof driveLeaf>> | { error: string };
 
+/** The `deliver` section of the project's `.agents/config.json`; undefined without one. */
+function projectDeliver(
+  root: string,
+): { review?: { issueNote?: unknown }; workerEnv?: unknown } | undefined {
+  try {
+    return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8')).deliver;
+  } catch {
+    return undefined; // no project config
+  }
+}
+
 /**
  * The setup of the leaf flow for the run: `deliver.workerEnv` of this repository (a refused name is wrong input,
  * UsageError, before any session starts) and `deliver.review.issueNote`, the summary of a review round on the issue,
@@ -52,13 +65,7 @@ type Outcome = Awaited<ReturnType<typeof driveLeaf>> | { error: string };
  */
 export function leafSetup(r: RepositoryRun): LeafSetup {
   const { root, tracker, options } = r;
-  const project = (() => {
-    try {
-      return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8')).deliver;
-    } catch {
-      return undefined; // no project config
-    }
-  })();
+  const project = projectDeliver(root);
   const config: ProjectConfig = {
     deliver: {
       base: options.base,
@@ -106,7 +113,12 @@ function workerPrompt(r: RepositoryRun, item: Item, brief: string) {
 
 /** The child-process host of the workers of one item. */
 function hostOf(r: RepositoryRun, item: Item): Host {
-  const { harness, review, harnessOverride, sessionMinutes } = r.options;
+  const { harness, harnessName, review, harnessOverride, sessionMinutes } = r.options;
+  const report = limitsReporterOf(r);
+  // the workers run with the workerEnv of the loop: its CLAUDE_CONFIG_DIR, else the loop's own (#1550)
+  const configDir =
+    workerEnv(projectDeliver(r.root), readMachineConfig()).CLAUDE_CONFIG_DIR ??
+    process.env.CLAUDE_CONFIG_DIR;
   const shown: Session = {
     exit: null,
     turns: 0,
@@ -118,12 +130,20 @@ function hostOf(r: RepositoryRun, item: Item): Host {
   return processHost({
     root: r.root,
     runDir: r.runDir,
-    command: ({ role, prompt, model, effort }) =>
+    command: ({ role, prompt, model, effort, sessionId }) =>
       harnessOverride
         ? [...harnessOverride, prompt]
         : role === 'reviewer'
-          ? review.harness.command({ prompt, model, effort: review.effort })
-          : harness.command({ prompt, model, effort }),
+          ? review.harness.command({ prompt, model, effort: review.effort, sessionId })
+          : harness.command({ prompt, model, effort, sessionId }),
+    session: (role) => {
+      const [name, used] =
+        role === 'reviewer' ? [review.harnessName, review.harness] : [harnessName, harness];
+      // an override gets no flag, so an id of the loop would name no session
+      const id = !harnessOverride && used.takesSessionId ? randomUUID() : undefined;
+      return { harness: name, ...(id && { id }) };
+    },
+    onSession: (handle, session) => r.emit('deliver.session', { deliver: { handle, session } }),
     prompt: (start) => workerPrompt(r, item, start.brief),
     env: () => r.sessionEnv(),
     acquire: () => r.slots.acquire(),
@@ -133,8 +153,10 @@ function hostOf(r: RepositoryRun, item: Item): Host {
     graceMs: RESULT_GRACE_MS,
     tickMs: TICK_MS,
     onLine: (_, line) => {
-      if (harness.claudeStream) render(r.say, line, shown);
-      else {
+      if (harness.claudeStream) {
+        render(r.say, line, shown);
+        report(line, configDir);
+      } else {
         const plain = plainLine(line);
         if (plain) r.say(`  ${plain}`);
       }

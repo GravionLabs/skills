@@ -406,6 +406,7 @@ const readToken =
 if (readToken) log('loop reads: GitHub App (writes and merges: your login)', 'dim');
 const trackerContext = {
   readToken,
+  permissions: new Map<string, boolean>(),
   trustAuthors: opt['trust-authors'],
   requireReady: config.deliver?.requireReady === true,
   stopFile: path.join(runDir, 'stop'),

@@ -171,13 +171,13 @@ function closedByPerson(r: RepositoryRun, nr: number, item: Item, pull: Pull) {
 /**
  * Whether a waiting line (`#<nr> <reason>`) stays without a change by itself: a hold label
  * (`holdLabel`: `needs-decision`, `needs-refinement`, `interactive`, `release-test`, `decision:*`)
- * or an author without write access; only a person changes it.
+ * or an author without write access or with an unreadable permission; only a person changes it.
  */
 export function waitsForPerson(line: string): boolean {
   const reason = line.replace(/^#\d+ /, '');
   return (
     holdLabel([reason.split(/\s/, 1)[0] ?? '']) !== undefined ||
-    /^author has no write access\b/.test(reason)
+    /^author (has no write access|permission could not be read)\b/.test(reason)
   );
 }
 

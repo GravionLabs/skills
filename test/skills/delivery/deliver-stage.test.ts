@@ -71,13 +71,14 @@ const handler = `(call, ctx) => {
   if (a[0] === 'pr' && a[1] === 'checks') return { rest: [{ name: 'ci', bucket: 'pass' }] };
   const route = a.find((x, i) => i > 0 && (x === 'user' || x.startsWith('repos/')));
   const issue = { number: sc.id, title: '[PBI] feat: resumed', state: fs.existsSync(dir + '/merged') ? 'closed' : 'open',
-    html_url: 'https://example.test/issues/' + sc.id, body: 'b', author_association: 'OWNER',
+    html_url: 'https://example.test/issues/' + sc.id, body: 'b', author_association: 'OWNER', user: { login: 'loop-user' },
     created_at: '2026-01-01T00:00:00Z', labels: sc.labels.map((name) => ({ name })),
     repository_url: 'https://api.github.com/repos/o/r' };
   const pull = { number: 900, title: 't', html_url: 'https://example.test/pull/900',
     head: { ref: 'feat/' + sc.id + '-x', sha: 'abc123', repo: { full_name: 'o/r' } }, base: { ref: 'main' },
     body: sc.body };
   if (route === 'user') return { rest: 'loop-user' };
+  if (route.endsWith('/permission')) return { rest: { permission: 'admin' } };
   if (a.includes('PUT')) { fs.writeFileSync(dir + '/merged', ''); return { rest: {} }; }
   if (a.includes('POST') || a.includes('DELETE')) return { rest: {} };
   if (route.includes('/rules/branches/')) return { rest: [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'ci' }] } }] };

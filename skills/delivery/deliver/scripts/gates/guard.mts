@@ -349,7 +349,7 @@ export function trackerDirOutside(root: string): void {
 }
 
 /** The tracker reads the ready mark needs (`Tracker.issueMark`). */
-type MarkReader = { issueMark?: Tracker['issueMark'] };
+type MarkReader = { issueMark?: Tracker['issueMark']; canWrite?: Tracker['canWrite'] };
 
 /**
  * The Technical Notes names of issue `nr` when it has a valid ready mark (`verifyMark` of `planner`
@@ -375,6 +375,7 @@ export async function readyOf(
       removeLabel: refused,
       postComment: refused,
       editComment: refused,
+      canWrite: (login: string) => tracker.canWrite?.(login),
     };
     if (verifyMark(port, nr).result !== 'pass') return undefined;
     return { named: [...technicalNotes(state.body).named] };

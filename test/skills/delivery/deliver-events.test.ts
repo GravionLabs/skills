@@ -9,6 +9,10 @@ const { reasonCode, uuid7 } = (await import(
   path.resolve(__dirname, '../../../skills/delivery/deliver/scripts/events.mts')
 )) as typeof import('../../../skills/delivery/deliver/scripts/events.mts');
 
+const { HARNESSES } = (await import(
+  path.resolve(__dirname, '../../../skills/delivery/deliver/scripts/harness.mts')
+)) as typeof import('../../../skills/delivery/deliver/scripts/harness.mts');
+
 type Event = Record<string, unknown> & { type: string; v: number; seq: number; run: string };
 const profile = profileValidator(
   'deliver@2',
@@ -139,6 +143,42 @@ describe('deliver loop events', () => {
     ).toEqual(['deliver.milestone.done', 'run.finished']);
   });
 
+  it('names the session of every claude worker after its deliver.worker, a fix round too', async () => {
+    const out = await loop({
+      items: [{ id: 61, title: '[PBI] feat: fixed once' }],
+      init: true,
+      verdicts: ['changes', 'approve'],
+      plan: [{}, { push: 'abc123' }],
+    });
+    const workers = of(out, 'deliver.worker') as (Event & { deliver: { handle: string } })[];
+    const sessions = of(out, 'deliver.session') as (Event & {
+      deliver: { handle: string; session: { harness: string; id: string; cwd: string } };
+    })[];
+    // implement, review, fix, review: each worker has its own handle and session
+    expect(workers).toHaveLength(4);
+    expect(sessions.map((e) => e.deliver.handle)).toEqual(workers.map((e) => e.deliver.handle));
+    expect(new Set(sessions.map((e) => e.deliver.session.id)).size).toBe(4);
+    for (const [index, event] of sessions.entries()) {
+      expect(event.seq).toBeGreaterThan(workers[index]!.seq);
+      expect(event.deliver.session).toEqual({
+        harness: 'claude',
+        id: expect.stringMatching(/^session-\d+$/),
+        cwd: expect.stringMatching(/wt-61(-review)?$/),
+      });
+      expect(path.isAbsolute(event.deliver.session.cwd)).toBe(true);
+    }
+  });
+
+  it('names no session of a copilot worker without an id', async () => {
+    const out = await loop(
+      { items: [{ id: 62, title: '[PBI] feat: copilot' }], init: true },
+      { args: ['--harness', 'copilot', '--review-harness', 'copilot'] },
+    );
+    expect(out.status).toBe(0);
+    expect(of(out, 'deliver.worker')).not.toEqual([]);
+    expect(of(out, 'deliver.session')).toEqual([]);
+  });
+
   it('writes merged and a closed aside for pull requests a person decided during the wait', async () => {
     const wait = { args: ['--handover-minutes', '120'] };
     const scenario = { files: ['.github/workflows/ci.yml'] };
@@ -184,6 +224,19 @@ describe('profile deliver@2', () => {
     expect(profile.errors(aside)).toEqual([]);
   });
 
+  it('accepts the session of a worker and rejects one without its directory', () => {
+    const session = { harness: 'copilot', id: 'a', cwd: '/w' };
+    const named = {
+      ...event,
+      tone: 'neutral',
+      type: 'deliver.session',
+      deliver: { handle: 'issue-1-implement.1', session },
+    };
+    expect(profile.errors(named)).toEqual([]);
+    const without = { handle: 'h', session: { harness: 'claude', id: 'a' } };
+    expect(profile.errors({ ...named, deliver: without })).not.toEqual([]);
+  });
+
   it.each<[string, ProfileEvent]>([
     ['an old type', { ...aside, type: 'aside' }],
     ['a type it does not have', { ...aside, type: 'deliver.merging' }],
@@ -194,6 +247,14 @@ describe('profile deliver@2', () => {
     ['the profile deliver@1', { ...event, type: 'run.started', profiles: ['deliver@1'] }],
   ])('rejects %s', (_name, bad) => {
     expect(profile.errors(bad)).not.toEqual([]);
+  });
+});
+
+describe('the session id the loop names', () => {
+  it('is passed to copilot only: claude names its own', () => {
+    const input = { prompt: '/deliver 1', sessionId: 'the-id' };
+    expect(HARNESSES.copilot!.command(input).join(' ')).toContain('--session-id the-id');
+    expect(HARNESSES.claude!.command(input)).not.toContain('the-id');
   });
 });
 
