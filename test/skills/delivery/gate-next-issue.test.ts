@@ -199,11 +199,13 @@ const HANDLER = `(call) => {
     html_url: 'https://example.test/' + repo + '/' + number,
     body: '',
     author_association: 'OWNER',
+    user: { login: 'owner' },
     labels: [{ name: label }],
     repository_url: 'https://api.github.com/repos/' + repo,
     ...extra,
   });
   const route = call.args[1];
+  if (route.endsWith('/permission')) return { rest: { permission: 'admin' } };
   if (route === 'repos/o/r/issues/1') return { rest: issue('o/r', 1, 'objective') };
   if (route.includes('o/r/issues/1/sub_issues')) return { rest: [[issue('o/r', 2, 'epic')]] };
   if (route.includes('o/r/issues/2/sub_issues'))
@@ -254,11 +256,13 @@ describe('GitHub tracker: leaves of a tree (fake gh)', () => {
 describe('GitHub tracker: requireReady (fake gh)', () => {
   const body = 'Tier: strong — hard';
   const hashOf = (text: string) => bodyHash(text);
-  const handler = (labels: string[], recorded?: string) => `(call) => {
+  const handler = (labels: string[], recorded?: string, marker = 'owner') => `(call) => {
     const route = call.args[1];
+    if (route.endsWith('/permission'))
+      return { rest: { permission: route.includes('/reader/') ? 'read' : 'admin' } };
     const issue = (number, extra = {}) => ({
       number, title: '[PBI] x', state: 'open', html_url: 'https://example.test/o/r/' + number,
-      body: ${JSON.stringify(body)}, author_association: 'OWNER', labels: ${JSON.stringify(labels.map((name) => ({ name })))},
+      body: ${JSON.stringify(body)}, author_association: 'OWNER', user: { login: 'owner' }, labels: ${JSON.stringify(labels.map((name) => ({ name })))},
       repository_url: 'https://api.github.com/repos/o/r', ...extra,
     });
     if (route === 'repos/o/r/issues/7')
@@ -267,7 +271,7 @@ describe('GitHub tracker: requireReady (fake gh)', () => {
     if (route.includes('o/r/issues/8/comments'))
       return { rest: [[${
         recorded
-          ? `{ id: 1, body: '<!-- ready: sha256=${recorded} -->', author_association: 'OWNER' }`
+          ? `{ id: 1, body: '<!-- ready: sha256=${recorded} -->', author_association: 'OWNER', user: { login: '${marker}' } }`
           : ''
       }]] };
     if (route === 'repos/o/r/issues/8') return { rest: issue(8) };
@@ -275,8 +279,13 @@ describe('GitHub tracker: requireReady (fake gh)', () => {
     if (route.endsWith('/parent')) throw new Error('gh: Not Found (HTTP 404)');
     throw new Error('unexpected ' + call.args.join(' '));
   }`;
-  const reasonWith = (labels: string[], recorded?: string, requireReady = true) => {
-    const gh = createFakeGh(dir, handler(labels, recorded));
+  const reasonWith = (
+    labels: string[],
+    recorded?: string,
+    requireReady = true,
+    marker?: string,
+  ) => {
+    const gh = createFakeGh(dir, handler(labels, recorded, marker));
     for (const [k, v] of Object.entries(gh.env())) if (v !== undefined) vi.stubEnv(k, v);
     const tracker = github({
       cwd: dir,
@@ -303,6 +312,9 @@ describe('GitHub tracker: requireReady (fake gh)', () => {
     expect(reasonWith(['pbi', 'ready'], hashOf('other'))).toBe(
       'not ready: changed since its acceptance',
     );
+  });
+  it('ignores the marker of an author without write access', () => {
+    expect(reasonWith(['pbi', 'ready'], hashOf(body), true, 'reader')).toBe('not ready');
   });
   it('does not read the mark without the key', () => {
     expect(reasonWith(['pbi'], undefined, false)).toBeUndefined();

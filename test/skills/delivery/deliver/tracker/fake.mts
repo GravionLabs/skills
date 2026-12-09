@@ -55,7 +55,7 @@ export type Scenario = {
     /** Labels of the item beside `pbi`: an `agent:*` stage an earlier run left. */
     labels?: string[];
     /** Comments of the issue, as `issueMark` reads them (the ready mark, #1370). */
-    comments?: { body: string; authorAssociation: string }[];
+    comments?: { body: string; authorAssociation: string; author?: string }[];
   }[];
   /** By `owner/repo`: what `readObjective` reads. A release is its milestone and its tag. */
   repositories?: Record<
@@ -489,6 +489,8 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
         comments: (item.comments ?? []).map((c, at) => ({ id: at + 1, ...c })),
       };
     },
+    // the login `reader` has only read access
+    canWrite: (login: string) => login !== 'reader',
     labelPull: (pull: Pull, label: string) =>
       record({ call: 'labelPull', pull: pull.id, label, repo: named }),
     rerunJob: (job: number) => record({ call: 'rerunJob', job, repo: named }),

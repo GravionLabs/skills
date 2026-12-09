@@ -230,20 +230,29 @@ describe('GitHub tracker: release reads (fake gh)', () => {
   });
 
   it('finds the newest retro comment of an author with write access or an app', () => {
-    const comment = (id: number, author_association: string, type = 'User', body = 'M001') => ({
+    const comment = (
+      id: number,
+      author_association: string,
+      type = 'User',
+      body = 'M001',
+      login = 'owner',
+    ) => ({
       html_url: `c/${id}`,
       body: `<!-- retro: ${body} -->\nreport`,
       author_association,
-      user: { type },
+      user: { type, login },
     });
     const comments = [
       comment(1, 'OWNER'),
       comment(2, 'NONE', 'Bot'),
       comment(3, 'NONE'),
+      comment(5, 'COLLABORATOR', 'User', 'M001', 'reader'),
       comment(4, 'OWNER', 'User', 'M002'),
     ];
     const made = github(`(call) => {
       const route = call.args[1];
+      if (route.endsWith('/permission'))
+        return { rest: { permission: route.includes('/reader/') ? 'read' : 'write' } };
       if (route.includes('/milestones')) return { rest: [[{ number: 1, title: 'M001', created_at: '2026-01-01T00:00:00Z' }]] };
       if (!route.endsWith('since=2026-01-01T00:00:00Z')) throw new Error(route);
       return { rest: [${JSON.stringify(comments)}] };
