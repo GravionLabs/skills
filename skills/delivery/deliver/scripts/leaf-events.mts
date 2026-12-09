@@ -292,8 +292,8 @@ export function closeWorkers(input: LeafInput, action: Action): Action {
       ? viewWriter(input.view, events)
       : eventWriter(input.events!, run, events, now);
     // the second reviewer of a round ends the round: its first reviewer closes with it (#1586)
-    const first = /-second$/.test(step)
-      ? finished(step.replace(/-second$/, ''))
+    const first = step.endsWith('-second')
+      ? finished(step.slice(0, -'-second'.length))
           .map((event) => fieldsOf(event, 'deliver').firstHandle)
           .find((h): h is string => typeof h === 'string')
       : undefined;
