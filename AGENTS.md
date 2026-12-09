@@ -24,21 +24,7 @@ docs/                          # internal documents only (adr/, spikes/), not pu
 
 ## Groups and skills
 
-Groups: `shared`, `delivery`, `github`, `dotnet`, `ts`, `py`, `rust`, `go`, `ng`, `skill-tooling`, `statusline`, `vault`, `school`. The per-group descriptions of the skills live in reference files; read the one of the group you change (also to learn whether a skill already exists):
-
-- Before changing `skills/shared/` (check-prerequisites, implementation, detect-techstack, diagnose, code-review, lessons, project-setup, adr, glossary, ratchet, ast-grep-rules, ui-styleguide, agents-md, secret-scan, prototype, wizard, architecture-survey), read `docs/agents-md-refs/shared.md` (what each skill of the `shared` group does and its constraints).
-- Before changing `skills/delivery/` (host-poimen, planner, deliver, deliver-review, deliver-triage, grill-me, retro, roadmap, skills-manage), read `docs/agents-md-refs/delivery.md` (what each skill of the `delivery` group does and its constraints).
-- Before changing `skills/github/` (github-issue, github-pull-request, github-release, github-milestone, github-pages, github-project, github-workflow-lint), read `docs/agents-md-refs/github.md` (what each skill of the `github` group does and its constraints).
-- Before changing `skills/dotnet/`, read `docs/agents-md-refs/dotnet.md` (what each skill of the `dotnet` group does and its constraints).
-- Before changing `skills/ts/`, read `docs/agents-md-refs/ts.md` (what each skill of the `ts` group does and its constraints).
-- Before changing `skills/py/`, read `docs/agents-md-refs/py.md` (what each skill of the `py` group does and its constraints).
-- Before changing `skills/rust/`, read `docs/agents-md-refs/rust.md` (what each skill of the `rust` group does and its constraints).
-- Before changing `skills/go/`, read `docs/agents-md-refs/go.md` (what each skill of the `go` group does and its constraints).
-- Before changing `skills/ng/`, read `docs/agents-md-refs/ng.md` (what each skill of the `ng` group does and its constraints).
-- Before changing `skills/skill-tooling/`, read `docs/agents-md-refs/skill-tooling.md` (what each skill of the `skill-tooling` group does and its constraints).
-- Before changing `skills/vault/`, read `docs/agents-md-refs/vault.md` (what each skill of the `vault` group does and its constraints).
-- Before changing `skills/school/`, read `docs/agents-md-refs/school.md` (what each skill of the `school` group does and its constraints).
-- Before changing `skills/statusline/`, read `docs/agents-md-refs/statusline.md` (what each skill of the `statusline` group does and its constraints).
+Each group file says what every skill of its group does and its constraints. Before changing `skills/<group>/` (or adding a skill, to learn whether it already exists), read the file of that group: `docs/agents-md-refs/shared.md`, `docs/agents-md-refs/delivery.md`, `docs/agents-md-refs/github.md`, `docs/agents-md-refs/dotnet.md`, `docs/agents-md-refs/ts.md`, `docs/agents-md-refs/py.md`, `docs/agents-md-refs/rust.md`, `docs/agents-md-refs/go.md`, `docs/agents-md-refs/ng.md`, `docs/agents-md-refs/skill-tooling.md`, `docs/agents-md-refs/vault.md`, `docs/agents-md-refs/school.md`, `docs/agents-md-refs/statusline.md`.
 
 Presets of `skills-manage`: `core` (`shared`, `github`, `delivery`, `statusline`, no stack skills) and `all` (every group except `skill-tooling`).
 
