@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { reasonCode } from './events.mts';
+import { limitsReporterOf } from './limits-report.mts';
 import { HANDS_OFF, guardCli } from './gates/guard.mts';
 import { readRunEvents } from './gates/limits.mts';
 import { mergeApprovedCli } from './gates/merge-approved.mts';
@@ -46,6 +47,17 @@ export type LeafSetup = {
 type Host = ReturnType<typeof processHost>;
 type Outcome = Awaited<ReturnType<typeof driveLeaf>> | { error: string };
 
+/** The `deliver` section of the project's `.agents/config.json`; undefined without one. */
+function projectDeliver(
+  root: string,
+): { review?: { issueNote?: unknown }; workerEnv?: unknown } | undefined {
+  try {
+    return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8')).deliver;
+  } catch {
+    return undefined; // no project config
+  }
+}
+
 /**
  * The setup of the leaf flow for the run: `deliver.workerEnv` of this repository (a refused name is wrong input,
  * UsageError, before any session starts) and `deliver.review.issueNote`, the summary of a review round on the issue,
@@ -53,13 +65,7 @@ type Outcome = Awaited<ReturnType<typeof driveLeaf>> | { error: string };
  */
 export function leafSetup(r: RepositoryRun): LeafSetup {
   const { root, tracker, options } = r;
-  const project = (() => {
-    try {
-      return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8')).deliver;
-    } catch {
-      return undefined; // no project config
-    }
-  })();
+  const project = projectDeliver(root);
   const config: ProjectConfig = {
     deliver: {
       base: options.base,
@@ -108,6 +114,11 @@ function workerPrompt(r: RepositoryRun, item: Item, brief: string) {
 /** The child-process host of the workers of one item. */
 function hostOf(r: RepositoryRun, item: Item): Host {
   const { harness, harnessName, review, harnessOverride, sessionMinutes } = r.options;
+  const report = limitsReporterOf(r);
+  // the workers run with the workerEnv of the loop: its CLAUDE_CONFIG_DIR, else the loop's own (#1550)
+  const configDir =
+    workerEnv(projectDeliver(r.root), readMachineConfig()).CLAUDE_CONFIG_DIR ??
+    process.env.CLAUDE_CONFIG_DIR;
   const shown: Session = {
     exit: null,
     turns: 0,
@@ -142,8 +153,10 @@ function hostOf(r: RepositoryRun, item: Item): Host {
     graceMs: RESULT_GRACE_MS,
     tickMs: TICK_MS,
     onLine: (_, line) => {
-      if (harness.claudeStream) render(r.say, line, shown);
-      else {
+      if (harness.claudeStream) {
+        render(r.say, line, shown);
+        report(line, configDir);
+      } else {
         const plain = plainLine(line);
         if (plain) r.say(`  ${plain}`);
       }
