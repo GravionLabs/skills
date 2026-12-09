@@ -12,8 +12,8 @@ const headings = text.split('\n').filter((l) => /^#{1,3} /.test(l));
 describe('grill-me SKILL.md', () => {
   it('has the frontmatter name and a description', () => {
     const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
-    expect(fm).toMatch(/^name: grill-me$/m);
-    expect(fm).toMatch(/^description: .+/m);
+    expect(/^name: grill-me$/m.test(fm)).toBe(true);
+    expect(/^description: .+/m.test(fm)).toBe(true);
   });
 
   it('keeps the sections of the interview, the clients, deferral and the result', () => {
@@ -29,7 +29,7 @@ describe('grill-me SKILL.md', () => {
 
   it('links the attribution to its source repository', () => {
     const links = [...text.matchAll(/\]\((https?:\/\/[^)]+)\)/g)].map((m) => m[1]);
-    expect(links).toContain('https://github.com/mattpocock/skills');
+    expect(links.includes('https://github.com/mattpocock/skills')).toBe(true);
   });
 
   it('drops the ledger, publish and runner gate artefacts', () => {
@@ -37,6 +37,6 @@ describe('grill-me SKILL.md', () => {
   });
 
   it('is listed in the delivery group of marketplace.json', () => {
-    expect(groupSkills('delivery')).toContain('grill-me');
+    expect(groupSkills('delivery').includes('grill-me')).toBe(true);
   });
 });

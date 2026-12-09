@@ -15,10 +15,42 @@ const LITERAL =
   '`(?:[^`\\\\]|\\\\.)*`' +
   String.raw`|\/(?:[^/\\\n]|\\.)+\/[a-z]*)`;
 
+// End of the declaration that starts at `from`: the first `;` or line end outside brackets (a line
+// ending in `=`, `>` or `,` continues).
+function extent(source: string, from: number): string {
+  let depth = 0;
+  for (let i = from; i < source.length; i++) {
+    const c = source[i];
+    if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) depth--;
+    else if (depth <= 0 && (c === ';' || (c === '\n' && !/[=>,]\s*$/.test(source.slice(from, i)))))
+      return source.slice(from, i);
+  }
+  return source.slice(from);
+}
+
+const mentions = (text: string, name: string): boolean =>
+  new RegExp(String.raw`\b${name}\b`).test(text);
+
 export function countPins(source: string): number {
+  const decls: { name: string; body: string }[] = [];
+  for (const m of source.matchAll(
+    /\b(?:(?:const|let|var)\s+(\w+)\s*(?::[^=\n]+)?=|function\s*\*?\s+(\w+))/g,
+  ))
+    decls.push({ name: m[1] ?? m[2], body: extent(source, m.index + m[0].length) });
+  // Taint is transitive: a name is tainted when its declaration reads a file or uses a tainted name
+  // (a helper `const read = (p) => readFileSync(p)`, then `const skill = read('SKILL.md')`).
   const tainted = new Set<string>();
-  for (const m of source.matchAll(/\b(?:const|let|var)\s+(\w+)\s*(?::[^=]+)?=\s*([^;]*)/g))
-    if (READ.test(m[2])) tainted.add(m[1]);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const d of decls) {
+      if (tainted.has(d.name)) continue;
+      if (READ.test(d.body) || [...tainted].some((t) => mentions(d.body, t))) {
+        tainted.add(d.name);
+        changed = true;
+      }
+    }
+  }
   const call = new RegExp(
     String.raw`expect\(\s*([^()]*(?:\([^()]*\)[^()]*)*)\)\s*\.(?:not\.)?(?:toContain|toMatch)\(\s*${LITERAL}\s*[,)]`,
     'g',
@@ -26,7 +58,7 @@ export function countPins(source: string): number {
   let n = 0;
   for (const m of source.matchAll(call)) {
     const subject = m[1].trim();
-    if (tainted.has(subject) || READ.test(subject)) n++;
+    if (READ.test(subject) || [...tainted].some((t) => mentions(subject, t))) n++;
   }
   return n;
 }

@@ -19,6 +19,18 @@ describe('prose pin counter', () => {
     expect(countPins(src)).toBe(3);
   });
 
+  it('follows a local read helper', () => {
+    const src = [
+      "const read = (p: string) => fs.readFileSync(p, 'utf8');",
+      "const skill = read('skills/x/SKILL.md');",
+      `${E}(skill).toContain('a sentence');`,
+      "function load() {\n  return fs.readFileSync('f', 'utf8');\n}",
+      'const body = load();',
+      `${E}(body).toMatch(/word/);`,
+    ].join('\n');
+    expect(countPins(src)).toBe(2);
+  });
+
   it('ignores structure checks, other subjects and non-literal arguments', () => {
     const src = [
       read,
