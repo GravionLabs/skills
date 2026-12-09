@@ -6,7 +6,7 @@ import { countPins } from '../../scripts/ratchets/check-prose-pins-ratchet.mts';
 const root = path.resolve(__dirname, '../..');
 // Fixtures are built from parts so that this file holds no prose pin itself.
 const E = 'expect';
-const read = "const text = fs.readFileSync(p, 'utf8');";
+const read = "const text = fs.readFileSync('skills/x/SKILL.md', 'utf8');";
 
 describe('prose pin counter', () => {
   it('counts assertions on text read from a file', () => {
@@ -14,7 +14,7 @@ describe('prose pin counter', () => {
       read,
       `${E}(text).toContain('a sentence');`,
       `${E}(text).not.toMatch(/word/);`,
-      `${E}(fs.readFileSync(p, 'utf8')).toContain('x');`,
+      `${E}(fs.readFileSync('skills/x/SKILL.md', 'utf8')).toContain('x');`,
     ].join('\n');
     expect(countPins(src)).toBe(3);
   });
@@ -24,11 +24,32 @@ describe('prose pin counter', () => {
       "const read = (p: string) => fs.readFileSync(p, 'utf8');",
       "const skill = read('skills/x/SKILL.md');",
       `${E}(skill).toContain('a sentence');`,
-      "function load() {\n  return fs.readFileSync('f', 'utf8');\n}",
+      "function load() {\n  return fs.readFileSync('skills/f', 'utf8');\n}",
       'const body = load();',
       `${E}(body).toMatch(/word/);`,
     ].join('\n');
     expect(countPins(src)).toBe(2);
+  });
+
+  it('ignores text read from outside skills/', () => {
+    const src = [
+      "const ci = fs.readFileSync('.github/workflows/ci.yml', 'utf8');",
+      "const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');",
+      "const pkg = read('package.json');",
+      `${E}(ci).toContain('pnpm test');`,
+      `${E}(pkg).toMatch(/node/);`,
+      `${E}(fs.readFileSync('package.json', 'utf8')).toContain('x');`,
+    ].join('\n');
+    expect(countPins(src)).toBe(0);
+  });
+
+  it('counts reads through a path variable that names skills', () => {
+    const src = [
+      "const SKILLS = path.join(ROOT, 'skills');",
+      "const text = fs.readFileSync(path.join(SKILLS, 'x/SKILL.md'), 'utf8');",
+      `${E}(text).toContain('a sentence');`,
+    ].join('\n');
+    expect(countPins(src)).toBe(1);
   });
 
   it('ignores structure checks, other subjects and non-literal arguments', () => {

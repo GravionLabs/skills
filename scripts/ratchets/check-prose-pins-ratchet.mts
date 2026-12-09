@@ -1,6 +1,6 @@
 // Ratchet: prose pins per test file. A prose pin is `expect(<x>)[.not].toContain|toMatch(<string or
-// regex literal>)` where <x> holds text read from a file (an identifier assigned from a read call,
-// or a read call itself). Prints `path<TAB>count` per test file with at least one pin to the
+// regex literal>)` where <x> holds text read from a file under `skills/` (an identifier assigned from a
+// read call whose path names `skills`, or such a read call itself). Prints `path<TAB>count` per test file with at least one pin to the
 // baseline helper of the ratchet skill. See docs/agents-md-refs/tests.md.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -32,20 +32,47 @@ function extent(source: string, from: number): string {
 const mentions = (text: string, name: string): boolean =>
   new RegExp(String.raw`\b${name}\b`).test(text);
 
+const skillish = (text: string, names: Set<string>): boolean =>
+  /skills/i.test(text) || [...names].some((n) => mentions(text, n));
+
 export function countPins(source: string): number {
   const decls: { name: string; body: string }[] = [];
   for (const m of source.matchAll(
     /\b(?:(?:const|let|var)\s+(\w+)\s*(?::[^=\n]+)?=|function\s*\*?\s+(\w+))/g,
   ))
     decls.push({ name: m[1] ?? m[2], body: extent(source, m.index + m[0].length) });
-  // Taint is transitive: a name is tainted when its declaration reads a file or uses a tainted name
-  // (a helper `const read = (p) => readFileSync(p)`, then `const skill = read('SKILL.md')`).
+  // Only text read from `skills/` counts. A path name is a declaration (not a read) whose body
+  // names `skills` or another path name; a reader is a declaration that reads a file.
+  const pathNames = new Set<string>();
+  const readers = new Set<string>();
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const d of decls) {
+      const isReader = READ.test(d.body) || [...readers].some((t) => mentions(d.body, t));
+      if (isReader && !readers.has(d.name)) {
+        readers.add(d.name);
+        changed = true;
+      }
+      if (!isReader && !pathNames.has(d.name) && skillish(d.body, pathNames)) {
+        pathNames.add(d.name);
+        changed = true;
+      }
+    }
+  }
+  const reads = (text: string): boolean =>
+    READ.test(text) || [...readers].some((t) => mentions(text, t));
+  // Taint is transitive: a name is tainted when its declaration reads from `skills/` or uses a
+  // tainted name (a helper `const read = (p) => readFileSync(join(SKILLS, p))`, then
+  // `const skill = read('x/SKILL.md')`).
   const tainted = new Set<string>();
   for (let changed = true; changed;) {
     changed = false;
     for (const d of decls) {
       if (tainted.has(d.name)) continue;
-      if (READ.test(d.body) || [...tainted].some((t) => mentions(d.body, t))) {
+      if (
+        (reads(d.body) && skillish(d.body, pathNames)) ||
+        [...tainted].some((t) => mentions(d.body, t))
+      ) {
         tainted.add(d.name);
         changed = true;
       }
@@ -58,7 +85,11 @@ export function countPins(source: string): number {
   let n = 0;
   for (const m of source.matchAll(call)) {
     const subject = m[1].trim();
-    if (READ.test(subject) || [...tainted].some((t) => mentions(subject, t))) n++;
+    if (
+      (reads(subject) && skillish(subject, pathNames)) ||
+      [...tainted].some((t) => mentions(subject, t))
+    )
+      n++;
   }
   return n;
 }
