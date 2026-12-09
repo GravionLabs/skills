@@ -2273,6 +2273,23 @@ describe('leafStep: the second review of a high-risk pull request', () => {
     ]);
   });
 
+  it('names the retry file of a retried first reviewer without `.second`', async () => {
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { implementer: { risk: 'high' }, reviewer: [{ verdict: 'none' }, {}, {}] },
+    });
+    const all = reviewers(out.actions);
+    expect(all.map((a) => a.name)).toEqual([
+      '#12 review 1',
+      '#12 review 1 try 2',
+      '#12 review 1-second',
+    ]);
+    const files = all.map((a) => path.basename(a.env.DELIVER_REVIEW_FILE!));
+    expect(files).toEqual(['12.review-1.json', '12.review-1.2.json', '12.review-1.second.json']);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+  });
+
   it('runs one reviewer without the key, at risk high too', async () => {
     const out = await lead(12, { tracker: SHARED, host: { implementer: { risk: 'high' } } });
     expect(reviewers(out.actions).map((a) => a.name)).toEqual(['#12 review 1']);

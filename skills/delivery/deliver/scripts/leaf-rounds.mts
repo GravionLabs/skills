@@ -192,7 +192,7 @@ export function retryStart(
     deliver.featureFile = featureFile;
     deliver.verdictFile = path.join(
       s.runDir,
-      `${s.issue}.review-${String(fieldsOf(started, 'step').n)}${d.second ? '.second' : ''}.${attempt}.json`,
+      `${s.issue}.review-${String(fieldsOf(started, 'step').n)}${d.second === true ? '.second' : ''}.${attempt}.json`,
     );
     rmSync(String(deliver.verdictFile), { force: true });
   }
