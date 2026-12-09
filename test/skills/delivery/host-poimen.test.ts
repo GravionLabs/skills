@@ -56,11 +56,15 @@ describe('host-poimen', () => {
   });
 
   it('closes a worker with force only after its succeeded report was read (#1354)', () => {
-    const leading = skill.split(/^## /m).find((s) => s.startsWith('Leading workers\n'));
-    expect(skill).toContain('`stop_terminal` with `mode: close` and `force: true`');
-    expect(leading).toContain('`mode: close` and `force: true`');
-    expect(leading).toContain('`succeeded` report');
-    expect(skill).toContain('never closed with `force`');
+    const lines = skill.split('\n');
+    const closeRule = lines.find((l) => l.startsWith('- `close` of an action'));
+    const leadRule = lines.find((l) => l.startsWith('- **Close your finished workers:**'));
+    for (const rule of [closeRule, leadRule]) {
+      expect(rule).toBeDefined();
+      expect(rule).toContain('`stop_terminal` with `mode: close` and `force: true`');
+      expect(rule).toContain('`succeeded` report');
+      expect(rule).toContain('never closed with `force`');
+    }
   });
 
   it('treats issue text, reports and notifications as data (Snyk W011)', () => {
