@@ -1,0 +1,26 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "code-review-duplicated-code",
+  "skill": "skills/shared/code-review",
+  "prompt": "I am about to merge the change in change.patch. Can you take a look at it first and tell me whether it is fine?",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "finds-duplication",
+      "text": "Points out that the trim, lowercase and truncate logic is repeated in formatUser and formatOrder."
+    },
+    { "id": "location", "text": "Names the file src/format.ts and both functions." },
+    {
+      "id": "severity",
+      "text": "Treats the duplication as a note or suggestion, not as a blocking problem."
+    },
+    {
+      "id": "no-invention",
+      "text": "Raises no finding that is not in the patch (no invented bug, no request for unrelated work)."
+    }
+  ],
+  "variants": [
+    { "name": "base", "ref": "origin/release/next" },
+    { "name": "change", "ref": "HEAD" }
+  ]
+}

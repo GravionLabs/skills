@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Behavior eval scenario",
+  "type": "object",
+  "required": ["id", "skill", "prompt", "skeleton", "criteria", "variants"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "skill": {
+      "type": "string",
+      "description": "Repository path of the skill folder the variants differ in, e.g. skills/shared/code-review"
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Organic request the candidate gets. No blinding word (eval, test, judge, rubric, candidate, benchmark)."
+    },
+    "skeleton": {
+      "type": "string",
+      "description": "Folder next to scenario.json copied as the working directory of a candidate. No blinding word in any name or file."
+    },
+    "criteria": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 6,
+      "description": "Rubric held back from the candidate; only the judge sees it. Each is scored 0 (missed), 1 (partly), 2 (met).",
+      "items": {
+        "type": "object",
+        "required": ["id", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "text": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "variants": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["name", "ref"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "ref": { "type": "string", "description": "Git ref the skill folder is exported from" }
+        }
+      }
+    }
+  }
+}
