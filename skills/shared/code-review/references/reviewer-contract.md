@@ -22,16 +22,31 @@ A missing or weak test for changed behavior is blocking only when a criterion re
 
 Print one JSON object that validates against `schema/review.schema.json`, nothing else.
 
-| Property   | Meaning                                                                                     |
-| ---------- | ------------------------------------------------------------------------------------------- |
-| `blocking` | findings that must be fixed before merge; empty when none                                   |
-| `file`     | path relative to the repository root                                                        |
-| `line`     | 1-based line in the new version of the file                                                 |
-| `title`    | the defect in one line                                                                      |
-| `why`      | which criterion or defect class it breaks, and the fix direction                            |
-| `rule`     | optional on a blocking item: `adr-missing` or `spec-drift`, from `references/governance.md` |
-| `notes`    | non-blocking observations, one string each                                                  |
-| `spec`     | optional; the spec findings, see below; an old result without it stays valid                |
+| Property   | Meaning                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| `blocking` | findings that must be fixed before merge; empty when none                                        |
+| `file`     | path relative to the repository root                                                             |
+| `line`     | 1-based line in the new version of the file                                                      |
+| `title`    | the defect in one line                                                                           |
+| `why`      | which criterion or defect class it breaks, and the fix direction                                 |
+| `rule`     | optional on a blocking item: `adr-missing` or `spec-drift`, from `references/governance.md`      |
+| `evidence` | optional on a blocking item: the evidence level, see below; an old result without it stays valid |
+| `notes`    | non-blocking observations, one string each                                                       |
+| `spec`     | optional; the spec findings, see below; an old result without it stays valid                     |
+
+## Evidence
+
+Every new blocking item carries `evidence`: how strong the proof of the defect is. The ladder is the evidence ladder of pstack's `blast-radius` (MIT), from weakest to strongest:
+
+| Level        | Meaning                                                           |
+| ------------ | ----------------------------------------------------------------- |
+| `stated`     | only claimed; no line, source or path shown                       |
+| `cited`      | a real `file:line` or library source that shows the defect        |
+| `reasoned`   | the failing path walked step by step from the input to the defect |
+| `ran`        | a script or test called the real code and the defect showed       |
+| `reproduced` | seen in the running app                                           |
+
+A finding that is only `stated` is a **note**, never a blocking item. The schema accepts exactly these five values and an item without `evidence`. The interactive report prints the level (see `SKILL.md` `## Output`).
 
 ## Spec findings
 

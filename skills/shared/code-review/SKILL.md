@@ -41,6 +41,6 @@ A diff that adds a mechanism forbidden by `implementation` `references/no-backgr
 
 ## Output
 
-Interactive: a readable report, `## Blocking`, `## Spec` (only with criteria; omit when empty) and `## Notes`, grouped by file, each blocking item as `file:line — title`, why, suggested fix. No praise, no summary of what is fine. With nothing blocking, say so in one line.
+Interactive: a readable report, `## Blocking`, `## Spec` (only with criteria; omit when empty) and `## Notes`, grouped by file, each blocking item as `file:line — title` followed by its `evidence` level in brackets (`[reasoned]`), why, suggested fix. No praise, no summary of what is fine. With nothing blocking, say so in one line.
 
 Started by a runner or with input of diff plus criteria: load `references/reviewer-contract.md`. It defines the input and prints the JSON result of `schema/review.schema.json`.
