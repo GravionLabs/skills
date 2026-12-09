@@ -5,6 +5,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.21.0] — 2026-12-09
+
+### Bug Fixes
+- **host-poimen**: A reviewer worktree cannot start detached at the head of the pull request (#1353) (#1575)
+- **host-poimen**: Closing finished workers is refused while the agent still runs (#1354) (#1574)
+- **deliver**: The author check accepts authors without write access (#1570) (#1579)
+
+
+### Features
+- **deliver**: Name the agent session of a worker in deliver.worker (#1527) (#1577)
+- **deliver**: Report rate_limit_event readings to poimen-server (#1550) (#1578)
+
+
 ## [6.20.1] — 2026-12-08
 
 ### Bug Fixes
