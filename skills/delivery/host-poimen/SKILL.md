@@ -1,6 +1,6 @@
 ---
 name: host-poimen
-description: 'Poimen host adapter for workers. Use when `whoami` says `in_poimen: true`, or for "split this across agents in poimen", "start workers in poimen", "orchestrate agents in poimen".'
+description: 'Maps start-worker and wait-any to poimen MCP tools. Use for "check the poimen host adapter", "split this across agents in poimen", "start workers in poimen", "orchestrate agents in poimen".'
 ---
 
 Use when you split work across workers and the session runs in poimen with the `poimen` MCP server. The verbs, their inputs, results and failure cases are the contract of [host-verbs.md](references/host-verbs.md); read it first.
@@ -9,7 +9,7 @@ Use when you split work across workers and the session runs in poimen with the `
 
 `whoami` answers `in_poimen: true`. Otherwise this adapter does not apply: do the work yourself. Wake semantics: `wake`.
 
-Once poimen ships its own tool skill (`poimen skills get`, poimen#1344), read tool details there; until then the table below is enough.
+Once poimen ships its own tool skill (`poimen skills get`, poimen#1344), read tool details there; until then, use the table.
 
 ## Verbs
 
@@ -47,7 +47,7 @@ For an interactive session that splits a task itself.
 
 ## Check
 
-Run by hand in a poimen session; it starts one agent.
+Run by hand in poimen; it starts one agent.
 
 1. `whoami`. Expected: `in_poimen: true`.
 2. Resolve the model (role `implement`, `--tier fast`), then `start-worker` in a new worktree (`worktree: {branch: check-worker}`) with the brief "create `host-check.txt` with the text `ok`, commit, call `report_done`". Confirm in the app. Expected: a `terminal`, and the worktree path and branch.
