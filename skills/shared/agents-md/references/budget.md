@@ -21,6 +21,6 @@ Both count characters of the whole file, including line breaks and Markdown synt
 ## At the limit
 
 1. Do not raise the limit.
-2. Remove rules that the admission rule would not admit today (obvious, seen once, vague).
+2. Remove rules that the admission rule would not admit today (obvious, seen once, vague, enforceable by a check: `audit.md`).
 3. Move task-specific sections to reference files (`ref-files.md`).
 4. Shorten long table rows: a table cell that lists details belongs in a reference file.

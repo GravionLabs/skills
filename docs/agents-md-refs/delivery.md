@@ -5,7 +5,7 @@ What each skill does and the constraints of the group. Read before changing any 
 ## Skills
 
 - `deliver`: delivers one PBI or Bug as a pull request, never merges it; holds `deliver-loop`, the gates and the leaf flow.
-- `deliver-review`: reviews a pull request of the loop and writes the verdict; never pushes.
+- `deliver-review`: reviews a pull request of the loop and writes the verdict; never pushes. Its UI rules are in `references/rubric.md`, loaded only for the file patterns `SKILL.md` names (#1598).
 - `deliver-triage`: judges one attention case of an Objective run and writes one action; changes nothing on the tracker.
 - `grill-me`: interviews the user until no decision is left open.
 - `handoff`: writes the session as a handoff file for another session.

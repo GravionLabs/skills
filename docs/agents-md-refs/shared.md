@@ -5,7 +5,8 @@ What each skill does and the constraints across skills. Read before changing a s
 ## Skills
 
 - `adr`: writes an ADR with the next free number, Status Proposed.
-- `agents-md`: sizes and maintains an `AGENTS.md` and its reference files.
+- `agents-md`: sizes and maintains an `AGENTS.md` and its reference files; a rule a check can enforce is not admitted, it becomes the check.
+- `app-verification`: user-invoked; `create` writes a project-local `verify-<app>` skill with a feature map and proves it once, `maintain` keeps both true to the app.
 - `architecture-survey`: user-invoked survey for deepening candidates; never applies the refactor.
 - `ast-grep-rules`: structural bans as ast-grep rules with a rule test each.
 - `check-prerequisites`: checks and installs the tools the skills need.

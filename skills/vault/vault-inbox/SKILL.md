@@ -1,6 +1,6 @@
 ---
 name: vault-inbox
-description: 'Import the vault inbox: read everything (photos, PDFs, clippings, transcripts, loose notes), propose a target per item, and file into linked notes and folder roles only what the user approved. Use when captured material was dropped into the inbox and needs to be organized.'
+description: 'Import the vault inbox (photos, PDFs, clippings, transcripts, notes): propose a target per item and file only what the user approved. Use when captured material in the inbox needs organizing.'
 ---
 
 # vault-inbox

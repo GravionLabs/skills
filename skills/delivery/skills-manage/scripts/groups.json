@@ -58,6 +58,7 @@
   "shared": [
     "adr",
     "agents-md",
+    "app-verification",
     "architecture-survey",
     "ast-grep-rules",
     "check-prerequisites",

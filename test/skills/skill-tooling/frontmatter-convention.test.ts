@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 const skills = path.resolve(__dirname, '../../../skills');
 const read = (rel: string): string => readFileSync(path.join(skills, rel), 'utf8');
@@ -9,6 +10,74 @@ const FORBIDDEN_KEYS = ['compatibility', 'chronicle-hints', 'model', 'allowed-to
 const lines = (rel: string): string[] => read(rel).split('\n');
 const namesAll = (line: string, keys: string[]): boolean =>
   keys.every((k) => line.includes(`\`${k}\``));
+
+const ALLOWED_KEYS = [
+  'name',
+  'description',
+  'license',
+  'metadata',
+  'disable-model-invocation',
+  'user-invocable',
+  'context',
+  'agent',
+];
+const GUIDE = 'see site/concepts/skill-frontmatter.md';
+const DESCRIPTION_BUDGET = 200;
+
+// the rules of site/concepts/skill-frontmatter.md; each message names the limit and the fix
+function frontmatterProblems(file: string, text: string): string[] {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  const fm = (match ? (parse(match[1]) ?? {}) : {}) as Record<string, unknown>;
+  const problems = Object.keys(fm)
+    .filter((k) => !ALLOWED_KEYS.includes(k))
+    .map(
+      (k) =>
+        `${file}: frontmatter key "${k}" is not allowed (allowed: ${ALLOWED_KEYS.join(', ')}); remove it or move it under metadata:, ${GUIDE}`,
+    );
+  const meta = fm['metadata'] as Record<string, unknown> | undefined;
+  if (fm['disable-model-invocation'] === true && meta?.['opencode/autoinvoke'] !== 'false')
+    problems.push(
+      `${file}: disable-model-invocation: true needs its pair; add metadata: opencode/autoinvoke: 'false', ${GUIDE}`,
+    );
+  if ('user-invocable' in fm && fm['user-invocable'] !== false)
+    problems.push(
+      `${file}: user-invocable is written only as false (true is the default); remove the key, ${GUIDE}`,
+    );
+  const { length } = String(fm['description'] ?? '').trim();
+  if (length > DESCRIPTION_BUDGET)
+    problems.push(
+      `${file}: description has ${length} characters, the budget is ${DESCRIPTION_BUDGET}; move modes and flags to the body or references/help.md, ${GUIDE}`,
+    );
+  return problems;
+}
+
+describe('skill frontmatter of every skill', () => {
+  it('holds only the allowed keys and pairs', () => {
+    const problems = readdirSync(skills, { recursive: true, encoding: 'utf8' })
+      .filter((f) => /^[^/\\]+[/\\][^/\\]+[/\\]SKILL\.md$/.test(f))
+      .flatMap((f) => frontmatterProblems(`skills/${f}`, read(f)));
+    expect(problems).toEqual([]);
+  });
+
+  it('fails a description over the budget with the skill, the length and the budget', () => {
+    const fixture = (n: number) => `---\nname: x\ndescription: >\n  ${'a'.repeat(n)}\n---\n`;
+    expect(frontmatterProblems('skills/g/x/SKILL.md', fixture(200))).toEqual([]);
+    const [problem] = frontmatterProblems('skills/g/x/SKILL.md', fixture(201));
+    expect(problem).toMatch(
+      /^skills\/g\/x\/SKILL\.md: description has 201 characters, the budget is 200;/,
+    );
+  });
+
+  it('names the allowed keys and the fix for each violation', () => {
+    const fixture =
+      '---\nname: x\nmodel: y\ndisable-model-invocation: true\nuser-invocable: true\n---\n';
+    const [key, pair, invocable, ...rest] = frontmatterProblems('skills/g/x/SKILL.md', fixture);
+    expect(key).toMatch(/"model" is not allowed \(allowed: name, .*\); remove it or move it under/);
+    expect(pair).toMatch(/add metadata: opencode\/autoinvoke: 'false'/);
+    expect(invocable).toMatch(/only as false .*remove the key/);
+    expect(rest).toEqual([]);
+  });
+});
 
 describe('skill-tooling enforces the skill frontmatter convention', () => {
   it.each([
@@ -68,30 +137,5 @@ describe('skill-tooling enforces the skill frontmatter convention', () => {
     ]) {
       expect(read(file), file).not.toContain('skill-size-validator.ts');
     }
-  });
-
-  it('no skill in any package writes user-invocable: true (the default)', () => {
-    const packages = path.resolve(__dirname, '../../../skills');
-    const offenders: string[] = [];
-    for (const pkg of readdirSync(packages)) {
-      const dir = path.join(packages, pkg);
-      let names: string[] = [];
-      try {
-        names = readdirSync(dir);
-      } catch {
-        continue;
-      }
-      for (const name of names) {
-        let text: string;
-        try {
-          text = readFileSync(path.join(dir, name, 'SKILL.md'), 'utf8');
-        } catch {
-          continue;
-        }
-        const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
-        if (/^user-invocable:\s*true\s*$/m.test(fm)) offenders.push(`${pkg}/${name}`);
-      }
-    }
-    expect(offenders).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 ---
 name: project-setup
-description: 'Set up a project: ask per detected language for the formatter and linter and write the format, lint and test keys of .agents/config.json, create .editorconfig, .gitattributes, .gitignore and the pre-commit hook. Use for "/project-setup", "set up formatting or linting" or a new repository.'
+description: 'Set up a project: formatter, linter and test keys in .agents/config.json, dotfiles and pre-commit hook. Use for "/project-setup", "set up formatting or linting" or a new repository.'
 disable-model-invocation: true
 metadata:
   opencode/autoinvoke: 'false'
