@@ -93,6 +93,19 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Get-SkillReport.ps1 (
     expect(r.stderr).toContain('dangling references: 1');
   });
 
+  it('-FailOnOverLimit exits 1 and names the file, the limit and the fix', async () => {
+    skill('long', 'x\n'.repeat(10));
+    const r = await run('-FailOnOverLimit', '-LineLimit', '5');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/skills.long.SKILL\.md: \d+ lines, limit 5; move .*references\//);
+    expect((await run('-LineLimit', '5')).status).toBe(0);
+  });
+
+  it('no SKILL.md of this repository is over the line limit', async () => {
+    const r = await worker.run(['-Root', repo, '-FailOnOverLimit'], { cwd: repo });
+    expect(r.status, r.stderr).toBe(0);
+  });
+
   // happy path: -FailOnDangling exits 0 on a clean tree
   it('this repository has no dangling references', async () => {
     const r = await worker.run(['-Root', repo, '-FailOnDangling'], { cwd: repo });

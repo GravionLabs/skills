@@ -17,6 +17,7 @@ Paths to `scripts/` are relative to this skill's directory.
 ```powershell
 pwsh scripts/Get-SkillReport.ps1 -Root .
 pwsh scripts/Get-SkillReport.ps1 -Root . -FailOnDangling   # CI: exit 1 on a dangling reference
+pwsh scripts/Get-SkillReport.ps1 -Root . -FailOnOverLimit  # exit 1 on a SKILL.md over -LineLimit
 ```
 
 JSON on stdout: sizes, skills over the 100-line limit, `danglingCandidates` across `SKILL.md` and `references/*.md`, also references into other skills (known false positives: `scripts/skill-report-allowlist.txt`, `skill: ref` per line with a comment why), `duplicatedLines` across skills.

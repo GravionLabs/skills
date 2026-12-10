@@ -31,9 +31,12 @@ Rules are traps to avoid, not maps to follow. A new rule is admitted only when i
 
 - non-obvious: an agent would not find it by reading the code,
 - repeatedly encountered: it has cost time more than once,
-- specific enough to act on: it names the file, command or condition.
+- specific enough to act on: it names the file, command or condition,
+- not enforceable: no formatter, linter, test, ratchet or gate check can enforce it. One that can becomes that check, with a failure message that names the fix; the prose is not added, and prose next to an existing check is removed.
 
 An agent never edits `AGENTS.md` inline to add a rule. It writes a section `Suggested AGENTS.md additions` in the pull request description; a person decides.
+
+Auditing an existing file: read `references/audit.md` first.
 
 ## Moving a section out
 
@@ -60,5 +63,6 @@ A file over the budget may not grow while it is slimmed: copy `templates/check-a
 
 - `references/budget.md`: why characters, how to count, what to do at the limit.
 - `references/ref-files.md`: the reference-file rule.
+- `references/audit.md`: the audit of an existing file against the admission rule.
 - `templates/AGENTS.md`: the skeleton.
 - `templates/check-agents-md-size-ratchet.mts`: the size ratchet.
