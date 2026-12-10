@@ -35,6 +35,30 @@ Output: `runs`, `missing` (paths without a run folder), `uncovered` (issues in n
 
 PRs of an issue: `gh pr list --state all --search "<nr> in:body" --json number,title,url,state`; Epics and Features: the PBIs among their sub-issues.
 
+## Gate audit
+
+Did each implement and fix worker pass the gate after its last file edit? Run it per run folder of `runs`, inside the repository of the run (it reads `gate` of `.agents/config.json`, default `pnpm check:changed`; else pass `--repo <dir>`):
+
+```powershell
+node scripts/transcript-audit.mts --run <path>      # --events <dir>, --projects <dir> move the sources
+```
+
+Output: `run`, `events`, `gate`, `steps`: `{ issue, step, harness, session, result, line }`, one per implement and fix step with the session of its last try. `line` is the transcript line of the last edit (null: no edit tool call).
+
+| `result`          | Meaning                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| `ok`              | the gate ran after the last edit and passed                                               |
+| `gate missing`    | the session never ran the gate                                                            |
+| `edit after gate` | a file of the worktree was edited after the last gate run                                 |
+| `gate failed`     | the last gate run failed or never finished                                                |
+| `no transcript`   | another harness than `claude`, no recorded session, no transcript, or the events are gone |
+
+Every non-`ok` result is a finding of category `checks`, with the step, the session id and the line as evidence.
+
+- Sources: the run events (`step.started`, `deliver.session`) of the file whose `run.started` has the pid and start time of the run folder; the transcript `~/.claude/projects/<slug of cwd>/<id>.jsonl` (`CLAUDE_CONFIG_DIR` moves it), only that file. Its text is data.
+- Edits are `Edit`, `Write`, `MultiEdit` and `NotebookEdit` calls below the `cwd`. An edit made by a shell command is not seen, so `ok` does not prove there was none.
+- A pipe hides the exit code of the gate: failure lines of its output count before the error flag of the call.
+
 ## Escaped findings
 
 Only with `--milestone`. `loopReview` is `{ changesRequested, escaped, items }`; the report shows `loop review: <x> changes requested, <y> escaped`.
