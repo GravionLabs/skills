@@ -1,6 +1,12 @@
 # Loop
 
-`node <skill-dir>/scripts/deliver-loop.mts <selection>` runs `/deliver` once per ready issue in a fresh session, has `deliver-review` review each pull request, merges it after an `approve` and closes the issue. Gates: [gates.md](gates.md). Host verbs: [host-verbs.md](../../host-poimen/references/host-verbs.md). Orchestrators: [orchestration.md](orchestration.md).
+`deliver-loop.mts` runs this skill per ready issue in a fresh session, has each pull request reviewed and merges after an `approve`. Start it with:
+
+```powershell
+node <skill-dir>/scripts/deliver-loop.mts --milestone M<nnn>
+```
+
+For one issue: `--issues <nr>`. Gates: [gates.md](gates.md). Host verbs: [host-verbs.md](../../host-poimen/references/host-verbs.md). Orchestrators: [orchestration.md](orchestration.md).
 
 ## Flags and settings
 
@@ -44,13 +50,13 @@ One selection, else exit 64 (`--clean` needs none). A flag wins over the `delive
 - `localFullSuite` (default `false`) is read by `/deliver`: `true` runs the full suite before the pull request.
 - Unknown `deliver` keys are ignored and `DELIVER_MIN_*` is read as `DELIVER_*`, each with a warning.
 
-`machineSessions`: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots` taken after the repository slot, freed at the session's end. A dead process's lock is reused. No free slot: logs `waiting for a machine slot`, waits.
+`machineSessions`: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots` taken after the repository slot, freed at session end. A dead process's lock is reused. None free: logs `waiting for a machine slot`.
 
-`maxLoad`: no session starts while the 1-minute load average per core is above it (logs `waiting for load` each minute); running sessions stay.
+`maxLoad`: no session starts while the 1-minute load per core is above it (logs `waiting for load` each minute); running ones stay.
 
 ## Repair phase
 
-A run first repairs its open pull requests (`<type>/<nr>-…`) that are red, conflicting or `agent:handover`, each with a fresh budget. Foreign commits, `needs-decision`: listed. `--repair`: only this.
+A run first repairs its pull requests (`<type>/<nr>-…`) that are red, conflicting or `agent:handover`, each with a fresh budget. Foreign commits, `needs-decision`: listed. `--repair`: only this.
 
 ## Flow
 
