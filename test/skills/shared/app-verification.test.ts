@@ -193,3 +193,72 @@ describe('Get-FeatureMap.ps1', () => {
     expect(r).toMatchObject({ status: 1, stdout: expect.stringContaining(message) });
   });
 });
+
+describe('Get-TouchedFeatures.ps1', () => {
+  let tmp: string;
+  let skill: string;
+  let worker: PwshWorker;
+
+  const feature = (name: string, ...sources: string[]): void =>
+    fs.writeFileSync(
+      path.join(skill, `features/${name}.md`),
+      [`# ${name}`, '', '## Source', '', ...sources.map((s) => `- \`${s}\``), ''].join('\n'),
+    );
+
+  beforeAll(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'touched-features-'));
+    worker = new PwshWorker(path.join(dir, 'scripts/Get-TouchedFeatures.ps1'));
+    skill = path.join(tmp, 'verify-shop');
+    fs.mkdirSync(path.join(skill, 'features'), { recursive: true });
+    feature('cart', 'src/cart/**', './api/cart.cs');
+    feature('login', 'src/auth/', 'src/pages/[id]/*.{ts,tsx}');
+    feature('search', 'src/**/search?.ts');
+  });
+  afterAll(() => {
+    worker.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  const run = (...files: string[]) =>
+    worker.run(['-Path', skill, '-Files', ...files], { cwd: tmp });
+  const names = async (...files: string[]): Promise<string[]> => {
+    const r = await run(...files);
+    expect(r.status).toBe(0);
+    return (JSON.parse(r.stdout) as { name: string }[]).map((f) => f.name);
+  };
+
+  it.each<[string, string[], string[]]>([
+    ['a file below a ** glob', ['src/cart/ui/a.ts'], ['cart']],
+    ['a plain path, listed with ./', ['api/cart.cs'], ['cart']],
+    ['a file below a folder', ['src/auth/a/b.ts'], ['login']],
+    ['literal brackets and braces', ['src/pages/[id]/view.tsx'], ['login']],
+    ['** over no folder, ? one character', ['src/search2.ts'], ['search']],
+    ['several files, backslashes', ['src\\auth\\a.ts', './src/x/search1.ts'], ['login', 'search']],
+    ['comma-separated files', ['api/cart.cs,src/auth/a.ts'], ['cart', 'login']],
+  ])('prints the matching features: %s', async (_case, files, expected) => {
+    expect(await names(...files)).toEqual(expected);
+  });
+
+  it('prints name, file and source of a match', async () => {
+    expect(JSON.parse((await run('src/cart/a.ts')).stdout)).toEqual([
+      { name: 'cart', file: 'features/cart.md', source: ['src/cart/**', './api/cart.cs'] },
+    ]);
+  });
+
+  it.each([
+    ['an unrelated file', 'README.md'],
+    ['* does not cross folders', 'src/pages/[id]/a/view.ts'],
+    ['another case', 'SRC/cart/a.ts'],
+    ['a longer file name', 'api/cart.csproj'],
+    ['no file', ''],
+  ])('prints [] for %s', async (_case, file) => {
+    const r = await run(file);
+    expect(r).toMatchObject({ status: 0 });
+    expect(JSON.parse(r.stdout)).toEqual([]);
+  });
+
+  it('passes on the error of the feature map', async () => {
+    const r = await worker.run(['-Path', path.join(tmp, 'nope'), '-Files', 'a'], { cwd: tmp });
+    expect(r).toMatchObject({ status: 1, stdout: expect.stringContaining('is not a directory') });
+  });
+});
