@@ -72,12 +72,37 @@ describe('check-agents-md.mts', () => {
     expect(report.files.map((f: { path: string }) => f.path)).toEqual([
       'AGENTS.md',
       'packages/a/AGENTS.md',
+      'docs/agents-md-refs/nocond.md',
+      'docs/agents-md-refs/orphan.md',
     ]);
     expect(report.ok).toBe(false);
   });
 
-  it('rejects a bad --budget', () => {
-    expect(run(tmp, '--budget', 'x').status).toBe(2);
+  it('counts reference files against their own budget; --ref-budget overrides', () => {
+    const nested = 'pkg/docs/agents-md-refs/build.md';
+    const dir = repo('refs', {
+      'AGENTS.md': `Before changing the release, read \`${ref}\`.\n`,
+      [ref]: 'x'.repeat(8001),
+      'pkg/AGENTS.md': `Before building, read \`docs/agents-md-refs/build.md\`.\n`,
+      [nested]: 'x'.repeat(8000),
+    });
+    const r = run(dir);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(`${ref}: 8001 / 8000`);
+    expect(r.out).toContain(`${nested}: 8000 / 8000`);
+    const report = JSON.parse(run(dir, '--json').out);
+    expect(report.problems).toMatchObject([{ kind: 'ref-over-budget', file: ref }]);
+    expect(report.files).toContainEqual({
+      path: ref,
+      characters: 8001,
+      budget: 8000,
+      overBudget: true,
+    });
+    expect(run(dir, '--ref-budget', '8001').status).toBe(0);
+  });
+
+  it.each(['--budget', '--ref-budget'])('rejects a bad %s', (option) => {
+    expect(run(tmp, option, 'x').status).toBe(2);
   });
 
   it('without a repository argument it uses the git toplevel', () => {
