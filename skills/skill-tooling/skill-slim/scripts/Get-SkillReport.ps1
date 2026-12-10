@@ -23,6 +23,9 @@
 .PARAMETER FailOnDangling
   Exit 1 when danglingCandidates is not empty (after the allowlist). The JSON is printed anyway.
 
+.PARAMETER FailOnOverLimit
+  Exit 1 when a SKILL.md is over -LineLimit; stderr names each file, the limit and the fix. The JSON is printed anyway.
+
 .PARAMETER Allowlist
   File with known false positives, one `skill: ref` per line (as printed in danglingCandidates); `#` starts a
   comment. Default: skill-report-allowlist.txt next to this script.
@@ -35,6 +38,7 @@ param(
   [int]$LineLimit = 100,
   [int]$MinDuplicateLength = 60,
   [switch]$FailOnDangling,
+  [switch]$FailOnOverLimit,
   [string]$Allowlist = (Join-Path $PSScriptRoot 'skill-report-allowlist.txt')
 )
 
@@ -155,7 +159,15 @@ $duplicates = $lineMap.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 } |
   danglingCandidates = @($dangling | Sort-Object skill, ref -Unique)
   duplicatedLines = @($duplicates)
 } | ConvertTo-Json -Depth 6
+$failed = $false
 if ($FailOnDangling -and $dangling.Count -gt 0) {
   Write-Error "dangling references: $($dangling.Count) (see danglingCandidates; false positives go to skill-report-allowlist.txt)" -ErrorAction Continue
-  exit 1
+  $failed = $true
 }
+if ($FailOnOverLimit) {
+  foreach ($s in $skills | Where-Object overLimit) {
+    Write-Error "$($s.path): $($s.lines) lines, limit $LineLimit; move long material to references/ (with a load condition), templates to templates/ or assets/, procedures to scripts/*.ps1" -ErrorAction Continue
+    $failed = $true
+  }
+}
+if ($failed) { exit 1 }
