@@ -1,6 +1,6 @@
 ---
 name: ui-styleguide
-description: 'Add, update or audit a UI style guide (docs/STYLEGUIDE.md, AGENTS.md paragraph). Use for "add a style guide", "UI conventions", "add a style guide on Helix", `/ui-styleguide sync|audit|extends`.'
+description: 'UI style guide (docs/STYLEGUIDE.md). Use for "add a style guide", "add a style guide on Helix", "update the style guide", "audit the UI against the style guide", `/ui-styleguide sync|audit|extends`.'
 ---
 
 Gives a project a short core style guide and deep-dive files that an agent reads only when a task touches the topic. Framework-neutral.

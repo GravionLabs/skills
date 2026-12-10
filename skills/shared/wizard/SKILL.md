@@ -1,6 +1,6 @@
 ---
 name: wizard
-description: 'Generate a bash or PowerShell script walking a human through steps only they can take (GitHub App, CI secrets, dashboards). Use for "write a setup wizard" or "walk me through the setup".'
+description: 'Script walking a human through steps only they can take (GitHub App, CI secrets). Not for steps the agent can do itself. Use for "write a setup wizard" or "walk me through the setup".'
 ---
 
 A wizard is a script that walks a human through a manual procedure: one stage per step, the URL opened, the value captured, written to `.env` or a GitHub secret, a confirmation before anything irreversible. Adapted from mattpocock/skills `wizard` (MIT). The UX is solved in the templates; your job is to scope the procedure and author its stages.
