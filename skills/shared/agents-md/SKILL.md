@@ -23,7 +23,7 @@ Copy `templates/AGENTS.md` and fill it from the repository:
 
 ## Budget
 
-A root `AGENTS.md` has at most **8 000 characters**; a nested `AGENTS.md` follows the same limit. Count characters, not lines: a long table row hides the size. How to count and why: `references/budget.md`.
+A root `AGENTS.md` has at most **8 000 characters**; a nested `AGENTS.md` follows the same limit, and so does a reference file under `docs/agents-md-refs/`. Count characters, not lines: a long table row hides the size. How to count and why: `references/budget.md`.
 
 ## Admission rule
 
@@ -50,14 +50,14 @@ When the file is over budget or a section is only needed for some tasks:
 ## Check
 
 ```powershell
-node scripts/check-agents-md.mts [repo] [--budget <n>] [--json]
+node scripts/check-agents-md.mts [repo] [--budget <n>] [--ref-budget <n>] [--json]
 ```
 
-Prints `<path>: <characters> / 8000` per `AGENTS.md` (root and nested). Exit 1 for a file over the budget, a file under `docs/agents-md-refs/` that no `AGENTS.md` names, a reference without a reading condition and a named file that is missing.
+Prints `<path>: <characters> / 8000` per `AGENTS.md` (root and nested) and per reference file. Exit 1 for a file over its budget, a file under `docs/agents-md-refs/` that no `AGENTS.md` names, a reference without a reading condition and a named file that is missing.
 
 ## Ratchet
 
-A file over the budget may not grow while it is slimmed: copy `templates/check-agents-md-size-ratchet.mts` into the ratchet directory of the repository (skill `ratchet`, found by its runner). It keeps a count baseline of characters per over-budget `AGENTS.md`; growth fails, shrinking fails as stale until `--prune`, a file within the budget needs no entry.
+A file over its budget may not grow while it is slimmed: copy `templates/check-agents-md-size-ratchet.mts` into the ratchet directory of the repository (skill `ratchet`, found by its runner). It keeps a count baseline of characters per over-budget `AGENTS.md` and reference file; growth fails, shrinking fails as stale until `--prune`, a file within the budget needs no entry.
 
 ## References
 
