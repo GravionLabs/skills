@@ -1890,7 +1890,10 @@ describe('deliver SKILL.md branch update rule', () => {
     expect(text).toMatch(/Never rebase and never force-push/);
   });
   it('regenerates a conflicting lockfile instead of merging it by hand', () => {
-    expect(text).toContain('git checkout --theirs <lockfile>');
+    expect(text).toContain('never merged by hand');
+    expect(text).toContain('](references/lockfile-conflict.md)');
+    const steps = readFileSync(path.join(skill, 'references/lockfile-conflict.md'), 'utf8');
+    expect(steps).toContain('git checkout --theirs <lockfile>');
     for (const cmd of [
       '`pnpm-lock.yaml`: `pnpm install`',
       '`package-lock.json`: `npm install`',
@@ -1898,9 +1901,9 @@ describe('deliver SKILL.md branch update rule', () => {
       '`uv.lock`: `uv lock`',
       '`go.sum`: `go mod tidy`',
     ])
-      expect(text).toContain(cmd);
-    expect(text).toMatch(/any other lockfile: the command of the project's `AGENTS\.md`/);
-    expect(text).toMatch(/verify commands as after any change/);
+      expect(steps).toContain(cmd);
+    expect(steps).toMatch(/any other lockfile: the command of the project's `AGENTS\.md`/);
+    expect(steps).toMatch(/verify commands as after any change/);
   });
 });
 
@@ -1909,14 +1912,13 @@ describe('deliver loop reference (#1217)', () => {
     readFileSync(path.join(skill, file), 'utf8').replaceAll('\r\n', '\n');
   const text = read('SKILL.md');
   const loop = read('references/loop.md');
-  const section = text.slice(text.indexOf('\n## Loop\n') + 1);
 
-  it('keeps SKILL.md small, with a short Loop section that points to the reference', () => {
-    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(7000);
-    expect(section.length).toBeLessThanOrEqual(600);
-    expect(section).toContain('node <skill-dir>/scripts/deliver-loop.mts --milestone M<nnn>');
-    expect(section).toContain('](references/loop.md)');
-    expect(section).toMatch(/Before you start or change the loop, read/);
+  it('keeps SKILL.md small and points to the reference to start the loop', () => {
+    expect(text.length).toBeLessThanOrEqual(6300);
+    expect(text).not.toContain('\n## Loop\n');
+    expect(text).toMatch(/start or change the loop .*\]\(references\/loop\.md\)/);
+    expect(loop).toContain('node <skill-dir>/scripts/deliver-loop.mts --milestone M<nnn>');
+    expect(loop).toContain('`--issues <nr>`');
   });
 
   it('holds the parts of the loop reference', () => {
