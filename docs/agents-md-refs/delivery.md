@@ -26,6 +26,7 @@ Change both sides together:
 - `planner/scripts/check-protected.mts` uses the rules of `deliver/scripts/protected-paths.mts`.
 - `deliver-triage` actions and `parseTriage` (`deliver/scripts/triage.mts`; anything else becomes `needs-owner`).
 - The shape of `results.jsonl` or the verdict file and `retro/scripts/run-metrics.mts`.
+- The run events `step.started` and `deliver.session` and `retro/scripts/transcript-audit.mts`, which reads them.
 - The path rules of the run data: `deliver/scripts/state-dir.mts` and their copy in `run-metrics.mts`.
 - The milestone retro marker or its `loop review:` row and `retro/scripts/objective.mts` (which also parses like `deliver/scripts/objective.mts`).
 - The checklist of `retro/references/post.md` and `retro/scripts/file-drafts.mts`.
