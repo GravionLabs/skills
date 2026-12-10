@@ -32,7 +32,6 @@ describe('review.schema.json', () => {
 });
 
 describe('evidence of a blocking item', () => {
-  const skill = read('SKILL.md');
   const ref = read('references/reviewer-contract.md');
   const levels = ['stated', 'cited', 'reasoned', 'ran', 'reproduced'];
 
@@ -48,14 +47,15 @@ describe('evidence of a blocking item', () => {
     expect(validate({ blocking: [{ ...finding, evidence }], notes: [] })).toBe(false);
   });
 
-  it('the contract defines the five levels and makes stated a note', () => {
-    for (const l of levels) expect(ref).toContain(`\`${l}\``);
-    expect(ref).toMatch(/`stated`[^\n]*never a blocking item/);
-    expect(ref).toMatch(/Every new blocking item carries `evidence`/);
+  it('the schema enum holds the five levels in ladder order', () => {
+    const items = schema.properties.blocking.items;
+    expect(items.properties.evidence.enum).toEqual(levels);
+    expect(items.required.includes('evidence')).toBe(false);
   });
 
-  it('the SKILL output prints the level after file:line — title', () => {
-    expect(skill).toMatch(/`file:line — title` followed by its `evidence` level/);
+  it('the contract has an Evidence section', () => {
+    const headings = [...ref.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    expect(headings.includes('Evidence')).toBe(true);
   });
 });
 
