@@ -247,10 +247,15 @@ describe('deliver loop: parent Feature and rubric (#1062)', () => {
   it('applies the rubric only to UI changes of a repository with a style guide', () => {
     const text = readFileSync(path.join(skill, '../deliver-review/SKILL.md'), 'utf8');
     expect(text).toMatch(/only when the diff changes UI files.*`docs\/STYLEGUIDE\.md`\)/);
-    expect(text).toContain(
+    const link = /\]\((references\/rubric\.md)\)/.exec(text)?.[1] ?? '';
+    const rubric = readFileSync(path.join(skill, '../deliver-review', link), 'utf8');
+    expect(rubric).toMatch(
+      /ux-review-rubric\.md[\s\S]*`Extends:` line[\s\S]*section of `docs\/STYLEGUIDE\.md`/,
+    );
+    expect(rubric).toContain(
       'Without a UI file or without `docs/STYLEGUIDE.md` there are no rubric findings',
     );
-    expect(text).toMatch(/blocking finding that quotes the rule/);
+    expect(rubric).toMatch(/blocking finding that quotes the rule/);
     expect(text).toMatch(/Every finding names its source: `PBI`.*`Feature` or `rubric`/);
     expect(text).toMatch(/Feature criteria the issue does not claim are never `unmet`/);
   });
