@@ -11,7 +11,7 @@
   "plugins": [
     {
       "name": "shared",
-      "description": "Base skills every other group uses: stack detection (detect-techstack), language-agnostic implementation rules (implementation), code review (code-review), bug diagnosis (diagnose), the prerequisite check (check-prerequisites), project setup (project-setup: formatter per language, .editorconfig) and throwaway prototypes that answer a design question (prototype), interactive scripts for steps only a human can take (wizard) a survey of deepening opportunities in module shape (architecture-survey) and a generator for a project-local skill that verifies the running app (app-verification).",
+      "description": "Base skills every other group uses: stack detection (detect-techstack), language-agnostic implementation rules (implementation), code review (code-review), bug diagnosis (diagnose), the prerequisite check (check-prerequisites), project setup (project-setup: formatter per language, .editorconfig) and throwaway prototypes that answer a design question (prototype), interactive scripts for steps only a human can take (wizard) a survey of deepening opportunities in module shape (architecture-survey) and a generator and maintainer of a project-local skill that verifies the running app (app-verification).",
       "source": "./",
       "strict": false,
       "skills": [

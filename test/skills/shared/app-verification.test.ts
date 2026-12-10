@@ -24,10 +24,26 @@ describe('app-verification skill', () => {
   });
 });
 
+/** A skill filled in from the templates, so the templates and the script cannot drift apart. */
+function generated(tmp: string): string {
+  const skill = path.join(fs.mkdtempSync(path.join(tmp, 'g-')), 'verify-shop');
+  fs.mkdirSync(path.join(skill, 'features'), { recursive: true });
+  const fill = (from: string, to: string): void =>
+    fs.writeFileSync(
+      path.join(skill, to),
+      read(`templates/verify-app/${from}`)
+        .replaceAll('<app>', 'shop')
+        .replaceAll('<feature>', 'login'),
+    );
+  fill('SKILL.md', 'SKILL.md');
+  fill('features/README.md', 'features/README.md');
+  fill('features/feature.md', 'features/login.md');
+  return skill;
+}
+
 describe('Test-VerifySkill.ps1', () => {
   let tmp: string;
   let worker: PwshWorker;
-  let n = 0;
 
   beforeAll(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-skill-'));
@@ -37,23 +53,6 @@ describe('Test-VerifySkill.ps1', () => {
     worker.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   });
-
-  /** A skill filled in from the templates, so the templates and the script cannot drift apart. */
-  function generated(): string {
-    const skill = path.join(tmp, `${++n}`, 'verify-shop');
-    fs.mkdirSync(path.join(skill, 'features'), { recursive: true });
-    const fill = (from: string, to: string): void =>
-      fs.writeFileSync(
-        path.join(skill, to),
-        read(`templates/verify-app/${from}`)
-          .replaceAll('<app>', 'shop')
-          .replaceAll('<feature>', 'login'),
-      );
-    fill('SKILL.md', 'SKILL.md');
-    fill('features/README.md', 'features/README.md');
-    fill('features/feature.md', 'features/login.md');
-    return skill;
-  }
 
   const edit = (skill: string, file: string, from: string | RegExp, to: string): void => {
     const p = path.join(skill, file);
@@ -65,7 +64,7 @@ describe('Test-VerifySkill.ps1', () => {
   const run = (skill: string) => worker.run(['-Path', skill], { cwd: tmp });
 
   it('exits 0 for a skill filled in from the templates', async () => {
-    const r = await run(generated());
+    const r = await run(generated(tmp));
     expect(r).toMatchObject({ status: 0, stdout: expect.stringContaining('(1 feature files)') });
   });
 
@@ -122,7 +121,7 @@ describe('Test-VerifySkill.ps1', () => {
   ];
 
   it.each(gaps)('exits 1 and names the gap: %s', async (_case, breakIt, gap) => {
-    const skill = generated();
+    const skill = generated(tmp);
     breakIt(skill);
     const r = await run(skill);
     expect(r.stdout).toContain(gap);
@@ -132,5 +131,65 @@ describe('Test-VerifySkill.ps1', () => {
   it('exits 1 for a directory that does not exist', async () => {
     const r = await run(path.join(tmp, 'nope'));
     expect(r).toMatchObject({ status: 1, stdout: expect.stringContaining('is not a directory') });
+  });
+});
+
+describe('Get-FeatureMap.ps1', () => {
+  let tmp: string;
+  let worker: PwshWorker;
+
+  beforeAll(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'feature-map-'));
+    worker = new PwshWorker(path.join(dir, 'scripts/Get-FeatureMap.ps1'));
+  });
+  afterAll(() => {
+    worker.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  const run = (skill: string) => worker.run(['-Path', skill], { cwd: tmp });
+
+  it('prints name, file and source globs of every feature, without the index', async () => {
+    const skill = generated(tmp);
+    fs.writeFileSync(
+      path.join(skill, 'features/cart.md'),
+      [
+        '## Source',
+        '',
+        '<!-- - `commented/**` -->',
+        '- `src/cart/**` (`CartPage`)',
+        '- `src/a.ts`, `src/b.ts`',
+        '- api/cart.cs',
+        '',
+        '## Gotchas',
+        '',
+        '- `not/a/source`',
+      ].join('\r\n'),
+    );
+    const r = await run(skill);
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual([
+      {
+        name: 'cart',
+        file: 'features/cart.md',
+        source: ['src/cart/**', 'src/a.ts', 'src/b.ts', 'api/cart.cs'],
+      },
+      { name: 'login', file: 'features/login.md', source: ['<path or glob>'] },
+    ]);
+  });
+
+  it('prints an array also for one feature, and [] for none', async () => {
+    const skill = generated(tmp);
+    expect(JSON.parse((await run(skill)).stdout)).toHaveLength(1);
+    fs.rmSync(path.join(skill, 'features/login.md'));
+    expect(JSON.parse((await run(skill)).stdout)).toEqual([]);
+  });
+
+  it.each([
+    ['a directory that does not exist', 'nope', 'is not a directory'],
+    ['a skill without features/', '.', 'has no features/ folder'],
+  ])('exits 1 for %s', async (_case, skill, message) => {
+    const r = await run(path.join(tmp, skill));
+    expect(r).toMatchObject({ status: 1, stdout: expect.stringContaining(message) });
   });
 });
