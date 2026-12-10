@@ -219,7 +219,8 @@ describe('Get-TouchedFeatures.ps1', () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  const run = (...files: string[]) => worker.run(['-Path', skill, '-Files', ...files], { cwd: tmp });
+  const run = (...files: string[]) =>
+    worker.run(['-Path', skill, '-Files', ...files], { cwd: tmp });
   const names = async (...files: string[]): Promise<string[]> => {
     const r = await run(...files);
     expect(r.status).toBe(0);
