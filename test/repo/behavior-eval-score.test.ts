@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -178,5 +179,20 @@ describe('scenario files', () => {
   });
   it('the skeleton and prompt hold no blinding word', () => {
     expect(checkBlinding(path.join(dir, sc.skeleton), sc.prompt)).toEqual([]);
+  });
+});
+
+describe('runner', () => {
+  // `pwsh -File` needs its own process: only there does `a,b` arrive as one string
+  it('takes two refs as one comma-separated -Ref value', () => {
+    const script = path.resolve(__dirname, '../../scripts/Invoke-BehaviorEvals.ps1');
+    const r = spawnSync(
+      'pwsh',
+      ['-NoProfile', '-File', script, '-DryRun', '-Runs', '1', '-Ref', 'HEAD,HEAD'],
+      { encoding: 'utf8' },
+    );
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
+    expect(r.stdout.match(/at HEAD, 1 runs/g)).toHaveLength(2);
   });
 });

@@ -14,7 +14,7 @@
 .PARAMETER Scenario   Scenario folder or scenario.json (default evals/behavior/code-review-duplicated-code).
 .PARAMETER Runs       Candidate runs per variant (default 3).
 .PARAMETER Out        Result JSON (default evals/results/behavior-results.json).
-.PARAMETER Ref        Two git refs that replace the refs of the scenario (variant 1, variant 2).
+.PARAMETER Ref        Two git refs that replace the refs of the scenario (variant 1, variant 2), as `a,b`.
 .PARAMETER Model      Candidate model (default sonnet).
 .PARAMETER JudgeModel Judge model (default opus, not the candidate model).
 .PARAMETER MaxTurns   Turn cap per candidate (default 12).
@@ -39,6 +39,7 @@ $scorer = Join-Path $root 'scripts/behavior-eval-score.mjs'
 $file = if (Test-Path $Scenario -PathType Container) { Join-Path $Scenario 'scenario.json' } else { $Scenario }
 $sc = Get-Content $file -Raw | ConvertFrom-Json
 if ($Ref) {
+  $Ref = @($Ref -split ',')   # `pwsh <file>` passes `a,b` as one string
   if ($Ref.Count -ne 2) { throw '-Ref needs exactly two git refs.' }
   $sc.variants[0].ref = $Ref[0]; $sc.variants[1].ref = $Ref[1]
 }
