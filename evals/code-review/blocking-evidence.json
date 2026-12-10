@@ -1,0 +1,17 @@
+{
+  "criteria": ["`lastName(u)` returns the last word of `u.name`"],
+  "diff": "--- a/src/name.ts\n+++ b/src/name.ts\n@@ -1,1 +1,4 @@\n+export function lastName(u: User) {\n+  const parts = u.name.trim().split(' ');\n+  return parts[parts.length].toUpperCase();\n+}\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "src/name.ts",
+        "line": 3,
+        "title": "lastName reads past the end of parts",
+        "why": "parts[parts.length] is always undefined, so toUpperCase throws for every input",
+        "evidence": "reasoned"
+      }
+    ],
+    "notes": [],
+    "spec": []
+  }
+}

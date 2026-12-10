@@ -31,6 +31,34 @@ describe('review.schema.json', () => {
   });
 });
 
+describe('evidence of a blocking item', () => {
+  const ref = read('references/reviewer-contract.md');
+  const levels = ['stated', 'cited', 'reasoned', 'ran', 'reproduced'];
+
+  it.each(levels)('accepts a blocking item with evidence %s', (evidence) => {
+    expect(validate({ blocking: [{ ...finding, evidence }], notes: [] })).toBe(true);
+  });
+
+  it('accepts a blocking item without evidence (old results)', () => {
+    expect(validate({ blocking: [finding], notes: [] })).toBe(true);
+  });
+
+  it.each(['proven', 'Cited', '', 'confirmed'])('rejects evidence %j', (evidence) => {
+    expect(validate({ blocking: [{ ...finding, evidence }], notes: [] })).toBe(false);
+  });
+
+  it('the schema enum holds the five levels in ladder order', () => {
+    const items = schema.properties.blocking.items;
+    expect(items.properties.evidence.enum).toEqual(levels);
+    expect(items.required.includes('evidence')).toBe(false);
+  });
+
+  it('the contract has an Evidence section', () => {
+    const headings = [...ref.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    expect(headings.includes('Evidence')).toBe(true);
+  });
+});
+
 describe('code-review skill', () => {
   const skill = read('SKILL.md');
   const ref = read('references/reviewer-contract.md');
@@ -241,6 +269,20 @@ describe('spec section', () => {
     expect(s.kind).toBe('unrequested');
     expect(fx.diff).toContain(s.file);
     expect(fx.expected.notes.length).toBeGreaterThan(0);
+  });
+
+  it('the eval case: a blocking item carries its evidence level', () => {
+    const fx = JSON.parse(
+      fs.readFileSync(
+        path.resolve(__dirname, '../../../evals/code-review/blocking-evidence.json'),
+        'utf-8',
+      ),
+    );
+    expect(validate(fx.expected)).toBe(true);
+    const [b] = fx.expected.blocking;
+    expect(['stated', 'cited', 'reasoned', 'ran', 'reproduced']).toContain(b.evidence);
+    expect(b.evidence).toBe('reasoned');
+    expect(fx.diff).toContain(b.file);
   });
 
   describe('smell baseline', () => {
