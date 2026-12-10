@@ -1,6 +1,6 @@
 ---
 name: github-triage
-description: 'Triage issues filed by other people: list the queue, then move one to needs-info, ready ([Bug]/[PBI] in our format), already implemented or out of scope. Use for "/github-triage", "triage issue #N" or unsorted bug reports.'
+description: 'Triage issues filed by others: list the queue, move one to needs-info, ready, implemented or out of scope. Use for "/github-triage", "triage issue #N" or unsorted bug reports.'
 disable-model-invocation: true
 metadata:
   opencode/autoinvoke: 'false'

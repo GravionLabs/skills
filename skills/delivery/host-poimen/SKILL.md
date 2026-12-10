@@ -1,6 +1,6 @@
 ---
 name: host-poimen
-description: 'Host adapter for poimen: maps the host verbs start-worker and wait-any to the poimen MCP tools, with the rules for leading workers. Use when a session splits work across agents and `whoami` answers `in_poimen: true`, or for "check the poimen host adapter", "split this across agents in poimen", "start workers in poimen", "orchestrate agents in poimen".'
+description: 'Maps the host verbs start-worker and wait-any to the poimen MCP tools. Use when `whoami` answers `in_poimen: true` and work is split across agents, or to check the poimen host adapter.'
 ---
 
 Use when you split work across workers and the session runs in poimen with the `poimen` MCP server. The verbs, their inputs, results and failure cases are the contract of [host-verbs.md](references/host-verbs.md); read it first.

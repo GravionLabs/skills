@@ -1,6 +1,6 @@
 ---
 name: skills-manage
-description: '/skills-manage: detect the stack, install the matching GravionLabs skill groups into this project or globally (-g) with npx skills, or update installed skills and pick up new group members. Use for "install the skills", "update the skills".'
+description: 'Install the GravionLabs skill groups matching the detected stack, into the project or globally (-g), or update installed skills. Use for "install the skills", "update the skills".'
 disable-model-invocation: true
 metadata:
   opencode/autoinvoke: 'false'

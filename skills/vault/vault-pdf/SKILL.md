@@ -1,6 +1,6 @@
 ---
 name: vault-pdf
-description: 'Write notes of a vault as PDF files, one note or the notes of a folder, rendered by Nixe with diagrams and math. Use when notes should be printed, sent or handed in as PDF, e.g. the summaries and timelines of a school topic before an exam.'
+description: 'Write vault notes, one or a folder of them, as PDF files with diagrams and math. Use when notes such as exam summaries and timelines should be printed, sent or handed in as PDF.'
 ---
 
 # vault-pdf

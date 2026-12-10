@@ -1,6 +1,6 @@
 ---
 name: architecture-survey
-description: 'Survey the hot spots of a codebase for deepening opportunities (shallow modules, leaking seams, code hard to test through its interface), report candidates with before/after sketches as an HTML file and draft a Feature for the one the owner picks. Use for "survey the architecture", "find deepening opportunities", "where is this codebase shallow".'
+description: 'Survey codebase hot spots for deepening opportunities, report them as HTML and draft a Feature for the pick. Use for "survey the architecture" or "where is this codebase shallow".'
 disable-model-invocation: true
 metadata:
   opencode/autoinvoke: 'false'
