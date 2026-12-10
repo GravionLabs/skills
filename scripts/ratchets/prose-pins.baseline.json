@@ -6,7 +6,7 @@
   "test/skills/delivery/deliver-loop-reference.test.ts": 4,
   "test/skills/delivery/deliver-run-repository.test.ts": 3,
   "test/skills/delivery/deliver-scratch.test.ts": 2,
-  "test/skills/delivery/deliver.test.ts": 70,
+  "test/skills/delivery/deliver.test.ts": 68,
   "test/skills/delivery/findings-json.test.ts": 1,
   "test/skills/delivery/gate-limits.test.ts": 2,
   "test/skills/delivery/handoff.test.ts": 8,

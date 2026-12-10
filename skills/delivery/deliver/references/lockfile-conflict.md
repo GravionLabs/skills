@@ -1,0 +1,3 @@
+# Lockfile conflict
+
+A conflict in a lockfile is never merged by hand: resolve the manifest (`package.json`, `Cargo.toml`, …) first, keeping both sides' changes; take the lockfile of the base (`git checkout --theirs <lockfile>`: during `git merge origin/<base>` theirs is the base); regenerate it with the package manager; commit the merge. `pnpm-lock.yaml`: `pnpm install`; `package-lock.json`: `npm install`; `Cargo.lock`: `cargo update --workspace`; `uv.lock`: `uv lock`; `go.sum`: `go mod tidy`; any other lockfile: the command of the project's `AGENTS.md`. Then run the verify commands as after any change.
