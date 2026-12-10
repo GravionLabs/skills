@@ -9,7 +9,10 @@ GravionLabs/skills is a collection of **skills** (agentskills.io `SKILL.md` form
 
 ## Groups and skills
 
-Each group file says what every skill of its group does and its constraints. Before changing `skills/<group>/` (or adding a skill, to learn whether it already exists), read the file of that group: `docs/agents-md-refs/shared.md`, `docs/agents-md-refs/delivery.md`, `docs/agents-md-refs/github.md`, `docs/agents-md-refs/dotnet.md`, `docs/agents-md-refs/ts.md`, `docs/agents-md-refs/py.md`, `docs/agents-md-refs/rust.md`, `docs/agents-md-refs/go.md`, `docs/agents-md-refs/ng.md`, `docs/agents-md-refs/skill-tooling.md`, `docs/agents-md-refs/vault.md`, `docs/agents-md-refs/school.md`, `docs/agents-md-refs/statusline.md`.
+Each group file says what every skill of its group does and its constraints. Before changing `skills/<group>/` (or adding a skill, to learn whether it already exists), read the file of that group: `docs/agents-md-refs/delivery.md`, `docs/agents-md-refs/shared.md`, `docs/agents-md-refs/github.md`, `docs/agents-md-refs/dotnet.md`, `docs/agents-md-refs/ts.md`, `docs/agents-md-refs/py.md`, `docs/agents-md-refs/rust.md`, `docs/agents-md-refs/go.md`, `docs/agents-md-refs/ng.md`, `docs/agents-md-refs/skill-tooling.md`, `docs/agents-md-refs/vault.md`, `docs/agents-md-refs/school.md`, `docs/agents-md-refs/statusline.md`.
+
+- Before changing `deliver-loop`, its tracker, models, events or run data, read `docs/agents-md-refs/delivery-loop.md`.
+- Before changing the leaf flow, a gate script or a `host-<host>` adapter, read `docs/agents-md-refs/delivery-leaf.md`.
 
 Every language group provides `<lang>-implementation` (conventions + `## Review rules`) and `<lang>-test`.
 
@@ -34,7 +37,7 @@ Before adding or changing a test, read `docs/agents-md-refs/tests.md` (layout, 1
 
 1. Use the `skill-write` skill (or copy `assets/skill-template-optimized.md`) under `skills/<group>/<name>/`.
 2. Update the group `description` in `.claude-plugin/marketplace.json` if the scope changed.
-3. Update the group file in `docs/agents-md-refs/` and the table in README.md.
+3. Update the file of the group or topic in `docs/agents-md-refs/` and the table in README.md.
 4. Commit with a conventional message (`feat(ng): …`, `refactor(skills): …`).
 
 ## See also
