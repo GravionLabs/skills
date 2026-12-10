@@ -1,6 +1,6 @@
 ---
 name: github-workflow-lint
-description: 'Lint .github/workflows/ locally with actionlint and zizmor: broken expressions, wrong reusable-workflow inputs, security issues. Use for "lint the workflows", "check GitHub Actions", before pushing a workflow change.'
+description: 'Lint .github/workflows/ locally with actionlint and zizmor: broken expressions, wrong inputs, security issues. Use for "lint the workflows", "check GitHub Actions", before pushing a change.'
 ---
 
 Runs `actionlint` and `zizmor` (offline) on `.github/workflows/` so a workflow error fails locally before CI minutes are spent. Prerequisites: `actionlint` 1.7.12, `zizmor` 1.32.0 and `shellcheck` on the PATH (actionlint checks the `run:` scripts with it).

@@ -1,6 +1,6 @@
 ---
 name: app-verification
-description: 'Generate a project-local skill verify-<app> that tells an agent how to launch the app, check its health, drive it like a user, capture evidence and clean up, with a feature map, and run it once before handing it over; or keep such a skill true to the app. Use for "/app-verification create", "create a verify skill for this app", "/app-verification maintain".'
+description: 'Generate or maintain a project-local verify-<app> skill that launches the app, drives it like a user and captures evidence. Use for "create a verify skill for this app" or "/app-verification".'
 disable-model-invocation: true
 metadata:
   opencode/autoinvoke: 'false'

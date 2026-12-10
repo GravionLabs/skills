@@ -1,6 +1,6 @@
 ---
 name: agents-md
-description: 'Structure, size and maintain an AGENTS.md: 8 000-character budget, reference files read on a condition, admission rule for new rules. Use for "write AGENTS.md", "AGENTS.md is too big", "slim AGENTS.md", "add a rule to AGENTS.md".'
+description: 'Structure, size and maintain an AGENTS.md: character budget, reference files, admission rule for new rules. Use for "write AGENTS.md", "AGENTS.md is too big" or "add a rule to AGENTS.md".'
 ---
 
 `AGENTS.md` holds only the rules every task needs. Everything else lives in reference files that `AGENTS.md` names with the condition for reading them.

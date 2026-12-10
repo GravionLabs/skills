@@ -22,6 +22,7 @@ const ALLOWED_KEYS = [
   'agent',
 ];
 const GUIDE = 'see site/concepts/skill-frontmatter.md';
+const DESCRIPTION_BUDGET = 200;
 
 // the rules of site/concepts/skill-frontmatter.md; each message names the limit and the fix
 function frontmatterProblems(file: string, text: string): string[] {
@@ -42,6 +43,11 @@ function frontmatterProblems(file: string, text: string): string[] {
     problems.push(
       `${file}: user-invocable is written only as false (true is the default); remove the key, ${GUIDE}`,
     );
+  const { length } = String(fm['description'] ?? '').trim();
+  if (length > DESCRIPTION_BUDGET)
+    problems.push(
+      `${file}: description has ${length} characters, the budget is ${DESCRIPTION_BUDGET}; move modes and flags to the body or references/help.md, ${GUIDE}`,
+    );
   return problems;
 }
 
@@ -51,6 +57,15 @@ describe('skill frontmatter of every skill', () => {
       .filter((f) => /^[^/\\]+[/\\][^/\\]+[/\\]SKILL\.md$/.test(f))
       .flatMap((f) => frontmatterProblems(`skills/${f}`, read(f)));
     expect(problems).toEqual([]);
+  });
+
+  it('fails a description over the budget with the skill, the length and the budget', () => {
+    const fixture = (n: number) => `---\nname: x\ndescription: >\n  ${'a'.repeat(n)}\n---\n`;
+    expect(frontmatterProblems('skills/g/x/SKILL.md', fixture(200))).toEqual([]);
+    const [problem] = frontmatterProblems('skills/g/x/SKILL.md', fixture(201));
+    expect(problem).toMatch(
+      /^skills\/g\/x\/SKILL\.md: description has 201 characters, the budget is 200;/,
+    );
   });
 
   it('names the allowed keys and the fix for each violation', () => {
