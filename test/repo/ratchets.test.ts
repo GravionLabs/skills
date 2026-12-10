@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { countPins } from '../../scripts/ratchets/check-prose-pins-ratchet.mts';
 
@@ -65,8 +67,46 @@ describe('prose pin counter', () => {
   });
 });
 
+describe('skill character ratchet', () => {
+  const script = path.join(root, 'scripts/ratchets/check-skill-chars-ratchet.mts');
+
+  it('fails on a grown or new file over the budget and on a stale entry until --prune', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-chars-'));
+    const skill = (name: string, chars: number) => {
+      fs.mkdirSync(path.join(dir, 'skills', name), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'skills', name, 'SKILL.md'), 'x'.repeat(chars));
+    };
+    const run = (...args: string[]) => {
+      const r = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8' });
+      return { status: r.status, out: r.stdout + r.stderr };
+    };
+    try {
+      fs.mkdirSync(path.join(dir, 'scripts/ratchets'), { recursive: true });
+      skill('old', 6100);
+      skill('small', 100);
+      expect(run('--init').status).toBe(0);
+      const baseline = path.join(dir, 'scripts/ratchets/skill-chars.baseline.json');
+      expect(JSON.parse(fs.readFileSync(baseline, 'utf8'))).toEqual({
+        'skills/old/SKILL.md': 6100,
+      });
+      skill('old', 6101);
+      expect(run().status).toBe(1);
+      skill('old', 6100);
+      skill('small', 6001);
+      expect(run().status).toBe(1);
+      skill('small', 6000);
+      skill('old', 6050);
+      expect(run().status).toBe(1);
+      expect(run('--prune').status).toBe(0);
+      expect(run().status).toBe(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('ratchets of this repository', () => {
-  it('pass against their baselines (a new prose pin fails)', () => {
+  it('pass against their baselines (a new prose pin or a grown SKILL.md over budget fails)', () => {
     const r = spawnSync(
       process.execPath,
       ['skills/shared/ratchet/scripts/run-ratchets.mts', '--dir', 'scripts/ratchets'],
