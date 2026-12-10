@@ -101,6 +101,21 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Get-SkillReport.ps1 (
     expect((await run('-LineLimit', '5')).status).toBe(0);
   });
 
+  it('reports chars per skill and lists the files over -CharLimit in overBudget', async () => {
+    skill('big', 'x'.repeat(6000));
+    skill('small', 'x');
+    // CRLF counts as one character
+    write('skills/crlf/SKILL.md', 'ab\r\ncd\r\n');
+    const { report } = await run();
+    const chars = Object.fromEntries(
+      report.skills.map((s: { name: string; chars: number }) => [s.name, s.chars]),
+    );
+    expect(chars).toEqual({ big: 6020, crlf: 6, small: 23 });
+    expect(report.overBudget.map((s: { name: string }) => s.name)).toEqual(['big']);
+    const low = await run('-CharLimit', '22');
+    expect(low.report.overBudget.map((s: { name: string }) => s.name)).toEqual(['big', 'small']);
+  });
+
   it('no SKILL.md of this repository is over the line limit', async () => {
     const r = await worker.run(['-Root', repo, '-FailOnOverLimit'], { cwd: repo });
     expect(r.status, r.stderr).toBe(0);
