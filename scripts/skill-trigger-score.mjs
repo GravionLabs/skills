@@ -47,15 +47,47 @@ function rates(all, hit) {
     falseTriggerRate: pct(neg.filter(hit).length, neg.length),
   };
 }
+const METRICS = [
+  { rate: 'triggerRate', count: 'positives' },
+  { rate: 'falseTriggerRate', count: 'negatives' },
+];
+/** Lowest and highest rate over the runs that have sessions of that kind; null when none has. */
+function rangeOf(runs) {
+  const of = ({ rate, count }) => {
+    const values = runs.filter((r) => r[count] > 0).map((r) => r[rate]);
+    return values.length === 0 ? null : { min: Math.min(...values), max: Math.max(...values) };
+  };
+  return { triggerRate: of(METRICS[0]), falseTriggerRate: of(METRICS[1]) };
+}
+const runNumbers = (list) => [...new Set(list.map((r) => r.run))].sort((a, b) => a - b);
+/** @typedef {{ min: number, max: number } | null} Range */
+/** @typedef {{ run: number, positives: number, negatives: number, triggerRate: number, falseTriggerRate: number }} RunRates */
+/**
+ * Pooled rates plus, when every record names its run, the rates of each run and their range.
+ * @returns {{ positives: number, negatives: number, triggerRate: number, falseTriggerRate: number,
+ *   runs?: RunRates[], range?: { triggerRate: Range, falseTriggerRate: Range } }}
+ */
+function ratesWithRuns(records, hit) {
+  const pooled = rates(records, hit);
+  if (records.length === 0 || !records.every((r) => Number.isInteger(r.run))) return pooled;
+  const runs = runNumbers(records).map((run) => ({
+    run,
+    ...rates(
+      records.filter((r) => r.run === run),
+      hit,
+    ),
+  }));
+  return { ...pooled, runs, range: rangeOf(runs) };
+}
 /** Per-skill and overall trigger / false-trigger rates. */
 export function summarize(records) {
   const hit = (r) => r.invoked.includes(r.skill);
   const names = [...new Set(records.map((r) => r.skill))].sort();
   return {
-    overall: rates(records, hit),
+    overall: ratesWithRuns(records, hit),
     skills: names.map((skill) => ({
       skill,
-      ...rates(
+      ...ratesWithRuns(
         records.filter((r) => r.skill === skill),
         hit,
       ),
@@ -94,28 +126,64 @@ function overallOf(skills) {
     ),
   };
 }
+/** `overallOf` including the rates per run, when every given skill carries them. */
+function overallWithRuns(skills) {
+  const pooled = overallOf(skills);
+  if (!skills.every((k) => Array.isArray(k.runs))) return pooled;
+  const all = skills.flatMap((k) => k.runs);
+  const runs = runNumbers(all).map((run) => ({
+    run,
+    ...overallOf(all.filter((r) => r.run === run)),
+  }));
+  return { ...pooled, runs };
+}
+/** Points between the lowest and the highest run of a rate. */
+function spreadOf(result, metric) {
+  const range = rangeOf(result.runs)[metric];
+  return range ? round1(range.max - range.min) : 0;
+}
 /**
- * Regressions versus a baseline: trigger rate drops or false-trigger rate rises by more than maxDrop points.
+ * Moves versus a baseline: trigger rate drops or false-trigger rate rises by more than maxDrop points.
+ * Such a move is a regression unless both results carry per-run data and it is not larger than the
+ * spread of the runs: then it is inconclusive.
  * Only skills present in both summaries are compared, `overall` included.
  */
 export function compareToBaseline(current, baseline, maxDrop = MAX_DROP) {
-  const out = [];
+  const regressions = [];
+  const inconclusive = [];
   const cmp = (label, cur, base) => {
-    if (round1(base.triggerRate - cur.triggerRate) > maxDrop)
-      out.push(`${label}: trigger rate fell ${base.triggerRate}% -> ${cur.triggerRate}%`);
-    if (round1(cur.falseTriggerRate - base.falseTriggerRate) > maxDrop)
-      out.push(
-        `${label}: false-trigger rate rose ${base.falseTriggerRate}% -> ${cur.falseTriggerRate}%`,
-      );
+    const check = (metric, move, text) => {
+      if (move <= maxDrop) return;
+      const message = `${label}: ${text} ${base[metric]}% -> ${cur[metric]}%`;
+      const spread =
+        Array.isArray(cur.runs) && Array.isArray(base.runs)
+          ? Math.max(spreadOf(cur, metric), spreadOf(base, metric))
+          : 0;
+      if (move > spread) regressions.push(message);
+      else
+        inconclusive.push(
+          `${message} is inside the spread of the runs (${spread} points); raise -Runs`,
+        );
+    };
+    check('triggerRate', round1(base.triggerRate - cur.triggerRate), 'trigger rate fell');
+    check(
+      'falseTriggerRate',
+      round1(cur.falseTriggerRate - base.falseTriggerRate),
+      'false-trigger rate rose',
+    );
   };
   const pairs = current.skills.flatMap((cur) => {
     const base = baseline.skills.find((b) => b.skill === cur.skill);
     return base ? [{ cur, base }] : [];
   });
   if (pairs.length > 0)
-    cmp('overall', overallOf(pairs.map((p) => p.cur)), overallOf(pairs.map((p) => p.base)));
+    cmp(
+      'overall',
+      overallWithRuns(pairs.map((p) => p.cur)),
+      overallWithRuns(pairs.map((p) => p.base)),
+    );
   for (const { cur, base } of pairs) cmp(cur.skill, cur, base);
-  return out;
+  return { regressions, inconclusive };
 }
 const isRates = (v) =>
   isObject(v) &&
@@ -152,6 +220,10 @@ export function baselineWarnings(current, base) {
     base.meta.runs !== current.meta.runs
   )
     out.push(`baseline runs ${base.meta.runs} differ from ${current.meta.runs}`);
+  if (!Array.isArray(base.summary.overall.runs))
+    out.push(
+      `baseline has no per-run data; every move above ${MAX_DROP} points counts as a regression`,
+    );
   const a = [...(base.notInstalled ?? [])].sort().join(',');
   const b = [...(current.notInstalled ?? [])].sort().join(',');
   if (base.notInstalled && a !== b)
@@ -176,7 +248,7 @@ export function score(records, baseline, ctx = {}) {
     warnings: base ? baselineWarnings({ ...ctx, summary }, base) : [],
     records,
     thresholdFailures: checkThresholds(summary),
-    regressions: base ? compareToBaseline(summary, base.summary) : [],
+    ...(base ? compareToBaseline(summary, base.summary) : { regressions: [], inconclusive: [] }),
   };
 }
 /** Share of failed sessions above which a run is not trusted. */
@@ -211,6 +283,12 @@ function parseRecords(data) {
     : {};
   return { records: list, ctx };
 }
+const formatRate = (r, metric) => {
+  const range = r.range?.[metric];
+  return `${r[metric]}%${range ? ` (${range.min}-${range.max}%)` : ''}`;
+};
+const formatRates = (r) =>
+  `trigger ${formatRate(r, 'triggerRate')}  false-trigger ${formatRate(r, 'falseTriggerRate')}`;
 /**
  * CLI (used by scripts/Invoke-TriggerEvals.ps1):
  *   extract <transcript.jsonl>                      prints {"invoked":[...],"completed":bool,"failed":bool}
@@ -230,14 +308,15 @@ export function main(argv) {
       const baseline = c ? parseBaseline(readJson(c, 'baseline')) : undefined;
       const result = score(records, baseline, ctx);
       fs.writeFileSync(b, JSON.stringify(result, null, 2));
-      console.log(
-        `trigger ${result.summary.overall.triggerRate}%  false-trigger ${result.summary.overall.falseTriggerRate}%`,
-      );
+      console.log(formatRates(result.summary.overall));
+      for (const k of result.summary.skills)
+        console.log(`  ${k.skill}: ${formatRates(k)}  sessions ${k.positives + k.negatives}`);
       if (result.failedRuns > 0)
         console.log(
           `${result.failedRuns} of ${records.length} sessions failed (excluded from rates)`,
         );
       for (const w of result.warnings) console.log(`WARN ${w}`);
+      for (const m of result.inconclusive) console.log(`INCONCLUSIVE ${m}`);
       if (records.length > 0 && result.failedRuns / records.length > MAX_FAILED_SHARE) {
         console.error(
           `ERROR more than ${MAX_FAILED_SHARE * 100}% of sessions failed; the result is not trustworthy`,
