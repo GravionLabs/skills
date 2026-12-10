@@ -68,6 +68,7 @@ export const sidebar: SidebarGroup[] = [
     items: [
       { text: 'Skill companion directories', link: '/usage/skill-companion-dirs' },
       { text: 'Skill trigger evals', link: '/usage/trigger-evals' },
+      { text: 'Skill behavior evals', link: '/usage/behavior-evals' },
       { text: 'External frameworks', link: '/frameworks' },
     ],
   },
