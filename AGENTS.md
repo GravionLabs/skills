@@ -11,7 +11,7 @@ GravionLabs/skills is a collection of **skills** (agentskills.io `SKILL.md` form
 
 Each group file says what every skill of its group does and its constraints. Before changing `skills/<group>/` (or adding a skill, to learn whether it already exists), read the file of that group: `docs/agents-md-refs/shared.md`, `docs/agents-md-refs/delivery.md`, `docs/agents-md-refs/github.md`, `docs/agents-md-refs/dotnet.md`, `docs/agents-md-refs/ts.md`, `docs/agents-md-refs/py.md`, `docs/agents-md-refs/rust.md`, `docs/agents-md-refs/go.md`, `docs/agents-md-refs/ng.md`, `docs/agents-md-refs/skill-tooling.md`, `docs/agents-md-refs/vault.md`, `docs/agents-md-refs/school.md`, `docs/agents-md-refs/statusline.md`.
 
-Every language group provides `<lang>-implementation` (conventions + `## Review rules`) and `<lang>-test`: `implementation` and `code-review` dispatch to them.
+Every language group provides `<lang>-implementation` (conventions + `## Review rules`) and `<lang>-test`.
 
 ## Skill conventions
 
@@ -19,10 +19,6 @@ Every language group provides `<lang>-implementation` (conventions + `## Review 
 - Shell blocks use ` ```powershell `. Scripts are PowerShell 7+ and are invoked as `pwsh scripts/<Name>.ps1`; paths inside a skill are relative to the skill directory.
 - Compose, don't duplicate: one skill owns a workflow, others delegate by name.
 - Rules live in `skills/skill-tooling/skill-write/references/skill-writing-rules.md`.
-
-## Issues
-
-There is no Task level; `[Task]` issues of older plans are only read.
 
 ## Tests
 
