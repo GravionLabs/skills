@@ -154,7 +154,8 @@ export async function stepAt(s: LeafState, current: RunEvent): Promise<StepAt> {
     role: String(fieldsOf(current, 'deliver').role) as Role,
     after,
     isFinished: ofType(s, 'step.finished').some(
-      (event) => stepName(event) === name && after(event),
+      // the second reviewer of a round is finished by the `step.finished` of the round
+      (event) => stepName(event) === name.replace(/-second$/, '') && after(event),
     ),
     workers: s.all.filter((event) => event.type === 'deliver.worker'),
     base,

@@ -89,14 +89,14 @@ An unmerged end has a `class`, starting its hand-over comment: `owner-merges`, `
 - Level: `Level:` of `## Risk` of the pull request, at least the issue's (ADR 0020). None: handed over.
 - No level hands over (ADR 0022, #1459): it sets the review tier and `risk-raised`; a merge at `high` gets a comment.
 - Ready issue: merged within plan (#1427); a level above the issue's adds `risk-raised`.
-- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, 400 lines, 15 files, 40,000 characters); `low` on `fast`: light.
+- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, 400 lines, 15 files, 40,000 characters); `low` on `fast`: light; `high`: [second review](second-review.md).
 - Never started: a label `needs-decision`, `needs-refinement`, `interactive`, `release-test` or `decision:<type>`; it is the reason.
 - Only the loop writes `agent:handover` (ADR 0017). No mark authorizes a merge (ADR 0013).
 - One comment per marker, on the first line (`<!-- deliver-handover: … -->`).
 
 ## Models
 
-Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.<tier>`. Roles: orchestrator, triage, planner, implement, review, retro, release. Implementer tier: the issue's `Tier:` line, else `standard`. `scripts/resolve-model.mts <role> [--tier] [--risk] [--harness] [--json]` prints it. `results.jsonl`: `model`, `tier`, `effort`, `risk`, `reviews`, `phases`.
+Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.<tier>`. Roles: orchestrator, triage, planner, implement, review, retro, release. `scripts/resolve-model.mts <role> [--tier] [--risk] [--harness] [--json]` prints it. `results.jsonl`: `model`, `tier`, `effort`, `risk`, `reviews`, `phases`.
 
 ## Objective run
 

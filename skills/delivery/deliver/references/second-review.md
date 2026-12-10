@@ -1,0 +1,3 @@
+# Second review
+
+`models.secondReview` `{ harness, model }`: at risk `high` every review round also starts the step `review-<n>-second` on that harness and model for the same head (the `start-worker` action carries `harness`); its verdict goes to `<nr>.review-<n>.second.json`. The round's verdict is `changes` when either says `changes`, keeps every finding of both, marks a finding with the same file and summary in both `consensus` and is written to `<nr>.review-<n>.merged.json` (the review comment names both models). A failed or missing second verdict fails the round like the first. At risk low or medium, or without the key, one review runs; a high-risk round without the key records `second review: not configured` in the run report.

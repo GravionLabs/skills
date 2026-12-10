@@ -15,6 +15,7 @@ import { type LeafGates, type ProjectConfig, type StepResult, leafStep } from '.
 import { driveLeaf } from './leaf-driver.mts';
 import { unitEvents } from './objective-report.mts';
 import { type WorkerStart, commandOf, lightReviewOf, processHost } from './process-host.mts';
+import { HARNESSES } from './harness.mts';
 import { promptPath } from './process.mts';
 import {
   HARNESS_FAILED,
@@ -130,15 +131,24 @@ function hostOf(r: RepositoryRun, item: Item): Host {
   return processHost({
     root: r.root,
     runDir: r.runDir,
-    command: ({ role, prompt, model, effort, sessionId }) =>
+    command: ({ role, prompt, model, effort, sessionId, harness: named }) =>
       harnessOverride
         ? [...harnessOverride, prompt]
         : role === 'reviewer'
-          ? review.harness.command({ prompt, model, effort: review.effort, sessionId })
+          ? (named && HARNESSES[named] ? HARNESSES[named] : review.harness).command({
+              prompt,
+              model,
+              effort: named ? undefined : review.effort,
+              sessionId,
+            })
           : harness.command({ prompt, model, effort, sessionId }),
-    session: (role) => {
+    session: (role, named) => {
       const [name, used] =
-        role === 'reviewer' ? [review.harnessName, review.harness] : [harnessName, harness];
+        role === 'reviewer' && named && HARNESSES[named]
+          ? [named, HARNESSES[named]]
+          : role === 'reviewer'
+            ? [review.harnessName, review.harness]
+            : [harnessName, harness];
       // an override gets no flag, so an id of the loop would name no session
       const id = !harnessOverride && used.takesSessionId ? randomUUID() : undefined;
       return { harness: name, ...(id && { id }) };

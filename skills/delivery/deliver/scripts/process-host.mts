@@ -24,6 +24,8 @@ export type WorkerStart = {
   base: string;
   head?: string;
   model: string;
+  /** The harness of a reviewer that differs from the configured review harness (`models.secondReview`). */
+  harness?: string;
   /** The effort of an implementer session (`models.effort`); none: the default of the harness. */
   effort?: string;
   /** The tier of a reviewer's model and where it came from, for the results of the run. */
@@ -61,9 +63,10 @@ export type ProcessHostOptions = {
     model: string;
     effort?: string;
     sessionId?: string;
+    harness?: string;
   }): string[];
   /** The harness of a session of `role`; `id` when the loop names the session itself (passed to `command`). */
-  session?(role: WorkerStart['role']): { harness: string; id?: string };
+  session?(role: WorkerStart['role'], harness?: string): { harness: string; id?: string };
   /** Once per worker, as soon as its session id is known and the first wait for its handle began. */
   onSession?(handle: string, session: AgentSession): void;
   /** The prompt of a start; default the slash command the brief names. */
@@ -309,15 +312,25 @@ export function processHost(options: ProcessHostOptions) {
         startedAt: Date.now(),
       } as Worker;
       worker.closed = false;
-      const session = options.session?.(role);
+      const session = options.session?.(role, start.harness);
       const named = (id: string) => ({ harness: session!.harness, id, cwd: path.resolve(cwd) });
       let child: ChildProcess;
       try {
-        child = launch(options.command({ role, prompt, model, effort, sessionId: session?.id }), {
-          cwd,
-          stdio: ['ignore', 'pipe', 'inherit'],
-          env,
-        });
+        child = launch(
+          options.command({
+            role,
+            prompt,
+            model,
+            effort,
+            sessionId: session?.id,
+            harness: start.harness,
+          }),
+          {
+            cwd,
+            stdio: ['ignore', 'pipe', 'inherit'],
+            env,
+          },
+        );
       } catch (error) {
         // no process: the slot is free again, the start is refused
         scratch.remove();

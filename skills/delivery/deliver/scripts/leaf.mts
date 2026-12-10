@@ -68,10 +68,13 @@ import {
 } from './leaf-events.mts';
 import {
   failedRound,
+  isSecond,
+  mergeRound,
   prepareReview,
   publishVerdict,
   readFeature,
   roundRecord,
+  startSecond,
   verifiedVerdict,
 } from './leaf-review.mts';
 import {
@@ -87,6 +90,7 @@ import {
   redReviewFile,
   rerunOnce,
   retryStart,
+  sessionRecord,
   startImplementer,
 } from './leaf-rounds.mts';
 import {
@@ -117,6 +121,7 @@ import {
   type HandoverOptions,
   type LeafInput,
   MORE_PULLS,
+  type StepResult,
   RETRY_LIMIT_S,
   UNREPORTED_OK_S,
 } from './leaf-types.mts';
@@ -429,9 +434,26 @@ async function workerStep(s: LeafState, f: Flow, w: StepAt): Promise<Action | un
   let text = `${w.name === 'implement' ? 'implementer' : w.name} finished`;
   let recorded: Body = {};
   if (role === 'reviewer') {
-    const verdict = await reviewerDone(s, f, w);
+    const verdict = await reviewerDone(s, f, w, worker, answer);
     if ('action' in verdict) return verdict.action;
     ({ text, recorded } = verdict);
+    // the verdict of a round of two reviewers ends the round: its own step, before the one of the second reviewer
+    if (verdict.round)
+      s.emit(
+        'step.finished',
+        {
+          task: s.task,
+          step: { ...fieldsOf(w.current, 'step'), name: w.name.replace(/-second$/, ''), text },
+          deliver: {
+            ...(verdict.round.deliver as Body),
+            worker: verdict.round.worker,
+            // the first reviewer is closed with the second one: the round is over (#1586)
+            ...(typeof w.cd.firstHandle === 'string' && { firstHandle: w.cd.firstHandle }),
+          },
+        },
+        text.endsWith('changes') ? 'warning' : 'success',
+      );
+    if (verdict.round) recorded = {};
   }
   finishWorkerStep(s, w, worker, answer, text, recorded);
   return undefined;
@@ -501,7 +523,11 @@ async function reviewerDone(
   s: LeafState,
   f: Flow,
   w: StepAt,
-): Promise<{ action: Action } | { text: string; recorded: Body }> {
+  worker: RunEvent,
+  answer: StepResult,
+): Promise<
+  { action: Action } | { text: string; recorded: Body; round?: { deliver: Body; worker: unknown } }
+> {
   const { handOver, decide } = f;
   const head = String(w.cd.head);
   const content = readIfThere(String(w.cd.verdictFile));
@@ -531,6 +557,36 @@ async function reviewerDone(
       return { action: decide('limits', limit)! };
     }
     return { action: handOver(`review failed: ${checked.reason}`, 'limits', { before: failed }) };
+  }
+  // a high-risk round with `models.secondReview`: the second reviewer starts on the same head next to the first (#1586)
+  if (!isSecond(w) && typeof w.cd.second === 'object' && w.cd.second !== null) {
+    const record = sessionRecord(s, w, worker, answer);
+    const started = startSecond(s, w, record, String(fieldsOf(worker, 'deliver').handle));
+    if ('problem' in started)
+      return {
+        action: handOver(`review failed: ${started.problem}`, 'limits', {
+          before: () => failedRound(s, w.current),
+        }),
+      };
+    return { action: startAction(s.issue, s.all.at(-1)!, s.config) };
+  }
+  if (isSecond(w)) {
+    const merged = mergeRound(s, w, verifiedVerdict(verdict, checked), content!);
+    if (!merged)
+      return {
+        action: handOver('review failed: the first verdict is gone', 'limits', {
+          before: () => failedRound(s, w.current),
+        }),
+      };
+    publishVerdict(s, w, Number(round), merged.verdict, head, merged.content);
+    return {
+      text: `review round ${round}: ${merged.verdict.verdict}`,
+      recorded: {},
+      round: {
+        deliver: roundRecord(merged.verdict.verdict, head, merged.file).deliver as Body,
+        worker: w.cd.firstWorker,
+      },
+    };
   }
   publishVerdict(s, w, Number(round), verifiedVerdict(verdict, checked), head, content!);
   return {
@@ -593,7 +649,8 @@ async function implemented(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
 async function reviewed(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
   const { cd, at } = w;
   const head = String(cd.head);
-  const verdictFile = String(cd.verdictFile);
+  // a round of two reviewers is judged by its merged verdict
+  const verdictFile = String(cd.mergedFile ?? cd.verdictFile);
   const pull: Pull = { id: Number(cd.number), title: '', url: String(cd.pr), branch: '' };
   s.merge = { at, pull, head };
   const merging = ofType(s, 'step.started').find(
