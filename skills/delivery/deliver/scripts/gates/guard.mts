@@ -26,6 +26,12 @@ import { pyprojectTomlKeys } from '../pyproject-toml.mts';
 import { pnpmWorkspaceKeys } from '../pnpm-workspace.mts';
 import { issueOfBranch, judgeRisk } from '../review.mts';
 import { type Tracker, loadTracker } from '../tracker.mts';
+import {
+  CONFIG_FILE,
+  ConfigError,
+  type ProjectConfig,
+  projectConfigAt,
+} from '../project-config.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
 /** The end of every reason the owner decides on: the loop hands the pull request over. */
@@ -311,19 +317,10 @@ export function guardCheck({
 const TICK_MS = Number(process.env.DELIVER_TICK_MS ?? 1000);
 
 /** The project config as the guard reads it: from the merge base of the pull request, never from its head. */
-export type ProjectConfig = {
-  deliver?: { tracker?: unknown; protectedPaths?: string[]; noChecks?: unknown };
-};
-const CONFIG_FILE = '.agents/config.json';
+export type { ProjectConfig };
 
 /** The project config at the commit `sha` (the merge base): `{}` without the file; an unreadable or invalid one throws. */
-export function configAt(tracker: Pick<Tracker, 'fileAt'>, sha: string): ProjectConfig {
-  const text = tracker.fileAt(sha, CONFIG_FILE);
-  const config = text === undefined ? {} : (JSON.parse(text) as ProjectConfig);
-  if (!config || typeof config !== 'object' || Array.isArray(config))
-    throw new Error(`${CONFIG_FILE} is not an object`);
-  return config;
-}
+export const configAt = projectConfigAt;
 
 /** The top of the git checkout of the working directory, else the working directory. */
 export function checkoutRoot(): string {
@@ -462,6 +459,13 @@ export async function guardCli(args: string[]): Promise<GateResult> {
   try {
     config = configAt(tracker, refs.base);
   } catch (error) {
+    // a config that is there but invalid fails the gate; one that cannot be fetched stays with the owner
+    if (error instanceof ConfigError)
+      return {
+        result: 'fail',
+        reason: `${error.message} at the base ${refs.base}`,
+        evidence: { pr: id, head, base: refs.base },
+      };
     return owner(`could not read ${CONFIG_FILE} at the base ${refs.base} (${firstLine(error)})`, {
       head,
       base: refs.base,

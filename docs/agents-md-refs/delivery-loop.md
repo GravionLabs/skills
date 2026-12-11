@@ -12,6 +12,8 @@ Traps and decisions of the loop (`skills/delivery/deliver/scripts/`). Flags, set
 
 ## Rules the code must keep
 
+- `.agents/config.json` is read only through `project-config.mts` (#1650): no file is the defaults, an invalid one throws `ConfigError`, a gate answers `fail` and `deliver-loop`/`step` exit 64. `resolve-model.mts` (own layers) is the one exception; `project-config.test.ts` checks it.
+
 - `holdLabel` (`objective.mts`) is the one rule of which label holds an item back; trackers and the Objective plan call it (#1397).
 - Authors need `write` or `admin` (`write-access.mts`), for the ready mark too (#1570); the retro scripts keep the author association.
 - The tracker contract is `tracker.mts`; the loop knows nothing else about GitHub. A tracker change needs the fake tracker of the tests.
