@@ -83,7 +83,7 @@ The loop delivers each issue with the same leaf flow in every mode, `--objective
 | `--parallel <n>`                    | Role sessions at once per repository. Default `deliver.parallel`, else 3 (`1`: one issue after the other).           |
 | `--max-sessions <n>`                | Cap across the repositories of an Objective run. Default `deliver.maxSessions`, else 3.                              |
 | `--session-minutes <n>`             | Longest session. Default 90.                                                                                         |
-| `--merge-minutes <n>`               | How long it waits for the checks of the base. Default 30.                                                            |
+| `--merge-minutes <n>`               | How long it waits for the checks of the base, and for a pull request in its merge queue. Default 30.                 |
 | `--handover-minutes <n>`            | How long it waits for handed-over pull requests to be merged. Default 120; `0` ends the run at once.                 |
 | `--wait-minutes <n>`                | How long it waits for blockers of open leaves to close. Default 120; `0` ends the run at once.                       |
 | `--dry-run`                         | Print the plan, start nothing.                                                                                       |

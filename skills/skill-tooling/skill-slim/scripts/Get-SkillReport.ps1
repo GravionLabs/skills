@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Scans every SKILL.md under skills/<group>/<name>/ (or skills/<name>/) of -Root
-  and reports: size per skill, skills over the line limit, dangling skill/file references
+  and reports: size per skill, skills over the line limit or the character budget, dangling skill/file references
   (candidates), and lines duplicated across skills.
   References are read from SKILL.md and every references/*.md. A `references/<file>` (or scripts/, templates/,
   assets/) path is resolved in the own skill first, then in a skill named in the same sentence
@@ -17,11 +17,17 @@
 .PARAMETER LineLimit
   SKILL.md line limit. Default 100.
 
+.PARAMETER CharLimit
+  SKILL.md character budget (line ends count as one character). Default 6000.
+
 .PARAMETER MinDuplicateLength
   Minimum trimmed line length counted as a duplicate. Default 60.
 
 .PARAMETER FailOnDangling
   Exit 1 when danglingCandidates is not empty (after the allowlist). The JSON is printed anyway.
+
+.PARAMETER FailOnOverLimit
+  Exit 1 when a SKILL.md is over -LineLimit; stderr names each file, the limit and the fix. The JSON is printed anyway.
 
 .PARAMETER Allowlist
   File with known false positives, one `skill: ref` per line (as printed in danglingCandidates); `#` starts a
@@ -33,8 +39,10 @@
 param(
   [string]$Root = '.',
   [int]$LineLimit = 100,
+  [int]$CharLimit = 6000,
   [int]$MinDuplicateLength = 60,
   [switch]$FailOnDangling,
+  [switch]$FailOnOverLimit,
   [string]$Allowlist = (Join-Path $PSScriptRoot 'skill-report-allowlist.txt')
 )
 
@@ -57,6 +65,8 @@ $families = $names.Keys | ForEach-Object { ($_ -split '-')[0] } | Sort-Object -U
 $skills = foreach ($f in $skillFiles) {
   $dir = $f.Directory.FullName
   $lines = Get-Content $f.FullName
+  # CRLF counts as LF, so a Windows checkout reports the same number
+  $chars = ((Get-Content $f.FullName -Raw) -replace "`r`n", "`n").Length
   $refBytes = (Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -ne 'SKILL.md' } | Measure-Object Length -Sum).Sum
   [pscustomobject]@{
@@ -64,6 +74,7 @@ $skills = foreach ($f in $skillFiles) {
     path = $f.FullName.Substring($Root.Length + 1)
     lines = $lines.Count
     bytes = $f.Length
+    chars = $chars
     supportBytes = [int]($refBytes ?? 0)
     overLimit = ($lines.Count -gt $LineLimit)
   }
@@ -152,10 +163,21 @@ $duplicates = $lineMap.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 } |
   totalSupportBytes = ($skills | Measure-Object supportBytes -Sum).Sum
   largest = @($skills | Sort-Object lines -Descending | Select-Object -First 10)
   overLimit = @($skills | Where-Object overLimit | Select-Object name, lines)
+  charLimit = $CharLimit
+  overBudget = @($skills | Where-Object { $_.chars -gt $CharLimit } | Sort-Object chars -Descending | Select-Object name, path, chars)
+  skills = @($skills | Sort-Object path | Select-Object name, path, chars)
   danglingCandidates = @($dangling | Sort-Object skill, ref -Unique)
   duplicatedLines = @($duplicates)
 } | ConvertTo-Json -Depth 6
+$failed = $false
 if ($FailOnDangling -and $dangling.Count -gt 0) {
   Write-Error "dangling references: $($dangling.Count) (see danglingCandidates; false positives go to skill-report-allowlist.txt)" -ErrorAction Continue
-  exit 1
+  $failed = $true
 }
+if ($FailOnOverLimit) {
+  foreach ($s in $skills | Where-Object overLimit) {
+    Write-Error "$($s.path): $($s.lines) lines, limit $LineLimit; move long material to references/ (with a load condition), templates to templates/ or assets/, procedures to scripts/*.ps1" -ErrorAction Continue
+    $failed = $true
+  }
+}
+if ($failed) { exit 1 }

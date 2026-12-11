@@ -1,7 +1,7 @@
 // A tracker for the tests of the deliver loop: the scenario comes from $FAKE_DIR/scenario.json, the
 // pull request of an item exists once the fake harness wrote $FAKE_DIR/pr-<id>, and every merge is
 // appended to $FAKE_DIR/calls.jsonl. The loop loads it through DELIVER_TRACKER_DIR.
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type {
   BaseState,
@@ -11,6 +11,7 @@ import type {
   ObjectiveReader,
   PublishState,
   Pull,
+  RemovalCause,
   Subject,
   Tracker,
   TrackedIssue,
@@ -72,6 +73,13 @@ export type Scenario = {
   gates?: (Gate | 'throw')[];
   /** The heads of a pull request that conflict with the base: gate() says `conflict` while it is at one of them. */
   conflictHeads?: string[];
+  /**
+   * The base has a merge queue: merge() adds the pull request (`queued-<pull>` holds the commit), then each gate() call
+   * of a caller that added it takes one entry, the last one repeats. `merged`: the queue merged it; `removed` takes it out.
+   */
+  queue?: ('queued' | 'merged' | { removed: string; cause?: RemovalCause })[];
+  /** The red checks of the merge group (default none); `throw`: they cannot be read. */
+  queueRed?: { name: string; log: string }[] | 'throw';
   /** Shared: `conflict-<pull>` names a head that conflicts (written by a test, removed by a repair that clears it). */
   files?: string[];
   /** The changed files from the second read on: a push after the session ended. */
@@ -227,6 +235,17 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
     return calls;
   };
   const countGate = () => countCall('gate-calls', () => gateCalls++);
+
+  let ownQueueReads = 0;
+  const queueReads = () => countCall('queue-reads', () => ownQueueReads++);
+  const mergeNow = (pull: Pull, head: string) => {
+    // what a merge depends on beside the commit: the base branch of the tracker (method, required checks) and the title
+    appendFileSync(
+      path.join(dir, 'merges.jsonl'),
+      `${JSON.stringify({ pull: pull.id, head, base, title: pull.title })}\n`,
+    );
+    merged.add(itemOf(pull));
+  };
 
   const repository = (name: string) => scenario.repositories?.[name];
   const readLines = (file: string): Record<string, unknown>[] =>
@@ -596,7 +615,7 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
         base: bases[Math.min(reads - 1, bases.length - 1)],
       };
     },
-    gate(pull: Pull): Gate {
+    gate(pull: Pull, { queued = false }: { queued?: boolean } = {}): Gate {
       if (merged.has(itemOf(pull)) || mergedElsewhere(pull)) return { state: 'merged' };
       if (scenario.gateBlockMs) {
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, scenario.gateBlockMs);
@@ -605,6 +624,21 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
         process.kill(process.pid, 'SIGINT');
         // the kernel delivers a signal to its own process asynchronously: wait until the handler has queued it
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+      }
+      const entry = path.join(dir, `queued-${pull.id}`);
+      // out of the queue until it is added again: only the caller that added it still reads the removal
+      const removed = path.join(dir, `removed-${pull.id}`);
+      if (scenario.queue && existsSync(entry) && (queued || !existsSync(removed))) {
+        const head = readFileSync(entry, 'utf8');
+        if (!queued) return { state: 'queued', head };
+        const step = scenario.queue[Math.min(queueReads(), scenario.queue.length - 1)]!;
+        if (step === 'queued') return { state: 'queued', head };
+        if (step !== 'merged') {
+          writeFileSync(removed, '');
+          return { state: 'removed', detail: step.removed, head, cause: step.cause ?? 'other' };
+        }
+        mergeNow(pull, head);
+        return { state: 'merged', head };
       }
       const marked = path.join(dir, `conflict-${pull.id}`);
       const conflicting = scenario.shared && existsSync(marked) && readFileSync(marked, 'utf8');
@@ -616,6 +650,8 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
       const gates = scenario.gates ?? [{ state: 'ready', reported: true, head: 'abc123' }];
       const gate = gates[Math.min(countGate(), gates.length - 1)];
       if (gate === 'throw') throw new Error('network down');
+      if (scenario.queue && gate.state === 'ready')
+        return { ...gate, head: pushed(pull.id) ?? gate.head, queue: true };
       const head = pushed(pull.id);
       if (head && 'head' in gate) return { ...gate, head };
       // merged by a person: the item closes like after a merge of the loop
@@ -624,13 +660,14 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
     },
     merge(pull: Pull, head: string): void {
       if (scenario.mergeRefused) throw new Error(scenario.mergeRefused);
+      if (scenario.queue) {
+        record({ call: 'enqueue', pull: pull.id, head, repo: named });
+        writeFileSync(path.join(dir, `queued-${pull.id}`), head);
+        rmSync(path.join(dir, `removed-${pull.id}`), { force: true });
+        return;
+      }
       record({ call: 'merge', pull: pull.id, head, repo: named });
-      // what a merge depends on beside the commit: the base branch of the tracker (method, required checks) and the title
-      appendFileSync(
-        path.join(dir, 'merges.jsonl'),
-        `${JSON.stringify({ pull: pull.id, head, base, title: pull.title })}\n`,
-      );
-      merged.add(itemOf(pull));
+      mergeNow(pull, head);
     },
     // its own file: what a run closes is no call two leaf flows have in common
     closeIssue(item: Item): void {
@@ -662,6 +699,10 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
       };
     },
     failedChecks: () => [{ name: 'ci', log: 'FAILED test x' }],
+    queueFailedChecks: () => {
+      if (scenario.queueRed === 'throw') throw new Error('network down');
+      return scenario.queueRed ?? [];
+    },
     // the failure goes once the Bug that repairs the base is delivered
     sharedRed: () => (baseBug ? [] : (scenario.sharedRed ?? [])),
     rerunFailed: () => record({ call: 'rerun' }),

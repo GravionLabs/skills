@@ -2,7 +2,7 @@
 // reviewed commit `<sha>` is merged, and only with an approving verdict and a passing guard; anything unknown fails
 // closed. The script holds no lock and does not wait: an executor calls it under its merge lock of the base branch,
 // backs off on `retry` and decides when checks that never report count as reported. The CLI wraps `mergeApproved`:
-//   node scripts/gates/merge-approved.mts <pr> <sha> --verdict <file> [--tracker <name>] [--unreported-ok]
+//   node scripts/gates/merge-approved.mts <pr> <sha> --verdict <file> [--tracker <name>] [--unreported-ok] [--queued]
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -19,6 +19,10 @@ const firstLine = (error: unknown): string =>
     .trim()
     .split('\n')[0];
 
+/** The reason of a wait for the merge queue, and the start of the reason of a pull request it removed. */
+export const IN_QUEUE = 'in the merge queue';
+export const QUEUE_REMOVED = 'merge queue removed the pull request';
+
 export type MergeApprovedInput = {
   tracker: Pick<Tracker, 'gate' | 'merge'>;
   pull: Pull;
@@ -33,6 +37,8 @@ export type MergeApprovedInput = {
   guard: (head: string) => GateResult | Promise<GateResult>;
   /** The executor has waited long enough: a ready gate without any reported check counts as reported. */
   unreportedOk?: boolean;
+  /** The executor saw the pull request in the merge queue: it is never added again, out of the queue is removed. */
+  queued?: boolean;
   /**
    * Called once the gate is ready (before the head check) and again after the guard, right before the merge: a
    * result ends the attempt with it and nothing is merged (the loop reports a stop request, the CLI a retargeted
@@ -44,12 +50,22 @@ export type MergeApprovedInput = {
 /**
  * One merge attempt. `pass`: `sha` merged now, or the pull request was already merged (by anyone; the gate does not
  * say at which commit). `retry`: checks pending or not reported (`evidence.reported`),
+ * added to the merge queue of the base or still in it (`evidence.queued`),
  * a failing tracker read (`evidence.error`). `owner`: a verdict that is not `pass` or whose `evidence.head` is not
  * `sha`, a head other than `sha`, a
- * guard that does not pass. A merge the guard passed with `raised` (a ready issue, #1427) carries `raised: true`. `fail`: closed, conflict (`evidence.conflict`), red (`evidence.red`: the names of the checks), merge refused (`evidence.refused`).
+ * guard that does not pass. A merge the guard passed with `raised` (a ready issue, #1427) carries `raised: true`. `fail`: closed, removed from the merge queue (`evidence.removed`: its reason, `evidence.cause`), conflict (`evidence.conflict`), red (`evidence.red`: the names of the checks), merge refused (`evidence.refused`).
  */
 export async function mergeApproved(input: MergeApprovedInput): Promise<GateResult> {
-  const { tracker, pull, sha, verdict, guard, unreportedOk = false, checkpoint } = input;
+  const {
+    tracker,
+    pull,
+    sha,
+    verdict,
+    guard,
+    unreportedOk = false,
+    queued = false,
+    checkpoint,
+  } = input;
   const pr = pull.id;
   const owner = (reason: string, evidence: Record<string, unknown> = {}): GateResult => ({
     result: 'owner',
@@ -77,14 +93,29 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
 
   let gate: Gate;
   try {
-    gate = tracker.gate(pull);
+    gate = tracker.gate(pull, { queued });
   } catch (error) {
     // a tracker call that fails once (network, rate limit) is not a verdict on the pull request
     return retry(`tracker error: ${firstLine(error)}`, { error: firstLine(error) });
   }
+  if (gate.state === 'merged' && queued && gate.head === sha)
+    return {
+      result: 'pass',
+      reason: `merged ${sha} by the merge queue`,
+      evidence: { pr, sha },
+    };
   if (gate.state === 'merged')
     return { result: 'pass', reason: 'already merged', evidence: { pr } };
   if (gate.state === 'closed') return fail(CLOSED);
+  if (gate.state === 'queued' || gate.state === 'removed') {
+    if (gate.head !== sha) return owner('pushed after the review', { prHead: gate.head });
+    return gate.state === 'queued'
+      ? retry(IN_QUEUE, { queued: true })
+      : fail(`${QUEUE_REMOVED}: ${gate.detail}`, {
+          removed: gate.detail,
+          cause: gate.cause,
+        });
+  }
   if (gate.state === 'conflict') return fail(gate.detail, { conflict: true });
   if (gate.state === 'red') return fail(`red: ${gate.detail}`, { red: gate.detail.split(', ') });
   // checks register a moment after the pull request opens: nothing reported is not green yet
@@ -119,6 +150,8 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
   }
   // a ready issue merged above its level (#1427): the loop records it on the event and the pull request
   const raised = guarded.evidence.raised === true;
+  // a base with a merge queue: added to it, the queue merges
+  if (gate.queue) return retry(IN_QUEUE, { queued: true, ...(raised && { raised }) });
   return {
     result: 'pass',
     reason: `merged ${sha}`,
@@ -127,7 +160,7 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
 }
 
 const USAGE =
-  'usage: merge-approved <pr> <sha> --verdict <file> [--tracker <name>] [--repo <owner/name>] [--unreported-ok]';
+  'usage: merge-approved <pr> <sha> --verdict <file> [--tracker <name>] [--repo <owner/name>] [--unreported-ok] [--queued]';
 
 const readIfThere = (file: string): string | undefined => {
   try {
@@ -166,6 +199,7 @@ export async function mergeApprovedCli(
       tracker: { type: 'string' },
       repo: { type: 'string' },
       'unreported-ok': { type: 'boolean' },
+      queued: { type: 'boolean' },
     },
   });
   const [pr, sha, ...rest] = positionals;
@@ -226,6 +260,7 @@ export async function mergeApprovedCli(
     verdict: verdictResult,
     guard: () => guardCli(guardArgv),
     unreportedOk: values['unreported-ok'] ?? false,
+    queued: values.queued ?? false,
     // a pull request retargeted after its base was read would merge with the checks and method of another branch
     checkpoint: async () => {
       const stopped = await stop?.();

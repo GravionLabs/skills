@@ -36,6 +36,9 @@
 // (host-verbs.md, "What a host must offer").
 // A conflict (`fail` of merge-approved, `evidence.conflict`) is an update round (`update-<n>`, `deliver.counted` update, `deliver.conflict`; 3 per run, apart from the fix rounds, #1501)
 // whose brief says to merge the base; the new head goes to a review round of its own, then to the merge (#1224).
+// A pull request the merge queue removed for a failed check of its merge group (`evidence.cause` `checks`) or a conflict
+// gets such an update round too, from the same 3 (`deliver.queueRed`: the checks, whose log tails are its review file);
+// removed for any other reason it is set aside (#1622).
 // A check that is red on the pull request and not on the base (`fail` of merge-approved, `evidence.red`) is a fix round
 // too: its review file holds the failed job log (#1440). The checks of the base decide: red there too, no round.
 // Start (#1312): a call without `result` while no task of the issue runs in the run begins the task anew, and the
@@ -50,6 +53,7 @@
 // end of a task (`end`, `handOver`, `finish`) is written here.
 import { reasonCode } from './events.mts';
 import { HANDS_OFF } from './gates/guard.mts';
+import { QUEUE_REMOVED } from './gates/merge-approved.mts';
 import { RED_ROUNDS, UPDATE_ROUNDS } from './gates/limits.mts';
 import type { RunEvent } from './gates/limits.mts';
 import { issueType } from './gates/merge-base.mts';
@@ -68,10 +72,13 @@ import {
 } from './leaf-events.mts';
 import {
   failedRound,
+  isSecond,
+  mergeRound,
   prepareReview,
   publishVerdict,
   readFeature,
   roundRecord,
+  startSecond,
   verifiedVerdict,
 } from './leaf-review.mts';
 import {
@@ -81,12 +88,15 @@ import {
   mergedOf,
   performedMerge,
   recordMerged,
+  recordQueued,
   recordResumed,
   recordWorker,
   redOnHead,
+  queueReviewFile,
   redReviewFile,
   rerunOnce,
   retryStart,
+  sessionRecord,
   startImplementer,
 } from './leaf-rounds.mts';
 import {
@@ -117,9 +127,11 @@ import {
   type HandoverOptions,
   type LeafInput,
   MORE_PULLS,
+  type StepResult,
   RETRY_LIMIT_S,
   UNREPORTED_OK_S,
 } from './leaf-types.mts';
+import { queuedEvent } from './leaf-events.mts';
 import { workflowPushReason } from './handover.mts';
 import { type Verdict, findingsLine } from './review.mts';
 import type { Pull, Tracker } from './tracker.mts';
@@ -231,21 +243,34 @@ function endings(s: LeafState): Pick<Flow, 'finish' | 'completeHandover' | 'hand
 /** What the word of a gate means for the task, and the check before a worker on an open pull request. */
 function gateWords(s: LeafState, ends: ReturnType<typeof endings>): Flow {
   const { end, handOver } = ends;
-  /** `retry`: a wait with back-off, then the same gate again; past `RETRY_LIMIT_S` without progress the task ends. */
+  /** `retry`: a wait with back-off, then the same gate again; past the limit without progress the task ends. */
   const waitOrEnd = (name: string, gate: GateResult): Action => {
     // the wait of the retry limit starts again after a rerun of the checks
     const ms = (event: RunEvent | undefined) => Date.parse(String(event?.ts ?? '')) || 0;
-    const since = Math.max(ms(history(s).at(-1)), ms(about(s, 'deliver.rerun').at(-1))) || s.now();
+    const since =
+      Math.max(
+        ms(history(s).at(-1)),
+        ms(about(s, 'deliver.rerun').at(-1)),
+        ms(about(s, 'deliver.queued').at(-1)),
+      ) || s.now();
     const waited = Math.max(0, (s.now() - since) / 1000);
-    if (waited >= RETRY_LIMIT_S && name === 'merge-approved' && gate.evidence.error === undefined) {
+    const queued = queuedEvent(s.all, s.issue, s.repo) !== undefined;
+    const limit = queued ? (s.input.mergeSeconds ?? RETRY_LIMIT_S) : RETRY_LIMIT_S;
+    // the checks of a queued pull request are the queue's: nothing is rerun
+    if (
+      waited >= limit &&
+      !queued &&
+      name === 'merge-approved' &&
+      gate.evidence.error === undefined
+    ) {
       const again = rerunOnce(s, `checks did not finish (${gate.reason})`, gate.reason);
       if (again) return again;
     }
-    if (waited >= RETRY_LIMIT_S)
+    if (waited >= limit)
       return end(
         name === 'merge-approved' && gate.evidence.error === undefined
           ? `checks did not finish (${gate.reason})`
-          : `${name}: ${gate.reason} (still retry after ${RETRY_LIMIT_S / 60} min)`,
+          : `${name}: ${gate.reason} (still retry after ${limit / 60} min)`,
         { gate: name, word: gate.result },
       );
     const timeout = Math.min(BACKOFF_S.max, Math.max(BACKOFF_S.min, Math.round(waited / 2)));
@@ -429,9 +454,26 @@ async function workerStep(s: LeafState, f: Flow, w: StepAt): Promise<Action | un
   let text = `${w.name === 'implement' ? 'implementer' : w.name} finished`;
   let recorded: Body = {};
   if (role === 'reviewer') {
-    const verdict = await reviewerDone(s, f, w);
+    const verdict = await reviewerDone(s, f, w, worker, answer);
     if ('action' in verdict) return verdict.action;
     ({ text, recorded } = verdict);
+    // the verdict of a round of two reviewers ends the round: its own step, before the one of the second reviewer
+    if (verdict.round)
+      s.emit(
+        'step.finished',
+        {
+          task: s.task,
+          step: { ...fieldsOf(w.current, 'step'), name: w.name.replace(/-second$/, ''), text },
+          deliver: {
+            ...(verdict.round.deliver as Body),
+            worker: verdict.round.worker,
+            // the first reviewer is closed with the second one: the round is over (#1586)
+            ...(typeof w.cd.firstHandle === 'string' && { firstHandle: w.cd.firstHandle }),
+          },
+        },
+        text.endsWith('changes') ? 'warning' : 'success',
+      );
+    if (verdict.round) recorded = {};
   }
   finishWorkerStep(s, w, worker, answer, text, recorded);
   return undefined;
@@ -501,7 +543,11 @@ async function reviewerDone(
   s: LeafState,
   f: Flow,
   w: StepAt,
-): Promise<{ action: Action } | { text: string; recorded: Body }> {
+  worker: RunEvent,
+  answer: StepResult,
+): Promise<
+  { action: Action } | { text: string; recorded: Body; round?: { deliver: Body; worker: unknown } }
+> {
   const { handOver, decide } = f;
   const head = String(w.cd.head);
   const content = readIfThere(String(w.cd.verdictFile));
@@ -531,6 +577,36 @@ async function reviewerDone(
       return { action: decide('limits', limit)! };
     }
     return { action: handOver(`review failed: ${checked.reason}`, 'limits', { before: failed }) };
+  }
+  // a high-risk round with `models.secondReview`: the second reviewer starts on the same head next to the first (#1586)
+  if (!isSecond(w) && typeof w.cd.second === 'object' && w.cd.second !== null) {
+    const record = sessionRecord(s, w, worker, answer);
+    const started = startSecond(s, w, record, String(fieldsOf(worker, 'deliver').handle));
+    if ('problem' in started)
+      return {
+        action: handOver(`review failed: ${started.problem}`, 'limits', {
+          before: () => failedRound(s, w.current),
+        }),
+      };
+    return { action: startAction(s.issue, s.all.at(-1)!, s.config) };
+  }
+  if (isSecond(w)) {
+    const merged = mergeRound(s, w, verifiedVerdict(verdict, checked), content!);
+    if (!merged)
+      return {
+        action: handOver('review failed: the first verdict is gone', 'limits', {
+          before: () => failedRound(s, w.current),
+        }),
+      };
+    publishVerdict(s, w, Number(round), merged.verdict, head, merged.content);
+    return {
+      text: `review round ${round}: ${merged.verdict.verdict}`,
+      recorded: {},
+      round: {
+        deliver: roundRecord(merged.verdict.verdict, head, merged.file).deliver as Body,
+        worker: w.cd.firstWorker,
+      },
+    };
   }
   publishVerdict(s, w, Number(round), verifiedVerdict(verdict, checked), head, content!);
   return {
@@ -593,7 +669,8 @@ async function implemented(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
 async function reviewed(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
   const { cd, at } = w;
   const head = String(cd.head);
-  const verdictFile = String(cd.verdictFile);
+  // a round of two reviewers is judged by its merged verdict
+  const verdictFile = String(cd.mergedFile ?? cd.verdictFile);
   const pull: Pull = { id: Number(cd.number), title: '', url: String(cd.pr), branch: '' };
   s.merge = { at, pull, head };
   const merging = ofType(s, 'step.started').find(
@@ -603,6 +680,10 @@ async function reviewed(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
     const stop = await toMerge(s, f, w, pull, verdictFile);
     if (stop) return stop;
   }
+  const inQueue = queuedEvent(s.all, s.issue, s.repo) !== undefined;
+  // a merge that began waits too while another issue is in the merge queue: one at a time
+  const busy = merging && !inQueue ? waitForMerge(s) : undefined;
+  if (busy) return busy;
   // a merge that began runs the merge gate only: it checks the verdict and the guard itself
   const mergeStart = merging ?? s.all.at(-1)!;
   const inMerge = (s.now() - (Date.parse(String(mergeStart.ts)) || s.now())) / 1000;
@@ -614,6 +695,7 @@ async function reviewed(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
     '--tracker',
     at.name,
     ...(inMerge > UNREPORTED_OK_S ? ['--unreported-ok'] : []),
+    ...(inQueue ? ['--queued'] : []),
   ]);
   return mergeWord(s, f, w, merge);
 }
@@ -654,14 +736,8 @@ async function toMerge(
       reviewFile: verdictFile,
     });
   }
-  const busy = s.input.merging?.();
-  if (busy !== undefined)
-    return {
-      do: 'wait-any',
-      handles: [],
-      timeout: BACKOFF_S.min,
-      why: `merge: waits for the merge of #${busy}`,
-    };
+  const busy = waitForMerge(s);
+  if (busy) return busy;
   const stop =
     decide('verify-verdict', verdict) ??
     decide('guard', await s.gates.guard([String(pull.id), '--head', head, '--tracker', at.name]));
@@ -674,27 +750,49 @@ async function toMerge(
   return undefined;
 }
 
+/** The wait for another issue of the run that is in its merge; `undefined`: none is. */
+function waitForMerge(s: LeafState): Action | undefined {
+  const busy = s.input.merging?.();
+  if (busy === undefined) return undefined;
+  return {
+    do: 'wait-any',
+    handles: [],
+    timeout: BACKOFF_S.min,
+    why: `merge: waits for the merge of #${busy}`,
+  };
+}
+
 /** The word of the merge gate: merged, a fix round for a conflict or a red check, a wait, or an end. */
 async function mergeWord(s: LeafState, f: Flow, w: StepAt, merge: GateResult): Promise<Action> {
   const { decide } = f;
   const { at, pull, head } = s.merge!;
+  const queued = recordQueued(s, merge);
+  const raised = merge.evidence.raised === true || fieldsOf(queued, 'deliver').raised === true;
+  const mergedHere = { deliver: { merged: head, ...(raised && { raised: true }) } };
   if (merge.result !== 'pass' && merge.result !== 'retry') {
     // merged meanwhile (by an attempt before this call, or by a person): delivered, whatever the word says now
-    let state: string | undefined;
+    let now: ReturnType<Tracker['gate']> | undefined;
     try {
-      state = at.gate(pull).state;
+      now = at.gate(pull, { queued: queued !== undefined });
     } catch {
       // unknown is not merged
     }
-    if (state === 'merged') {
+    if (now?.state === 'merged') {
       s.emit(
         'step.finished',
-        { task: s.task, step: { name: 'merge', text: 'already merged' } },
+        {
+          task: s.task,
+          step: { name: 'merge', text: 'already merged' },
+          // the queue merged what this run added
+          ...(queued && now.head === head && mergedHere),
+        },
         'success',
       );
       return finishMerged(s, f);
     }
   }
+  if (merge.result === 'fail' && merge.evidence.removed !== undefined)
+    return queueFix(s, f, w, merge);
   if (merge.result === 'fail' && merge.evidence.conflict === true)
     return conflictFix(s, f, w, merge);
   if (merge.result === 'fail' && Array.isArray(merge.evidence.red)) {
@@ -712,9 +810,7 @@ async function mergeWord(s: LeafState, f: Flow, w: StepAt, merge: GateResult): P
     {
       task: s.task,
       step: { name: 'merge', text: merge.reason },
-      ...(performed && {
-        deliver: { merged: head, ...(merge.evidence.raised === true && { raised: true }) },
-      }),
+      ...(performed && mergedHere),
     },
     'success',
   );
@@ -750,6 +846,41 @@ async function conflictFix(s: LeafState, f: Flow, w: StepAt, merge: GateResult):
     });
   return fixRound(s, f, w, limit, { ...pull, branch: String(cd.branch) }, `conflict with ${base}`, {
     conflict: true,
+  });
+}
+
+/**
+ * The merge queue removed the pull request: for a failed check of the merge group or a conflict an update round, while
+ * the limits gate allows one (counted with the conflicts with the base). Any other reason, or a failed check nobody can
+ * name, sets it aside: no worker starts for what a person or the queue itself did.
+ */
+async function queueFix(s: LeafState, f: Flow, w: StepAt, merge: GateResult): Promise<Action> {
+  const { handOver, waitOrEnd } = f;
+  const { pull, at } = s.merge!;
+  const { cause } = merge.evidence;
+  const setAside = () =>
+    handOver(merge.reason, 'merge-approved', { endClass: 'owner-decides', word: merge.result });
+  if (cause !== 'checks' && cause !== 'conflict') return setAside();
+  const limit = s.gates.limits({ events: s.all, issue: s.issue, kind: 'update', repo: s.repo });
+  if (limit.result === 'owner')
+    return handOver(`${QUEUE_REMOVED} (no update left: ${UPDATE_ROUNDS} per run)`, 'limits', {
+      endClass: 'owner-decides',
+    });
+  const open: Pull = { ...pull, branch: String(w.cd.branch) };
+  if (cause === 'conflict')
+    return fixRound(s, f, w, limit, open, 'conflict in the merge queue', { conflict: true });
+  let failed: ReturnType<Tracker['queueFailedChecks']>;
+  try {
+    failed = at.queueFailedChecks(pull);
+  } catch (error) {
+    const reason = `checks of the merge group not read: ${String((error as Error)?.message ?? error).split('\n')[0]}`;
+    return waitOrEnd('merge-approved', { result: 'retry', reason, evidence: { error: reason } });
+  }
+  if (failed.length === 0) return setAside();
+  const names = failed.map((c) => c.name);
+  return fixRound(s, f, w, limit, open, `red in the merge queue: ${names.join(', ')}`, {
+    reviewFile: queueReviewFile(s, w.base, limit, failed),
+    queueRed: names,
   });
 }
 

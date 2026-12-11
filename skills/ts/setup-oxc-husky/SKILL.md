@@ -1,6 +1,6 @@
 ---
 name: setup-oxc-husky
-description: 'Set up oxlint, oxfmt, Husky pre-commit with lint-staged and format-on-save for a TS, Node or Angular project (ESLint for Angular templates only). Use when asked to add or migrate linting, formatting or pre-commit hooks.'
+description: 'Set up oxlint, oxfmt, Husky pre-commit and format-on-save for a TS, Node or Angular project. Use when asked to add or migrate linting, formatting or pre-commit hooks.'
 disable-model-invocation: true
 metadata:
   opencode/autoinvoke: 'false'

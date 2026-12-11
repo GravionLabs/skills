@@ -33,3 +33,13 @@ For a UI or behavior change that a person can see. Lines of the input `visual_pr
 - `N/A: <reason>` for a non-UI change, e.g. `N/A: no UI change, skill text only`
 
 Without the input: `N/A: not stated`. Never invent a screenshot path.
+
+### App evidence
+
+App evidence is part of the proof: when the repository's `verify-<app>` skill drove a feature the change touches, or should have, add one line per such feature to `## Visual proof`, next to the lines above and instead of an `N/A`:
+
+- `<feature>: passed, evidence: <path>`
+- `<feature>: failed: <what was seen>, evidence: <path>`
+- `<feature>: not verified: <reason>`
+
+Never leave a touched feature out, and never invent an evidence path.

@@ -49,6 +49,24 @@ describe('agents-md check-agents-md-size-ratchet.mts', () => {
     expect(run().status).toBe(1);
   });
 
+  it('keeps an entry per over-budget reference file: growth fails, shrinking is stale', () => {
+    const ref = 'docs/agents-md-refs/a.md';
+    write(ref, 8500);
+    write('pkg/docs/agents-md-refs/b.md', 8000);
+    write('other/docs/agents-md-refs/c.md', 9000); // no AGENTS.md beside it: not a reference file
+    run('--init');
+    expect(JSON.parse(fs.readFileSync(baseline(), 'utf8'))).toEqual({
+      'AGENTS.md': 9000,
+      [ref]: 8500,
+    });
+    write(ref, 8600);
+    expect(run().status).toBe(1);
+    write(ref, 8400);
+    expect(run().status).toBe(1);
+    expect(run('--prune').status).toBe(0);
+    expect(run().status).toBe(0);
+  });
+
   it('fails as stale when a file shrank, until pruned, and needs no entry within the budget', () => {
     run('--init');
     write('AGENTS.md', 7000);

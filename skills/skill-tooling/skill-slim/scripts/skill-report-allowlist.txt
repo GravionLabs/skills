@@ -51,3 +51,7 @@ ng-helix: docs/STYLEGUIDE.md
 # the style guide and rubric of the repository under review, not files of the skill
 deliver-review: docs/STYLEGUIDE.md
 deliver-review: docs/styleguide/ux-review-rubric.md
+# app-token is the GitHub App token, not a skill; the prefix is shared with the skill app-verification
+deliver: app-token
+# app-dark is a CSS class of an Angular app, not a skill
+ng-helix: app-dark

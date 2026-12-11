@@ -12,9 +12,11 @@ import { readRunEvents } from './gates/limits.mts';
 import { mergeApprovedCli } from './gates/merge-approved.mts';
 import { mergedMeanwhile } from './gates/merged-meanwhile.mts';
 import { type LeafGates, type ProjectConfig, type StepResult, leafStep } from './leaf.mts';
+import { queuedIssue } from './leaf-events.mts';
 import { driveLeaf } from './leaf-driver.mts';
 import { unitEvents } from './objective-report.mts';
 import { type WorkerStart, commandOf, lightReviewOf, processHost } from './process-host.mts';
+import { HARNESSES } from './harness.mts';
 import { promptPath } from './process.mts';
 import {
   HARNESS_FAILED,
@@ -130,15 +132,24 @@ function hostOf(r: RepositoryRun, item: Item): Host {
   return processHost({
     root: r.root,
     runDir: r.runDir,
-    command: ({ role, prompt, model, effort, sessionId }) =>
+    command: ({ role, prompt, model, effort, sessionId, harness: named }) =>
       harnessOverride
         ? [...harnessOverride, prompt]
         : role === 'reviewer'
-          ? review.harness.command({ prompt, model, effort: review.effort, sessionId })
+          ? (named && HARNESSES[named] ? HARNESSES[named] : review.harness).command({
+              prompt,
+              model,
+              effort: named ? undefined : review.effort,
+              sessionId,
+            })
           : harness.command({ prompt, model, effort, sessionId }),
-    session: (role) => {
+    session: (role, named) => {
       const [name, used] =
-        role === 'reviewer' ? [review.harnessName, review.harness] : [harnessName, harness];
+        role === 'reviewer' && named && HARNESSES[named]
+          ? [named, HARNESSES[named]]
+          : role === 'reviewer'
+            ? [review.harnessName, review.harness]
+            : [harnessName, harness];
       // an override gets no flag, so an id of the loop would name no session
       const id = !harnessOverride && used.takesSessionId ? randomUUID() : undefined;
       return { harness: name, ...(id && { id }) };
@@ -202,7 +213,7 @@ function gatesOf(
 
 /** One call of the step script for the item; one step at a time in the repository (merges are one at a time). */
 function stepper(r: RepositoryRun, leaf: LeafSetup, item: Item, gates: Partial<LeafGates>) {
-  const { unit, review, sessionMinutes } = r.options;
+  const { unit, review, sessionMinutes, mergeMinutes } = r.options;
   const { eventDir, eventRun } = r;
   // the first step is the start of the item: it reads the tracker, whatever `agent:*` stage it is in (#1312)
   return (result: StepResult | undefined) =>
@@ -231,6 +242,13 @@ function stepper(r: RepositoryRun, leaf: LeafSetup, item: Item, gates: Partial<L
         gates,
         now: leaf.clock,
         sessionSeconds: sessionMinutes * 60,
+        mergeSeconds: mergeMinutes * 60,
+        // one pull request at a time in the merge queue
+        merging: () => {
+          const all = (eventDir && readRunEvents(eventDir, eventRun)) || [];
+          const { repo } = r.tracker;
+          return queuedIssue(unit ? unitEvents(all, unit.repo) : all, item.id, repo);
+        },
       }),
     );
 }

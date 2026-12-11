@@ -20,6 +20,7 @@ type RunRecord = {
   kind: 'positive' | 'negative';
   prompt: string;
   invoked: string[];
+  run?: number;
 };
 
 const tmpDirs: string[] = [];
@@ -190,14 +191,14 @@ describe('compareToBaseline', () => {
   const base = summarize([rec('a', 'positive', ['a']), rec('a', 'negative', [])]);
 
   it('reports no regression for identical results', () => {
-    expect(compareToBaseline(base, base)).toEqual([]);
+    expect(compareToBaseline(base, base)).toEqual({ regressions: [], inconclusive: [] });
   });
 
   it('flags a drop greater than 5 points but not exactly 5', () => {
     const mk = (hits: number) =>
       summarize(Array.from({ length: 20 }, (_, i) => rec('a', 'positive', i < hits ? ['a'] : [])));
-    expect(compareToBaseline(mk(19), mk(20))).toEqual([]); // 95 vs 100 = 5 points
-    expect(compareToBaseline(mk(18), mk(20))).toEqual([
+    expect(compareToBaseline(mk(19), mk(20)).regressions).toEqual([]); // 95 vs 100 = 5 points
+    expect(compareToBaseline(mk(18), mk(20)).regressions).toEqual([
       'overall: trigger rate fell 100% -> 90%',
       'a: trigger rate fell 100% -> 90%',
     ]);
@@ -209,7 +210,7 @@ describe('compareToBaseline', () => {
       rec('a', 'negative', ['a']),
       rec('new', 'positive', []),
     ]);
-    const msgs = compareToBaseline(cur, base);
+    const msgs = compareToBaseline(cur, base).regressions;
     expect(msgs).toContain('a: false-trigger rate rose 0% -> 100%');
     expect(msgs.some((m) => m.startsWith('new:'))).toBe(false);
   });
@@ -235,32 +236,92 @@ describe('compareToBaseline rounding and scope', () => {
   });
 
   it('does not flag a 5-point difference that only exceeds 5 through float noise', () => {
-    expect(compareToBaseline(sum(sk('a', 6, 28.3)), sum(sk('a', 6, 33.3)))).toEqual([]);
+    expect(compareToBaseline(sum(sk('a', 6, 28.3)), sum(sk('a', 6, 33.3))).regressions).toEqual([]);
   });
 
   it('flags a false-trigger rise greater than 5 but not exactly 5', () => {
-    expect(compareToBaseline(sum(sk('a', 20, 100, 5, 20)), sum(sk('a', 20, 100, 0, 20)))).toEqual(
-      [],
-    );
     expect(
-      compareToBaseline(sum(sk('a', 20, 100, 10, 20)), sum(sk('a', 20, 100, 0, 20))),
+      compareToBaseline(sum(sk('a', 20, 100, 5, 20)), sum(sk('a', 20, 100, 0, 20))).regressions,
+    ).toEqual([]);
+    expect(
+      compareToBaseline(sum(sk('a', 20, 100, 10, 20)), sum(sk('a', 20, 100, 0, 20))).regressions,
     ).toContain('a: false-trigger rate rose 0% -> 10%');
   });
 
   it('flags a per-skill drop that the overall rate hides', () => {
     const base = sum(sk('a', 10, 100), sk('b', 10, 0));
     const cur = sum(sk('a', 10, 80), sk('b', 10, 20));
-    expect(compareToBaseline(cur, base)).toEqual(['a: trigger rate fell 100% -> 80%']);
+    expect(compareToBaseline(cur, base).regressions).toEqual(['a: trigger rate fell 100% -> 80%']);
   });
 
   it('compares overall over the skills both runs have, and ignores skills missing from the current run', () => {
     const base = sum(sk('a', 10, 100), sk('gone', 10, 0));
     const cur = sum(sk('a', 10, 100), sk('new', 10, 0));
-    expect(compareToBaseline(cur, base)).toEqual([]);
+    expect(compareToBaseline(cur, base).regressions).toEqual([]);
   });
 
   it('compares nothing when no skill is shared', () => {
-    expect(compareToBaseline(sum(sk('a', 1, 0)), sum(sk('b', 1, 100)))).toEqual([]);
+    expect(compareToBaseline(sum(sk('a', 1, 0)), sum(sk('b', 1, 100))).regressions).toEqual([]);
+  });
+});
+
+/** One positive session per entry of each run: `hits` of `size` invoke the skill. */
+const runsOf = (hits: number[], size = 10, skill = 'a') =>
+  hits.flatMap((n, run) =>
+    Array.from({ length: size }, (_, i) => ({
+      ...rec(skill, 'positive', i < n ? [skill] : []),
+      run: run + 1,
+    })),
+  );
+
+describe('spread between runs', () => {
+  it('carries the rates per run and their range, overall and per skill', () => {
+    const s = summarize([...runsOf([10, 8]), ...runsOf([5, 10], 10, 'b')]);
+    expect(s.overall.runs).toMatchObject([
+      { run: 1, triggerRate: 75 },
+      { run: 2, triggerRate: 90 },
+    ]);
+    expect(s.overall.range).toEqual({
+      triggerRate: { min: 75, max: 90 },
+      falseTriggerRate: null,
+    });
+    expect(s.skills.map((k) => k.range?.triggerRate)).toEqual([
+      { min: 80, max: 100 },
+      { min: 50, max: 100 },
+    ]);
+  });
+
+  it('leaves a run whose sessions of a kind all failed out of the range', () => {
+    const s = summarize([...runsOf([1], 1), { ...rec('a', 'positive', []), run: 2, failed: true }]);
+    expect(s.overall.range?.triggerRate).toEqual({ min: 100, max: 100 });
+  });
+
+  it.each([
+    ['inside the spread of the current result', [10, 10], [10, 6], false],
+    ['inside the spread of the baseline', [10, 6], [6, 6], false],
+    ['as large as the spread', [10, 10], [10, 8], false],
+    ['larger than the spread of both', [10, 9], [7, 6], true],
+  ])('a drop %s: regression %#', (_name, base, cur, regression) => {
+    const r = compareToBaseline(summarize(runsOf(cur)), summarize(runsOf(base)));
+    expect(r.regressions.length).toBe(regression ? 2 : 0);
+    expect(r.inconclusive.length).toBe(regression ? 0 : 2);
+  });
+
+  it('names an inconclusive move with the spread and the advice', () => {
+    const r = compareToBaseline(summarize(runsOf([10, 6])), summarize(runsOf([10, 10])));
+    expect(r.inconclusive).toContain(
+      'a: trigger rate fell 100% -> 80% is inside the spread of the runs (40 points); raise -Runs',
+    );
+  });
+
+  it('compares a baseline without per-run data as before and warns', () => {
+    const base = summarize(runsOf([10]).map(({ run: _run, ...r }) => r));
+    const r = score(runsOf([10, 6]), base);
+    expect(r.inconclusive).toEqual([]);
+    expect(r.regressions).toContain('a: trigger rate fell 100% -> 80%');
+    expect(r.warnings).toEqual([
+      'baseline has no per-run data; every move above 5 points counts as a regression',
+    ]);
   });
 });
 
@@ -301,6 +362,7 @@ describe('score', () => {
     expect(cur.warnings).toEqual([
       'baseline model haiku differs from sonnet',
       'baseline runs 3 differ from 1',
+      'baseline has no per-run data; every move above 5 points counts as a regression',
       'baseline notInstalled set differs (x vs none)',
     ]);
   });
@@ -308,6 +370,7 @@ describe('score', () => {
   it('warns about baseline skills missing from the run', () => {
     const base = parseBaseline(score([rec('a', 'positive', ['a']), rec('b', 'positive', ['b'])]));
     expect(baselineWarnings({ summary: summarize([rec('a', 'positive', ['a'])]) }, base)).toEqual([
+      'baseline has no per-run data; every move above 5 points counts as a regression',
       'b is in the baseline but not in this run',
     ]);
   });
@@ -406,6 +469,23 @@ describe('main (CLI)', () => {
       'overall: trigger rate fell 100% -> 0%',
       'a: trigger rate fell 100% -> 0%',
     ]);
+  });
+
+  it('score prints ranges and sessions and exits 0 on an inconclusive move', () => {
+    const d = tmp();
+    const base = write(d, 'b.json', score(runsOf([10, 10])));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const code = main([
+      'score',
+      write(d, 'r.json', runsOf([10, 8])),
+      path.join(d, 'out.json'),
+      base,
+    ]);
+    const lines = log.mock.calls.map((c) => String(c[0]));
+    log.mockRestore();
+    expect(code).toBe(0);
+    expect(lines).toContain('  a: trigger 90% (80-100%)  false-trigger 0%  sessions 20');
+    expect(lines.filter((l) => l.startsWith('INCONCLUSIVE '))).toHaveLength(2);
   });
 
   it('score exits 2 for a baseline without a summary, malformed records, a missing file and unknown commands', () => {

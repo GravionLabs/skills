@@ -1,16 +1,24 @@
 // The review rounds of the leaf flow (leaf.mts): the model of a reviewer, its Feature file, the start of a round and
 // what a verdict leaves on the pull request and the issue. Every end of a task is in leaf.mts.
 import path from 'node:path';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { previousVerdictFile, reviewRound, type RunEvent } from './gates/limits.mts';
 import type { GateResult } from './gates/result.mts';
 import { leafExecutor, reviewComment, reviewNote } from './handover.mts';
-import { fieldsOf } from './leaf-events.mts';
+import { fieldsOf, readIfThere, stepName } from './leaf-events.mts';
 import type { Body } from './leaf-types.mts';
 import { type LeafState, type StepAt, itemOf } from './leaf-state.mts';
-import type { HarnessName } from './resolve-model.mts';
+import { type HarnessName, secondReview } from './resolve-model.mts';
 import { protectedListAt, reviewFloor } from './review-floor.mts';
-import { type Verdict, judgeRisk, reviewSettings, writeFeatureFile } from './review.mts';
+import {
+  type Verdict,
+  judgeRisk,
+  mergeVerdicts,
+  parseVerdict,
+  reviewSettings,
+  reviewerText,
+  writeFeatureFile,
+} from './review.mts';
 import { sessionModels } from './session-models.mts';
 import type { Pull, Tracker } from './tracker.mts';
 
@@ -41,9 +49,11 @@ export function readFeature(
 /** The `step.finished` of a review round that ends without a verdict. */
 export function failedRound(s: LeafState, started: RunEvent): void {
   const step = fieldsOf(started, 'step');
+  // the failed second reviewer ends the round, which is the step without `-second`
+  const name = String(step.name).replace(/-second$/, '');
   s.emit(
     'step.finished',
-    { task: s.task, step: { ...step, text: `review round ${Number(step.n)}: failed` } },
+    { task: s.task, step: { ...step, name, text: `review round ${Number(step.n)}: failed` } },
     'warning',
   );
 }
@@ -59,7 +69,13 @@ export function roundRecord(verdict: string, head: string, file: string): Body {
  * highest is assumed), and the floor of the
  * diff. The fields of its `step.started`.
  */
-function reviewModel(s: LeafState, at: Tracker, pull: Pull, head: string, body: string): Body {
+function reviewModel(
+  s: LeafState,
+  at: Tracker,
+  pull: Pull,
+  head: string,
+  body: string,
+): { picked: Body; risk: string } {
   const { config, input } = s;
   const harness = config.deliver?.harness ?? 'claude';
   const settings = reviewSettings({
@@ -92,10 +108,13 @@ function reviewModel(s: LeafState, at: Tracker, pull: Pull, head: string, body: 
       }),
   });
   return {
-    model,
-    tier,
-    ...(own?.effort && { effort: own.effort }),
-    ...(tierFrom && { tierFrom }),
+    risk,
+    picked: {
+      model,
+      tier,
+      ...(own?.effort && { effort: own.effort }),
+      ...(tierFrom && { tierFrom }),
+    },
   };
 }
 
@@ -119,7 +138,11 @@ export function prepareReview(
   const before = previousVerdictFile(all, issue, repo);
   const previousFile = before && before !== verdictFile && existsSync(before) ? before : undefined;
   const body = s.tracker.issue({ repo, number: issue })?.body ?? '';
-  const picked = reviewModel(s, w.at, pull, head, body);
+  const { picked, risk } = reviewModel(s, w.at, pull, head, body);
+  // a high-risk round has a second reviewer on another model family (`models.secondReview`), else it says so (#1586)
+  const second = risk === 'high' ? secondReview(s.input.layers) : undefined;
+  const secondNote =
+    risk === 'high' ? (second ? { second } : { secondReview: 'not configured' }) : {};
   const feature = readFeature(s, `review-${round}`, false);
   const failed = 'problem' in feature;
   const start = () =>
@@ -134,6 +157,7 @@ export function prepareReview(
         number: pull.id,
         head,
         ...picked,
+        ...secondNote,
         verdictFile,
         ...(previousFile && { previousFile }),
         ...(!failed && feature.file && { featureFile: feature.file }),
@@ -212,3 +236,94 @@ function recordMark(s: LeafState, { at, cd }: StepAt, head: string, review: Verd
     // unreadable or not written: the next run reviews again
   }
 }
+
+/**
+ * After the first reviewer of a high-risk round: the second reviewer starts on the same head, as the step
+ * `review-<n>-second` with its own verdict file. The round is not over before its verdict; the first verdict file stays
+ * the one of the last try of the first reviewer. Returns the `step.started` event, or the reason the Feature failed.
+ */
+export function startSecond(
+  s: LeafState,
+  w: StepAt,
+  firstWorker: unknown,
+  firstHandle: string,
+): { started: true } | { problem: string } {
+  const { cd, current } = w;
+  const second = cd.second as { harness: string; model: string };
+  const round = Number(fieldsOf(current, 'step').n);
+  const name = `review-${round}-second`;
+  const feature = readFeature(s, name, false);
+  if ('problem' in feature) return feature;
+  const verdictFile = path.join(s.runDir, `${s.issue}.review-${round}.second.json`);
+  rmSync(verdictFile, { force: true });
+  const { model, tier, tierFrom, effort, attempt, counted, verdictFile: first, ...kept } = cd;
+  s.emit('step.started', {
+    task: s.task,
+    step: { name, n: round, text: `second review round ${round} of ${String(cd.head)}` },
+    deliver: {
+      ...kept,
+      second: true,
+      harness: second.harness,
+      model: second.model,
+      verdictFile,
+      firstFile: first,
+      firstModel: model,
+      firstHarness: s.input.reviewHarness ?? s.config.deliver?.harness ?? 'claude',
+      firstWorker,
+      firstHandle,
+      mergedFile: path.join(s.runDir, `${s.issue}.review-${round}.merged.json`),
+      ...(feature.file && { featureFile: feature.file }),
+      ...(feature.retried && { counted: 'retry' }),
+    },
+  });
+  return { started: true };
+}
+
+/** The first step of the round of the second reviewer `w`: its last try is the first reviewer's verdict. */
+function firstVerdict(s: LeafState, w: StepAt): Verdict | undefined {
+  const content = readIfThere(String(w.cd.firstFile));
+  return content === undefined ? undefined : parseVerdict(content);
+}
+
+/**
+ * The verdict of a round of two reviewers: the file of the second reviewer is verified, the first one is read again,
+ * and both merge (`mergeVerdicts`). The merged file holds `head` and one `comment` that names both models; it is the
+ * verdict file of the round for the fix round and the merge gate. `undefined`: the first verdict is gone.
+ */
+export function mergeRound(
+  s: LeafState,
+  w: StepAt,
+  second: Verdict,
+  secondContent: string,
+): { verdict: Verdict; content: string; file: string } | undefined {
+  const first = firstVerdict(s, w);
+  if (!first) return undefined;
+  const { cd } = w;
+  const verdict = mergeVerdicts(first, second);
+  const names = [
+    `${String(cd.firstHarness)}/${String(cd.firstModel)}`,
+    `${String(cd.harness)}/${String(cd.model)}`,
+  ];
+  const text = (content: string | undefined) =>
+    (content && reviewerText(content)) || 'No review text.';
+  const consensus = verdict.findings.filter((f) => f.consensus);
+  const comment = [
+    `Two reviewers: ${names[0]} and ${names[1]}.`,
+    ...(consensus.length
+      ? ['', 'Consensus (both raised it):', ...consensus.map((f) => `- ${f.file}: ${f.summary}`)]
+      : []),
+    '',
+    `## ${names[0]}`,
+    text(readIfThere(String(cd.firstFile))),
+    '',
+    `## ${names[1]}`,
+    text(secondContent),
+  ].join('\n');
+  const content = JSON.stringify({ ...verdict, head: String(cd.head), comment });
+  const file = String(cd.mergedFile);
+  writeFileSync(file, content);
+  return { verdict, content, file };
+}
+
+/** The round of `w` is the second reviewer's. */
+export const isSecond = (w: StepAt): boolean => stepName(w.current).endsWith('-second');

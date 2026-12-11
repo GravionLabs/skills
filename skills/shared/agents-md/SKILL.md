@@ -1,6 +1,6 @@
 ---
 name: agents-md
-description: 'Structure, size and maintain an AGENTS.md: 8 000-character budget, reference files read on a condition, admission rule for new rules. Use for "write AGENTS.md", "AGENTS.md is too big", "slim AGENTS.md", "add a rule to AGENTS.md".'
+description: 'Structure, size and maintain an AGENTS.md: character budget, reference files, admission rule for new rules. Use for "write AGENTS.md", "AGENTS.md is too big" or "add a rule to AGENTS.md".'
 ---
 
 `AGENTS.md` holds only the rules every task needs. Everything else lives in reference files that `AGENTS.md` names with the condition for reading them.
@@ -23,7 +23,7 @@ Copy `templates/AGENTS.md` and fill it from the repository:
 
 ## Budget
 
-A root `AGENTS.md` has at most **8 000 characters**; a nested `AGENTS.md` follows the same limit. Count characters, not lines: a long table row hides the size. How to count and why: `references/budget.md`.
+A root `AGENTS.md` has at most **8 000 characters**; a nested `AGENTS.md` follows the same limit, and so does a reference file under `docs/agents-md-refs/`. Count characters, not lines: a long table row hides the size. How to count and why: `references/budget.md`.
 
 ## Admission rule
 
@@ -31,9 +31,12 @@ Rules are traps to avoid, not maps to follow. A new rule is admitted only when i
 
 - non-obvious: an agent would not find it by reading the code,
 - repeatedly encountered: it has cost time more than once,
-- specific enough to act on: it names the file, command or condition.
+- specific enough to act on: it names the file, command or condition,
+- not enforceable: no formatter, linter, test, ratchet or gate check can enforce it. One that can becomes that check, with a failure message that names the fix; the prose is not added, and prose next to an existing check is removed.
 
 An agent never edits `AGENTS.md` inline to add a rule. It writes a section `Suggested AGENTS.md additions` in the pull request description; a person decides.
+
+Auditing an existing file: read `references/audit.md` first.
 
 ## Moving a section out
 
@@ -47,18 +50,19 @@ When the file is over budget or a section is only needed for some tasks:
 ## Check
 
 ```powershell
-node scripts/check-agents-md.mts [repo] [--budget <n>] [--json]
+node scripts/check-agents-md.mts [repo] [--budget <n>] [--ref-budget <n>] [--json]
 ```
 
-Prints `<path>: <characters> / 8000` per `AGENTS.md` (root and nested). Exit 1 for a file over the budget, a file under `docs/agents-md-refs/` that no `AGENTS.md` names, a reference without a reading condition and a named file that is missing.
+Prints `<path>: <characters> / 8000` per `AGENTS.md` (root and nested) and per reference file. Exit 1 for a file over its budget, a file under `docs/agents-md-refs/` that no `AGENTS.md` names, a reference without a reading condition and a named file that is missing.
 
 ## Ratchet
 
-A file over the budget may not grow while it is slimmed: copy `templates/check-agents-md-size-ratchet.mts` into the ratchet directory of the repository (skill `ratchet`, found by its runner). It keeps a count baseline of characters per over-budget `AGENTS.md`; growth fails, shrinking fails as stale until `--prune`, a file within the budget needs no entry.
+A file over its budget may not grow while it is slimmed: copy `templates/check-agents-md-size-ratchet.mts` into the ratchet directory of the repository (skill `ratchet`, found by its runner). It keeps a count baseline of characters per over-budget `AGENTS.md` and reference file; growth fails, shrinking fails as stale until `--prune`, a file within the budget needs no entry.
 
 ## References
 
 - `references/budget.md`: why characters, how to count, what to do at the limit.
 - `references/ref-files.md`: the reference-file rule.
+- `references/audit.md`: the audit of an existing file against the admission rule.
 - `templates/AGENTS.md`: the skeleton.
 - `templates/check-agents-md-size-ratchet.mts`: the size ratchet.

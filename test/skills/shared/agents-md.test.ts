@@ -25,13 +25,15 @@ describe('agents-md', () => {
     expect(skill).toContain('docs/agents-md-refs/');
   });
 
-  it.each(['references/budget.md', 'references/ref-files.md', 'templates/AGENTS.md'])(
-    'ships and links %s',
-    (f) => {
-      expect(fs.existsSync(path.join(dir, f)), f).toBe(true);
-      expect(skill).toContain(f);
-    },
-  );
+  it.each([
+    'references/audit.md',
+    'references/budget.md',
+    'references/ref-files.md',
+    'templates/AGENTS.md',
+  ])('ships and links %s', (f) => {
+    expect(fs.existsSync(path.join(dir, f)), f).toBe(true);
+    expect(skill).toContain(f);
+  });
 
   it('budget.md states the limit and ref-files.md the one-topic rule', () => {
     expect(read('references/budget.md')).toContain('8 000');

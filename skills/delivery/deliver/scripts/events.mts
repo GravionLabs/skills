@@ -31,6 +31,7 @@ const STARTS: [string, string][] = [
   ['red: ', 'checks-red'],
   ['checks did not finish', 'checks-timeout'],
   ['merge refused', 'merge-refused'],
+  ['merge queue removed', 'merge-queue'],
   ['tracker error', 'tracker-error'],
   ['pull request closed', 'closed'],
   ['conflict with', 'conflict'],

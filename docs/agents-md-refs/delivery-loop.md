@@ -1,0 +1,26 @@
+# `deliver-loop`
+
+Traps and decisions of the loop (`skills/delivery/deliver/scripts/`). Flags, settings, flow and events: `references/loop.md` of `deliver`; each script's header says what it holds.
+
+## Structure
+
+- `deliver-loop.mts` is only the command line; `runRepository` (`run-repository.mts`) holds the loop, split into `repository-*.mts` (#1457).
+- No module-level mutable state in these, no function above 150 lines.
+- `deliver-loop` is the one executor for an issue, a Feature, a milestone and an Objective. The lead skill and the Orca and Claude Code host adapters are gone (ADR 0023, #1461); do not bring them back.
+- Scripts run on Node with type stripping, without a build and without npm dependencies in the installed skill.
+- The driver and `process-host.mts` import nothing from `gates/`.
+
+## Rules the code must keep
+
+- `holdLabel` (`objective.mts`) is the one rule of which label holds an item back; trackers and the Objective plan call it (#1397).
+- Authors need `write` or `admin` (`write-access.mts`), for the ready mark too (#1570); the retro scripts keep the author association.
+- The tracker contract is `tracker.mts`; the loop knows nothing else about GitHub. A tracker change needs the fake tracker of the tests.
+- The agent CLI command line is built in `harness.mts`, never read from a repository.
+- Models, tiers and effort: roles and defaults are in `resolve-model.mts`, `config.schema.json`, `references/loop.md` and `site/usage/project-config.md`; change all.
+- `references/orchestration.md` role names are checked against the resolver (`orchestration.test.ts`).
+- Events: a new field goes under `deliver` and into `schema/deliver-profile.schema.json`; a new reason of the loop gets its code in `reasonCode` (`events.mts`).
+- Worktree removal never deletes uncommitted or unpushed work.
+
+## Tests
+
+`test/skills/delivery/deliver*.test.ts`, fake tracker and harness in `deliver/`, shared runner `deliver/run-loop.ts`: it passes `--parallel 1` unless a case asks.

@@ -4,13 +4,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
 
 permissions: {}
 
 jobs:
-  # Pull requests: build and test only. No secret, no write permission beyond reporting results.
+  # Pull requests and merge queue: build and test only. No secret, no write permission beyond reporting results.
   check:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     permissions:
       contents: read

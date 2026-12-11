@@ -21,7 +21,7 @@ const workflow = parse(readFileSync(file, 'utf8')) as {
 };
 const jobs = Object.entries(workflow.jobs);
 const runsOn = (event: string): [string, Job][] =>
-  jobs.filter(([, job]) => job.if === `github.event_name == '${event}'`);
+  jobs.filter(([, job]) => job.if?.includes(`github.event_name == '${event}'`));
 
 describe('ts-create-project CI template permissions', () => {
   it('grants nothing at workflow level and gates every job on its event', () => {

@@ -1,6 +1,6 @@
 ---
 name: github-pages
-description: 'Set a repository up for a public GitHub Pages site in site/ (VitePress, built and deployed by the reusable workflow of GravionLabs/ci). Use for "/github-pages init", "publish a site", "set up GitHub Pages".'
+description: 'Set up a public GitHub Pages site in site/ (VitePress, built and deployed by a GravionLabs/ci workflow). Use for "/github-pages init", "publish a site", "set up GitHub Pages".'
 ---
 
 Sets up `site/` as the only GitHub Pages source. Prerequisites: `gh` authenticated with admin rights on the repository, repo root, Node.js.

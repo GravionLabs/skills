@@ -21,6 +21,7 @@ Severity: 🔴 critical (invalid, fails validation) · 🟡 important (reduces r
 ### Body
 
 - [ ] ≤ 100 lines — 🟡
+- [ ] ≤ 6 000 characters — 🟡
 - [ ] Reference material, long templates and multi-step commands are in `references/`, `assets/`, `scripts/` — 🟡/🟢
 - [ ] Shell fences are ` ```powershell ` — 🔴
 - [ ] Decisions written as `If X → Y; otherwise Z`; gotchas section present where non-obvious facts exist — 🟢

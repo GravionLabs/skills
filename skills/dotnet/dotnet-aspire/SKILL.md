@@ -1,6 +1,6 @@
 ---
 name: dotnet-aspire
-description: 'Make a repository Aspire-capable for local development: AppHost, resources, references and dashboard telemetry, also for polyglot repos. Use for "add Aspire", "Aspire AppHost", "make this repo Aspire-capable".'
+description: 'Make a repository, also a polyglot one, Aspire-capable for local development: AppHost, resources, telemetry. Use for "add Aspire", "Aspire AppHost", "make this repo Aspire-capable".'
 ---
 
 Aspire 13 starts the processes and infrastructure of a repository for local development and wires connection strings and URLs as environment variables. Paths to `references/` are relative to this skill's directory.

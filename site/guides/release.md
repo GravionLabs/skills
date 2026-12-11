@@ -114,6 +114,8 @@ A hotfix goes straight into `main` and must come back into `release/next`, other
 2. Open a PR into `release/next` with `Closes #<issue>` in the body.
 3. Allow the `merge` method in the ruleset for this one PR, merge with `gh pr merge <nr> --merge`, set the ruleset back to `squash` only.
 
+With a [merge queue](#merge-queue) on the branch, merge the back-merge past it with `gh pr merge <nr> --merge --admin` (you need to be in the bypass list of the ruleset); the ruleset stays as it is.
+
 The skill never changes the ruleset; the decision is per back-merge, not a permanent `merge` method. Details: back-merge section of `github-release`.
 
 ## Ruleset on `release/next`
@@ -164,6 +166,10 @@ gh api repos/{owner}/{repo}/rulesets --method POST --input - <<'JSON'
 }
 JSON
 ```
+
+### Merge queue
+
+Optional. `pwsh scripts/Set-MergeQueue.ps1 -WhatIf` of `github-release` shows what would change; without `-WhatIf` it adds the rule `merge_queue` to the rulesets of `main` and `release/**`, and `-Remove` takes it out. Every required check must come from a workflow that runs on `merge_group`. GitHub offers a merge queue only to organizations (public repositories, or private ones on Enterprise Cloud).
 
 ### Keep `release/next` after the merge
 

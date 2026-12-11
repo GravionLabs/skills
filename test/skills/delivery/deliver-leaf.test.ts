@@ -136,6 +136,8 @@ async function lead(
     lead: leadSession,
     requireReady = false,
     repeat = true,
+    mergeSeconds,
+    merging,
   }: {
     tracker?: object;
     host?: HostScenario;
@@ -156,6 +158,8 @@ async function lead(
     requireReady?: boolean;
     /** False: a gate that answers by its call count is not asked again for the idempotency check. */
     repeat?: boolean;
+    mergeSeconds?: number;
+    merging?: () => number | undefined;
   } = {},
 ) {
   clearFake();
@@ -196,6 +200,8 @@ async function lead(
       progress,
       report,
       lead: leadSession,
+      mergeSeconds,
+      merging,
     });
   const eventFile = path.join(eventsDir, `${run}.jsonl`);
   const onWait = (timeout: number) => {
@@ -654,6 +660,198 @@ describe('leafStep off the pass path', () => {
     expect(merges.at(-1)!.args).toContain('--unreported-ok');
     expect(out.merges).toEqual([]);
     profile.expectRun(out.events);
+  });
+
+  // #1621: a base with a merge queue
+  const queueing = (...queue: unknown[]) => ({ tracker: { ...SHARED, queue }, repeat: false });
+  const queuedCalls = (calls: Record<string, unknown>[]) =>
+    calls.filter((c) => c.call === 'enqueue' || c.call === 'merge');
+
+  it('adds the reviewed commit to the merge queue, waits, and ends merged with the issue closed', async () => {
+    const out = await lead(12, queueing('queued', 'merged'));
+    expect(queuedCalls(out.calls)).toMatchObject([{ call: 'enqueue', pull: 112, head: 'abc123' }]);
+    const waits = out.actions.filter((a) => a.do === 'wait-any' && a.handles.length === 0);
+    expect(waits.map((a) => (a as { why: string }).why)).toEqual([
+      'merge-approved: in the merge queue',
+      'merge-approved: in the merge queue',
+    ]);
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
+    expect(out.closes).toMatchObject([{ id: 12 }]);
+    expect(ofType(out.events, 'deliver.queued')).toMatchObject([
+      { deliver: { issue: 12, head: 'abc123' } },
+    ]);
+    profile.expectRun(out.events);
+  });
+
+  it('writes nothing and adds nothing when a queued step is asked again', async () => {
+    const out = await lead(12, { tracker: { ...SHARED, queue: ['queued', 'merged'] } });
+    expect(queuedCalls(out.calls)).toHaveLength(1);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+  });
+
+  it.each([
+    ['for another reason', 'manual', { removed: 'manual' }],
+    ['for a check nobody can name', 'failed_checks', { removed: 'failed_checks', cause: 'checks' }],
+  ])(
+    'sets a pull request the queue removed %s aside for the owner, no worker',
+    async (_name, reason, step) => {
+      const out = await lead(12, queueing('queued', step));
+      expect(starts(out.actions).map((a) => a.name)).toEqual(['#12 implement', '#12 review 1']);
+      expect(out.report).toMatchObject({
+        outcome: 'ended',
+        class: 'owner-decides',
+        gate: 'merge-approved',
+        reason: `merge queue removed the pull request: ${reason}`,
+      });
+      expect(queuedCalls(out.calls)).toHaveLength(1);
+      expect(ofType(out.events, 'deliver.aside')).toMatchObject([
+        { reason: 'deliver.merge-queue' },
+      ]);
+      expect(out.comments.at(-1)).toMatchObject({
+        marker: '<!-- deliver-handover: merge-queue abc123 -->',
+      });
+      expect(out.merges).toEqual([]);
+      profile.expectRun(out.events);
+    },
+  );
+
+  // #1622: a removal the pull request causes is an update round
+  const RED = { removed: 'failed_checks', cause: 'checks' };
+  const CONFLICTED = { removed: 'merge_conflict', cause: 'conflict' };
+  const queueRed = [
+    { name: 'test (linux)', log: 'FAILED test x' },
+    { name: 'lint', log: 'no-unused-vars' },
+  ];
+  // a removal is read twice per merge step: by the merge gate and by the check whether it is merged by now
+  const once = (step: object) => ({ ...SHARED, queue: [step, step, 'merged'], queueRed });
+  const updates = (events: ProfileEvent[]) =>
+    events.filter(
+      (e) => e.type === 'step.started' && (e.deliver as { counted?: string }).counted === 'update',
+    );
+
+  it('gives a removal for a failed check an update round with the checks and their logs, then queues the reviewed head', async () => {
+    const out = await lead(12, { tracker: once(RED), repeat: false });
+    const [, , update, review2] = starts(out.actions);
+    expect(update).toMatchObject({
+      role: 'implementer',
+      name: '#12 update 1',
+      branch: 'feat/12-fake',
+    });
+    expect(update).toMatchObject({
+      brief: expect.stringContaining('failed checks: test (linux), lint'),
+    });
+    // the command is all a session of the loop is told: the file it names holds the checks and their logs
+    const file = /--review-file (\S+\.queue-1\.json)`/.exec(update!.brief)![1]!;
+    const { findings } = JSON.parse(readFileSync(file, 'utf8'));
+    expect(findings).toMatchObject([
+      { file: 'test (linux)', summary: expect.stringContaining('FAILED test x') },
+      { file: 'lint', summary: expect.stringContaining('no-unused-vars') },
+    ]);
+    expect(review2).toMatchObject({ name: '#12 review 2', head: 'fade02' });
+    expect(queuedCalls(out.calls).map((c) => c.head)).toEqual(['abc123', 'fade02']);
+    expect(updates(out.events)).toHaveLength(1);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    profile.expectRun(out.events);
+  });
+
+  it('gives a removal for a conflict an update round', async () => {
+    const out = await lead(12, { tracker: once(CONFLICTED), repeat: false });
+    const update = starts(out.actions)[2]!;
+    expect(update).toMatchObject({
+      name: '#12 update 1',
+      brief: expect.stringContaining('merge release/next into the branch feat/12-fake'),
+    });
+    expect(update).not.toMatchObject({ brief: expect.stringContaining('--review-file') });
+    expect(queuedCalls(out.calls).map((c) => c.head)).toEqual(['abc123', 'fade02']);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+  });
+
+  it('sets the fourth update of a run aside, whatever mix of conflicts and removals caused them', async () => {
+    const out = await lead(12, {
+      tracker: {
+        ...SHARED,
+        conflictHeads: ['abc123'],
+        queue: [RED, RED, CONFLICTED, CONFLICTED, RED],
+        queueRed,
+      },
+      repeat: false,
+    });
+    expect(updates(out.events)).toMatchObject([
+      { step: { name: 'update-1', text: 'update round 1 of 3: conflict with release/next' } },
+      {
+        step: {
+          name: 'update-2',
+          text: 'update round 2 of 3: red in the merge queue: test (linux), lint',
+        },
+      },
+      { step: { name: 'update-3', text: 'update round 3 of 3: conflict in the merge queue' } },
+    ]);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      class: 'owner-decides',
+      reason: 'merge queue removed the pull request (no update left: 3 per run)',
+    });
+    // each entry of the queue is the commit of its own review
+    expect(queuedCalls(out.calls).map((c) => c.head)).toEqual(['fade02', 'fade03', 'fade04']);
+    expect(ofType(out.events, 'deliver.aside')).toMatchObject([{ reason: 'deliver.merge-queue' }]);
+    profile.expectRun(out.events);
+  });
+
+  it('waits, and starts no worker, while the checks of the merge group cannot be read', async () => {
+    const out = await lead(12, {
+      tracker: { ...SHARED, queue: [RED], queueRed: 'throw' },
+      repeat: false,
+    });
+    expect(starts(out.actions)).toHaveLength(2);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      reason: expect.stringContaining('checks of the merge group not read: network down'),
+    });
+  });
+
+  it('waits for an entry of an earlier run instead of adding it again, at most the merge minutes, without a rerun', async () => {
+    const out = await lead(12, {
+      ...queueing('queued'),
+      override: {
+        mergeApproved: async (args) => {
+          writeFileSync(path.join(fakeDir, 'queued-112'), 'abc123');
+          return GATES.mergeApproved(args);
+        },
+      },
+      mergeSeconds: 600,
+    });
+    expect(queuedCalls(out.calls)).toEqual([]);
+    expect(out.calls.some((c) => c.call === 'rerunChecks')).toBe(false);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      reason: 'checks did not finish (in the merge queue)',
+    });
+    const waited = out.actions.flatMap((a) =>
+      a.do === 'wait-any' && a.handles.length === 0 ? [a.timeout] : [],
+    );
+    const sum = waited.reduce((total, t) => total + t, 0);
+    expect(sum).toBeGreaterThanOrEqual(600);
+    expect(sum).toBeLessThan(RETRY_LIMIT_S);
+  });
+
+  it('waits longer for the queue than the queue waits for its checks (20 minutes, #1625)', () => {
+    const queueTimeout = 20 * 60;
+    expect(RETRY_LIMIT_S).toBeGreaterThan(queueTimeout);
+    const loop = readFileSync(path.join(root, 'skills/delivery/deliver/scripts/deliver-loop.mts'));
+    const minutes = /'merge-minutes': \{ type: 'string', default: '(\d+)' \}/.exec(String(loop));
+    expect(Number(minutes?.[1]) * 60).toBeGreaterThan(queueTimeout);
+  });
+
+  it('starts no merge while another issue is in the merge queue', async () => {
+    let asked = 0;
+    const out = await lead(12, {
+      ...queueing('merged'),
+      merging: () => ((asked += 1) <= 2 ? 13 : undefined),
+    });
+    expect(out.actions.slice(-5).map((a) => (a as { why?: string }).why)).toContain(
+      'merge: waits for the merge of #13',
+    );
+    expect(out.report).toMatchObject({ outcome: 'merged' });
   });
 
   it('hands over on owner of guard: one comment, the label, deliver.handover, end', async () => {
@@ -1669,6 +1867,8 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     // no verdict after the second try, or the Feature of the review cannot be read
     ['`review failed: ${checked.reason}`', 'failed'],
     ['`review failed: ${feature.problem}`', 'failed'],
+    ['`review failed: ${started.problem}`', 'failed'],
+    ["'review failed: the first verdict is gone'", 'failed'],
     ["'needs-decision'", 'owner-decides'],
     // `deliver.requireReady`: `not ready` or `not ready: changed since its acceptance` (#1372)
     ['unready', 'owner-decides'],
@@ -1682,9 +1882,12 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     ['`${limit.reason} (${line})`', 'owner-decides'],
     ['`${merge.reason} (no round left for a red check: ${RED_ROUNDS} per run)`', 'owner-decides'],
     ['`${merge.reason} (no update left: ${UPDATE_ROUNDS} per run)`', 'owner-decides'],
+    // the merge queue removed the pull request (#1621), also a fourth time (#1622)
+    ['merge.reason', 'owner-decides'],
+    ['`${QUEUE_REMOVED} (no update left: ${UPDATE_ROUNDS} per run)`', 'owner-decides'],
     // a gate that stays `retry`, or answers another word
     [
-      "name === 'merge-approved' && gate.evidence.error === undefined ? `checks did not finish (${gate.reason})` : `${name}: ${gate.reason} (still retry after ${RETRY_LIMIT_S / 60} min)`",
+      "name === 'merge-approved' && gate.evidence.error === undefined ? `checks did not finish (${gate.reason})` : `${name}: ${gate.reason} (still retry after ${limit / 60} min)`",
       'failed',
     ],
     ['`${name}: ${gate.reason}`', 'failed'],
@@ -2212,5 +2415,111 @@ describe('leafStep closes a worker once its report is read (#1364)', () => {
       const out = await lead(12);
       expect(out.report).toMatchObject({ outcome: 'merged' });
     });
+  });
+});
+
+// #1586: a high-risk round has a second reviewer on the configured harness and model
+describe('leafStep: the second review of a high-risk pull request', () => {
+  const layers: ConfigLayer[] = [
+    {
+      source: 'repository',
+      file: 'config.json',
+      config: { models: { secondReview: { harness: 'copilot', model: 'gpt-5.5' } } },
+    },
+  ];
+  const reviewers = (actions: Action[]) => starts(actions).filter((a) => a.role === 'reviewer');
+
+  it('starts two reviewers for the same head at risk high and merges when both approve', async () => {
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { implementer: { risk: 'high' } },
+    });
+    const both = reviewers(out.actions);
+    expect(both.map((a) => a.name)).toEqual(['#12 review 1', '#12 review 1-second']);
+    expect(both[1]).toMatchObject({ harness: 'copilot', model: 'gpt-5.5' });
+    expect(both[1]!.head).toBe(both[0]!.head);
+    expect(both[1]!.env.DELIVER_REVIEW_FILE!.endsWith('12.review-1.second.json')).toBe(true);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    // the round ends with the second verdict: both reviewers close at the merge, none stays open
+    expect(out.actions.at(-1)).toMatchObject({ close: ['w3-reviewer', 'w2-reviewer'] });
+    expect(ofType(out.events, 'deliver.closed')).toMatchObject([
+      { deliver: { handle: 'w1-implementer' } },
+      { deliver: { handle: 'w3-reviewer', step: 'review-1-second' } },
+      { deliver: { handle: 'w2-reviewer', step: 'review-1' } },
+    ]);
+    expect(out.report).not.toHaveProperty('open');
+    profile.expectRun(out.events);
+  });
+
+  it('closes both reviewers of a changes round when the fix round starts', async () => {
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { implementer: { risk: 'high' }, reviewer: [{}, { verdict: 'changes' }, {}, {}] },
+    });
+    const fix = out.actions.findIndex((a) => a.do === 'start-worker' && a.name === '#12 fix 1');
+    expect(out.actions[fix]).toMatchObject({ close: ['w3-reviewer', 'w2-reviewer'] });
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    expect(out.report).not.toHaveProperty('open');
+  });
+
+  it('fails the round like a failed first verdict when the second verdict is missing', async () => {
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { implementer: { risk: 'high' }, reviewer: [{}, { verdict: 'none' }] },
+    });
+    expect(out.report).toMatchObject({ outcome: expect.not.stringMatching(/^merged$/) });
+    expect(reviewers(out.actions).map((a) => a.name)).toEqual([
+      '#12 review 1',
+      '#12 review 1-second',
+      '#12 review 1-second try 2',
+    ]);
+  });
+
+  it('merges to changes when only the second reviewer asks for changes, and a fix round follows', async () => {
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { implementer: { risk: 'high' }, reviewer: [{}, { verdict: 'changes' }, {}, {}] },
+    });
+    expect(starts(out.actions).map((a) => a.role)).toEqual([
+      'implementer',
+      'reviewer',
+      'reviewer',
+      'implementer',
+      'reviewer',
+      'reviewer',
+    ]);
+  });
+
+  it('names the retry file of a retried first reviewer without `.second`', async () => {
+    const out = await lead(12, {
+      layers,
+      tracker: SHARED,
+      host: { implementer: { risk: 'high' }, reviewer: [{ verdict: 'none' }, {}, {}] },
+    });
+    const all = reviewers(out.actions);
+    expect(all.map((a) => a.name)).toEqual([
+      '#12 review 1',
+      '#12 review 1 try 2',
+      '#12 review 1-second',
+    ]);
+    const files = all.map((a) => path.basename(a.env.DELIVER_REVIEW_FILE!));
+    expect(files).toEqual(['12.review-1.json', '12.review-1.2.json', '12.review-1.second.json']);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+  });
+
+  it('runs one reviewer without the key, at risk high too', async () => {
+    const out = await lead(12, { tracker: SHARED, host: { implementer: { risk: 'high' } } });
+    expect(reviewers(out.actions).map((a) => a.name)).toEqual(['#12 review 1']);
+  });
+
+  it('runs one reviewer at risk low or medium with the key', async () => {
+    for (const risk of ['low', 'medium']) {
+      const out = await lead(12, { layers, tracker: SHARED, host: { implementer: { risk } } });
+      expect(reviewers(out.actions)).toHaveLength(1);
+    }
   });
 });

@@ -11,7 +11,7 @@
   (`npx skills add GravionLabs/skills`) in the directory the script runs from. See site/usage/trigger-evals.md.
 .PARAMETER Runs     Repeats per prompt (default 3).
 .PARAMETER Out      Results JSON (default evals/results/trigger-results.json).
-.PARAMETER Baseline Earlier results JSON; fail when a rate drops more than 5 points.
+.PARAMETER Baseline Earlier results JSON; fail when a rate gets worse by more than 5 points and the spread of the runs.
 .PARAMETER DryRun   List the prompts and the command, call nothing (also -WhatIf).
 .PARAMETER Skill    Only evaluate these skills.
 .PARAMETER Model    Model alias passed to claude (default sonnet; haiku rarely consults skills); recorded in the results.
@@ -59,7 +59,7 @@ if (-not (Test-Path $scorer)) { throw "Missing $scorer." }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "trigger-evals-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory $tmp | Out-Null
 try {
-  $jobs = @(foreach ($c in $cases) { foreach ($i in 1..$Runs) { [pscustomobject]@{ c = $c; n = 0 } } })
+  $jobs = @(foreach ($c in $cases) { foreach ($i in 1..$Runs) { [pscustomobject]@{ c = $c; run = $i; n = 0 } } })
   for ($k = 0; $k -lt $jobs.Count; $k++) { $jobs[$k].n = $k }
   $records = $jobs | ForEach-Object -ThrottleLimit $ThrottleLimit -Parallel {
     $job = $_
@@ -72,7 +72,7 @@ try {
       $analysis = if ($LASTEXITCODE -eq 0 -and $json) { $json | ConvertFrom-Json } else { [pscustomobject]@{ invoked = @(); failed = $true } }
       if (-not $analysis.failed) { break }
     }
-    [pscustomobject]@{ skill = $c.skill; kind = $c.kind; prompt = $c.prompt; invoked = @($analysis.invoked); failed = [bool]$analysis.failed }
+    [pscustomobject]@{ skill = $c.skill; kind = $c.kind; prompt = $c.prompt; invoked = @($analysis.invoked); run = $job.run; failed = [bool]$analysis.failed }
   }
   $meta = [ordered]@{ date = (Get-Date -Format 'yyyy-MM-dd'); model = $Model; runs = $Runs; maxTurns = $MaxTurns }
   $recFile = Join-Path $tmp 'records.json'

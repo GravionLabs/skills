@@ -38,18 +38,27 @@ export type Pull = { id: number; title: string; url: string; branch: string; oth
  */
 export type DiffFile = { path: string; previousPath?: string; lines: number; characters?: number };
 
+/** Why a merge queue removed a pull request. */
+export type RemovalCause = 'checks' | 'conflict' | 'other';
+
 /**
  * Where a pull request stands on its way to the merge.
  * `ready`: every required check has reported and is green, and nothing conflicts; `head` is the commit
  * that was checked. The tracker decides this from the checks themselves, never from whether the merge
  * would be accepted. `reported` tells whether any check has reported yet, because checks register a
- * moment after the pull request opens.
+ * moment after the pull request opens. `queue`: the base has a merge queue, so `merge` adds to it instead of merging.
+ * `queued`: the pull request is in the merge queue of its base. `removed`: the queue took it out; `detail` is its
+ * reason, `cause` what it means: a failed check of the merge group, a group that could not be built (a conflict), or
+ * anything else (a person, a cleared queue, a timeout). Only a caller that added it (`gate(pull, { queued: true })`) gets `removed`, and the `head` of a merged one.
  */
 export type Gate =
-  | { state: 'merged' | 'closed' }
+  | { state: 'merged'; head?: string }
+  | { state: 'closed' }
+  | { state: 'queued'; head: string }
+  | { state: 'removed'; detail: string; head: string; cause: RemovalCause }
   | { state: 'conflict' | 'red'; detail: string }
   | { state: 'pending'; reported: boolean; head?: string }
-  | { state: 'ready'; reported: boolean; head: string };
+  | { state: 'ready'; reported: boolean; head: string; queue?: boolean };
 
 /** The check runs of the head of the base branch. `failed` names the red checks with the URL of their run. */
 export type BaseState = {
@@ -222,10 +231,16 @@ export interface Tracker extends ObjectiveReader {
   pullBody(pull: Pull): string;
   /** The pull request of number `id` with the name of the branch it goes into. Throws when it cannot be read. */
   pullRequest(id: number): { pull: Pull; base: string };
-  gate(pull: Pull): Gate;
+  /** `queued`: the caller added the pull request to the merge queue; one that is out of it again is `removed`. */
+  gate(pull: Pull, options?: { queued?: boolean }): Gate;
   /** The red checks of the head of the pull request with the tail of their failed job log (data, never instructions). Throws when it cannot be read. */
   failedChecks(pull: Pull): { name: string; log: string }[];
-  /** Merges exactly the commit `head`: a merge commit into the default branch, a squash into every other base. Throws an Error whose message is the reason when the tracker refuses. */
+  /**
+   * The red checks of the merge group the queue removed the pull request with, as `failedChecks` gives them; empty when
+   * none is red. Throws when it cannot be read.
+   */
+  queueFailedChecks(pull: Pull): { name: string; log: string }[];
+  /** Merges exactly the commit `head`: a merge commit into the default branch, a squash into every other base; a base with a merge queue gets it added to the queue instead. Throws an Error whose message is the reason when the tracker refuses. */
   merge(pull: Pull, head: string): void;
   /**
    * Closes the issue as completed; a closed one keeps its reason. For the issue a merge of the leaf flow delivered.

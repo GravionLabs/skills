@@ -1,6 +1,6 @@
 ---
 name: github-milestone
-description: 'Show the milestones (releases) of a repository: the current one with the state of its issues, all with progress, or one by name; create M<nnn>; insert M<nnn> between two; assign issues to one; close M<nnn> after its release tag (the title becomes M<nnn> (x.y.z)). Use for "/github-milestone current", "list the milestones" or "show milestone M3".'
+description: 'Show, list, create, insert, assign and close milestones (releases) M<nnn>. Use for "/github-milestone current", "which milestone are we on", "list the milestones" or "show milestone M3".'
 ---
 
 Shows the milestones of the repository as tables in the chat. A milestone is a release. Open, its title is `M<nnn>` or `M<nnn> <Topic>` (`nnn` a three-digit number `001` to `999`, optional topic, no version; `M003 Market data`); a sub-number `M001.1` (`M<nnn>.<m>`, `m` a single digit `1` to `9`) sorts between `M001` and `M002`; on `close` the version is added at the end (`M003 Market data (x.y.z)`) with the version of the release tag `v<x.y.z>`. Legacy titles `x.y.z` stay valid (no flag day); they are closed without renaming. `deliver --milestone <name>` delivers one, `github-release` owns the branches and the release PR. Paths are relative to this skill's directory.

@@ -19,7 +19,7 @@ Skills must load unchanged on GitHub Copilot, Claude Code and OpenCode, so only 
 | Field                      | Rule                                                                                                                                                                                                                                                                                                  |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                     | Required. See naming above.                                                                                                                                                                                                                                                                           |
-| `description`              | Required. Imperative, 1-1,024 chars, says what the skill does and when to use it, includes specific trigger keywords, not so broad it fires for unrelated tasks.                                                                                                                                      |
+| `description`              | Required. Imperative, 1-200 characters, modes and flags in the body or `references/help.md`, says what the skill does and when to use it, includes specific trigger keywords, not so broad it fires for unrelated tasks.                                                                              |
 | `license`                  | Optional. SPDX identifier (e.g. `MIT`).                                                                                                                                                                                                                                                               |
 | `metadata`                 | Optional. Map of free-form string annotations (authorship, version). Hosts ignore them; no nested platform configuration. The one host key is `opencode/autoinvoke: 'false'`, required next to `disable-model-invocation`.                                                                            |
 | `disable-model-invocation` | Optional. `true` only for skills the user always starts (scaffolding, release workflows): the description leaves the model's skill list, `/<name>` still works (Claude Code, VS Code Copilot). Always paired with `metadata.opencode/autoinvoke: 'false'`. Never on skills other skills load by name. |
@@ -39,7 +39,8 @@ description: >
 
 ### Body
 
-- ≤ 100 lines (enforced by `src/generators/skill-size-validator.test.ts`); workflow, not long specs
+- ≤ 100 lines (enforced by `skill-slim/scripts/Get-SkillReport.ps1 -FailOnOverLimit`); workflow, not long specs
+- ≤ 6 000 characters: a body is loaded whole and stays in the context, so long lines do not make it cheaper (`overBudget` of the same report)
 - Order: one-sentence overview, prerequisites, numbered instructions, gotchas, one-line report format
 - Write conditional behavior as `If X → do Y; otherwise do Z`; no equal alternatives without a default
 - Shell blocks use ` ```powershell `

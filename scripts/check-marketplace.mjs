@@ -20,6 +20,7 @@ const fix = process.argv.includes('--fix');
 
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
 const problems = [];
+const FIX = '`node scripts/check-marketplace.mjs --fix`';
 const dirs = (dir) =>
   readdirSync(dir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
@@ -39,7 +40,10 @@ for (const group of dirs(skillsDir)) {
   );
   onDisk.set(group, names);
   for (const name of names) {
-    if (seen.has(name)) problems.push(`skill ${name} exists in ${seen.get(name)} and ${group}`);
+    if (seen.has(name))
+      problems.push(
+        `skill ${name} exists in ${seen.get(name)} and ${group}: skill names are unique across groups, rename one`,
+      );
     seen.set(name, group);
     const head = readFileSync(join(skillsDir, group, name, 'SKILL.md'), 'utf-8').split(/\r?\n/);
     const end = head.indexOf('---', 1);
@@ -49,14 +53,19 @@ for (const group of dirs(skillsDir)) {
       .trim()
       .replace(/^['"]|['"]$/g, '');
     if (declared !== name)
-      problems.push(`skills/${group}/${name}: frontmatter name is "${declared}"`);
+      problems.push(
+        `skills/${group}/${name}: frontmatter name is "${declared}", it must equal the folder name: set "name: ${name}"`,
+      );
   }
 }
 
 // Plugins: one per group folder, skill list derived from the folder
 const plugins = new Map(manifest.plugins.map((p) => [p.name, p]));
 for (const group of onDisk.keys()) {
-  if (!plugins.has(group)) problems.push(`group ${group} has no plugin in marketplace.json`);
+  if (!plugins.has(group))
+    problems.push(
+      `group ${group} has no plugin in marketplace.json: add one with name, description (by hand) and source "./", then run ${FIX}`,
+    );
 }
 for (const plugin of manifest.plugins) {
   const names = onDisk.get(plugin.name);
@@ -69,7 +78,10 @@ for (const plugin of manifest.plugins) {
   const wanted = names.map((n) => `./skills/${plugin.name}/${n}`);
   if (JSON.stringify(plugin.skills ?? []) !== JSON.stringify(wanted)) {
     if (fix) plugin.skills = wanted;
-    else problems.push(`plugin ${plugin.name}: skills differ from skills/${plugin.name}/ (--fix)`);
+    else
+      problems.push(
+        `plugin ${plugin.name}: skills differ from skills/${plugin.name}/; the list is generated, run ${FIX}`,
+      );
   }
 }
 
@@ -80,7 +92,7 @@ if (fix) {
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   if (current !== groupsJson) writeFileSync(groupsPath, groupsJson);
 } else if (current !== groupsJson) {
-  problems.push('groups.json of skills-manage is out of date (--fix)');
+  problems.push(`groups.json of skills-manage is out of date; it is generated, run ${FIX}`);
 }
 
 if (problems.length) {

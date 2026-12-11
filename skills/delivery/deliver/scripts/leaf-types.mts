@@ -53,6 +53,8 @@ export type Action =
       /** The reviewer's worktree is detached at this commit. */
       head?: string;
       model: string;
+      /** The harness of a second reviewer (`models.secondReview`); absent: the host's harness of the role. */
+      harness?: string;
       /** The effort of the implementer's tier (`models.effort`), of a reviewer `deliver.review.effort`; absent when none. */
       effort?: string;
       /** Reviewer: the tier of the model, and `tierFrom` when the risk of the pull request decided it. */
@@ -210,7 +212,9 @@ export type LeafInput = {
   now?: () => number;
   /** The session budget of one worker in seconds (the loop's `--session-minutes`); default `SESSION_BUDGET_S`. */
   sessionSeconds?: number;
-  /** Another issue of the run whose merge step has not ended (`isMerging`): no second merge starts beside it. */
+  /** How long a pull request may wait in the merge queue, in seconds (the loop's `--merge-minutes`); default `RETRY_LIMIT_S`. */
+  mergeSeconds?: number;
+  /** Another issue of the run whose merge step has not ended (`isMerging`; the loop: that is in the merge queue, `queuedIssue`): no second merge starts beside it. */
   merging?: () => number | undefined;
   /** A leaf run of its own (`step.mts leaf`): `progress` 0/1 at its start and 1/1 at its end (#1363). */
   progress?: boolean;
@@ -225,7 +229,7 @@ export type LeafInput = {
 
 export const RUN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 /** The steps a worker runs. */
-export const WORKER_STEP = /^(implement|fix-\d+|update-\d+|review-\d+)$/;
+export const WORKER_STEP = /^(implement|fix-\d+|update-\d+|review-\d+(-second)?)$/;
 /** The gates whose `owner` hands the issue over; `owner` of another gate ends the task. */
 export const HANDOVER_GATES = new Set(['guard', 'merge-approved', 'limits']);
 
