@@ -9,7 +9,7 @@ import { fieldsOf, readIfThere, stepName } from './leaf-events.mts';
 import type { Body } from './leaf-types.mts';
 import { type LeafState, type StepAt, itemOf } from './leaf-state.mts';
 import { type HarnessName, secondReview } from './resolve-model.mts';
-import { protectedListAt, reviewFloor } from './review-floor.mts';
+import { protectedListAt, reviewFloor, verifierFilesOf, verifierListAt } from './review-floor.mts';
 import {
   type Verdict,
   judgeRisk,
@@ -35,13 +35,19 @@ export function readFeature(
   const { all, issue, repo } = s;
   for (let retried = false; ; retried = true) {
     try {
-      return { file: writeFeatureFile(s.tracker, itemOf(s), s.runDir), retried };
+      return {
+        file: writeFeatureFile(s.tracker, itemOf(s), s.runDir),
+        retried,
+      };
     } catch (error) {
       const more =
         !spent &&
         !retried &&
         s.gates.limits({ events: all, issue, kind: 'retry', repo, step: name }).result === 'pass';
-      if (!more) return { problem: String((error as Error)?.message ?? error).split('\n')[0]! };
+      if (!more)
+        return {
+          problem: String((error as Error)?.message ?? error).split('\n')[0]!,
+        };
     }
   }
 }
@@ -53,7 +59,10 @@ export function failedRound(s: LeafState, started: RunEvent): void {
   const name = String(step.name).replace(/-second$/, '');
   s.emit(
     'step.finished',
-    { task: s.task, step: { ...step, name, text: `review round ${Number(step.n)}: failed` } },
+    {
+      task: s.task,
+      step: { ...step, name, text: `review round ${Number(step.n)}: failed` },
+    },
     'warning',
   );
 }
@@ -75,7 +84,7 @@ function reviewModel(
   pull: Pull,
   head: string,
   body: string,
-): { picked: Body; risk: string } {
+): { picked: Body; risk: string; verifierFiles: string[] } {
   const { config, input } = s;
   const harness = config.deliver?.harness ?? 'claude';
   const settings = reviewSettings({
@@ -105,10 +114,22 @@ function reviewModel(
         tracker: at,
         refs: () => at.compareRefs(pull, head),
         protectedPaths: (base) => protectedListAt(at, base),
+        verifierPaths: (base) => verifierListAt(at, base),
       }),
   });
+  let verifierFiles: string[] = [];
+  try {
+    verifierFiles = verifierFilesOf({
+      tracker: at,
+      refs: () => at.compareRefs(pull, head),
+      verifierPaths: (base) => verifierListAt(at, base),
+    });
+  } catch {
+    // unreadable: the floor applies, no file is named
+  }
   return {
     risk,
+    verifierFiles,
     picked: {
       model,
       tier,
@@ -117,6 +138,9 @@ function reviewModel(
     },
   };
 }
+
+/** The marker of the comment that names the verifier files of a pull request (once per pull request). */
+const VERIFIER_MARKER = '<!-- deliver:verifier-files -->';
 
 /**
  * The next review round of the open pull request `pull` at `head`: its verdict file is new, its model picked and its
@@ -138,17 +162,32 @@ export function prepareReview(
   const before = previousVerdictFile(all, issue, repo);
   const previousFile = before && before !== verdictFile && existsSync(before) ? before : undefined;
   const body = s.tracker.issue({ repo, number: issue })?.body ?? '';
-  const { picked, risk } = reviewModel(s, w.at, pull, head, body);
+  const { picked, risk, verifierFiles } = reviewModel(s, w.at, pull, head, body);
   // a high-risk round has a second reviewer on another model family (`models.secondReview`), else it says so (#1586)
   const second = risk === 'high' ? secondReview(s.input.layers) : undefined;
   const secondNote =
     risk === 'high' ? (second ? { second } : { secondReview: 'not configured' }) : {};
   const feature = readFeature(s, `review-${round}`, false);
   const failed = 'problem' in feature;
-  const start = () =>
+  const start = () => {
+    if (verifierFiles.length > 0) {
+      try {
+        w.at.commentOnce(
+          { ...itemOf(s), id: pull.id },
+          VERIFIER_MARKER,
+          `${VERIFIER_MARKER}\nThis pull request changes files that decide whether a change passes: ${verifierFiles.map((f) => `\`${f}\``).join(', ')}. It is reviewed on the strong tier, which asks whether the change weakens a check.`,
+        );
+      } catch {
+        // a failing comment never stops the flow
+      }
+    }
     s.emit('step.started', {
       task,
-      step: { name: `review-${round}`, n: round, text: `review round ${round} of ${head}` },
+      step: {
+        name: `review-${round}`,
+        n: round,
+        text: `review round ${round} of ${head}`,
+      },
       deliver: {
         role: 'reviewer',
         base: w.base,
@@ -160,11 +199,13 @@ export function prepareReview(
         ...secondNote,
         verdictFile,
         ...(previousFile && { previousFile }),
+        ...(verifierFiles.length > 0 && { verifierFiles }),
         ...(!failed && feature.file && { featureFile: feature.file }),
         // a failed read before this attempt used the second try of the step
         ...((failed || feature.retried) && { counted: 'retry' }),
       },
     });
+  };
   return { feature, start };
 }
 
@@ -259,7 +300,11 @@ export function startSecond(
   const { model, tier, tierFrom, effort, attempt, counted, verdictFile: first, ...kept } = cd;
   s.emit('step.started', {
     task: s.task,
-    step: { name, n: round, text: `second review round ${round} of ${String(cd.head)}` },
+    step: {
+      name,
+      n: round,
+      text: `second review round ${round} of ${String(cd.head)}`,
+    },
     deliver: {
       ...kept,
       second: true,
@@ -319,7 +364,11 @@ export function mergeRound(
     `## ${names[1]}`,
     text(secondContent),
   ].join('\n');
-  const content = JSON.stringify({ ...verdict, head: String(cd.head), comment });
+  const content = JSON.stringify({
+    ...verdict,
+    head: String(cd.head),
+    comment,
+  });
   const file = String(cd.mergedFile);
   writeFileSync(file, content);
   return { verdict, content, file };

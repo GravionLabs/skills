@@ -5,7 +5,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { reviewFloor } from '../../../skills/delivery/deliver/scripts/review-floor.mts';
+import {
+  reviewFloor,
+  verifierListAt,
+} from '../../../skills/delivery/deliver/scripts/review-floor.mts';
+import { startAction } from '../../../skills/delivery/deliver/scripts/leaf-brief.mts';
 import { protectedList } from '../../../skills/delivery/deliver/scripts/protected-paths.mts';
 import type { DiffFile, Tracker } from '../../../skills/delivery/deliver/scripts/tracker.mts';
 import {
@@ -24,7 +28,9 @@ describe('deliver loop: the review model by risk', () => {
       {
         items: [{ id, title }],
         repositories: {
-          'fake/repo': { issues: [{ number: id, title, labels: ['pbi'], body: '' }] },
+          'fake/repo': {
+            issues: [{ number: id, title, labels: ['pbi'], body: '' }],
+          },
         },
         shared: true,
         ...more,
@@ -50,37 +56,55 @@ describe('deliver loop: the review model by risk', () => {
   });
 
   it('reviews again with opus after a fix round that raises the risk to high', async () => {
-    expect(await run(604, { risks: { 604: ['low', 'high'] }, verdicts: ['changes'] })).toEqual([
-      haiku,
-      ['opus', 'strong', 'risk'],
-    ]);
+    expect(
+      await run(604, {
+        risks: { 604: ['low', 'high'] },
+        verdicts: ['changes'],
+      }),
+    ).toEqual([haiku, ['opus', 'strong', 'risk']]);
   });
 });
 
 describe('reviewFloor', () => {
-  const floor = (diff: DiffFile[] | 'throw', files: Record<string, string[]> = {}) =>
-    reviewFloor({
-      tracker: {
-        diffOf: () => {
-          if (diff === 'throw') throw new Error('HTTP 500\nmore');
-          return diff;
-        },
-        // [base, head] of a file
-        fileAt: (sha: string, file: string) => files[file]?.[sha === 'base' ? 0 : 1],
-      } as unknown as Tracker,
+  const floor = (diff: DiffFile[] | 'throw', files: Record<string, string[]> = {}) => {
+    const tracker = {
+      diffOf: () => {
+        if (diff === 'throw') throw new Error('HTTP 500\nmore');
+        return diff;
+      },
+      // [base, head] of a file
+      fileAt: (sha: string, file: string) => files[file]?.[sha === 'base' ? 0 : 1],
+    } as unknown as Tracker;
+    return reviewFloor({
+      tracker,
       refs: () => ({ base: 'base', head: 'head' }),
       protectedPaths: () => protectedList(undefined),
+      verifierPaths: (base) => verifierListAt(tracker, base),
     });
+  };
   const many = (count: number, lines: number): DiffFile[] =>
-    Array.from({ length: count }, (_, i) => ({ path: `src/${i}.ts`, lines, characters: 20 }));
+    Array.from({ length: count }, (_, i) => ({
+      path: `src/${i}.ts`,
+      lines,
+      characters: 20,
+    }));
 
   it('passes 400 lines in 15 unprotected files', () => {
-    const big = { path: 'src/big.ts', lines: 386, characters: 40_000 - 14 * 20 };
+    const big = {
+      path: 'src/big.ts',
+      lines: 386,
+      characters: 40_000 - 14 * 20,
+    };
     expect(floor([...many(14, 1), big])).toBeUndefined();
   });
 
   it('passes a rename without a content change', () => {
-    const renamed = { path: 'b.png', previousPath: 'a.png', lines: 0, characters: 0 };
+    const renamed = {
+      path: 'b.png',
+      previousPath: 'a.png',
+      lines: 0,
+      characters: 0,
+    };
     expect(floor([renamed])).toBeUndefined();
   });
 
@@ -115,6 +139,51 @@ describe('reviewFloor', () => {
     expect(floor(diff)).toBe(reason);
   });
 
+  describe('verifier files', () => {
+    const touch = (...paths: string[]) => paths.map((path) => ({ path, lines: 1, characters: 20 }));
+    it.each([
+      'scripts/check-changed.ps1',
+      '.oxlintrc.json',
+      'sgconfig.yml',
+      'ast-grep/rules/a.yml',
+      'pkg/tsconfig.base.json',
+      'tools/check-foo-ratchet.mts',
+      'vitest.config.ts',
+    ])('names %s', (file) => {
+      expect(floor(touch(file))).toBe(`changes verifier files (${file})`);
+    });
+    it('does not raise the tier for a ratchet baseline', () => {
+      expect(floor(touch('.ratchet/baseline.json', 'src/a.ts'))).toBeUndefined();
+    });
+    it('names the old name of a rename', () => {
+      const renamed = [
+        {
+          path: 'a.md',
+          previousPath: '.editorconfig',
+          lines: 0,
+          characters: 0,
+        },
+      ];
+      expect(floor(renamed)).toBe('changes verifier files (.editorconfig)');
+    });
+    it('replaces the list by the config at the merge base', () => {
+      const config = {
+        'config.json': undefined,
+        '.agents/config.json': [JSON.stringify({ deliver: { verifierPaths: ['x.cfg'] } })],
+      };
+      expect(floor(touch('.oxlintrc.json'), config as never)).toBeUndefined();
+      expect(floor(touch('conf/x.cfg'), config as never)).toBe(
+        'changes verifier files (conf/x.cfg)',
+      );
+    });
+    it('fails closed on an invalid list', () => {
+      const bad = {
+        '.agents/config.json': [JSON.stringify({ deliver: { verifierPaths: 'x' } })],
+      };
+      expect(floor(touch('src/a.ts'), bad)).toContain('the diff cannot be read');
+    });
+  });
+
   it('judges a manifest as the guard does: dependencies alone are no hit', () => {
     const diff = [{ path: 'package.json', lines: 2, characters: 40 }];
     const pkg = (version: string, scripts = {}) =>
@@ -140,7 +209,12 @@ describe.skipIf(process.platform === 'win32')('diffOf of the GitHub tracker', ()
     const saved = process.env.PATH;
     process.env.PATH = `${fake.bin}${path.delimiter}${saved}`;
     try {
-      const context = { cwd: dir, base: 'main', selection: {}, trustAuthors: false };
+      const context = {
+        cwd: dir,
+        base: 'main',
+        selection: {},
+        trustAuthors: false,
+      };
       return create(context).diffOf('b', 'h');
     } finally {
       process.env.PATH = saved;
@@ -203,5 +277,38 @@ describe.skipIf(process.platform === 'win32')('diffOf of the GitHub tracker', ()
 
   it('throws for a file without its line counts', () => {
     expect(() => diffOf([{ ...file, additions: null }])).toThrow('incomplete diff');
+  });
+});
+
+describe('the brief of a review step', () => {
+  const brief = (verifierFiles?: string[]) => {
+    const started = {
+      type: 'step.started',
+      task: '#9',
+      step: { name: 'review-1', n: 1, text: 'review' },
+      deliver: {
+        role: 'reviewer',
+        base: 'main',
+        branch: 'feat/9-x',
+        pr: 'https://x/pull/3',
+        number: 3,
+        head: 'abc',
+        model: 'opus',
+        tier: 'strong',
+        verdictFile: '/tmp/v.json',
+        ...(verifierFiles && { verifierFiles }),
+      },
+    };
+    return (startAction(9, started as never, {}) as { brief: string }).brief;
+  };
+
+  it('lists the verifier files and asks whether the change weakens a check', () => {
+    const text = brief(['.oxlintrc.json', 'scripts/check-changed.ps1']);
+    expect(text).toContain('.oxlintrc.json, scripts/check-changed.ps1');
+    expect(text).toContain('weakens a check');
+  });
+
+  it('says nothing about them without any', () => {
+    expect(brief()).not.toContain('weakens a check');
   });
 });
