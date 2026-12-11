@@ -17,6 +17,7 @@ describe('ratchet baseline.mts', () => {
     const r = spawnSync(process.execPath, [SCRIPT, '--baseline', file, '--kind', kind, ...flags], {
       input,
       encoding: 'utf8',
+      env: { ...process.env, CI: '' },
     });
     return { status: r.status, out: `${r.stdout}${r.stderr}` };
   };
