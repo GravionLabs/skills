@@ -20,7 +20,7 @@ In this order, on the files changed against the base only:
 
 ## Pass cache
 
-A pass is cached by the hash of the changed files plus the base ref. An unchanged tree is not checked again. Any edit, or another base, invalidates it.
+A pass is cached by the hash of the changed files, the names of deleted files, the base commit and the merge base. An unchanged tree is not checked again. Any edit, a deletion, a merge of the base or another base invalidates it.
 
 ## Options and limits
 
@@ -36,7 +36,7 @@ A pass is cached by the hash of the changed files plus the base ref. An unchange
 
 ## Form per stack
 
-- TypeScript: copy `templates/check-changed.mts` to the repository's own scripts folder (Node >= 22.18), wired as `pnpm check:changed`. It runs the steps above with oxfmt/biome/prettier, oxlint/biome/eslint, `tsc --noEmit`, `vitest related` (jest `--findRelatedTests`) with `--maxWorkers`, then the `checks` entries; success is one line, a failed step prints its full output only. A pass is cached under `<git-common-dir>/check-changed/` (key: content of the changed files, base commit, step list; a hit prints `cached pass`); `--base=<ref>` sets the base (default: `base` of `.agents/config.json`, else `origin/HEAD`), `--no-cache` ignores the cache.
+- TypeScript: copy `templates/check-changed.mts` to the repository's own scripts folder (Node >= 22.18), wired as `pnpm check:changed`. It runs the steps above with oxfmt/biome/prettier, oxlint/biome/eslint, `tsc --noEmit`, `vitest related` (jest `--findRelatedTests`) with `--maxWorkers`, then the `checks` entries; a tool that `package.json` lists (or whose config file exists) but `node_modules/.bin` lacks fails its step and names the install command, a step for which the repository names no tool is not applicable; the marked `repository-settings` block holds the type-check command and the mapping of a non-script file to tests, everything else stays equal to the template; success is one line, a failed step prints its full output only. A pass is cached under `<git-common-dir>/check-changed/` (key: content of the changed files, names of deleted files, base commit, merge base, step list; a hit prints `cached pass`); `--base=<ref>` sets the base (default: `$DELIVER_BASE`, which the loop sets, else `deliver.base` of `.agents/config.json`, else `origin/release/next` when it exists, else `origin/HEAD`; the gate asks no server), `--no-cache` ignores the cache.
 - Other stacks get no script from these skills; wire the commands below as a repository script, a `just` recipe or a `cargo` alias named `check:changed`.
 
 | Language | Format                              | Lint                                                                                                     | Typecheck / build               | Tests                    |
