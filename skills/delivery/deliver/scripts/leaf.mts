@@ -242,7 +242,8 @@ function gateWords(s: LeafState, ends: ReturnType<typeof endings>): Flow {
   const waitOrEnd = (name: string, gate: GateResult): Action => {
     // the wait of the retry limit starts again after a rerun of the checks
     const ms = (event: RunEvent | undefined) => Date.parse(String(event?.ts ?? '')) || 0;
-    const since = Math.max(
+    const since =
+      Math.max(
         ms(history(s).at(-1)),
         ms(about(s, 'deliver.rerun').at(-1)),
         ms(about(s, 'deliver.queued').at(-1)),
@@ -761,8 +762,7 @@ async function mergeWord(s: LeafState, f: Flow, w: StepAt, merge: GateResult): P
   const { decide, handOver } = f;
   const { at, pull, head } = s.merge!;
   const queued = recordQueued(s, merge);
-  const raised =
-    merge.evidence.raised === true || fieldsOf(queued, 'deliver').raised === true;
+  const raised = merge.evidence.raised === true || fieldsOf(queued, 'deliver').raised === true;
   const mergedHere = { deliver: { merged: head, ...(raised && { raised: true }) } };
   if (merge.result !== 'pass' && merge.result !== 'retry') {
     // merged meanwhile (by an attempt before this call, or by a person): delivered, whatever the word says now

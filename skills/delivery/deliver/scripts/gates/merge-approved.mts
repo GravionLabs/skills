@@ -56,7 +56,16 @@ export type MergeApprovedInput = {
  * guard that does not pass. A merge the guard passed with `raised` (a ready issue, #1427) carries `raised: true`. `fail`: closed, removed from the merge queue (`evidence.removed`: its reason), conflict (`evidence.conflict`), red (`evidence.red`: the names of the checks), merge refused (`evidence.refused`).
  */
 export async function mergeApproved(input: MergeApprovedInput): Promise<GateResult> {
-  const { tracker, pull, sha, verdict, guard, unreportedOk = false, queued = false, checkpoint } = input;
+  const {
+    tracker,
+    pull,
+    sha,
+    verdict,
+    guard,
+    unreportedOk = false,
+    queued = false,
+    checkpoint,
+  } = input;
   const pr = pull.id;
   const owner = (reason: string, evidence: Record<string, unknown> = {}): GateResult => ({
     result: 'owner',

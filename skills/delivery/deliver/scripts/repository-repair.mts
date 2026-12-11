@@ -15,7 +15,8 @@ function needsRepair(r: RepositoryRun, item: Item, pull: Pull): string | undefin
   const gate = r.tracker.gate(pull);
   if (gate.state === 'red') return 'red';
   if (gate.state === 'conflict') return 'conflict';
-  if (gate.state === 'merged' || gate.state === 'closed' || gate.state === 'queued') return undefined;
+  if (gate.state === 'merged' || gate.state === 'closed' || gate.state === 'queued')
+    return undefined;
   return stageOf(item.labels) ? 'set aside' : undefined;
 }
 

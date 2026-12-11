@@ -90,9 +90,7 @@ export function isMerging(events: RunEvent[], issue: number): boolean {
 /** The `deliver.queued` event of the merge step `issue` is in: its pull request is in the merge queue. */
 export function queuedEvent(events: RunEvent[], issue: number, repo: string): RunEvent | undefined {
   if (!isMerging(events, issue)) return undefined;
-  const begun = events
-    .filter((e) => e.task === `issue-${issue}` && stepName(e) === 'merge')
-    .at(-1);
+  const begun = events.filter((e) => e.task === `issue-${issue}` && stepName(e) === 'merge').at(-1);
   return events
     .filter((e) => {
       const d = fieldsOf(e, 'deliver');

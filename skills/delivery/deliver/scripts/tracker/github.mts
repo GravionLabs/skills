@@ -1072,7 +1072,9 @@ export function create({
       // mergeable is UNKNOWN while GitHub computes it
       const ready = verdict.state === 'green' && view.mergeable === 'MERGEABLE';
       const at = { reported: checks.length > 0, head: view.headRefOid as string };
-      return ready ? { state: 'ready', ...at, ...(queue && { queue }) } : { state: 'pending', ...at };
+      return ready
+        ? { state: 'ready', ...at, ...(queue && { queue }) }
+        : { state: 'pending', ...at };
     },
 
     failedChecks(pull: Pull): { name: string; log: string }[] {
@@ -1103,17 +1105,7 @@ export function create({
       try {
         if (hasQueue()) {
           // the queue merges; the commit title comes from the settings of the repository
-          const id = gh(
-            'pr',
-            'view',
-            String(pull.id),
-            '--repo',
-            repo,
-            '--json',
-            'id',
-            '-q',
-            '.id',
-          );
+          const id = gh('pr', 'view', String(pull.id), '--repo', repo, '--json', 'id', '-q', '.id');
           const query =
             'mutation($id:ID!,$head:GitObjectID!){enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$head}){mergeQueueEntry{id}}}';
           gh('api', 'graphql', '-f', `query=${query}`, '-f', `id=${id}`, '-f', `head=${head}`);
