@@ -49,7 +49,8 @@ export type Scenario = {
   closeBlockersAfterWaitReasons?: number;
   /** The diff the review model is picked from (`diffOf`). */
   diff?: { path: string; previousPath?: string; lines: number; characters?: number }[] | 'throw';
-  required?: string[];
+  /** `'throw'`: the read fails. */
+  required?: string[] | 'throw';
   /** `.agents/config.json` at the merge base, as the guard gate of the leaf flow reads it. */
   projectConfig?: { base?: string; head?: string };
   needsDecision?: boolean;

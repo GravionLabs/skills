@@ -321,6 +321,11 @@
           "description": "Only leaves whose ready mark verifies (label ready and a marker with the hash of the current body, planner refine) start; every other open leaf waits as not ready (default false).",
           "type": "boolean"
         },
+        "noChecks": {
+          "description": "The repository has no CI: a run starts on a base without required checks and a pull request without a reported check merges. Read at the merge base of the pull request.",
+          "type": "boolean",
+          "default": false
+        },
         "protectedPaths": {
           "description": "A pull request that changes one of these paths is not merged by the loop; replaces the default list.",
           "type": "array",

@@ -249,7 +249,10 @@ export interface Tracker extends ObjectiveReader {
   closeIssue(item: Item): void;
   /** Removes the branch of a merged pull request on the remote. */
   dropBranch(pull: Pull): void;
-  /** The checks the base branch requires before a merge. None: the tracker does not guard the merge. */
+  /**
+   * The checks the base branch requires before a merge. None: the tracker does not guard the merge. A failed read throws
+   * (#1645): it is never an empty list.
+   */
   requiredChecks(): string[];
   /** The check runs of the head of the base branch (the required checks, all runs when none can be read). */
   baseState(): BaseState;

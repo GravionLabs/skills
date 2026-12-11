@@ -311,10 +311,19 @@ export function guardCheck({
 const TICK_MS = Number(process.env.DELIVER_TICK_MS ?? 1000);
 
 /** The project config as the guard reads it: from the merge base of the pull request, never from its head. */
-type ProjectConfig = {
-  deliver?: { tracker?: unknown; protectedPaths?: string[] };
+export type ProjectConfig = {
+  deliver?: { tracker?: unknown; protectedPaths?: string[]; noChecks?: unknown };
 };
 const CONFIG_FILE = '.agents/config.json';
+
+/** The project config at the commit `sha` (the merge base): `{}` without the file; an unreadable or invalid one throws. */
+export function configAt(tracker: Pick<Tracker, 'fileAt'>, sha: string): ProjectConfig {
+  const text = tracker.fileAt(sha, CONFIG_FILE);
+  const config = text === undefined ? {} : (JSON.parse(text) as ProjectConfig);
+  if (!config || typeof config !== 'object' || Array.isArray(config))
+    throw new Error(`${CONFIG_FILE} is not an object`);
+  return config;
+}
 
 /** The top of the git checkout of the working directory, else the working directory. */
 export function checkoutRoot(): string {
@@ -451,10 +460,7 @@ export async function guardCli(args: string[]): Promise<GateResult> {
 
   let config: ProjectConfig;
   try {
-    const text = tracker.fileAt(refs.base, CONFIG_FILE);
-    config = text === undefined ? {} : (JSON.parse(text) as ProjectConfig);
-    if (!config || typeof config !== 'object' || Array.isArray(config))
-      throw new Error(`${CONFIG_FILE} is not an object`);
+    config = configAt(tracker, refs.base);
   } catch (error) {
     return owner(`could not read ${CONFIG_FILE} at the base ${refs.base} (${firstLine(error)})`, {
       head,
