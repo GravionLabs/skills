@@ -1,13 +1,14 @@
 // Gate `merge-approved`: one merge attempt of an approved pull request (ADR 0012, references/gates.md). Only the
 // reviewed commit `<sha>` is merged, and only with an approving verdict and a passing guard; anything unknown fails
 // closed. The script holds no lock and does not wait: an executor calls it under its merge lock of the base branch,
-// backs off on `retry` and decides when checks that never report count as reported. The CLI wraps `mergeApproved`:
+// backs off on `retry` and decides when it has waited long enough for a check to report; without any reported check
+// only a repository with `deliver.noChecks: true` at the merge base merges (#1645). The CLI wraps `mergeApproved`:
 //   node scripts/gates/merge-approved.mts <pr> <sha> --verdict <file> [--tracker <name>] [--unreported-ok] [--queued]
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type Gate, type Pull, type Tracker, loadTracker } from '../tracker.mts';
-import { HANDS_OFF, checkoutRoot, guardCli, trackerDirOutside } from './guard.mts';
+import { HANDS_OFF, checkoutRoot, configAt, guardCli, trackerDirOutside } from './guard.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 import { verifyVerdict } from './verify-verdict.mts';
 
@@ -35,8 +36,16 @@ export type MergeApprovedInput = {
   verdict: GateResult | undefined;
   /** The guard of the commit `head` (`guardCheck` or the guard CLI); called only for `sha`, right before the merge. */
   guard: (head: string) => GateResult | Promise<GateResult>;
-  /** The executor has waited long enough: a ready gate without any reported check counts as reported. */
+  /**
+   * The executor has waited long enough for a check to report. Alone it merges nothing: only with `noChecks` a ready
+   * gate without any reported check counts as reported.
+   */
   unreportedOk?: boolean;
+  /**
+   * Whether the repository states it has no CI (`deliver.noChecks: true` in the config at the merge base, never at the
+   * head); asked only for a ready gate without a reported check after `unreportedOk`. A throw is `retry`.
+   */
+  noChecks?: () => boolean | Promise<boolean>;
   /** The executor saw the pull request in the merge queue: it is never added again, out of the queue is removed. */
   queued?: boolean;
   /**
@@ -49,7 +58,8 @@ export type MergeApprovedInput = {
 
 /**
  * One merge attempt. `pass`: `sha` merged now, or the pull request was already merged (by anyone; the gate does not
- * say at which commit). `retry`: checks pending or not reported (`evidence.reported`),
+ * say at which commit). `retry`: checks pending or not reported (`evidence.reported`; without `noChecks` also after
+ * `unreportedOk`),
  * added to the merge queue of the base or still in it (`evidence.queued`),
  * a failing tracker read (`evidence.error`). `owner`: a verdict that is not `pass` or whose `evidence.head` is not
  * `sha`, a head other than `sha`, a
@@ -63,6 +73,7 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
     verdict,
     guard,
     unreportedOk = false,
+    noChecks,
     queued = false,
     checkpoint,
   } = input;
@@ -121,7 +132,17 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
   // checks register a moment after the pull request opens: nothing reported is not green yet
   if (gate.state === 'pending') return retry('checks pending', { reported: gate.reported });
   if (gate.state !== 'ready') return fail(`unknown gate state ${String(gate.state)}`);
-  if (!gate.reported && !unreportedOk) return retry('no check reported yet', { reported: false });
+  // no check reported: a workflow that never started is no green (#1645); only a repository without CI merges so
+  if (!gate.reported) {
+    let none = false;
+    try {
+      none = unreportedOk && (await noChecks?.()) === true;
+    } catch (error) {
+      if (error instanceof UsageError) throw error;
+      return retry(`tracker error: ${firstLine(error)}`, { error: firstLine(error) });
+    }
+    if (!none) return retry('no check reported yet', { reported: false });
+  }
   let stopped = await checkpoint?.();
   if (stopped) return stopped;
   // only the approved commit is merged: what was pushed after the review was seen by nobody
@@ -183,7 +204,7 @@ const verdictHead = (content: string): unknown => {
 /**
  * The CLI. Settings never come from the checkout: the base branch (required checks, merge method) and the title are
  * read from the pull request; protected paths and the tracker check from the config at its merge base (the guard
- * CLI). The guard reads the risk level from `## Risk` of the pull request; without one nothing is merged. The verdict file must name `head` equal to `<sha>`: an approval of
+ * CLI), and `deliver.noChecks` from there too. The guard reads the risk level from `## Risk` of the pull request; without one nothing is merged. The verdict file must name `head` equal to `<sha>`: an approval of
  * another commit is no approval of this one.
  */
 export async function mergeApprovedCli(
@@ -260,6 +281,8 @@ export async function mergeApprovedCli(
     verdict: verdictResult,
     guard: () => guardCli(guardArgv),
     unreportedOk: values['unreported-ok'] ?? false,
+    // the config at the merge base: the pull request never declares its own repository free of CI
+    noChecks: () => configAt(tracker, tracker.compareRefs(pull).base).deliver?.noChecks === true,
     queued: values.queued ?? false,
     // a pull request retargeted after its base was read would merge with the checks and method of another branch
     checkpoint: async () => {

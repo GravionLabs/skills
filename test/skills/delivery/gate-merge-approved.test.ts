@@ -139,12 +139,35 @@ describe('mergeApproved', () => {
     expect([...pending.merges, ...silent.merges]).toEqual([]);
   });
 
-  it('merges a gate without reported checks once the executor says it waited long enough', async () => {
+  it('merges a gate without reported checks only after the wait and with noChecks (#1645)', async () => {
     const t = fake({ state: 'ready', reported: false, head: SHA });
-    await expect(mergeApproved(t.input({ unreportedOk: true }))).resolves.toMatchObject({
+    const noChecks = () => true;
+    for (const extra of [
+      { unreportedOk: true },
+      { noChecks },
+      { unreportedOk: true, noChecks: () => false },
+    ])
+      await expect(mergeApproved(t.input(extra))).resolves.toMatchObject({
+        result: 'retry',
+        reason: 'no check reported yet',
+      });
+    expect(t.merges).toEqual([]);
+    await expect(mergeApproved(t.input({ unreportedOk: true, noChecks }))).resolves.toMatchObject({
       result: 'pass',
     });
     expect(t.merges).toEqual([SHA]);
+  });
+
+  it('retries when noChecks cannot be read', async () => {
+    const t = fake({ state: 'ready', reported: false, head: SHA });
+    const noChecks = () => {
+      throw new Error('HTTP 502');
+    };
+    await expect(mergeApproved(t.input({ unreportedOk: true, noChecks }))).resolves.toMatchObject({
+      result: 'retry',
+      reason: 'tracker error: HTTP 502',
+    });
+    expect(t.merges).toEqual([]);
   });
 
   it('retries a failing tracker read with the error in the evidence', async () => {
@@ -476,7 +499,7 @@ describe('merge-approved CLI', () => {
     expect(merges()).toEqual([]);
   });
 
-  it('retries pending checks and merges unreported ones only with --unreported-ok', async () => {
+  it('retries pending checks and merges unreported ones only with --unreported-ok and noChecks at the base', async () => {
     const pending = { gates: [{ state: 'pending', reported: true, head: SHA }] };
     await expect(run(withVerdict('7', SHA), { scenario: pending })).resolves.toMatchObject({
       result: 'retry',
@@ -488,8 +511,15 @@ describe('merge-approved CLI', () => {
       evidence: { reported: false },
     });
     expect(merges()).toEqual([]);
+    const waited = withVerdict('7', SHA, '--unreported-ok');
+    await expect(run(waited, { scenario: silent })).resolves.toMatchObject({ result: 'retry' });
+    // the key only in the head of the pull request changes nothing
     await expect(
-      run(withVerdict('7', SHA, '--unreported-ok'), { scenario: silent }),
+      run(waited, { scenario: silent, head: { noChecks: true } }),
+    ).resolves.toMatchObject({ result: 'retry', reason: 'no check reported yet' });
+    expect(merges()).toEqual([]);
+    await expect(
+      run(waited, { scenario: silent, deliver: { noChecks: true } }),
     ).resolves.toMatchObject({ result: 'pass' });
   });
 

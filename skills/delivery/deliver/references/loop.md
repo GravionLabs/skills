@@ -36,7 +36,7 @@ One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` conf
 | `--repair`                   |                   |                 | only the repair phase                   |
 | `--clean`                    |                   |                 | remove old worktrees                    |
 | `--ignore-blockers`          |                   |                 | ignore `blocked-by` and `Requires:`     |
-| `--allow-no-required-checks` |                   |                 | base without required checks            |
+| `--allow-no-required-checks` | `noChecks`        |                 | base without required checks            |
 | `--trust-authors`            |                   |                 | any author's issues                     |
 | `--no-retro`                 | `retro`           | off             | `{ enabled, model }`                    |
 |                              | `requireReady`    | `false`         | only a valid ready mark starts          |
@@ -46,11 +46,12 @@ One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` conf
 ¹ `release/next` for `--milestone` and `--feature`, else the default branch.
 
 - `review.issueNote` (default `false`) writes the review summary on the issue too. `review.model` defaults to the role `review`.
-- `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` is read from the config at the merge base.
+- `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` and `noChecks` are read at the merge base.
+- `noChecks` (no CI): only then a pull request without a reported check merges ([gates](gates.md)).
 - `localFullSuite` (default `false`) is read by `/deliver`: `true` runs the full suite before the pull request.
-- Unknown `deliver` keys are ignored and `DELIVER_MIN_*` is read as `DELIVER_*`, each with a warning.
+- Unknown `deliver` keys are ignored, `DELIVER_MIN_*` is read as `DELIVER_*`, with a warning.
 
-`machineSessions`: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots` taken after the repository slot, freed at session end. A dead process's lock is reused. None free: logs `waiting for a machine slot`.
+`machineSessions`: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots` after the repository slot, freed at session end; a dead process's lock is reused. None free: `waiting for a machine slot`.
 
 `maxLoad`: no session starts while the 1-minute load per core is above it (logs `waiting for load` each minute); running ones stay.
 
@@ -60,7 +61,7 @@ A run first repairs its pull requests (`<type>/<nr>-…`) that are red, conflict
 
 ## Flow
 
-`leafStep` (`scripts/leaf.mts`, [leaf driver](orchestration.md#leaf-driver)) delivers each issue. Each call returns one action from events and tracker: `start-worker`, `wait-any` or `end`. By hand: `step.mts leaf <nr> --run <run>`. `--report`: `report.md` (flow, cost).
+`leafStep` (`scripts/leaf.mts`, [leaf driver](orchestration.md#leaf-driver)) delivers each issue. Each call returns `start-worker`, `wait-any` or `end`. By hand: `step.mts leaf <nr> --run <run>`. `--report`: `report.md` (flow, cost).
 
 ```mermaid
 stateDiagram-v2
@@ -85,9 +86,9 @@ stateDiagram-v2
 - `approve`: only the reviewed commit merges; a later push hands over. Red check: one rerun, then a fix round.
 - Base with a `merge_queue` rule: the reviewed commit is queued, one pull request at a time, up to `--merge-minutes` (above the queue's 20). Removed for a failed check or conflict: an `update` round; otherwise set aside (`owner-decides`). The loop removes no entry; a new run waits for it.
 - `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict or queue removal: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
-- No worker result: one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; the fourth in a row ends the run (exit 5).
+- No worker result: one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; a fourth in a row ends the run (exit 5).
 - A merge closes the issue. Several open pull requests: hand over.
-- An unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push command (#1569).
+- An unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push (#1569).
 
 An unmerged end has a `class`, starting its hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 
@@ -107,7 +108,7 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 ## Objective run
 
-`--objective <o>/<r>#<nr>`: one frontier over repositories, each in a clone (`scripts/objective-run.mts`). Unit: the milestone of open, not `deferred` Features; starts when its `Requires:` hold (polled/60 s). `--dry-run`: plan. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`; `stop` file stops. `partly released` (exit 0): only `deferred` Features open.
+`--objective <o>/<r>#<nr>`: one frontier over repositories, each in a clone. Unit: the milestone of open, not `deferred` Features; starts when its `Requires:` hold (polled/60 s). `--dry-run`: plan. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`; `partly released` (exit 0): only `deferred` Features open.
 
 ## Retro and release
 
