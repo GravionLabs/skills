@@ -5,6 +5,42 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.22.0] — 2026-12-11
+
+### Bug Fixes
+- AGENTS.md fits its 8000-character budget and the gate checks it (#1582) (#1589)
+- The evidence tests of code-review pin no prose (#1610) (#1611)
+
+
+### Documentation
+- The group files delivery.md and shared.md fit the reference-file budget (#1591) (#1614)
+
+
+### Features
+- **code-review**: Every blocking finding names the level of its evidence (#1584) (#1606)
+- **deliver**: A high-risk pull request gets a second review on another model family (#1586) (#1609)
+- **retro**: Retro audits that each worker ran the gate after its last edit (#1588) (#1613)
+- **agents-md**: A rule a check enforces is not admitted, and AGENTS.md of this repository keeps none (#1592) (#1615)
+- Trigger evals report the spread between runs and call a gap inside it inconclusive (#1593) (#1620)
+- **skill-slim**: A SKILL.md has a character budget and a ratchet holds the files over it (#1599) (#1627)
+- **app-verification**: Create generates a verify-<app> skill and proves it once (#1602) (#1630)
+- **app-verification**: Maintain keeps a verify skill and its feature map true to the app (#1603) (#1631)
+- **deliver**: A worker drives the touched features with the repository's verify skill (#1604) (#1632)
+- A description has a character budget and a skill only another skill opens is not listed (#1600) (#1629)
+- Blinded A/B behavior evals measure a skill change (#1585) (#1608)
+- **agents-md**: A reference file has a character budget and the check reports a file over it (#1590) (#1633)
+- **deliver**: An approved pull request merges through the merge queue of its base (#1621) (#1636)
+- **deliver**: A pull request the merge queue removed gets an update round (#1622) (#1637)
+- **github-release**: A script sets the merge queue in the rulesets of a repository (#1625) (#1638)
+- The CI templates of new projects run for a merge group (#1624) (#1635)
+- **ci**: The checks of this repository run for a merge group (#1623) (#1639)
+
+
+### Refactoring
+- **deliver**: The skill loads the text of a fix round, a lockfile conflict and the loop only in that case (#1597) (#1619)
+- Deliver-review and code-review load a conditional check only on its condition (#1598) (#1628)
+
+
 ## [6.21.0] — 2026-12-09
 
 ### Bug Fixes
