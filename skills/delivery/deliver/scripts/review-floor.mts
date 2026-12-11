@@ -2,7 +2,7 @@
 // weaker review alone. Its inputs come from the tracker (the diff of the reviewed commit against its merge base) and
 // the executor's protected list, never from a file or comment the worker writes.
 import { HANDS_OFF, guardCheck } from './gates/guard.mts';
-import { protectedList } from './protected-paths.mts';
+import { protectedList, verifierHits, verifierList } from './protected-paths.mts';
 import type { Tracker } from './tracker.mts';
 
 /**
@@ -23,8 +23,44 @@ export function protectedListAt(tracker: Tracker, sha: string): string[] {
 }
 
 /**
+ * `deliver.verifierPaths` of the project config at the commit. Throws when unreadable or not a list of names: the
+ * floor then applies.
+ */
+export function verifierListAt(tracker: Tracker, sha: string): string[] {
+  const text = tracker.fileAt(sha, '.agents/config.json');
+  const config: unknown = text === undefined ? {} : JSON.parse(text);
+  if (!config || typeof config !== 'object' || Array.isArray(config))
+    throw new Error('.agents/config.json is not an object');
+  const configured = (config as { deliver?: { verifierPaths?: unknown } }).deliver?.verifierPaths;
+  if (
+    configured !== undefined &&
+    !(
+      Array.isArray(configured) &&
+      configured.every((entry) => typeof entry === 'string' && entry.length > 0)
+    )
+  )
+    throw new Error('deliver.verifierPaths is not a list of paths');
+  return verifierList(configured as string[] | undefined);
+}
+
+/** The verifier files the diff of `head` against its merge base touches (also the old name of a rename). Throws when unreadable. */
+export function verifierFilesOf(input: {
+  tracker: Tracker;
+  refs(): { base: string; head: string };
+  verifierPaths(base: string): string[];
+}): string[] {
+  const { base, head } = input.refs();
+  const files = input.tracker
+    .diffOf(base, head)
+    .flatMap(({ path, previousPath }) =>
+      previousPath === undefined ? [path] : [path, previousPath],
+    );
+  return verifierHits([...new Set(files)], input.verifierPaths(base));
+}
+
+/**
  * Why the review of the commit `head` runs `strong` whatever the risk level says, else nothing: the diff against the
- * merge base changes a protected path (as the guard judges it), is larger than `REVIEW_FLOOR`, or cannot be read, as
+ * merge base changes a verifier file (named), changes a protected path (as the guard judges it), is larger than `REVIEW_FLOOR`, or cannot be read, as
  * a file without diff text (binary, too large).
  */
 export function reviewFloor(input: {
@@ -33,10 +69,17 @@ export function reviewFloor(input: {
   refs(): { base: string; head: string };
   /** The protected list of the guard of this executor. */
   protectedPaths(base: string): string[];
+  /** The verifier list at the merge base (`verifierListAt`); throws on an invalid one. */
+  verifierPaths(base: string): string[];
 }): string | undefined {
   const { tracker } = input;
   try {
     const { base, head } = input.refs();
+    const verifier = verifierFilesOf({
+      ...input,
+      refs: () => ({ base, head }),
+    });
+    if (verifier.length > 0) return `changes verifier files (${verifier.join(', ')})`;
     const diff = tracker.diffOf(base, head);
     if (diff.length > REVIEW_FLOOR.files) return `changes more than ${REVIEW_FLOOR.files} files`;
     if (diff.reduce((sum, file) => sum + file.lines, 0) > REVIEW_FLOOR.lines)
@@ -49,7 +92,10 @@ export function reviewFloor(input: {
       files: diff.flatMap(({ path, previousPath }) =>
         previousPath === undefined ? [path] : [path, previousPath],
       ),
-      compare: { refs: () => ({ base, head }), fileAt: (sha, file) => tracker.fileAt(sha, file) },
+      compare: {
+        refs: () => ({ base, head }),
+        fileAt: (sha, file) => tracker.fileAt(sha, file),
+      },
       protectedList: input.protectedPaths(base),
     });
     return check.result === 'pass' ? undefined : check.reason.replace(HANDS_OFF, '');

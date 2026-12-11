@@ -333,6 +333,14 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "verifierPaths": {
+          "description": "Files that decide whether a change passes (gate, ratchet scripts, linter and test configs): a diff that touches one is reviewed on the strong tier and named in the pull request. `dir/` is a directory at the root, anything else a file name anywhere, `*` matches inside a file name. Replaces the default list; read at the merge base, an invalid list means strong.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     }
