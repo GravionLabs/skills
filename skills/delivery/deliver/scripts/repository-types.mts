@@ -23,6 +23,7 @@ export type RepositoryOptions = {
   dryRun: boolean;
   /** `--repair`: only the repair phase, no new issue and no release (#1503). */
   repair?: boolean;
+  /** `--allow-no-required-checks` or `deliver.noChecks: true`: a base without required checks starts a run. */
   allowNoRequiredChecks: boolean;
   /** At most this many issues, 0: no limit. */
   max: number;

@@ -29,7 +29,7 @@ Feature pull requests are transport: the issue and the release pull request are 
 
 | Gate                                                       | Effect or override                                |
 | :--------------------------------------------------------- | :------------------------------------------------ |
-| a base without required checks                             | refused; `--allow-no-required-checks`             |
+| a base without required checks                             | refused; `--allow-no-required-checks`, `noChecks` |
 | issues of authors without write access                     | refused; `--trust-authors`                        |
 | a red base after one re-run                                | a Bug is filed and delivered first                |
 | a review verdict `changes`                                 | at most 2 fix rounds, then set aside              |

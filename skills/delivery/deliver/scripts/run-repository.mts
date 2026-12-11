@@ -68,11 +68,20 @@ export async function runRepository(context: RepositoryContext): Promise<Reposit
   const { base, allowNoRequiredChecks } = r.options;
   const cut = ensureBase(r);
   if (cut.error) return ended(3, cut.error);
-  const required = tracker.requiredChecks();
+  let required: string[];
+  try {
+    required = tracker.requiredChecks();
+  } catch (error) {
+    // a failed read is no "none required" (#1645)
+    return ended(
+      3,
+      `the required checks of ${base} in ${tracker.repo} are not readable: ${firstLine(error)}`,
+    );
+  }
   if (required.length === 0 && !allowNoRequiredChecks) {
     return ended(
       3,
-      `${base} requires no checks in ${tracker.repo}, so nothing guards the merge: add a ruleset with required checks, or pass --allow-no-required-checks`,
+      `${base} requires no checks in ${tracker.repo}, so nothing guards the merge: add a ruleset with required checks, set deliver.noChecks in .agents/config.json for a repository without CI, or pass --allow-no-required-checks`,
     );
   }
   if (r.options.dryRun) {

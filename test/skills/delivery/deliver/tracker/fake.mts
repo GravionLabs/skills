@@ -112,7 +112,8 @@ export type Scenario = {
   goMod?: { base?: string; head?: string };
   /** The same for `Directory.Packages.props`. */
   packagesProps?: { base?: string; head?: string };
-  required?: string[];
+  /** `'throw'`: the read fails (HTTP 502). */
+  required?: string[] | 'throw';
   /** The risk level of `## Risk` by issue (`none`: no section); a list: the first one before a session wrote the body. */
   risks?: Record<number, string | string[]>;
   needsDecision?: boolean;
@@ -687,7 +688,10 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
       writeFileSync(file, JSON.stringify(stored));
     },
     dropBranch: (pull: Pull) => record({ call: 'dropBranch', pull: pull.id }),
-    requiredChecks: () => scenario.required ?? ['ci'],
+    requiredChecks: () => {
+      if (scenario.required === 'throw') throw new Error('HTTP 502');
+      return scenario.required ?? ['ci'];
+    },
     baseState(): BaseState {
       const states = scenario.base ?? ['green'];
       const state = states[Math.min(baseCalls, states.length - 1)];

@@ -7,6 +7,7 @@ export const CONFIG_KEYS = [
   'tracker',
   'harness',
   'protectedPaths',
+  'noChecks',
   'handoverMinutes',
   'waitMinutes',
   'requireReady',

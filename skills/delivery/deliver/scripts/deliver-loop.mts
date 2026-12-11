@@ -164,6 +164,7 @@ const config: {
     harness?: string;
     tracker?: string;
     protectedPaths?: string[];
+    noChecks?: unknown;
     handoverMinutes?: number;
     waitMinutes?: number;
     requireReady?: unknown;
@@ -503,7 +504,8 @@ if (chosen.ref !== undefined && opt['dry-run']) {
 const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issues'> = {
   dryRun: opt['dry-run'],
   repair: opt.repair,
-  allowNoRequiredChecks: opt['allow-no-required-checks'],
+  // a repository without CI states it (#1645); its pull requests merge without a reported check
+  allowNoRequiredChecks: opt['allow-no-required-checks'] || config.deliver?.noChecks === true,
   max: MAX,
   parallel: PARALLEL,
   machineSessions: MACHINE_SESSIONS,

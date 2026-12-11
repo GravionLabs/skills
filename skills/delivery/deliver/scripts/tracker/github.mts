@@ -681,17 +681,24 @@ export function create({
     parameters?: { required_status_checks?: { context: string }[] };
   };
   let rulesCache: Rule[] | undefined;
-  /** The rules of the base branch; a failed read throws and is read again. */
+  /** The rules of the base branch; a failed read throws, is not cached and is read again. */
   const rules = (): Rule[] => (rulesCache ??= api<Rule[]>(`repos/${repo}/rules/branches/${base}`));
-  /** Whether the base has a merge queue. A read that fails for another reason than "no rulesets here" throws: a login that may bypass the queue must not merge past it. */
-  const hasQueue = (): boolean => {
+  /**
+   * `fallback` when the read of a protection says "nothing there" (a 404, a 403 that is no rate limit: a plan without
+   * rulesets, an app token without administration rights); any other failed read throws (#1645).
+   */
+  const unlessAbsent = <T,>(read: () => T, fallback: T): T => {
     try {
-      return rules().some((rule) => rule.type === 'merge_queue');
+      return read();
     } catch (error) {
-      if (/HTTP 40[34]/.test((error as { stderr?: string }).stderr ?? '')) return false;
+      const text = (error as { stderr?: string }).stderr ?? '';
+      if (/HTTP 404/.test(text) || (/HTTP 403/.test(text) && !isRateLimit(text))) return fallback;
       throw error;
     }
   };
+  /** Whether the base has a merge queue. A failed read throws: a login that may bypass the queue must not merge past it. */
+  const hasQueue = (): boolean =>
+    unlessAbsent(() => rules().some((rule) => rule.type === 'merge_queue'), false);
   type QueueState = {
     state: string;
     headRefOid: string;
@@ -758,24 +765,19 @@ export function create({
     }
   };
   let requiredCache: string[] | undefined;
+  /** The required checks of the base. A failed read throws and is not cached: it is no "none required" (#1645). */
   const required = (): string[] => {
     if (requiredCache) return requiredCache;
-    const names: string[] = [];
-    try {
-      for (const rule of rules()) {
-        if (rule.type !== 'required_status_checks') continue;
-        names.push(...(rule.parameters?.required_status_checks ?? []).map((c) => c.context));
-      }
-    } catch {
-      // no rulesets readable
-    }
-    try {
-      // classic branch protection
-      const route = `repos/${repo}/branches/${encodeURIComponent(base)}/protection/required_status_checks`;
-      names.push(...(api<{ contexts?: string[] }>(route).contexts ?? []));
-    } catch {
-      // none, or not readable with this login
-    }
+    const names = unlessAbsent(
+      () =>
+        rules()
+          .filter((rule) => rule.type === 'required_status_checks')
+          .flatMap((rule) => (rule.parameters?.required_status_checks ?? []).map((c) => c.context)),
+      [] as string[],
+    );
+    // classic branch protection
+    const route = `repos/${repo}/branches/${encodeURIComponent(base)}/protection/required_status_checks`;
+    names.push(...unlessAbsent(() => api<{ contexts?: string[] }>(route).contexts ?? [], []));
     requiredCache = [...new Set(names)];
     return requiredCache;
   };
