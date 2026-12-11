@@ -689,21 +689,124 @@ describe('leafStep off the pass path', () => {
     expect(out.report).toMatchObject({ outcome: 'merged' });
   });
 
-  it('sets a pull request the queue removed aside for the owner, with the reason of the queue', async () => {
-    const out = await lead(12, queueing('queued', { removed: 'failed_checks' }));
+  it.each([
+    ['for another reason', 'manual', { removed: 'manual' }],
+    ['for a check nobody can name', 'failed_checks', { removed: 'failed_checks', cause: 'checks' }],
+  ])(
+    'sets a pull request the queue removed %s aside for the owner, no worker',
+    async (_name, reason, step) => {
+      const out = await lead(12, queueing('queued', step));
+      expect(starts(out.actions).map((a) => a.name)).toEqual(['#12 implement', '#12 review 1']);
+      expect(out.report).toMatchObject({
+        outcome: 'ended',
+        class: 'owner-decides',
+        gate: 'merge-approved',
+        reason: `merge queue removed the pull request: ${reason}`,
+      });
+      expect(queuedCalls(out.calls)).toHaveLength(1);
+      expect(ofType(out.events, 'deliver.aside')).toMatchObject([
+        { reason: 'deliver.merge-queue' },
+      ]);
+      expect(out.comments.at(-1)).toMatchObject({
+        marker: '<!-- deliver-handover: merge-queue abc123 -->',
+      });
+      expect(out.merges).toEqual([]);
+      profile.expectRun(out.events);
+    },
+  );
+
+  // #1622: a removal the pull request causes is an update round
+  const RED = { removed: 'failed_checks', cause: 'checks' };
+  const CONFLICTED = { removed: 'merge_conflict', cause: 'conflict' };
+  const queueRed = [
+    { name: 'test (linux)', log: 'FAILED test x' },
+    { name: 'lint', log: 'no-unused-vars' },
+  ];
+  // a removal is read twice per merge step: by the merge gate and by the check whether it is merged by now
+  const once = (step: object) => ({ ...SHARED, queue: [step, step, 'merged'], queueRed });
+  const updates = (events: ProfileEvent[]) =>
+    events.filter(
+      (e) => e.type === 'step.started' && (e.deliver as { counted?: string }).counted === 'update',
+    );
+
+  it('gives a removal for a failed check an update round with the checks and their logs, then queues the reviewed head', async () => {
+    const out = await lead(12, { tracker: once(RED), repeat: false });
+    const [, , update, review2] = starts(out.actions);
+    expect(update).toMatchObject({
+      role: 'implementer',
+      name: '#12 update 1',
+      branch: 'feat/12-fake',
+    });
+    expect(update).toMatchObject({
+      brief: expect.stringContaining('failed checks: test (linux), lint'),
+    });
+    // the command is all a session of the loop is told: the file it names holds the checks and their logs
+    const file = /--review-file (\S+\.queue-1\.json)`/.exec(update!.brief)![1]!;
+    const { findings } = JSON.parse(readFileSync(file, 'utf8'));
+    expect(findings).toMatchObject([
+      { file: 'test (linux)', summary: expect.stringContaining('FAILED test x') },
+      { file: 'lint', summary: expect.stringContaining('no-unused-vars') },
+    ]);
+    expect(review2).toMatchObject({ name: '#12 review 2', head: 'fade02' });
+    expect(queuedCalls(out.calls).map((c) => c.head)).toEqual(['abc123', 'fade02']);
+    expect(updates(out.events)).toHaveLength(1);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+    profile.expectRun(out.events);
+  });
+
+  it('gives a removal for a conflict an update round', async () => {
+    const out = await lead(12, { tracker: once(CONFLICTED), repeat: false });
+    const update = starts(out.actions)[2]!;
+    expect(update).toMatchObject({
+      name: '#12 update 1',
+      brief: expect.stringContaining('merge release/next into the branch feat/12-fake'),
+    });
+    expect(update).not.toMatchObject({ brief: expect.stringContaining('--review-file') });
+    expect(queuedCalls(out.calls).map((c) => c.head)).toEqual(['abc123', 'fade02']);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+  });
+
+  it('sets the fourth update of a run aside, whatever mix of conflicts and removals caused them', async () => {
+    const out = await lead(12, {
+      tracker: {
+        ...SHARED,
+        conflictHeads: ['abc123'],
+        queue: [RED, RED, CONFLICTED, CONFLICTED, RED],
+        queueRed,
+      },
+      repeat: false,
+    });
+    expect(updates(out.events)).toMatchObject([
+      { step: { name: 'update-1', text: 'update round 1 of 3: conflict with release/next' } },
+      {
+        step: {
+          name: 'update-2',
+          text: 'update round 2 of 3: red in the merge queue: test (linux), lint',
+        },
+      },
+      { step: { name: 'update-3', text: 'update round 3 of 3: conflict in the merge queue' } },
+    ]);
     expect(out.report).toMatchObject({
       outcome: 'ended',
       class: 'owner-decides',
-      gate: 'merge-approved',
-      reason: 'merge queue removed the pull request: failed_checks',
+      reason: 'merge queue removed the pull request (no update left: 3 per run)',
     });
-    expect(queuedCalls(out.calls)).toHaveLength(1);
+    // each entry of the queue is the commit of its own review
+    expect(queuedCalls(out.calls).map((c) => c.head)).toEqual(['fade02', 'fade03', 'fade04']);
     expect(ofType(out.events, 'deliver.aside')).toMatchObject([{ reason: 'deliver.merge-queue' }]);
-    expect(out.comments.at(-1)).toMatchObject({
-      marker: '<!-- deliver-handover: merge-queue abc123 -->',
-    });
-    expect(out.merges).toEqual([]);
     profile.expectRun(out.events);
+  });
+
+  it('waits, and starts no worker, while the checks of the merge group cannot be read', async () => {
+    const out = await lead(12, {
+      tracker: { ...SHARED, queue: [RED], queueRed: 'throw' },
+      repeat: false,
+    });
+    expect(starts(out.actions)).toHaveLength(2);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      reason: expect.stringContaining('checks of the merge group not read: network down'),
+    });
   });
 
   it('waits for an entry of an earlier run instead of adding it again, at most the merge minutes, without a rerun', async () => {
@@ -1779,8 +1882,9 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     ['`${limit.reason} (${line})`', 'owner-decides'],
     ['`${merge.reason} (no round left for a red check: ${RED_ROUNDS} per run)`', 'owner-decides'],
     ['`${merge.reason} (no update left: ${UPDATE_ROUNDS} per run)`', 'owner-decides'],
-    // the merge queue removed the pull request (#1621)
+    // the merge queue removed the pull request (#1621), also a fourth time (#1622)
     ['merge.reason', 'owner-decides'],
+    ['`${QUEUE_REMOVED} (no update left: ${UPDATE_ROUNDS} per run)`', 'owner-decides'],
     // a gate that stays `retry`, or answers another word
     [
       "name === 'merge-approved' && gate.evidence.error === undefined ? `checks did not finish (${gate.reason})` : `${name}: ${gate.reason} (still retry after ${limit / 60} min)`",

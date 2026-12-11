@@ -213,18 +213,18 @@ describe('mergeApproved', () => {
   });
 
   it('fails a pull request the queue removed, with its reason', async () => {
-    const t = fake({ state: 'removed', detail: 'failed_checks', head: SHA });
+    const t = fake({ state: 'removed', detail: 'failed_checks', head: SHA, cause: 'checks' });
     await expect(mergeApproved(t.input({ queued: true }))).resolves.toMatchObject({
       result: 'fail',
       reason: 'merge queue removed the pull request: failed_checks',
-      evidence: { removed: 'failed_checks' },
+      evidence: { removed: 'failed_checks', cause: 'checks' },
     });
     expect(t.merges).toEqual([]);
   });
 
   it.each([
     { state: 'queued', head: 'def456' },
-    { state: 'removed', detail: 'x', head: 'def456' },
+    { state: 'removed', detail: 'x', head: 'def456', cause: 'other' },
   ] as Gate[])('hands a push after the review to the owner: %o', async (gate) => {
     const t = fake(gate);
     await expect(mergeApproved(t.input({ queued: true }))).resolves.toMatchObject({

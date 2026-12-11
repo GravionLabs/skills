@@ -53,7 +53,7 @@ export type MergeApprovedInput = {
  * added to the merge queue of the base or still in it (`evidence.queued`),
  * a failing tracker read (`evidence.error`). `owner`: a verdict that is not `pass` or whose `evidence.head` is not
  * `sha`, a head other than `sha`, a
- * guard that does not pass. A merge the guard passed with `raised` (a ready issue, #1427) carries `raised: true`. `fail`: closed, removed from the merge queue (`evidence.removed`: its reason), conflict (`evidence.conflict`), red (`evidence.red`: the names of the checks), merge refused (`evidence.refused`).
+ * guard that does not pass. A merge the guard passed with `raised` (a ready issue, #1427) carries `raised: true`. `fail`: closed, removed from the merge queue (`evidence.removed`: its reason, `evidence.cause`), conflict (`evidence.conflict`), red (`evidence.red`: the names of the checks), merge refused (`evidence.refused`).
  */
 export async function mergeApproved(input: MergeApprovedInput): Promise<GateResult> {
   const {
@@ -111,7 +111,10 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
     if (gate.head !== sha) return owner('pushed after the review', { prHead: gate.head });
     return gate.state === 'queued'
       ? retry(IN_QUEUE, { queued: true })
-      : fail(`${QUEUE_REMOVED}: ${gate.detail}`, { removed: gate.detail });
+      : fail(`${QUEUE_REMOVED}: ${gate.detail}`, {
+          removed: gate.detail,
+          cause: gate.cause,
+        });
   }
   if (gate.state === 'conflict') return fail(gate.detail, { conflict: true });
   if (gate.state === 'red') return fail(`red: ${gate.detail}`, { red: gate.detail.split(', ') });
