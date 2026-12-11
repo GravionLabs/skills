@@ -26,6 +26,12 @@ process.exit(${code});`;
       body('bad', 1, "console.error('Fix the violation');"),
     );
     fs.writeFileSync(path.join(dir, 'helper.mts'), 'process.exit(1);');
+    // The runner compares baselines with a base branch: give the fixture one.
+    const g = (...a: string[]) => spawnSync('git', a, { cwd: tmp, encoding: 'utf8' });
+    g('init', '-q', '-b', 'main');
+    g('add', '.');
+    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'base');
+    g('update-ref', 'refs/remotes/origin/release/next', 'HEAD');
   });
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 

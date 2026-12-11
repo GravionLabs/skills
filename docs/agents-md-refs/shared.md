@@ -18,7 +18,7 @@ What each skill does and the constraints across skills. Read before changing a s
 - `lessons`: loads the approved project lessons of `.agents/lessons/` for a role.
 - `project-setup`: user-invoked setup of format, lint, base and editor files of a project.
 - `prototype`: throwaway code that answers one design question.
-- `ratchet`: a check against a baseline that can only shrink.
+- `ratchet`: a check against a baseline that can only shrink.  The runner fails a baseline that grew against the base branch.
 - `secret-scan`: gitleaks in the gate and in CI.
 - `ui-styleguide`: short UI style guide; modes `sync`, `audit`, `extends`.
 - `wizard`: interactive script for steps only a human can take.

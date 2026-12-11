@@ -11,11 +11,21 @@
   <stdout and stderr of the script>
   ```
 
-  The block of a failing script carries the text of `baseline.mts`, which names the fix (fix the violation, or `--prune`; a new entry needs reviewer sign-off).
+  The block of a failing script carries the text of `baseline.mts`, which names the fix (fix the violation, or `--prune`; a grown baseline is never accepted from the branch).
 
 - The last lines give `x/y ratchets passed` and the failed names.
 - `--only <name>` runs one ratchet (`foo` for `check-foo-ratchet.mts`; the full file name works too).
 - `--init` and `--prune` are passed to every script that runs. A script forwards them to `baseline.mts`. Not combinable.
+
+## Comparison with the base branch
+
+The runner hands the base to every script as `RATCHET_BASE`; `baseline.mts` compares its baseline file with the same file at `git merge-base <base> HEAD` (scripts copied before this change need no edit).
+
+- An entry the base lacks, or a count above the base, fails and names the entries. The check stays red: the owner merges an intended growth by hand.
+- A baseline file that does not exist at the base passes (a new ratchet with its first baseline).
+- A key under a path the diff renamed (`git diff -M`) is compared with its old key, so moving a file is no growth.
+- Base: `--base <ref>`, else `origin/$GITHUB_BASE_REF`, else `DELIVER_BASE`, `deliver.base` of `.agents/config.json`, `origin/release/next`, `origin/HEAD` (the first that exists). No base or no merge base (a shallow clone): the run fails and names the missing fetch; CI checks out with `fetch-depth: 0`.
+- `--init`, `--prune` and a release pull request (`GITHUB_HEAD_REF` starts with `release/`) run without the comparison.
 
 Exit codes: 0 all passed, 1 at least one script failed, 2 usage error (unknown flag, missing directory, no script, unknown `--only`).
 
