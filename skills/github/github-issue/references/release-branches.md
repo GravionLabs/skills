@@ -27,6 +27,9 @@ merge the branch is reset by the next `cut`, never continued, so it can never be
   GitVersion and git-cliff.
 - **Hotfix path:** `fix/<nr>-<slug>` from `main`, merged into `main` with a merge commit (the `main` ruleset allows
   only merge; no squash), then merge `main` into `release/next`.
+- **With a merge queue** (`github-release` `references/merge-queue.md`): a hotfix goes into `main` through the queue
+  (`gh pr merge <nr>`, merge commit). The back-merge goes past it: the owner merges with
+  `gh pr merge <nr> --merge --admin`; the ruleset is not changed for it.
 - **Parallel lines:** the exception; cut an explicit `release/<x.y>` by hand and record it in the issue's
   `Release branch:` line. The same bump rule applies: `finish` adds no commit on a `release/<x.y>` either.
 - **`finish` guards:** refuses when `release/next` is behind `main`, when its head is an ancestor of
