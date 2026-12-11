@@ -1,6 +1,6 @@
 # Ratchet runner
 
-`node scripts/run-ratchets.mts [--dir <d>] [--only <name>] [--workers <n>] [--init | --prune]`
+`node scripts/run-ratchets.mts [--dir <d>] [--only <name>] [--workers <n>] [--init | --prune | --fix]`
 
 - Discovers `check-<name>-ratchet.mts` in `--dir` (default `scripts/ratchets`, relative to the working directory) and runs each with `node`.
 - Runs them in parallel, at most `--workers` at a time (default: the CPU count, at most 4).
@@ -15,7 +15,7 @@
 
 - The last lines give `x/y ratchets passed` and the failed names.
 - `--only <name>` runs one ratchet (`foo` for `check-foo-ratchet.mts`; the full file name works too).
-- `--init` and `--prune` are passed to every script that runs. A script forwards them to `baseline.mts`. Not combinable.
+- `--init`, `--prune` and `--fix` are passed to every script that runs (`--fix` keeps the comparison with the base). A script forwards them to `baseline.mts`. Not combinable. See `SKILL.md` for what each does.
 
 ## Comparison with the base branch
 

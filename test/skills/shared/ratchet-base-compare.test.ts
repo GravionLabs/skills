@@ -118,6 +118,8 @@ process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exit(r.s
     commit('grow');
     expect(run().status).toBe(1);
     expect(run({ GITHUB_HEAD_REF: 'release/next' }).status).toBe(0);
+    for (const f of ['e.baseline', 'c.baseline.json'])
+      fs.rmSync(path.join(repo, f), { force: true });
     expect(run({}, '--init').status).toBe(0);
   });
 
