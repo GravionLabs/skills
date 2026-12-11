@@ -18,10 +18,12 @@
 .PARAMETER WhatIf
   Prints the change and writes nothing.
 #>
-[CmdletBinding(SupportsShouldProcess)]
+[CmdletBinding()]
 param(
   [string]$Repository,
-  [switch]$Remove
+  [switch]$Remove,
+  # An own switch, not ShouldProcess: its "What if:" lines go to stdout, before the JSON.
+  [switch]$WhatIf
 )
 $ErrorActionPreference = 'Stop'
 
@@ -124,7 +126,7 @@ if (-not $Repository) {
 if ($Repository -notmatch '^[\w.-]+/[\w.-]+$') { Fail "invalid repository '$Repository'" }
 
 function Write-Result($rulesets, $settings) {
-  [ordered]@{ repository = $Repository; whatIf = [bool]$WhatIfPreference; rulesets = @($rulesets); settings = $settings } |
+  [ordered]@{ repository = $Repository; whatIf = [bool]$WhatIf; rulesets = @($rulesets); settings = $settings } |
     ConvertTo-Json -Depth 10
 }
 
@@ -144,7 +146,7 @@ elseif ($repo.private) {
 $list = Invoke-Api @("repos/$Repository/rulesets?includes_parents=false&per_page=100")
 if (-not $list.ok) {
   if ($list.text -notmatch 'Upgrade to GitHub') { Fail "cannot read the rulesets of ${Repository}: $($list.text)" }
-  [ordered]@{ repository = $Repository; whatIf = [bool]$WhatIfPreference; rulesets = @(); settings = $null
+  [ordered]@{ repository = $Repository; whatIf = [bool]$WhatIf; rulesets = @(); settings = $null
     reason = 'skipped: GitHub offers no rulesets for this repository' } | ConvertTo-Json
   exit 0
 }
@@ -208,8 +210,9 @@ foreach ($entry in @($list.text | ConvertFrom-Json) | Where-Object { $_.target -
 }
 if ($failures) { Fail "nothing changed.`n$(($failures | Select-Object -Unique) -join "`n")" }
 
-foreach ($plan in $plans | Where-Object { $_.rules }) {
-  if (-not $PSCmdlet.ShouldProcess("ruleset '$($plan.set.name)' of $Repository", "$($plan.result.status) merge_queue") ) { continue }
+# $null is "no change"; an empty list is a write (merge_queue was the only rule).
+foreach ($plan in $plans | Where-Object { $null -ne $_.rules }) {
+  if ($WhatIf) { continue }
   $r = Invoke-Api @('-X', 'PUT', "repos/$Repository/rulesets/$($plan.set.id)") @{ rules = $plan.rules }
   if ($r.ok) { continue }
   # GitHub refuses the rule itself where it offers no merge queue (plan, or the branch pattern).
@@ -224,10 +227,10 @@ if (-not $Remove -and ($plans | Where-Object { $_.onDefault -and $_.result.statu
   if ($repo.merge_commit_title -eq 'PR_TITLE' -and $repo.merge_commit_message -eq 'PR_BODY') { $settings = 'unchanged' }
   else {
     $settings = 'set'
-    if ($PSCmdlet.ShouldProcess($Repository, 'set merge_commit_title=PR_TITLE, merge_commit_message=PR_BODY')) {
+    if (-not $WhatIf) {
       $r = Invoke-Api @('-X', 'PATCH', "repos/$Repository", '-f', 'merge_commit_title=PR_TITLE', '-f', 'merge_commit_message=PR_BODY')
       if (-not $r.ok) { Fail "setting the merge commit title of $Repository failed: $($r.text)" }
     }
   }
 }
-Write-Result ($plans | ForEach-Object { $_.result }) $settings
+Write-Result @($plans | ForEach-Object { $_.result }) $settings

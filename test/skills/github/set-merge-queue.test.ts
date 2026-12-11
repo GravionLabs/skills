@@ -1,6 +1,7 @@
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { createFakeGh } from '../../helpers/fake-gh';
 import { PwshWorker } from '../../helpers/pwsh-worker';
 
@@ -115,7 +116,8 @@ describe('Set-MergeQueue.ps1', () => {
       return { ...r, writes, json: r.status === 0 ? JSON.parse(r.stdout) : undefined };
     };
     const state = () => JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { run, state };
+    const env = { ...process.env, ...fake.env(), FAKE_STATE: file };
+    return { run, state, env };
   };
   const statuses = (json: { rulesets: { status: string }[] }) => json.rulesets.map((r) => r.status);
 
@@ -153,15 +155,34 @@ describe('Set-MergeQueue.ps1', () => {
     expect(state().repo.merge_commit_title).toBe('PR_TITLE');
   });
 
-  it('-WhatIf prints the change and writes nothing', async () => {
-    const { run } = setup();
-    const r = await run('-WhatIf');
-    expect(r.status).toBe(0);
-    expect(r.writes).toEqual([]);
-    // the "What if:" lines of PowerShell precede the JSON on stdout
-    const json = JSON.parse(r.stdout.slice(r.stdout.indexOf('{')));
+  it('-WhatIf prints the change as the only output and writes nothing', () => {
+    const { env, state } = setup();
+    // a real process: the worker's captured stdout has no host output
+    const { status, stdout } = spawnSync(
+      'pwsh',
+      ['-NoProfile', '-File', script, '-Repository', 'o/r', '-WhatIf'],
+      { cwd: tmp, env, encoding: 'utf8' },
+    );
+    expect(status).toBe(0);
+    const json = JSON.parse(stdout);
     expect(statuses(json)).toEqual(['added', 'added']);
     expect(json.rulesets[0].change.type).toBe('merge_queue');
+    expect(json.settings).toBe('set');
+    expect(state().rulesets).toEqual([main, release]);
+    expect(state().repo.merge_commit_title).toBe('MERGE_MESSAGE');
+  });
+
+  it('-Remove writes a ruleset whose only rule is merge_queue', async () => {
+    const only = { ...main, rules: [{ type: 'merge_queue', parameters: {} }] };
+    const { run, state } = setup({ rulesets: [only] });
+    const r = await run('-Remove');
+    expect(statuses(r.json)).toEqual(['removed']);
+    expect(state().rulesets[0].rules).toEqual([]);
+  });
+
+  it('reports an empty list when no ruleset matches', async () => {
+    const { run } = setup({ rulesets: [] });
+    expect((await run()).json.rulesets).toEqual([]);
   });
 
   it.each([
