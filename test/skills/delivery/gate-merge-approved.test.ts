@@ -179,6 +179,60 @@ describe('mergeApproved', () => {
     });
   });
 
+  // #1621: a base with a merge queue
+  it('adds to the merge queue of the base and retries, with raised of the guard', async () => {
+    const t = fake({ state: 'ready', reported: true, head: SHA, queue: true });
+    const guard = (): GateResult => ({ ...PASS, evidence: { raised: true } });
+    await expect(mergeApproved(t.input({ guard }))).resolves.toEqual({
+      result: 'retry',
+      reason: 'in the merge queue',
+      evidence: { pr: 7, sha: SHA, queued: true, raised: true },
+    });
+    expect(t.merges).toEqual([SHA]);
+  });
+
+  it('retries a queued pull request without adding it again', async () => {
+    const t = fake({ state: 'queued', head: SHA });
+    await expect(mergeApproved(t.input())).resolves.toMatchObject({
+      result: 'retry',
+      reason: 'in the merge queue',
+      evidence: { queued: true },
+    });
+    expect([...t.merges, ...t.guards]).toEqual([]);
+  });
+
+  it('passes what the queue merged, naming the commit only when it is the reviewed one', async () => {
+    const t = fake({ state: 'merged', head: SHA });
+    await expect(mergeApproved(t.input({ queued: true }))).resolves.toMatchObject({
+      result: 'pass',
+      evidence: { sha: SHA },
+    });
+    const other = fake({ state: 'merged', head: 'def456' });
+    const out = await mergeApproved(other.input({ queued: true }));
+    expect(out).toEqual({ result: 'pass', reason: 'already merged', evidence: { pr: 7 } });
+  });
+
+  it('fails a pull request the queue removed, with its reason', async () => {
+    const t = fake({ state: 'removed', detail: 'failed_checks', head: SHA });
+    await expect(mergeApproved(t.input({ queued: true }))).resolves.toMatchObject({
+      result: 'fail',
+      reason: 'merge queue removed the pull request: failed_checks',
+      evidence: { removed: 'failed_checks' },
+    });
+    expect(t.merges).toEqual([]);
+  });
+
+  it.each([
+    { state: 'queued', head: 'def456' },
+    { state: 'removed', detail: 'x', head: 'def456' },
+  ] as Gate[])('hands a push after the review to the owner: %o', async (gate) => {
+    const t = fake(gate);
+    await expect(mergeApproved(t.input({ queued: true }))).resolves.toMatchObject({
+      result: 'owner',
+      reason: 'pushed after the review, merge it yourself',
+    });
+  });
+
   it('hands a guard that does not pass to the owner', async () => {
     const t = fake();
     const guard = () =>

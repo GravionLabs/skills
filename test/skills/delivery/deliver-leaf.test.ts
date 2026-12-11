@@ -136,6 +136,8 @@ async function lead(
     lead: leadSession,
     requireReady = false,
     repeat = true,
+    mergeSeconds,
+    merging,
   }: {
     tracker?: object;
     host?: HostScenario;
@@ -156,6 +158,8 @@ async function lead(
     requireReady?: boolean;
     /** False: a gate that answers by its call count is not asked again for the idempotency check. */
     repeat?: boolean;
+    mergeSeconds?: number;
+    merging?: () => number | undefined;
   } = {},
 ) {
   clearFake();
@@ -196,6 +200,8 @@ async function lead(
       progress,
       report,
       lead: leadSession,
+      mergeSeconds,
+      merging,
     });
   const eventFile = path.join(eventsDir, `${run}.jsonl`);
   const onWait = (timeout: number) => {
@@ -654,6 +660,95 @@ describe('leafStep off the pass path', () => {
     expect(merges.at(-1)!.args).toContain('--unreported-ok');
     expect(out.merges).toEqual([]);
     profile.expectRun(out.events);
+  });
+
+  // #1621: a base with a merge queue
+  const queueing = (...queue: unknown[]) => ({ tracker: { ...SHARED, queue }, repeat: false });
+  const queuedCalls = (calls: Record<string, unknown>[]) =>
+    calls.filter((c) => c.call === 'enqueue' || c.call === 'merge');
+
+  it('adds the reviewed commit to the merge queue, waits, and ends merged with the issue closed', async () => {
+    const out = await lead(12, queueing('queued', 'merged'));
+    expect(queuedCalls(out.calls)).toMatchObject([{ call: 'enqueue', pull: 112, head: 'abc123' }]);
+    const waits = out.actions.filter((a) => a.do === 'wait-any' && a.handles.length === 0);
+    expect(waits.map((a) => (a as { why: string }).why)).toEqual([
+      'merge-approved: in the merge queue',
+      'merge-approved: in the merge queue',
+    ]);
+    expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
+    expect(out.closes).toMatchObject([{ id: 12 }]);
+    expect(ofType(out.events, 'deliver.queued')).toMatchObject([
+      { deliver: { issue: 12, head: 'abc123' } },
+    ]);
+    profile.expectRun(out.events);
+  });
+
+  it('writes nothing and adds nothing when a queued step is asked again', async () => {
+    const out = await lead(12, { tracker: { ...SHARED, queue: ['queued', 'merged'] } });
+    expect(queuedCalls(out.calls)).toHaveLength(1);
+    expect(out.report).toMatchObject({ outcome: 'merged' });
+  });
+
+  it('sets a pull request the queue removed aside for the owner, with the reason of the queue', async () => {
+    const out = await lead(12, queueing('queued', { removed: 'failed_checks' }));
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      class: 'owner-decides',
+      gate: 'merge-approved',
+      reason: 'merge queue removed the pull request: failed_checks',
+    });
+    expect(queuedCalls(out.calls)).toHaveLength(1);
+    expect(ofType(out.events, 'deliver.aside')).toMatchObject([{ reason: 'deliver.merge-queue' }]);
+    expect(out.comments.at(-1)).toMatchObject({
+      marker: '<!-- deliver-handover: merge-queue abc123 -->',
+    });
+    expect(out.merges).toEqual([]);
+    profile.expectRun(out.events);
+  });
+
+  it('waits for an entry of an earlier run instead of adding it again, at most the merge minutes, without a rerun', async () => {
+    const out = await lead(12, {
+      ...queueing('queued'),
+      override: {
+        mergeApproved: async (args) => {
+          writeFileSync(path.join(fakeDir, 'queued-112'), 'abc123');
+          return GATES.mergeApproved(args);
+        },
+      },
+      mergeSeconds: 600,
+    });
+    expect(queuedCalls(out.calls)).toEqual([]);
+    expect(out.calls.some((c) => c.call === 'rerunChecks')).toBe(false);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      reason: 'checks did not finish (in the merge queue)',
+    });
+    const waited = out.actions.flatMap((a) =>
+      a.do === 'wait-any' && a.handles.length === 0 ? [a.timeout] : [],
+    );
+    const sum = waited.reduce((total, t) => total + t, 0);
+    expect(sum).toBeGreaterThanOrEqual(600);
+    expect(sum).toBeLessThan(RETRY_LIMIT_S);
+  });
+
+  it('waits longer for the queue than the queue waits for its checks (20 minutes, #1625)', () => {
+    const queueTimeout = 20 * 60;
+    expect(RETRY_LIMIT_S).toBeGreaterThan(queueTimeout);
+    const loop = readFileSync(path.join(root, 'skills/delivery/deliver/scripts/deliver-loop.mts'));
+    const minutes = /'merge-minutes': \{ type: 'string', default: '(\d+)' \}/.exec(String(loop));
+    expect(Number(minutes?.[1]) * 60).toBeGreaterThan(queueTimeout);
+  });
+
+  it('starts no merge while another issue is in the merge queue', async () => {
+    let asked = 0;
+    const out = await lead(12, {
+      ...queueing('merged'),
+      merging: () => ((asked += 1) <= 2 ? 13 : undefined),
+    });
+    expect(out.actions.slice(-5).map((a) => (a as { why?: string }).why)).toContain(
+      'merge: waits for the merge of #13',
+    );
+    expect(out.report).toMatchObject({ outcome: 'merged' });
   });
 
   it('hands over on owner of guard: one comment, the label, deliver.handover, end', async () => {
@@ -1684,9 +1779,11 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     ['`${limit.reason} (${line})`', 'owner-decides'],
     ['`${merge.reason} (no round left for a red check: ${RED_ROUNDS} per run)`', 'owner-decides'],
     ['`${merge.reason} (no update left: ${UPDATE_ROUNDS} per run)`', 'owner-decides'],
+    // the merge queue removed the pull request (#1621)
+    ['merge.reason', 'owner-decides'],
     // a gate that stays `retry`, or answers another word
     [
-      "name === 'merge-approved' && gate.evidence.error === undefined ? `checks did not finish (${gate.reason})` : `${name}: ${gate.reason} (still retry after ${RETRY_LIMIT_S / 60} min)`",
+      "name === 'merge-approved' && gate.evidence.error === undefined ? `checks did not finish (${gate.reason})` : `${name}: ${gate.reason} (still retry after ${limit / 60} min)`",
       'failed',
     ],
     ['`${name}: ${gate.reason}`', 'failed'],

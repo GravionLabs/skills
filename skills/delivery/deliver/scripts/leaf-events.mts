@@ -87,6 +87,32 @@ export function isMerging(events: RunEvent[], issue: number): boolean {
   return last?.type === 'step.started' && stepName(last) === 'merge';
 }
 
+/** The `deliver.queued` event of the merge step `issue` is in: its pull request is in the merge queue. */
+export function queuedEvent(events: RunEvent[], issue: number, repo: string): RunEvent | undefined {
+  if (!isMerging(events, issue)) return undefined;
+  const begun = events
+    .filter((e) => e.task === `issue-${issue}` && stepName(e) === 'merge')
+    .at(-1);
+  return events
+    .filter((e) => {
+      const d = fieldsOf(e, 'deliver');
+      return (
+        e.type === 'deliver.queued' &&
+        d.issue === issue &&
+        (d.repo ?? repo) === repo &&
+        seqOf(e) > seqOf(begun)
+      );
+    })
+    .at(-1);
+}
+
+/** Another issue of the repository whose pull request is in the merge queue: no second one is added beside it. */
+export const queuedIssue = (events: RunEvent[], issue: number, repo: string): number | undefined =>
+  events
+    .filter((e) => e.type === 'deliver.queued')
+    .map((e) => Number(fieldsOf(e, 'deliver').issue))
+    .find((other) => other !== issue && queuedEvent(events, other, repo));
+
 /** `<type>/<nr>-<slug>` of a PBI or Bug: the Conventional Commit type of its title, else `feat` or `fix`. */
 export function branchOf(issue: { number: number; title: string }, level: string): string {
   const title = issue.title.replace(/^\[[a-z]+\]\s*/i, '');

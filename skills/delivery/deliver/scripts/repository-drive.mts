@@ -12,6 +12,7 @@ import { readRunEvents } from './gates/limits.mts';
 import { mergeApprovedCli } from './gates/merge-approved.mts';
 import { mergedMeanwhile } from './gates/merged-meanwhile.mts';
 import { type LeafGates, type ProjectConfig, type StepResult, leafStep } from './leaf.mts';
+import { queuedIssue } from './leaf-events.mts';
 import { driveLeaf } from './leaf-driver.mts';
 import { unitEvents } from './objective-report.mts';
 import { type WorkerStart, commandOf, lightReviewOf, processHost } from './process-host.mts';
@@ -212,7 +213,7 @@ function gatesOf(
 
 /** One call of the step script for the item; one step at a time in the repository (merges are one at a time). */
 function stepper(r: RepositoryRun, leaf: LeafSetup, item: Item, gates: Partial<LeafGates>) {
-  const { unit, review, sessionMinutes } = r.options;
+  const { unit, review, sessionMinutes, mergeMinutes } = r.options;
   const { eventDir, eventRun } = r;
   // the first step is the start of the item: it reads the tracker, whatever `agent:*` stage it is in (#1312)
   return (result: StepResult | undefined) =>
@@ -241,6 +242,13 @@ function stepper(r: RepositoryRun, leaf: LeafSetup, item: Item, gates: Partial<L
         gates,
         now: leaf.clock,
         sessionSeconds: sessionMinutes * 60,
+        mergeSeconds: mergeMinutes * 60,
+        // one pull request at a time in the merge queue
+        merging: () => {
+          const all = (eventDir && readRunEvents(eventDir, eventRun)) || [];
+          const { repo } = r.tracker;
+          return queuedIssue(unit ? unitEvents(all, unit.repo) : all, item.id, repo);
+        },
       }),
     );
 }
