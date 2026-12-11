@@ -26,7 +26,13 @@ const r = spawnSync(process.execPath, ['${BASELINE}', '--baseline', '${baseline}
   { input: readFileSync('${name}.txt', 'utf8'), encoding: 'utf8', env: process.env });
 process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exit(r.status ?? 1);`;
   const run = (env: Record<string, string> = {}, ...args: string[]) => {
-    const e = { ...process.env, GITHUB_BASE_REF: '', GITHUB_HEAD_REF: '', DELIVER_BASE: '', ...env };
+    const e = {
+      ...process.env,
+      GITHUB_BASE_REF: '',
+      GITHUB_HEAD_REF: '',
+      DELIVER_BASE: '',
+      ...env,
+    };
     const r = spawnSync(process.execPath, [RUNNER, '--dir', 'scripts/ratchets', ...args], {
       cwd: repo,
       encoding: 'utf8',
@@ -66,9 +72,9 @@ process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exit(r.s
     commit('grow');
     const r = run();
     expect(r.status).toBe(1);
-    expect(r.out).toContain('+ c.ts:r');
-    expect(r.out).toContain('+ a.ts (2 -> 3)');
-    expect(r.out).toContain('Baseline grew against origin/release/next');
+    expect(r.out.includes('+ c.ts:r')).toBe(true);
+    expect(r.out.includes('+ a.ts (2 -> 3)')).toBe(true);
+    expect(r.out.includes('Baseline grew against origin/release/next')).toBe(true);
   });
 
   it('passes a baseline file that does not exist at the base', () => {
@@ -100,10 +106,10 @@ process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exit(r.s
     git('update-ref', '-d', 'refs/remotes/origin/release/next');
     const r = run();
     expect(r.status).toBe(1);
-    expect(r.out).toMatch(/fetch/);
+    expect(/fetch/.test(r.out)).toBe(true);
     const e = run({ GITHUB_BASE_REF: 'nope' });
     expect(e.status).toBe(1);
-    expect(e.out).toContain('origin/nope');
+    expect(e.out.includes('origin/nope')).toBe(true);
   });
 
   it('does not compare for --init, --prune or a release pull request', () => {

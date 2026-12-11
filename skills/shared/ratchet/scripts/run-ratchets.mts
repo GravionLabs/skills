@@ -63,7 +63,9 @@ export function discover(dir: string): string[] {
 
 function refExists(ref: string): boolean {
   try {
-    execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { stdio: 'ignore' });
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+      stdio: 'ignore',
+    });
     return true;
   } catch {
     return false;

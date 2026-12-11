@@ -115,7 +115,9 @@ export function growth(
 ): string[] {
   const oldKeys = (key: string): string[] => [
     key,
-    ...renames.filter(([, to]) => key.startsWith(to)).map(([from, to]) => from + key.slice(to.length)),
+    ...renames
+      .filter(([, to]) => key.startsWith(to))
+      .map(([from, to]) => from + key.slice(to.length)),
   ];
   const grew: string[] = [];
   if (kind === 'entry') {
@@ -143,7 +145,9 @@ export function growthAgainstBase(kind: Kind, file: string, baseRef: string): st
     );
   }
   const top = git(['rev-parse', '--show-toplevel']).trim();
-  const rel = path.relative(realpathSync(top), realpathSync(path.dirname(path.resolve(file)))).split(path.sep);
+  const rel = path
+    .relative(realpathSync(top), realpathSync(path.dirname(path.resolve(file))))
+    .split(path.sep);
   const repoPath = [...rel, path.basename(file)].filter(Boolean).join('/');
   let baseText: string;
   try {
