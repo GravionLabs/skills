@@ -666,15 +666,69 @@ export function create({
       };
     });
   };
+  type Rule = {
+    type: string;
+    parameters?: { required_status_checks?: { context: string }[] };
+  };
+  let rulesCache: Rule[] | undefined;
+  /** The rules of the base branch; a failed read throws and is read again. */
+  const rules = (): Rule[] => (rulesCache ??= api<Rule[]>(`repos/${repo}/rules/branches/${base}`));
+  /** Whether the base has a merge queue. A read that fails for another reason than "no rulesets here" throws: a login that may bypass the queue must not merge past it. */
+  const hasQueue = (): boolean => {
+    try {
+      return rules().some((rule) => rule.type === 'merge_queue');
+    } catch (error) {
+      if (/HTTP 40[34]/.test((error as { stderr?: string }).stderr ?? '')) return false;
+      throw error;
+    }
+  };
+  type QueueState = {
+    state: string;
+    headRefOid: string;
+    mergeQueueEntry: { id: string } | null;
+    timelineItems: { nodes: { __typename: string; reason?: string | null }[] };
+  };
+  /** The pull request as its merge queue sees it, with the last event of the queue. */
+  const queueState = (id: number): QueueState => {
+    const [owner, name] = repo.split('/');
+    const query =
+      'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){state headRefOid mergeQueueEntry{id} timelineItems(last:1,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on RemovedFromMergeQueueEvent{reason}}}}}}';
+    const answer = JSON.parse(
+      gh(
+        'api',
+        'graphql',
+        '-f',
+        `query=${query}`,
+        '-f',
+        `owner=${owner}`,
+        '-f',
+        `name=${name}`,
+        '-F',
+        `number=${id}`,
+      ),
+    ) as { data: { repository: { pullRequest: QueueState } } };
+    return answer.data.repository.pullRequest;
+  };
+  /** Where the pull request stands in the merge queue; `undefined`: not in it. `added`: the caller put it there. */
+  const queueGate = (id: number, added: boolean): Gate | undefined => {
+    const pull = queueState(id);
+    const head = pull.headRefOid;
+    if (pull.state === 'MERGED') return { state: 'merged', ...(added && { head }) };
+    if (pull.state === 'CLOSED') return { state: 'closed' };
+    if (pull.mergeQueueEntry) return { state: 'queued', head };
+    if (!added) return undefined;
+    const last = pull.timelineItems.nodes.at(-1);
+    // no entry and no removal, or one for the merge itself: the pull request is not shown as merged yet
+    if (last?.__typename !== 'RemovedFromMergeQueueEvent' || /^merged?$/i.test(last.reason ?? ''))
+      return { state: 'queued', head };
+    return { state: 'removed', detail: last.reason || 'no reason given', head };
+  };
   let requiredCache: string[] | undefined;
   const required = (): string[] => {
     if (requiredCache) return requiredCache;
     const names: string[] = [];
     try {
-      const rules = api<
-        { type: string; parameters?: { required_status_checks?: { context: string }[] } }[]
-      >(`repos/${repo}/rules/branches/${base}`);
-      for (const rule of rules) {
+      for (const rule of rules()) {
         if (rule.type !== 'required_status_checks') continue;
         names.push(...(rule.parameters?.required_status_checks ?? []).map((c) => c.context));
       }
@@ -999,12 +1053,17 @@ export function create({
       };
     },
 
-    gate(pull: Pull): Gate {
+    gate(pull: Pull, { queued = false }: { queued?: boolean } = {}): Gate {
       const view = JSON.parse(
         gh('pr', 'view', String(pull.id), '--repo', repo, '--json', 'state,mergeable,headRefOid'),
       );
-      if (view.state === 'MERGED') return { state: 'merged' };
+      if (view.state === 'MERGED')
+        return { state: 'merged', ...(queued && { head: view.headRefOid }) };
       if (view.state === 'CLOSED') return { state: 'closed' };
+      // in the queue its own checks decide nothing: the queue tests the merge result
+      const queue = hasQueue();
+      const inQueue = queue ? queueGate(pull.id, queued) : undefined;
+      if (inQueue) return inQueue;
       if (view.mergeable === 'CONFLICTING')
         return { state: 'conflict', detail: `conflict with ${base}` };
       const checks = checksOf(pull.id);
@@ -1012,11 +1071,10 @@ export function create({
       if (verdict.state === 'red') return verdict;
       // mergeable is UNKNOWN while GitHub computes it
       const ready = verdict.state === 'green' && view.mergeable === 'MERGEABLE';
-      return {
-        state: ready ? 'ready' : 'pending',
-        reported: checks.length > 0,
-        head: view.headRefOid,
-      };
+      const at = { reported: checks.length > 0, head: view.headRefOid as string };
+      return ready
+        ? { state: 'ready', ...at, ...(queue && { queue }) }
+        : { state: 'pending', ...at };
     },
 
     failedChecks(pull: Pull): { name: string; log: string }[] {
@@ -1045,6 +1103,14 @@ export function create({
 
     merge(pull: Pull, head: string): void {
       try {
+        if (hasQueue()) {
+          // the queue merges; the commit title comes from the settings of the repository
+          const id = gh('pr', 'view', String(pull.id), '--repo', repo, '--json', 'id', '-q', '.id');
+          const query =
+            'mutation($id:ID!,$head:GitObjectID!){enqueuePullRequest(input:{pullRequestId:$id,expectedHeadOid:$head}){mergeQueueEntry{id}}}';
+          gh('api', 'graphql', '-f', `query=${query}`, '-f', `id=${id}`, '-f', `head=${head}`);
+          return;
+        }
         const method = mergeMethodFor(base, this.defaultBranch());
         gh(
           'api',

@@ -6,7 +6,7 @@ import type { RunEvent } from './gates/limits.mts';
 import type { GateResult } from './gates/result.mts';
 import { handoverNote, leafExecutor } from './handover.mts';
 import { startAction } from './leaf-brief.mts';
-import { branchOf, fieldsOf, seqOf, stepName, str } from './leaf-events.mts';
+import { branchOf, fieldsOf, queuedEvent, seqOf, stepName, str } from './leaf-events.mts';
 import { type Action, BACKOFF_S, type Body, type StepResult } from './leaf-types.mts';
 import {
   type Flow,
@@ -325,6 +325,21 @@ export function mergedOf(s: LeafState, at: Tracker, pull?: Pull): Pull | undefin
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The merge gate saw the pull request in the merge queue: one `deliver.queued` per merge step, also for an entry of an
+ * earlier run. Its time starts the wait, and the next call of the gate never adds the pull request again.
+ */
+export function recordQueued(s: LeafState, merge: GateResult): RunEvent | undefined {
+  const known = queuedEvent(s.all, s.issue, s.repo);
+  if (known || merge.evidence.queued !== true) return known;
+  const { repo, issue } = s;
+  const raised = merge.evidence.raised === true;
+  s.emit('deliver.queued', {
+    deliver: { repo, issue, head: s.merge!.head, ...(raised && { raised }) },
+  });
+  return queuedEvent(s.all, issue, repo);
 }
 
 /** Whether a merge step of the task records the commit: only a merge this script performed names it (#1248). */

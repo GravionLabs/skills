@@ -17,6 +17,8 @@ export const workflowPushReason = (
 
 /** The reason of the loop as one word of the marker; the first match wins. */
 const KINDS: [RegExp, string][] = [
+  // first: the reason of the queue may hold the words of another kind
+  [/^merge queue removed/, 'merge-queue'],
   [/^needs-decision: review still asks/, 'changes-remain'],
   [/^needs-decision/, 'needs-decision'],
   [new RegExp(`^${WORKFLOW_PUSH}`), 'workflow-push'],

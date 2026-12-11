@@ -212,7 +212,9 @@ export type LeafInput = {
   now?: () => number;
   /** The session budget of one worker in seconds (the loop's `--session-minutes`); default `SESSION_BUDGET_S`. */
   sessionSeconds?: number;
-  /** Another issue of the run whose merge step has not ended (`isMerging`): no second merge starts beside it. */
+  /** How long a pull request may wait in the merge queue, in seconds (the loop's `--merge-minutes`); default `RETRY_LIMIT_S`. */
+  mergeSeconds?: number;
+  /** Another issue of the run whose merge step has not ended (`isMerging`; the loop: that is in the merge queue, `queuedIssue`): no second merge starts beside it. */
   merging?: () => number | undefined;
   /** A leaf run of its own (`step.mts leaf`): `progress` 0/1 at its start and 1/1 at its end (#1363). */
   progress?: boolean;

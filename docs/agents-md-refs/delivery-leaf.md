@@ -10,6 +10,7 @@ Traps and decisions of `leaf.mts`, `scripts/gates/` and `host-<host>`. The flow,
 - It removes no worktree and no branch (#1320); the host does.
 - A new field the run report reads changes `run-report.mts`, `deliver-run-report.test.ts` and its fixture `test/skills/delivery/fixtures/run-report/`.
 - With a `verify-<app>` skill in the repository, the worker drives the features its diff touches after the gate (`app-verification` `scripts/Get-TouchedFeatures.ps1`) and states each result or `not verified: <reason>` in the proof (#1604).
+- Merge queue (#1621): `deliver.queued` in the merge step, not the tracker, says this run's pull request was queued; only then is a removal read (`--queued`), so one of an earlier run blocks nothing.
 - A start is decided by the tracker alone (ADR 0016); verdicts, marks and labels of another run decide nothing.
 
 ## Gates

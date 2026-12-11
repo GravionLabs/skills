@@ -29,6 +29,7 @@ describe('merge method per base', () => {
 echo "$*" >> "${log}"
 case "$*" in
   *nameWithOwner*) echo o/r ;;
+  *rules/branches*) echo '[]' ;;
   *defaultBranchRef*) echo main ;;
 esac
 `,
