@@ -3,11 +3,11 @@
 // `node gates/merge-base.mts <issue>`, with `--base <branch>`, `--tracker <name>` and `--repo <owner/name>`.
 // It only names the hotfix path (branch and back-merge); it runs neither.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
-import path from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type Tracker, loadTracker } from '../tracker.mts';
+import { readProjectConfig } from '../project-config.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
 const USAGE = 'usage: merge-base.mts <issue> [--base <branch>]';
@@ -128,12 +128,7 @@ async function main(args: string[]): Promise<GateResult> {
   } catch {
     // no checkout: the tracker needs `--repo`
   }
-  let config: Config = {};
-  try {
-    config = JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8'));
-  } catch {
-    // no project config
-  }
+  const config: Config = readProjectConfig(root);
   const name = values.tracker ?? config.deliver?.tracker ?? 'github';
   if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new UsageError(`invalid tracker name: ${name}`);
   const tracker = await loadTracker(name, {

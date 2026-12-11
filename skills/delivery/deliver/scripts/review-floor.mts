@@ -2,6 +2,7 @@
 // weaker review alone. Its inputs come from the tracker (the diff of the reviewed commit against its merge base) and
 // the executor's protected list, never from a file or comment the worker writes.
 import { HANDS_OFF, guardCheck } from './gates/guard.mts';
+import { projectConfigAt } from './project-config.mts';
 import { protectedList, verifierHits, verifierList } from './protected-paths.mts';
 import type { Tracker } from './tracker.mts';
 
@@ -13,13 +14,7 @@ export const REVIEW_FLOOR = { files: 15, lines: 400, characters: 40_000 };
 
 /** `deliver.protectedPaths` of the project config at the commit, as the guard CLI reads it. Throws when unreadable. */
 export function protectedListAt(tracker: Tracker, sha: string): string[] {
-  const text = tracker.fileAt(sha, '.agents/config.json');
-  const config: unknown = text === undefined ? {} : JSON.parse(text);
-  if (!config || typeof config !== 'object' || Array.isArray(config))
-    throw new Error('.agents/config.json is not an object');
-  return protectedList(
-    (config as { deliver?: { protectedPaths?: string[] } }).deliver?.protectedPaths,
-  );
+  return protectedList(projectConfigAt(tracker, sha).deliver?.protectedPaths);
 }
 
 /**
@@ -27,11 +22,7 @@ export function protectedListAt(tracker: Tracker, sha: string): string[] {
  * floor then applies.
  */
 export function verifierListAt(tracker: Tracker, sha: string): string[] {
-  const text = tracker.fileAt(sha, '.agents/config.json');
-  const config: unknown = text === undefined ? {} : JSON.parse(text);
-  if (!config || typeof config !== 'object' || Array.isArray(config))
-    throw new Error('.agents/config.json is not an object');
-  const configured = (config as { deliver?: { verifierPaths?: unknown } }).deliver?.verifierPaths;
+  const configured = projectConfigAt(tracker, sha).deliver?.verifierPaths;
   if (
     configured !== undefined &&
     !(

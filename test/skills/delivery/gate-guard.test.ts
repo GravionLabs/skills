@@ -261,21 +261,33 @@ describe('guard CLI', () => {
     });
   });
 
+  it.each([['a failing read', 'throw']])(
+    'does not pass when the config at the merge base is %s',
+    async (_name, projectConfig) => {
+      await expect(run(['7'], { scenario: { projectConfig } })).resolves.toMatchObject({
+        result: 'owner',
+        reason: expect.stringMatching(
+          /^could not read \.agents\/config\.json at the base base-sha/,
+        ),
+      });
+    },
+  );
+
   it.each([
-    ['a failing read', 'throw'],
     ['no JSON', { base: '{' }],
     ['no object', { base: '[]' }],
-  ])('does not pass when the config at the merge base is %s', async (_name, projectConfig) => {
+    ['a wrong type', { base: '{"deliver":{"protectedPaths":"x"}}' }],
+  ])('fails when the config at the merge base is %s', async (_name, projectConfig) => {
     await expect(run(['7'], { scenario: { projectConfig } })).resolves.toMatchObject({
-      result: 'owner',
-      reason: expect.stringMatching(/^could not read \.agents\/config\.json at the base base-sha/),
+      result: 'fail',
+      reason: expect.stringMatching(/^\.agents\/config\.json.* at the base base-sha/),
     });
   });
 
-  it('holds a protected list the matcher cannot read', async () => {
+  it('fails on a protected list that is not a list of strings', async () => {
     await expect(run(['7'], { deliver: { protectedPaths: [7] } })).resolves.toMatchObject({
-      result: 'owner',
-      reason: expect.stringMatching(/^could not read the changed files \(.+\), merge it yourself$/),
+      result: 'fail',
+      reason: expect.stringContaining('deliver.protectedPaths is not a list of strings'),
     });
   });
 

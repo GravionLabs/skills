@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type Verdict, parseVerdict } from '../review.mts';
 import { loadTracker } from '../tracker.mts';
+import { readProjectConfig } from '../project-config.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
 /** `verdict`: set when the file holds a valid verdict for the head of the pull request; it is not printed. */
@@ -61,9 +62,7 @@ async function pullHead(id: number): Promise<string> {
     if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${path.sep}`))
       throw new UsageError('DELIVER_TRACKER_DIR must not be inside the repository');
   }
-  const config = JSON.parse(readIfThere(path.join(root, '.agents/config.json')) ?? '{}') as {
-    deliver?: { tracker?: string };
-  };
+  const config = readProjectConfig(root);
   const tracker = await loadTracker(config.deliver?.tracker ?? 'github', {
     cwd: root,
     // the head of a pull request depends on neither the base nor a selection

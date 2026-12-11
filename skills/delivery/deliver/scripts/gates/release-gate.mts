@@ -2,11 +2,11 @@
 // Gate `release-gate`: may `release/next` go to its release pull request (ADR 0012)? It only reads.
 // `node gates/release-gate.mts <owner/name> --milestone <M>`, with `--base <branch>` and `--tracker <name>`.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
-import path from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type Item, type Pull, type Tracker, loadTracker } from '../tracker.mts';
+import { readProjectConfig } from '../project-config.mts';
 import { isRateLimit } from '../tracker/github.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
@@ -143,12 +143,7 @@ async function main(args: string[]): Promise<GateResult> {
   } catch {
     // no checkout: the repository is named
   }
-  let config: { deliver?: { tracker?: string; base?: string } } = {};
-  try {
-    config = JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8'));
-  } catch {
-    // no project config
-  }
+  const config = readProjectConfig(root);
   const name = values.tracker ?? config.deliver?.tracker ?? 'github';
   if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new UsageError(`invalid tracker name: ${name}`);
   const tracker = await loadTracker(name, {
