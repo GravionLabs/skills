@@ -177,21 +177,21 @@ export function report(r: Result, file: string): string {
       ...r.stale.map((s) => `  - ${s}`),
     );
     out.push(
-      `Lower the baseline in this change: run with --prune to remove stale entries and lower counts.`,
+      `Lower the baseline in this change: run the gate with --fix (run-ratchets.mts), or this script with --prune, to remove stale entries and lower counts.`,
     );
   }
   return out.join('\n');
 }
 
 function usage(): string {
-  return 'usage: node baseline.mts --baseline <file> --kind entry|count [--current <file>] [--init | --prune]  (current violations on stdin unless --current)';
+  return 'usage: node baseline.mts --baseline <file> --kind entry|count [--current <file>] [--init | --prune | --fix]  (current violations on stdin unless --current)';
 }
 
 export function main(argv: string[], stdin: () => string): number {
   const opt: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--init' || a === '--prune') opt[a.slice(2)] = true;
+    if (a === '--init' || a === '--prune' || a === '--fix') opt[a.slice(2)] = true;
     else if (a === '--baseline' || a === '--kind' || a === '--current')
       opt[a.slice(2)] = argv[++i] ?? '';
     else {
@@ -201,7 +201,11 @@ export function main(argv: string[], stdin: () => string): number {
   }
   const kind = opt.kind as Kind;
   const file = opt.baseline as string;
-  if (!file || (kind !== 'entry' && kind !== 'count') || (opt.init && opt.prune)) {
+  if (
+    !file ||
+    (kind !== 'entry' && kind !== 'count') ||
+    Number(!!opt.init) + Number(!!opt.prune) + Number(!!opt.fix) > 1
+  ) {
     console.error(usage());
     return 2;
   }
@@ -211,6 +215,12 @@ export function main(argv: string[], stdin: () => string): number {
       typeof opt.current === 'string' ? readFileSync(opt.current, 'utf8') : stdin(),
     );
     if (opt.init) {
+      if (existsSync(file)) {
+        console.error(
+          `baseline ${file} exists: --init never overwrites it. Lower it with --prune; to replace it, delete the file first (the comparison with the base branch judges the new one).`,
+        );
+        return 1;
+      }
       writeFileSync(file, serialize(kind, current));
       console.log(`baseline written: ${file}`);
       return 0;
@@ -241,6 +251,14 @@ export function main(argv: string[], stdin: () => string): number {
       }
       console.log(`baseline pruned: ${file}`);
       return 0;
+    }
+    if (opt.fix && result.stale.length && !process.env.CI) {
+      writeFileSync(file, serialize(kind, result.baseline));
+      console.error(
+        `baseline lowered: ${file}\n  ${result.stale.join('\n  ')}\nCommit these files and run the gate again.`,
+      );
+      if (result.added.length) console.error(report({ ...result, stale: [] }, file));
+      return 1;
     }
     if (result.ok) {
       console.log('ratchet ok');

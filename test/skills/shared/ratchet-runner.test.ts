@@ -64,7 +64,7 @@ process.exit(${code});`;
     expect(r.out).not.toContain('ratchet bad');
   });
 
-  it.each(['--init', '--prune'])('%s is passed to the scripts', (flag) => {
+  it.each(['--init', '--prune', '--fix'])('%s is passed to the scripts', (flag) => {
     const r = run('--only', 'good', flag);
     expect(r.out).toContain(`good line 0 flags=${flag}`);
   });

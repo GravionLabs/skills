@@ -1,10 +1,10 @@
 // Runs the ratchet scripts of a repository: every `check-*-ratchet.mts` of a directory, in parallel
 // with a worker limit. The output of one script is printed as one block (no interleaving). Exit 1
 // when any script fails, 2 on a usage error.
-// Usage: node run-ratchets.mts [--dir scripts/ratchets] [--only <name>] [--workers <n>] [--base <ref>] [--init | --prune]
+// Usage: node run-ratchets.mts [--dir scripts/ratchets] [--only <name>] [--workers <n>] [--base <ref>] [--init | --prune | --fix]
 // Each baseline is compared with the same file at the merge base with the base branch (RATCHET_BASE
 // for baseline.mts). Base: --base, else origin/$GITHUB_BASE_REF, else DELIVER_BASE, deliver.base of
-// .agents/config.json, origin/release/next, origin/HEAD. No comparison for --init, --prune or a
+// .agents/config.json, origin/release/next, origin/HEAD. --fix lowers stale baselines (not with CI set) and exits 1 once. No comparison for --init, --prune or a
 // release pull request (GITHUB_HEAD_REF release/...).
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
@@ -47,11 +47,11 @@ export function parseArgs(argv: string[]): Options {
       const n = Number(value(i++, a));
       if (!Number.isInteger(n) || n < 1) throw new Error('--workers needs a positive integer');
       o.workers = n;
-    } else if (a === '--init' || a === '--prune') {
+    } else if (a === '--init' || a === '--prune' || a === '--fix') {
       if (!o.pass.includes(a)) o.pass.push(a);
     } else throw new Error(`unknown argument: ${a}`);
   }
-  if (o.pass.length > 1) throw new Error('--init and --prune cannot be combined');
+  if (o.pass.length > 1) throw new Error('--init, --prune and --fix cannot be combined');
   return o;
 }
 
@@ -86,7 +86,7 @@ export function resolveBase(
   env: NodeJS.ProcessEnv = process.env,
   exists: (ref: string) => boolean = refExists,
 ): string | undefined {
-  if (opts.pass.length) return undefined;
+  if (opts.pass.some((f) => f !== '--fix')) return undefined;
   if ((env.GITHUB_HEAD_REF ?? '').startsWith('release/')) return undefined;
   const explicit = opts.base ?? (env.GITHUB_BASE_REF ? `origin/${env.GITHUB_BASE_REF}` : undefined);
   if (explicit) {
@@ -179,6 +179,8 @@ async function main(): Promise<number> {
   console.log(`${results.length - failed.length}/${results.length} ratchets passed`);
   if (failed.length) {
     console.log(`Failed: ${failed.sort().join(', ')}. Each block above names the fix.`);
+    if (results.some((r) => /^baseline lowered: /m.test(r.output)))
+      console.log('Baselines were lowered: commit these files and run the gate again.');
     return 1;
   }
   return 0;

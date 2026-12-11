@@ -34,6 +34,34 @@ describe('ratchet baseline.mts', () => {
       expect(run('entry', f, 'a\nb\n').status).toBe(0);
     });
 
+    it('--init refuses an existing baseline and leaves it unchanged', () => {
+      const f = mk('e-init-exists.txt', 'a\nb\n');
+      const r = run('entry', f, 'a\nz\n', '--init');
+      expect(r.status).not.toBe(0);
+      expect(r.out).toContain('--prune');
+      expect(fs.readFileSync(f, 'utf8')).toBe('a\nb\n');
+    });
+
+    it('--fix lowers a stale entry, exits 1 once and never adds', () => {
+      const f = mk('e-fix.txt', 'a\nb\n');
+      const r = run('entry', f, 'a\nz\n', '--fix');
+      expect(r.status).toBe(1);
+      expect(r.out).toContain(`baseline lowered: ${f}`);
+      expect(fs.readFileSync(f, 'utf8')).toBe('a\n');
+      expect(run('entry', f, 'a\n', '--fix').status).toBe(0);
+    });
+
+    it('--fix writes nothing with CI set', () => {
+      const f = mk('e-fix-ci.txt', 'a\nb\n');
+      const r = spawnSync(process.execPath, [SCRIPT, '--baseline', f, '--kind', 'entry', '--fix'], {
+        input: 'a\n',
+        encoding: 'utf8',
+        env: { ...process.env, CI: 'true' },
+      });
+      expect(r.status).toBe(1);
+      expect(fs.readFileSync(f, 'utf8')).toBe('a\nb\n');
+    });
+
     it('a new entry fails and names the fix and the sign-off', () => {
       const f = mk('e-new.txt', 'a\n');
       const r = run('entry', f, 'a\nz\n');
@@ -63,6 +91,15 @@ describe('ratchet baseline.mts', () => {
   });
 
   describe('count baseline', () => {
+    it('--fix lowers counts and never raises one', () => {
+      const f = mk('c-fix.json', '{"x.ts":3,"y.ts":1}');
+      const r = run('count', f, 'x.ts\t2\ny.ts\t1\n', '--fix');
+      expect(r.status).toBe(1);
+      expect(JSON.parse(fs.readFileSync(f, 'utf8'))).toEqual({ 'x.ts': 2, 'y.ts': 1 });
+      expect(run('count', f, 'x.ts\t2\ny.ts\t5\n', '--fix').status).toBe(1);
+      expect(JSON.parse(fs.readFileSync(f, 'utf8'))).toEqual({ 'x.ts': 2, 'y.ts': 1 });
+    });
+
     it('--init writes the counts and the check passes', () => {
       const f = path.join(tmp, 'c-init.json');
       expect(run('count', f, 'x.ts\t2\ny.ts\t1\n', '--init').status).toBe(0);
