@@ -20,7 +20,11 @@ describe.skipIf(!posix)('check-changed.mts', () => {
   const sh = (cmd: string, ...args: string[]) =>
     spawnSync(cmd, args, { cwd: tmp, encoding: 'utf8' });
   const runRaw = (...args: string[]) => {
-    const r = sh(process.execPath, SCRIPT, ...args);
+    const r = spawnSync(process.execPath, [SCRIPT, ...args], {
+      cwd: tmp,
+      encoding: 'utf8',
+      env: { ...process.env, DELIVER_BASE: '' },
+    });
     return { status: r.status, out: r.stdout, err: r.stderr };
   };
   const run = (...args: string[]) => runRaw('--no-cache', ...args);
@@ -88,7 +92,7 @@ describe.skipIf(!posix)('check-changed.mts', () => {
     const r = spawnSync(process.execPath, [SCRIPT, '--no-cache'], {
       cwd: tmp,
       encoding: 'utf8',
-      env: { ...process.env, GATE_MAX_WORKERS: '3' },
+      env: { ...process.env, DELIVER_BASE: '', GATE_MAX_WORKERS: '3' },
     });
     expect(r.status).toBe(1);
     expect(r.stdout).toContain('vitest related --run --maxWorkers=3 a.ts b.ts');
@@ -345,18 +349,11 @@ describe('the repository copy of the gate script', () => {
         {
           cwd: tmp,
           encoding: 'utf8',
+          env: { ...process.env, DELIVER_BASE: '' },
         },
       );
       expect(r.status).toBe(0);
-      const ran = spawnSync(
-        process.execPath,
-        ['scripts/check-changed.mts', '--no-cache', '--base=main'],
-        {
-          cwd: tmp,
-          encoding: 'utf8',
-        },
-      );
-      expect(ran.stdout).toContain('ok');
+      expect(r.stdout).toContain('ok');
       fs.writeFileSync(path.join(tmp, 'fail-vitest'), '');
       const failed = spawnSync(
         process.execPath,
@@ -364,6 +361,7 @@ describe('the repository copy of the gate script', () => {
         {
           cwd: tmp,
           encoding: 'utf8',
+          env: { ...process.env, DELIVER_BASE: '' },
         },
       );
       expect(failed.stdout).toContain('vitest run --maxWorkers=');
