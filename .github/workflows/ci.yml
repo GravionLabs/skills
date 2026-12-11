@@ -8,6 +8,10 @@ on:
     # The types of the pr-checks job (body, label and draft changes rerun the readiness check). Every job runs for every
     # type: a skipped code check would let "PR checks passed" of such an event go green before the tests of the head finish.
     types: [opened, edited, synchronize, reopened, labeled, unlabeled, ready_for_review]
+  # A merge queue asks for checks of the merge group (checks_requested): the build and test jobs run for it, the jobs of
+  # pull requests and of main are skipped, and "PR checks passed" reports on the result the queue tests.
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 permissions:
@@ -15,7 +19,7 @@ permissions:
   pull-requests: write
   contents: read
 
-# Required check of the rulesets on main and release: "PR checks passed" (the last job, needs every other job).
+# Required check of the rulesets on main, release and the merge queue: "PR checks passed" (the last job, needs every other job).
 # Add, rename or remove a job here without a ruleset change; list it in `needs` of "PR checks passed".
 # Nothing is generated into the repository: site/skill-list.md is built in the working tree for the site only.
 jobs:
@@ -256,7 +260,7 @@ jobs:
           recreate-branch: release/next
 
   # The one required check of the rulesets on main and release. Green when no needed job failed or was cancelled;
-  # skipped is accepted only for jobs that never run for the event (determine-version, release outside main, pr-checks outside a PR). `if: always()` runs it after a failure too.
+  # skipped is accepted only for jobs that never run for the event (determine-version, release outside main, pr-checks outside a PR and outside a merge group). `if: always()` runs it after a failure too.
   pr-checks-passed:
     name: PR checks passed
     runs-on: ubuntu-latest
