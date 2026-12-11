@@ -17,6 +17,7 @@ import type {
   ObjectiveReader,
   PublishState,
   Pull,
+  RemovalCause,
   Selection,
   Subject,
   TrackedIssue,
@@ -338,6 +339,15 @@ const tickMs = (): number => Number(process.env.DELIVER_TICK_MS ?? 1000);
 // a blocking sleep: the tracker is synchronous, so a signal handler does not run during a wait (the `stop` file does)
 const pause = (ms: number): void => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+};
+
+/**
+ * The reasons of `RemovedFromMergeQueueEvent` the pull request causes. GitHub documents no list: these are the values
+ * its API gives; any other one (`manual`, …) is `other`.
+ */
+const REMOVAL_CAUSES: Record<string, RemovalCause> = {
+  failed_checks: 'checks',
+  merge_conflict: 'conflict',
 };
 
 export function create({
@@ -686,13 +696,19 @@ export function create({
     state: string;
     headRefOid: string;
     mergeQueueEntry: { id: string } | null;
-    timelineItems: { nodes: { __typename: string; reason?: string | null }[] };
+    timelineItems: {
+      nodes: {
+        __typename: string;
+        reason?: string | null;
+        beforeCommit?: { oid: string } | null;
+      }[];
+    };
   };
   /** The pull request as its merge queue sees it, with the last event of the queue. */
   const queueState = (id: number): QueueState => {
     const [owner, name] = repo.split('/');
     const query =
-      'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){state headRefOid mergeQueueEntry{id} timelineItems(last:1,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on RemovedFromMergeQueueEvent{reason}}}}}}';
+      'query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){state headRefOid mergeQueueEntry{id} timelineItems(last:1,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT,REMOVED_FROM_MERGE_QUEUE_EVENT]){nodes{__typename ... on RemovedFromMergeQueueEvent{reason beforeCommit{oid}}}}}}}';
     const answer = JSON.parse(
       gh(
         'api',
@@ -721,7 +737,25 @@ export function create({
     // no entry and no removal, or one for the merge itself: the pull request is not shown as merged yet
     if (last?.__typename !== 'RemovedFromMergeQueueEvent' || /^merged?$/i.test(last.reason ?? ''))
       return { state: 'queued', head };
-    return { state: 'removed', detail: last.reason || 'no reason given', head };
+    const detail = last.reason || 'no reason given';
+    return { state: 'removed', detail, head, cause: REMOVAL_CAUSES[detail] ?? 'other' };
+  };
+  /** The tail of the failed job log behind the link of a check. */
+  const jobLog = (link = ''): string => {
+    const job = /\/actions\/runs\/\d+\/job\/(\d+)/.exec(link)?.[1];
+    if (!job) return `no job log (${link || 'no link'})`;
+    // the tail holds the failure; a log has no limit of its own
+    const tail = (log: string) => log.split('\n').slice(-150).join('\n');
+    try {
+      return tail(gh('run', 'view', '--repo', repo, '--job', job, '--log-failed'));
+    } catch {
+      // `run view` gives no log while another job of the run still runs
+    }
+    try {
+      return tail(gh('api', `repos/${repo}/actions/jobs/${job}/logs`));
+    } catch {
+      return `job log not readable (${link})`;
+    }
   };
   let requiredCache: string[] | undefined;
   const required = (): string[] => {
@@ -1083,22 +1117,36 @@ export function create({
       ) as { name: string; bucket: string; link?: string }[];
       return checks
         .filter((c) => c.bucket === 'fail')
-        .map((c) => {
-          const job = /\/actions\/runs\/\d+\/job\/(\d+)/.exec(c.link ?? '')?.[1];
-          let log = `no job log (${c.link ?? 'no link'})`;
-          if (job) {
-            try {
-              // the tail holds the failure; a log has no limit of its own
-              log = gh('run', 'view', '--repo', repo, '--job', job, '--log-failed')
-                .split('\n')
-                .slice(-150)
-                .join('\n');
-            } catch {
-              log = `job log not readable (${c.link})`;
-            }
-          }
-          return { name: c.name, log };
-        });
+        .map((c) => ({ name: c.name, log: jobLog(c.link) }));
+    },
+
+    queueFailedChecks(pull: Pull): { name: string; log: string }[] {
+      // the head of the merge group: every check of it, an Actions job of the event `merge_group` or not, reports there
+      const group = queueState(pull.id).timelineItems.nodes.at(-1)?.beforeCommit?.oid;
+      if (!group) return [];
+      const pages = JSON.parse(
+        gh(
+          'api',
+          `repos/${repo}/commits/${group}/check-runs?per_page=100`,
+          '--paginate',
+          '--slurp',
+        ),
+      ) as { check_runs: { name: string; conclusion: string | null; html_url?: string }[] }[];
+      const runs = pages
+        .flatMap((page) => page.check_runs)
+        .filter((c) => ['failure', 'timed_out', 'startup_failure'].includes(c.conclusion ?? ''))
+        .map((c) => ({ name: c.name, link: c.html_url }));
+      let statuses: typeof runs = [];
+      try {
+        statuses = api<{
+          statuses: { context: string; state: string; target_url?: string | null }[];
+        }>(`repos/${repo}/commits/${group}/status?per_page=100`)
+          .statuses.filter((c) => c.state === 'failure' || c.state === 'error')
+          .map((c) => ({ name: c.context, link: c.target_url ?? undefined }));
+      } catch {
+        // commit statuses are not readable with this login
+      }
+      return [...runs, ...statuses].map((c) => ({ name: c.name, log: jobLog(c.link) }));
     },
 
     merge(pull: Pull, head: string): void {

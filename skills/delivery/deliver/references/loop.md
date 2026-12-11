@@ -10,7 +10,7 @@ For one issue: `--issues <nr>`. Gates: [gates.md](gates.md). Host verbs: [host-v
 
 ## Flags and settings
 
-One selection, else exit 64 (`--clean` needs none). A flag wins over the `deliver` config key. `machineSessions`, `maxLoad`, `workerEnv` also come from the [machine config](machine-config.md) `$XDG_CONFIG_HOME/gravionlabs/deliver.json`.
+One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` config key. `machineSessions`, `maxLoad`, `workerEnv` also come from the [machine config](machine-config.md) `$XDG_CONFIG_HOME/gravionlabs/deliver.json`.
 
 | Flag                         | Key               | Default         | Meaning                                 |
 | :--------------------------- | :---------------- | :-------------- | :-------------------------------------- |
@@ -71,7 +71,7 @@ stateDiagram-v2
   review --> fix: changes (fix round left)
   fix --> review: pull request pushed
   review --> merge: approve, guard pass
-  merge --> fix: conflict, or a check red on the pull request and not on the base (fix round left)
+  merge --> fix: conflict, red check not red on the base, removed by the merge queue for either (round left)
   merge --> merged: merge-approved pass
   implement --> ended: question, failure, refused start
   fix --> ended: question, failure, refused start
@@ -82,10 +82,10 @@ stateDiagram-v2
 ```
 
 - Start: only the tracker decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`, from round 2 `--previous` (rubric blocks only where named or changed); none if the guard hands over.
-- `approve`: only the reviewed commit merges; a later push hands over. Red check: failed jobs rerun once, then a fix round.
-- Base with a `merge_queue` rule: the reviewed commit is queued, one pull request at a time, for up to `--merge-minutes` (above the queue's 20). Merged: as any merge; removed by the queue: set aside (`owner-decides`). The loop removes no entry; a new run waits for it.
-- `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
-- No worker result: one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0, no `result:`) waits 5, 15, 60 min; the fourth in a row ends the run (exit 5).
+- `approve`: only the reviewed commit merges; a later push hands over. Red check: one rerun, then a fix round.
+- Base with a `merge_queue` rule: the reviewed commit is queued, one pull request at a time, up to `--merge-minutes` (above the queue's 20). Removed for a failed check or conflict: an `update` round; otherwise set aside (`owner-decides`). The loop removes no entry; a new run waits for it.
+- `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict or queue removal: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
+- No worker result: one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; the fourth in a row ends the run (exit 5).
 - A merge closes the issue. Several open pull requests: hand over.
 - An unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push command (#1569).
 
@@ -132,7 +132,7 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 ## Output and events
 
-Run data: `${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`; `state-dir.mts`), `runs.jsonl` index in root, old runs `migrate-run-data.mts`; log `loop.log` there; OSC 7501 (ADR 0007; `DELIVER_PROGRAM_STATUS=0` off); agent-events (`<run>.jsonl`, `AGENT_EVENTS_DIR`). Event contract: profile `deliver@2`, fields under `deliver`, `reason` and `text` of handover and aside on top, reason codes prefixed `deliver.` (`reasonCode` in `events.mts`). Fields are only added within `v` 1
+`${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`; `state-dir.mts`), `runs.jsonl` index in root, old runs `migrate-run-data.mts`; log `loop.log` there; OSC 7501 (ADR 0007; `DELIVER_PROGRAM_STATUS=0` off); agent-events (`<run>.jsonl`, `AGENT_EVENTS_DIR`). Event contract: profile `deliver@2`, fields under `deliver`, `reason` and `text` of handover and aside on top, reason codes prefixed `deliver.` (`reasonCode` in `events.mts`). Within `v` 1 fields are only added
 
 | `type`                            | Fields under `deliver`                       |
 | :-------------------------------- | :------------------------------------------- |
