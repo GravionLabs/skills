@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
   workflow_dispatch:
     inputs:
       verbosity:
@@ -34,8 +35,31 @@ jobs:
   # Build, test, pack, verify and (on main) publish the NuGet package.
   # Versioning is handled internally by the reusable workflow via GitVersion.
   # The publish step only runs on refs/heads/main, so PRs build and test but never publish.
+  # Merge queue: build, test and pack only. No secret, so nothing is published.
+  merge-group:
+    name: Package (merge queue)
+    if: github.event_name == 'merge_group'
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    uses: GravionLabs/ci/.github/workflows/nuget-package.yml@v1
+    with:
+      gitversion-config-file: GitVersion.yml
+      verbosity: ${{ github.event.inputs.verbosity || 'minimal' }}
+      # List all expected files in the NuGet package (update <ProjectName> and target frameworks):
+      verify-package-files: |
+        lib/net8.0/<ProjectName>.dll
+        lib/net9.0/<ProjectName>.dll
+        lib/net10.0/<ProjectName>.dll
+        lib/net8.0/<ProjectName>.xml
+        lib/net9.0/<ProjectName>.xml
+        lib/net10.0/<ProjectName>.xml
+        README.md
+
   package:
     name: Package
+    if: github.event_name != 'merge_group'
     permissions:
       contents: write
       packages: write
