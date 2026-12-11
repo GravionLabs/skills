@@ -36,6 +36,9 @@
 // (host-verbs.md, "What a host must offer").
 // A conflict (`fail` of merge-approved, `evidence.conflict`) is an update round (`update-<n>`, `deliver.counted` update, `deliver.conflict`; 3 per run, apart from the fix rounds, #1501)
 // whose brief says to merge the base; the new head goes to a review round of its own, then to the merge (#1224).
+// A pull request the merge queue removed for a failed check of its merge group (`evidence.cause` `checks`) or a conflict
+// gets such an update round too, from the same 3 (`deliver.queueRed`: the checks, whose log tails are its review file);
+// removed for any other reason it is set aside (#1622).
 // A check that is red on the pull request and not on the base (`fail` of merge-approved, `evidence.red`) is a fix round
 // too: its review file holds the failed job log (#1440). The checks of the base decide: red there too, no round.
 // Start (#1312): a call without `result` while no task of the issue runs in the run begins the task anew, and the
@@ -50,6 +53,7 @@
 // end of a task (`end`, `handOver`, `finish`) is written here.
 import { reasonCode } from './events.mts';
 import { HANDS_OFF } from './gates/guard.mts';
+import { QUEUE_REMOVED } from './gates/merge-approved.mts';
 import { RED_ROUNDS, UPDATE_ROUNDS } from './gates/limits.mts';
 import type { RunEvent } from './gates/limits.mts';
 import { issueType } from './gates/merge-base.mts';
@@ -88,6 +92,7 @@ import {
   recordResumed,
   recordWorker,
   redOnHead,
+  queueReviewFile,
   redReviewFile,
   rerunOnce,
   retryStart,
@@ -759,7 +764,7 @@ function waitForMerge(s: LeafState): Action | undefined {
 
 /** The word of the merge gate: merged, a fix round for a conflict or a red check, a wait, or an end. */
 async function mergeWord(s: LeafState, f: Flow, w: StepAt, merge: GateResult): Promise<Action> {
-  const { decide, handOver } = f;
+  const { decide } = f;
   const { at, pull, head } = s.merge!;
   const queued = recordQueued(s, merge);
   const raised = merge.evidence.raised === true || fieldsOf(queued, 'deliver').raised === true;
@@ -787,10 +792,7 @@ async function mergeWord(s: LeafState, f: Flow, w: StepAt, merge: GateResult): P
     }
   }
   if (merge.result === 'fail' && merge.evidence.removed !== undefined)
-    return handOver(merge.reason, 'merge-approved', {
-      endClass: 'owner-decides',
-      word: merge.result,
-    });
+    return queueFix(s, f, w, merge);
   if (merge.result === 'fail' && merge.evidence.conflict === true)
     return conflictFix(s, f, w, merge);
   if (merge.result === 'fail' && Array.isArray(merge.evidence.red)) {
@@ -844,6 +846,41 @@ async function conflictFix(s: LeafState, f: Flow, w: StepAt, merge: GateResult):
     });
   return fixRound(s, f, w, limit, { ...pull, branch: String(cd.branch) }, `conflict with ${base}`, {
     conflict: true,
+  });
+}
+
+/**
+ * The merge queue removed the pull request: for a failed check of the merge group or a conflict an update round, while
+ * the limits gate allows one (counted with the conflicts with the base). Any other reason, or a failed check nobody can
+ * name, sets it aside: no worker starts for what a person or the queue itself did.
+ */
+async function queueFix(s: LeafState, f: Flow, w: StepAt, merge: GateResult): Promise<Action> {
+  const { handOver, waitOrEnd } = f;
+  const { pull, at } = s.merge!;
+  const { cause } = merge.evidence;
+  const setAside = () =>
+    handOver(merge.reason, 'merge-approved', { endClass: 'owner-decides', word: merge.result });
+  if (cause !== 'checks' && cause !== 'conflict') return setAside();
+  const limit = s.gates.limits({ events: s.all, issue: s.issue, kind: 'update', repo: s.repo });
+  if (limit.result === 'owner')
+    return handOver(`${QUEUE_REMOVED} (no update left: ${UPDATE_ROUNDS} per run)`, 'limits', {
+      endClass: 'owner-decides',
+    });
+  const open: Pull = { ...pull, branch: String(w.cd.branch) };
+  if (cause === 'conflict')
+    return fixRound(s, f, w, limit, open, 'conflict in the merge queue', { conflict: true });
+  let failed: ReturnType<Tracker['queueFailedChecks']>;
+  try {
+    failed = at.queueFailedChecks(pull);
+  } catch (error) {
+    const reason = `checks of the merge group not read: ${String((error as Error)?.message ?? error).split('\n')[0]}`;
+    return waitOrEnd('merge-approved', { result: 'retry', reason, evidence: { error: reason } });
+  }
+  if (failed.length === 0) return setAside();
+  const names = failed.map((c) => c.name);
+  return fixRound(s, f, w, limit, open, `red in the merge queue: ${names.join(', ')}`, {
+    reviewFile: queueReviewFile(s, w.base, limit, failed),
+    queueRed: names,
   });
 }
 

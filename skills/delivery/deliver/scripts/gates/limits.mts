@@ -12,7 +12,7 @@ import { type GateResult, gateMain, UsageError } from './result.mts';
 export const FIX_ROUNDS = 4;
 /** Rounds that only repeat a red check without a review finding (a flake), per issue and run; apart from the fix rounds. */
 export const RED_ROUNDS = 2;
-/** Updates of the branch with the base per pull request and run (a conflict resolved by a session); separate from the fix rounds. */
+/** Updates of the branch with the base per pull request and run (a conflict, or a removal from the merge queue); separate from the fix rounds. */
 export const UPDATE_ROUNDS = 3;
 /**
  * Second tries per worker step: a step that ended without a result (a timeout, `error`, `gone`, a harness failure, no

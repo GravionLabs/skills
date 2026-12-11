@@ -13,7 +13,9 @@ type Answers = {
   state?: string;
   entry?: boolean;
   /** The last event of the queue on the pull request. */
-  event?: { __typename: string; reason?: string };
+  event?: { __typename: string; reason?: string; beforeCommit?: { oid: string } };
+  /** The log of a job is not readable yet with `gh run view`: its run still runs. */
+  runs?: boolean;
   mergeable?: string;
   enqueue?: string;
 };
@@ -32,6 +34,20 @@ describe('the GitHub tracker and the merge queue', () => {
       `(call) => {
         const a = JSON.parse(fs.readFileSync(dir + '/answers.json', 'utf8'));
         const text = call.args.join(' ');
+        if (text.includes('commits/group1/check-runs')) return { rest: [{ check_runs: [
+          { name: 'ok', conclusion: 'success', html_url: 'https://github.com/o/r/actions/runs/1/job/10' },
+          { name: 'test', conclusion: 'failure', html_url: 'https://github.com/o/r/actions/runs/1/job/11' },
+          { name: 'running', conclusion: null },
+        ] }] };
+        if (text.includes('commits/group1/status')) return { rest: { statuses: [
+          { context: 'ext/ok', state: 'success' },
+          { context: 'ext/build', state: 'error', target_url: 'https://ci.test/1' },
+        ] } };
+        if (text.startsWith('run view')) {
+          if (a.runs) throw new Error('run 1 is still in progress');
+          return { rest: Array.from({ length: 200 }, (_, i) => 'line ' + i).join('\\n') };
+        }
+        if (text.includes('actions/jobs/11/logs')) return { rest: 'raw log' };
         if (text.includes('rules/branches')) {
           if (typeof a.rules === 'string') throw new Error(a.rules);
           return { rest: a.rules };
@@ -118,13 +134,25 @@ describe('the GitHub tracker and the merge queue', () => {
       'removed',
       { event: { __typename: REMOVED, reason: 'failed_checks' } },
       true,
-      { state: 'removed', detail: 'failed_checks', head: 'abc' },
+      { state: 'removed', detail: 'failed_checks', head: 'abc', cause: 'checks' },
+    ],
+    [
+      'removed for a conflict',
+      { event: { __typename: REMOVED, reason: 'merge_conflict' } },
+      true,
+      { state: 'removed', detail: 'merge_conflict', head: 'abc', cause: 'conflict' },
+    ],
+    [
+      'removed by a person',
+      { event: { __typename: REMOVED, reason: 'manual' } },
+      true,
+      { state: 'removed', detail: 'manual', head: 'abc', cause: 'other' },
     ],
     [
       'removed without a reason',
       { event: { __typename: REMOVED } },
       true,
-      { state: 'removed', detail: 'no reason given', head: 'abc' },
+      { state: 'removed', detail: 'no reason given', head: 'abc', cause: 'other' },
     ],
     [
       'removed in an earlier run',
@@ -147,6 +175,26 @@ describe('the GitHub tracker and the merge queue', () => {
     ['merged by the queue', { state: 'MERGED' }, true, { state: 'merged', head: 'abc' }],
   ])('reads a pull request %s', (_name, answers, queued, expected) => {
     expect(tracker(answers).gate(PULL, { queued })).toEqual(expected);
+  });
+
+  const group = { __typename: REMOVED, reason: 'failed_checks', beforeCommit: { oid: 'group1' } };
+  it('names the red checks of the merge group with the tail of their logs', () => {
+    const failed = tracker({ event: group }).queueFailedChecks(PULL);
+    expect(failed.map((c) => c.name)).toEqual(['test', 'ext/build']);
+    expect(failed[0]!.log.trim().split('\n')).toHaveLength(150);
+    expect(failed[0]!.log).toContain('line 199');
+    expect(failed[1]!.log).toBe('no job log (https://ci.test/1)');
+  });
+
+  it('reads the log of a job whose run still runs', () => {
+    expect(tracker({ event: group, runs: true }).queueFailedChecks(PULL)[0]!.log).toContain(
+      'raw log',
+    );
+  });
+
+  it('names no check without a merge group', () => {
+    const event = { __typename: REMOVED, reason: 'failed_checks' };
+    expect(tracker({ event }).queueFailedChecks(PULL)).toEqual([]);
   });
 
   it('asks nothing about a queue without the rule', () => {
