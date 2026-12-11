@@ -3,8 +3,8 @@
 // Steps on the changed files (diff against the merge-base with the base, plus untracked files):
 // format check, lint, typecheck, related tests, then every `checks` entry of `.agents/config.json`.
 // Success prints one line; a failed step prints its full output (only that step) and the exit is 1.
-// A pass is cached under `<git-common-dir>/check-changed/` (key: content of the changed files, base commit,
-// step list), so worktrees and agents share it; only passes are cached. A hit prints `cached pass`.
+// A pass is cached under `<git-common-dir>/check-changed/` (key: content of the changed files, deleted files, base commit,
+// merge base, step list), so worktrees and agents share it; only passes are cached. A hit prints `cached pass`.
 // Usage: node scripts/check-changed.mts [--base=<ref>] [--no-cache]   (GATE_MAX_WORKERS limits the test workers)
 // Base: --base, else $DELIVER_BASE (the loop sets it), else `deliver.base` of `.agents/config.json`, else
 // origin/release/next when it exists, else origin/HEAD, else main/master. The gate asks no server.
@@ -60,13 +60,17 @@ function configBase(): string | undefined {
   }
 }
 
+// A bare branch name (the loop sets DELIVER_BASE=release/next) means the remote one: the local branch is missing or stale.
+const remoteFirst = (ref: string) =>
+  git('rev-parse', '--verify', '--quiet', `refs/remotes/origin/${ref}`).ok ? `origin/${ref}` : ref;
+
 function baseRef(argv: string[]): string {
   const flag = argv.find((a) => a.startsWith('--base='));
   if (flag) return flag.slice('--base='.length);
   const fromEnv = process.env.DELIVER_BASE?.trim();
-  if (fromEnv) return fromEnv;
+  if (fromEnv) return remoteFirst(fromEnv);
   const configured = configBase();
-  if (configured) return configured;
+  if (configured) return remoteFirst(configured);
   for (const ref of [
     'origin/release/next',
     'origin/HEAD',

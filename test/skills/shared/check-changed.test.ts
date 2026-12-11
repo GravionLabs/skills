@@ -243,6 +243,29 @@ describe.skipIf(!posix)('check-changed.mts on fixture repositories', () => {
     ).toBe('2');
   });
 
+  it('a bare DELIVER_BASE or deliver.base names the remote branch when only that exists', () => {
+    const { dir, sh } = repo({ 'a.ts': 'export const a = 1;\n' });
+    sh('checkout', '-q', '-b', 'tmp');
+    fs.writeFileSync(path.join(dir, 'r.txt'), 'r\n');
+    sh('add', '.');
+    sh('commit', '-q', '-m', 'release');
+    sh('update-ref', 'refs/remotes/origin/release/next', 'HEAD');
+    sh('checkout', '-q', 'main');
+    sh('branch', '-q', '-D', 'tmp');
+    sh('checkout', '-q', '-b', 'work', 'origin/release/next');
+    fs.writeFileSync(path.join(dir, 'w.txt'), 'w\n');
+    sh('add', '.');
+    sh('commit', '-q', '-m', 'work');
+    const count = (r: { out: string }) => /ok \((\d+) changed/.exec(r.out)?.[1];
+    expect(count(gate(dir, ['--no-cache'], { DELIVER_BASE: 'release/next' }))).toBe('1');
+    fs.mkdirSync(path.join(dir, '.agents'));
+    fs.writeFileSync(
+      path.join(dir, '.agents/config.json'),
+      JSON.stringify({ deliver: { base: 'release/next' } }),
+    );
+    expect(count(gate(dir, ['--no-cache']))).toBe('2'); // w.txt + untracked config
+  });
+
   it('a deleted file and a merge of the base each void a cached pass', () => {
     const { dir, sh } = repo({ 'a.ts': 'export const a = 1;\n', 'd.txt': 'd\n' });
     sh('checkout', '-q', '-b', 'work');
