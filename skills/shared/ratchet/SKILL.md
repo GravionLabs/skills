@@ -24,7 +24,7 @@ Order: a native baseline of the linter or architecture tool first, an own ratche
 
 Exit 0 when the violations equal the baseline. Exit 1 on:
 
-- a new entry or a higher count: fix the violation. A new baseline entry (or a higher count) needs reviewer sign-off; never add one to get green.
+- a new entry or a higher count: fix the violation. A new baseline entry (or a higher count) is never accepted from a branch: the runner compares each baseline file with the same file at the merge base with the base branch (`references/runner.md`) and fails growth. Never add one to get green; an intended growth is merged by the owner by hand.
 - a stale entry or a lower count: the violation was fixed, so lower the baseline in the same change with `--prune`.
 
 Exit 2 on a usage error or a missing baseline.
