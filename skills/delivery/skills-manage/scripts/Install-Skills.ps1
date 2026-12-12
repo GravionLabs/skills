@@ -5,8 +5,7 @@
 .DESCRIPTION
   A group is a plugin of .claude-plugin/marketplace.json in GravionLabs/skills; groups.json next to this
   script is its copy (kept in sync by scripts/check-marketplace.mjs). `core` and `all` are presets, not
-  groups: core = shared, github, delivery, statusline; all = every group except skill-tooling, vault and school
-  (those are for notes vaults, not code repositories).
+  groups: core = shared, github, delivery, statusline; all = every group except skill-tooling.
 
   The groups vault, school and teacher are external: their skills live in GravionLabs/nixe. Only vault-setup
   is installed from there; `/vault-setup <profile>` (para, school, teacher) installs the skills of the profile.
@@ -93,7 +92,7 @@ $source = 'GravionLabs/skills'
 $groupMap = Get-Content -Raw (Join-Path $PSScriptRoot 'groups.json') | ConvertFrom-Json -AsHashtable
 $presets = @{
   core = @('shared', 'github', 'delivery', 'statusline')
-  all  = @($groupMap.Keys | Where-Object { $_ -notin @('skill-tooling', 'vault', 'school') } | Sort-Object)
+  all  = @($groupMap.Keys | Where-Object { $_ -notin @('skill-tooling') } | Sort-Object)
 }
 $external = @{
   ng     = [ordered]@{ source = 'angular/skills#fb461d70b5227ca49389f9ad5b4f2fe3a4ff6efa'; skills = @('angular-developer') }
@@ -102,7 +101,7 @@ $external = @{
 # Vault groups -> profile of /vault-setup; their skills come from GravionLabs/nixe, not from groups.json
 $vaultSource = 'GravionLabs/nixe'
 $vaultProfiles = [ordered]@{ vault = 'para'; school = 'school'; teacher = 'teacher' }
-$valid = @($groupMap.Keys | Where-Object { $_ -notin @('skill-tooling') }) + @('core', 'all', 'teacher') | Sort-Object
+$valid = @($groupMap.Keys | Where-Object { $_ -notin @('skill-tooling') }) + @($vaultProfiles.Keys) + @('core', 'all') | Sort-Object
 
 # pwsh -File passes "ts,ng" as one string: split on commas, then validate
 if ($PSBoundParameters.ContainsKey('Groups')) {
@@ -192,6 +191,8 @@ if ($Update) {
     if (-not $uFailed) {
       # new process: the updated skills-manage ships the refreshed groups.json
       $g = if ($Groups) { $Groups } else { @($groupMap.Keys | Where-Object { $_ -notin @('skill-tooling') } | Where-Object { $gn = $_; @($groupMap[$gn] | Where-Object { Test-Installed $_ $scopeBase $scopeDirs }).Count -gt 0 } | Sort-Object) }
+      # the vault groups have no members here: an installed skill of their name prefix proposes vault-setup
+      if (-not $Groups) { $g = @($g) + @('vault', 'school' | Where-Object { Test-Installed "$_-*" $scopeBase $scopeDirs }) }
       if ($g.Count -gt 0) {
         $cArgs = @('-NoProfile', '-File', $PSCommandPath, '-DryRun', '-Groups', ($g -join ','), '-Agents', ($Agents -join ','))
         if ($Global) { $cArgs += '-Global' }

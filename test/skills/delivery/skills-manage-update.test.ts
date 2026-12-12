@@ -72,6 +72,24 @@ exit \${FAKE_UPDATE_EXIT:-0}
     expect(fs.readFileSync(log, 'utf8')).not.toContain('skills update');
   });
 
+  it.each(['vault-inbox', 'school-summary'])(
+    'proposes vault-setup of nixe for an installed %s',
+    (skill) => {
+      const dir = path.join(tmp, 'home', '.claude', 'skills', skill);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'SKILL.md'), '');
+      try {
+        const j = JSON.parse(run(['-Global']).stdout);
+        expect(j.newMembers).toContainEqual('vault-setup');
+        expect(j.newMemberCommands).toContainEqual(
+          expect.stringContaining('GravionLabs/nixe --skill vault-setup'),
+        );
+      } finally {
+        fs.rmSync(dir, { recursive: true });
+      }
+    },
+  );
+
   it('treats check exit 0 (nothing to update) as success, without a note', () => {
     const r = run(['-Global'], { FAKE_CHECK_EXIT: '0' });
     expect(r.status).toBe(0);

@@ -78,7 +78,6 @@
   "test/skills/rust/format-section.test.ts": 8,
   "test/skills/rust/gate-review-rules.test.ts": 8,
   "test/skills/rust/rust-package.test.ts": 39,
-  "test/skills/school/school.test.ts": 17,
   "test/skills/shared/adr.test.ts": 2,
   "test/skills/shared/agents-md.test.ts": 11,
   "test/skills/shared/architecture-survey.test.ts": 22,
@@ -112,7 +111,5 @@
   "test/skills/ts/minimum-release-age.test.ts": 3,
   "test/skills/ts/node-version.test.ts": 3,
   "test/skills/ts/oxc-setup.test.ts": 27,
-  "test/skills/ts/skill-facts.test.ts": 10,
-  "test/skills/vault/vault-setup.test.ts": 23,
-  "test/skills/vault/vault.test.ts": 32
+  "test/skills/ts/skill-facts.test.ts": 10
 }
