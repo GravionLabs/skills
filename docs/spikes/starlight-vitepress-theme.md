@@ -8,8 +8,8 @@ Built: the documentation of GravionLabs/agentlens (`docs/`, today VitePress 1.6.
 
 ## Result in short
 
-- **Look:** the theme draft comes close to VitePress at desktop width in light and dark: colors, Inter, header, sidebar, outline, callouts, code blocks, tables and the home hero with feature cards (screenshots below). Narrow width differs more: the mobile bar and the outline toggle are Starlight's.
-- **Remaining gap:** about 1.5 to 2 days of CSS and three more component overrides ([list](#visible-differences-that-are-left)). The draft has no single-page-app navigation, and nothing cheap adds it.
+- **Look:** the theme draft comes close to VitePress at desktop width in light and dark: colors, Inter, header, sidebar, outline, callouts, code blocks, tables and the home hero with feature cards (screenshots below). Narrow width differs more: the header of the draft is broken there (no logo or title, the nav links overflow the bar, the switch is clipped, no menu button on the home page), and the mobile bar and the outline toggle are Starlight's.
+- **Remaining gap:** about 2 days (12 to 17 h) of CSS and three to four more component overrides ([list](#visible-differences-that-are-left)). The draft has no single-page-app navigation, and nothing cheap adds it.
 - **Upkeep:** 4 overridden components, plus CSS that targets Starlight's internal class names. Both can break on a Starlight minor update (0.x). A shared theme package with a pinned Starlight version (as `@sentry/starlight-theme` does) contains that risk.
 - **Cost:** about the same build time. On content pages, about 35 % less JavaScript at load. Output is 2.7 times larger with Mermaid and the same size without it.
 
@@ -52,7 +52,7 @@ Overridden Starlight components:
 | Component     | Why                                                                                                                                                  | Breaks when                                                          |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `Hero`        | VitePress hero: name in the brand color, text, tagline, pill buttons, feature cards                                                                  | the route data or the hero schema changes                            |
-| `SocialIcons` | Starlight has no top navigation; the nav links (Guide, Download, Try the app, GitHub) are put before the icons, so they also land in the mobile menu | the header or the mobile menu footer stop rendering `SocialIcons`    |
+| `SocialIcons` | Starlight has no top navigation; the nav links (Guide, Download, Try the app, GitHub) are put before the icons, so they also land in the mobile menu (pages with a sidebar only; see difference 14) | the header or the mobile menu footer stop rendering `SocialIcons`    |
 | `ThemeSelect` | the VitePress light/dark switch instead of the dark/light/auto select; it writes Starlight's `starlight-theme` key                                   | the key or `data-theme` handling of `ThemeProvider` changes          |
 | `Footer`      | VitePress footer message on the home page                                                                                                            | the footer gains parts (they would be missing on the home page only) |
 
@@ -106,8 +106,9 @@ VitePress on the left, Starlight on the right. Each pair has the same viewport: 
 | 11  | Footer texts: "Edit page" and "Previous"/"Next" instead of "Edit this page on GitHub" and "Previous page"/"Next page"                                                                   | 30 min: UI strings in `src/content/i18n/en.json`                                                                          |
 | 12  | Navigation: VitePress is a single-page app (no reload between pages); Starlight loads every page in full                                                                                | not closable cheaply: Starlight does not support Astro's `<ClientRouter />` itself; only community plugins add it. Accept |
 | 13  | 404 page: Starlight's own, not VitePress's "PAGE NOT FOUND"                                                                                                                             | 30 min (a `404.md` page)                                                                                                  |
+| 14  | Narrow width, header broken: no logo or site title, the nav labels wrap and spill below the bar ("the", "app" of "Try the app"), the theme switch is clipped at the right edge, and the home page has no menu button (`home-narrow-light.jpg`, `getting-started-narrow-dark.jpg`). Cause: the draft's `.header .right-group { display: flex }` undoes Starlight's narrow-width hiding of the right group, so the nav of the `SocialIcons` override, the switch and the icons take the whole bar. The home page uses the `splash` template, which has no sidebar and therefore no menu button, so without the header nav its links are unreachable | 2.5 to 3.5 h: 30 min to scope the header rules to `min-width: 50rem`; 2 to 3 h for a menu on the home page, either by overriding `Header` or by extending the `MobileMenuToggle` override of item 8 to splash pages (1 more override, or none when shared with item 8) |
 
-Items 1 to 7, 9, 11 and 13 are CSS or text, about 4 to 5 h. Items 8 and 10 add 5 to 8 h and up to 3 more overrides. Item 12 stays.
+Items 1 to 7, 9, 11 and 13 are CSS or text, about 4 to 5 h. Items 8 and 10 add 5 to 8 h and up to 3 more overrides. Item 14 adds 2.5 to 3.5 h and up to 1 more override. In total 12 to 17 h, about 2 days, and up to 4 more overrides. Item 12 stays.
 
 ## Mermaid, Vue components, pages outside the content folder
 
