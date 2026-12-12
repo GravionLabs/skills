@@ -22,7 +22,8 @@
   Lehrkraft.md exists or it has files.teacher-profile; a project install without -Groups only.
 
   Every wanted skill that is already installed in the target scope (a directory of that name in one of the
-  agent skill directories) is skipped. All remaining GravionLabs/skills skills go into one call:
+  agent skill directories) is skipped; vault-setup only when the lock file of the scope records
+  GravionLabs/nixe as its source, else it is installed again from there. All remaining GravionLabs/skills skills go into one call:
     npx -y skills add GravionLabs/skills[#<ref>] --skill <a> --skill <b> ... -a <agent> ... -y [-g] [--copy]
   vault, school and teacher get one call for vault-setup from GravionLabs/nixe, not pinned (-Ref does not apply),
   so a vault follows the released Nixe (`npx skills update`).
@@ -128,6 +129,16 @@ $scopeDirs = if ($Global) { $homeDirs } else { $projectDirs }
 function Test-Installed([string]$skill, [string]$base, [string[]]$dirs) {
   foreach ($d in $dirs) { if (Test-Path (Join-Path $base "$d/$skill/SKILL.md")) { return $true } }
   return $false
+}
+
+# The source the skills CLI recorded for an installed skill of the target scope; $null without a lock entry
+function Get-LockSource([string]$skill) {
+  $lock = if (-not $Global) { Join-Path $scopeBase 'skills-lock.json' }
+  elseif ($env:XDG_STATE_HOME) { Join-Path $env:XDG_STATE_HOME 'skills/.skill-lock.json' }
+  else { Join-Path $userHome '.agents/.skill-lock.json' }
+  if (-not (Test-Path -LiteralPath $lock -PathType Leaf)) { return $null }
+  try { return (Get-Content -Raw -LiteralPath $lock | ConvertFrom-Json -AsHashtable -ErrorAction Stop).skills.$skill.source }
+  catch { $notes.Add("$lock is not valid JSON: the source of $skill is unknown."); return $null }
 }
 
 # Per installed skill of the target scope: the skills of its metadata.requires that the host does not
@@ -306,10 +317,13 @@ $profiles = @($vaultProfiles.Keys | Where-Object { $wanted.Contains($_) } | ForE
 if ($profiles.Count -gt 0) {
   # school and teacher bring their own vault skills; para only on request
   if ($profiles.Count -gt 1) { $profiles = @($profiles | Where-Object { $_ -ne 'para' }) }
-  if (Test-Installed 'vault-setup' $scopeBase $scopeDirs) {
+  # an installed vault-setup is kept only when it is the one of GravionLabs/nixe: the one of GravionLabs/skills
+  # installs from there and has no teacher profile
+  $hasSetup = Test-Installed 'vault-setup' $scopeBase $scopeDirs
+  if ($hasSetup -and (Get-LockSource 'vault-setup') -eq $vaultSource) {
     $skipped.Add('vault-setup')
-    $notes.Add("An installed vault-setup is kept; ``/vault-setup update`` moves vault skills installed from $source to $vaultSource.")
   } else {
+    if ($hasSetup) { $notes.Add("The installed vault-setup is not recorded as from ${vaultSource}: it is installed again from there; then ``/vault-setup update`` moves vault skills installed from $source.") }
     $calls.Add([ordered]@{ name = $vaultSource; skills = @('vault-setup'); args = @('-y', 'skills', 'add', $vaultSource, '--skill', 'vault-setup') + $common })
   }
   $run = ($profiles | ForEach-Object { "``/vault-setup $_``" }) -join ', then '

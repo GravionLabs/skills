@@ -21,7 +21,7 @@ A group is a plugin in `.claude-plugin/marketplace.json` of GravionLabs/skills; 
 
 `vault`, `school` and `teacher` are external: their skills live in GravionLabs/nixe. For them `skills-manage` installs only `vault-setup` (`npx skills add GravionLabs/nixe --skill vault-setup`) and points to `/vault-setup <profile>` (`para`, `school`, `teacher`), which installs the skills of the profile. The list of a profile is data of Nixe, so this repository keeps no second copy (a `-Global` install gets `vault-setup` user-wide; the profile skills are installed into the vault).
 
-The source is not pinned to a commit and `-Ref` does not apply: a vault follows the released Nixe (`npx skills update`). `/vault-setup update` moves vault skills installed from GravionLabs/skills.
+The source is not pinned to a commit and `-Ref` does not apply: a vault follows the released Nixe (`npx skills update`). An installed `vault-setup` is kept only when `skills-lock.json` (`-Global`: the global lock file of the skills CLI) records GravionLabs/nixe as its source; else it is installed again from there, and its `/vault-setup update` then moves vault skills installed from GravionLabs/skills.
 
 ## Presets
 

@@ -32,11 +32,11 @@ describe.skipIf(!hasPwsh)('Install-Skills.ps1 notes vaults', () => {
     }
     return dir;
   };
-  const dry = (cwd: string, args: string[] = []) => {
+  const dry = (cwd: string, args: string[] = [], userHome = home) => {
     const r = spawnSync('pwsh', ['-NoProfile', '-File', SCRIPT, '-DryRun', ...args], {
       encoding: 'utf8',
       cwd,
-      env: { ...process.env, HOME: home },
+      env: { ...process.env, HOME: userHome, XDG_STATE_HOME: '' },
     });
     expect(r.status).toBe(0);
     return JSON.parse(r.stdout) as {
@@ -106,11 +106,41 @@ describe.skipIf(!hasPwsh)('Install-Skills.ps1 notes vaults', () => {
     expect(r.commands[1]).toContain(nixeCall);
   });
 
-  it('skips an installed vault-setup', () => {
-    const dir = project('has', ['.obsidian/', '.claude/skills/vault-setup/']);
+  const installed = (name: string, source?: string) => {
+    const dir = project(name, ['.obsidian/', '.claude/skills/vault-setup/']);
     fs.writeFileSync(path.join(dir, '.claude/skills/vault-setup/SKILL.md'), '');
-    const r = dry(dir);
+    if (source) {
+      const lock = { version: 1, skills: { 'vault-setup': { source } } };
+      fs.writeFileSync(path.join(dir, 'skills-lock.json'), JSON.stringify(lock));
+    }
+    return dir;
+  };
+
+  it('skips an installed vault-setup of nixe', () => {
+    const r = dry(installed('has-nixe', 'GravionLabs/nixe'));
     expect(r.commands).toEqual([]);
+    expect(r.notes.join(' ')).toContain('/vault-setup para');
+  });
+
+  it.each([
+    ['old', 'GravionLabs/skills'],
+    ['unlocked', undefined],
+  ])('installs vault-setup from nixe over an %s one', (name, source) => {
+    const r = dry(installed(`has-${name}`, source));
+    expect(r.wouldInstall).toEqual(['vault-setup']);
+    expect(r.commands).toEqual([expect.stringContaining(nixeCall)]);
     expect(r.notes.join(' ')).toContain('/vault-setup update');
+  });
+
+  it('reads the global lock file for -Global', () => {
+    const userHome = path.join(tmp, 'global-home');
+    const skill = path.join(userHome, '.claude', 'skills', 'vault-setup');
+    fs.mkdirSync(skill, { recursive: true });
+    fs.writeFileSync(path.join(skill, 'SKILL.md'), '');
+    fs.mkdirSync(path.join(userHome, '.agents'));
+    const lock = { version: 3, skills: { 'vault-setup': { source: 'GravionLabs/nixe' } } };
+    fs.writeFileSync(path.join(userHome, '.agents', '.skill-lock.json'), JSON.stringify(lock));
+    const r = dry(project('global', []), ['-Global', '-Groups', 'vault'], userHome);
+    expect(r.commands).toEqual([]);
   });
 });
