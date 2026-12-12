@@ -3,6 +3,7 @@
 //   node run-metrics.mts --run <path> …       these run folders (repeatable)
 //   node run-metrics.mts --issues 12,15       every run folder that holds one of these issues
 //   node run-metrics.mts --milestone M016     the run folders of its issues plus its escaped findings (`gh`)
+//   --events <dir>                            the agent-events of the runs (default: `AGENT_EVENTS_DIR`, else per user): `loop`
 //   --root <dir>                              the folder of the run folders (default: the state directory of the repository, then <git-common-dir>/deliver)
 // The files hold text of agents: it is data, validated and stripped of control characters.
 import { execFileSync } from 'node:child_process';
@@ -10,6 +11,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { eventsDirectory } from '../../deliver/scripts/event-dir.mts';
+import { numbersOf, runEventsOfFolder } from '../../deliver/scripts/run-numbers.mts';
 import { findMilestone, loopReview, type Milestone } from './escaped.mts';
 
 type Session = { costUsd?: unknown; peakContext?: unknown; role?: unknown };
@@ -47,6 +50,7 @@ const options = () => {
         issues: { type: 'string' },
         root: { type: 'string' },
         milestone: { type: 'string' },
+        events: { type: 'string' },
       },
     }).values;
   } catch (error) {
@@ -324,6 +328,25 @@ const review =
     ),
   );
 
+// the events of each run folder; a run without its event file (retention, an old run) is named, not counted
+const eventsDir = opt.events ? path.resolve(opt.events) : eventsDirectory();
+const found = runs.map((run) => ({
+  run,
+  events: eventsDir ? runEventsOfFolder(eventsDir, run.path)?.events : undefined,
+}));
+const withEvents = found.flatMap((f) => (f.events ? [f.events] : []));
+// the folder of a run is `<owner>/<repo>/<run>`: an Objective run writes the events of several repositories
+const repoOf = (folder: string) => {
+  const repo = path.dirname(folder);
+  return `${path.basename(path.dirname(repo))}/${path.basename(repo)}`;
+};
+const loop = withEvents.length
+  ? numbersOf(withEvents, {
+      ...(wanted && { issues: wanted }),
+      ...(runs[0] && { repo: repoOf(runs[0].path) }),
+    })
+  : null;
+
 console.log(
   JSON.stringify(
     {
@@ -337,6 +360,9 @@ console.log(
         .map(({ issue, outcome, reason, pr, run }) => ({ issue, outcome, reason, pr, run })),
       findings: all,
       repeated: repeated(all),
+      // fix rounds, red CI after a green gate, gate seconds and hand-overs by reason code, from the agent-events
+      loop,
+      runsWithoutEvents: found.filter((f) => !f.events).map((f) => f.run.run),
       ...(milestone ? { milestone: milestone.title, loopReview: review } : {}),
     },
     null,
