@@ -141,6 +141,7 @@ import { workflowPushReason } from './handover.mts';
 import { type Verdict, findingsLine } from './review.mts';
 import type { Pull, Tracker } from './tracker.mts';
 import { unpushedWorkflows } from './worktrees.mts';
+import { workerEnv } from './worker-env.mts';
 
 export * from './leaf-types.mts';
 export { GUARD_BRIEF, SCRATCH_BRIEF } from './leaf-brief.mts';
@@ -695,6 +696,7 @@ async function gateHead(
     base: w.base,
     root: s.cwd,
     issue: s.issue,
+    workerEnv: workerEnv(s.config.deliver),
   });
   if (gate.result === 'pass') return undefined;
   // an invalid config or no worktree: the change is not judged, no round starts

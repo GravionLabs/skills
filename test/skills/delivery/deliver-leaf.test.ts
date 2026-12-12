@@ -2594,6 +2594,7 @@ describe('leafStep runs the gate of the repository before the review (#1652)', (
       code: reason === 'timeout' ? null : 1,
       output: OUTPUT,
       head: 'abc123',
+      timeoutMs: 15 * 60_000,
     },
   });
   /** A gate that answers `words` in turn, the last one from then on. */
@@ -2622,6 +2623,8 @@ describe('leafStep runs the gate of the repository before the review (#1652)', (
       expect(verdict.findings).toHaveLength(1);
       expect(verdict.findings[0].summary).toMatch(says);
       expect(verdict.findings[0].summary).toContain(OUTPUT);
+      // the failed step, never the protected config: the fix is in the change
+      expect(verdict.findings[0].file).toBe('gate step gate');
       // counted with the fix rounds of the review
       expect(
         ofType(out.events, 'step.started').find(

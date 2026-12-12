@@ -46,10 +46,10 @@ One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` conf
 
 ¹ `release/next` for `--milestone` and `--feature`, else the default branch.
 
-- `review.issueNote` (default `false`) writes the review summary on the issue too. `review.model` defaults to the role `review`.
-- `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit. `protectedPaths` and `noChecks` are read at the merge base.
+- `review.issueNote` (default `false`) writes the review summary on the issue too.
+- `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` and `noChecks` are read at the merge base.
 - `noChecks` (no CI): only then a pull request without a reported check merges ([gates](gates.md)).
-- `localFullSuite: true` (read by `/deliver`): full suite before the pull request.
+- `localFullSuite` (default `false`, read by `/deliver`): `true` runs the full suite before the pull request.
 - Unknown `deliver` keys are ignored, `DELIVER_MIN_*` is read as `DELIVER_*`, with a warning.
 
 `machineSessions`: a lock file per slot in `$XDG_STATE_HOME/agent-events/slots`; none free: `waiting for a machine slot`.
@@ -85,10 +85,10 @@ stateDiagram-v2
   ended --> [*]: class
 ```
 
-- Gate ([`project-gate`](gates.md)): red or `timeout` is a fix round with its output.
+- Gate ([`project-gate`](gates.md)): red or `timeout`: a fix round with its output.
 - Start: only the tracker decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`, from round 2 `--previous` (rubric blocks only where named or changed); none if the guard hands over.
 - `approve`: only the reviewed commit merges; a later push hands over. Red check: one rerun, then a fix round.
-- Base with a `merge_queue` rule: the reviewed commit is queued, one pull request at a time, up to `--merge-minutes`. Removed for a failed check or conflict: an `update` round; otherwise set aside (`owner-decides`). A new run waits for the entry.
+- Base with a `merge_queue` rule: the reviewed commit is queued, one pull request at a time, up to `--merge-minutes` (above the queue's 20). Removed for a failed check or conflict: an `update` round; otherwise set aside (`owner-decides`). A new run waits for the entry.
 - `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict or queue removal: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
 - No worker result: one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; a fourth in a row ends the run (exit 5).
 - A merge closes the issue. Several open pull requests: hand over.
@@ -98,7 +98,7 @@ An unmerged end has a `class`, starting its hand-over comment: `owner-merges`, `
 
 ## Risk and labels
 
-- Level: `Level:` of `## Risk` of the pull request, at least the issue's (ADR 0020).
+- Level: `Level:` of `## Risk` of the pull request, at least the issue's (ADR 0020). None: handed over.
 - No level hands over (ADR 0022, #1459); a merge at `high` gets a comment.
 - Ready issue: merged within plan (#1427); a higher level adds `risk-raised`.
 - Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, [verifier file](verifier-paths.md), 400 lines, 15 files, 40,000 characters); `low` on `fast`: light; `high`: [second review](second-review.md).
@@ -116,7 +116,7 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 ## Retro and release
 
-`--milestone`, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled`, `deliver.retro.model`, `--no-retro`; once per release), then the release pull request to the default branch, never merged, with `Retro: <url>`.
+`--milestone`, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled`; `deliver.retro.model`; `--no-retro`; once per release), then the release pull request to the default branch, never merged, with `Retro: <url>`.
 
 ## Waiting and ends
 
@@ -151,6 +151,6 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 | `deliver.milestone.done`          | `milestone`, `merged`, `aside`, `pr`               |
 | `deliver.triage.started`, `.done` | `case`, `issue`, `action`                          |
 
-`deliver.session` (additive): once per worker, after its `deliver.worker`, once its id is known (`claude`: stream `init`; `copilot`: `--session-id`), `deliver`: `{"handle":"issue-12-implement.1","session":{"harness":"claude","id":"0cb916db","cwd":"/repo/wt-12"}}`.
+`deliver.session` (additive): once per worker, after its `deliver.worker`, once its id is known (`claude`: stream `init`; `copilot`: `--session-id`), `deliver`: `{ handle, session: { harness, id, cwd } }`.
 
 `ci.publish.ok`, `ci.publish.failed`: `Get-PublishState.ps1 -Events`.

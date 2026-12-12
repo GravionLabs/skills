@@ -110,6 +110,45 @@ export class Slots {
   }
 }
 
+/**
+ * A slot that one piece of work holds and can give up for a while (`outside`): the gate of a leaf (#1652) runs without
+ * the lock of its repository, and the step goes on once it holds the slot again.
+ */
+export class Lease {
+  #free: (() => void) | undefined;
+  readonly slots: Pick<Slots, 'acquire'>;
+  constructor(slots: Pick<Slots, 'acquire'>) {
+    this.slots = slots;
+  }
+
+  /** Runs `work` holding a slot and frees it afterwards, also when `work` throws. */
+  async run<T>(work: () => Promise<T>): Promise<T> {
+    this.#free = await this.slots.acquire();
+    try {
+      return await work();
+    } finally {
+      this.#release();
+    }
+  }
+
+  /** Runs `work` without the slot that `run` holds, and takes a slot again before it returns or throws. */
+  async outside<T>(work: () => Promise<T>): Promise<T> {
+    const held = this.#free !== undefined;
+    this.#release();
+    try {
+      return await work();
+    } finally {
+      if (held) this.#free = await this.slots.acquire();
+    }
+  }
+
+  #release(): void {
+    const free = this.#free;
+    this.#free = undefined;
+    free?.();
+  }
+}
+
 /** One lock per repository and base branch: a merge changes the base, so the next one reads its gate afterwards. */
 export class MergeLocks {
   #locks = new Map<string, Slots>();

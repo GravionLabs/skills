@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  type ProjectGateInput,
   installCommand,
   projectGate,
 } from '../../../skills/delivery/deliver/scripts/gates/project-gate.mts';
@@ -53,7 +54,11 @@ beforeAll(() => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 /** The gate with `config` as `.agents/config.json` at the merge base. */
-const gateWith = (config: object | string | undefined, timeoutMs?: number) =>
+const gateWith = (
+  config: object | string | undefined,
+  timeoutMs?: number,
+  more: Partial<ProjectGateInput> = {},
+) =>
   projectGate({
     tracker: {
       fileAt: (sha, file) => {
@@ -68,6 +73,7 @@ const gateWith = (config: object | string | undefined, timeoutMs?: number) =>
     root,
     issue: 7,
     ...(timeoutMs !== undefined && { timeoutMs }),
+    ...more,
   });
 const node = (code: string) => `node -e "${code}"`;
 const gateDir = () => path.join(root, '.worktrees', 'wt-7-gate');
@@ -125,6 +131,50 @@ describe('projectGate (#1652)', () => {
       reason: 'timeout',
       evidence: { timedOut: true },
     });
+    expect(Date.now() - begun).toBeLessThan(10_000);
+    expect(existsSync(gateDir())).toBe(false);
+  });
+
+  it('runs with the environment of a session: no way to mint an App token, deliver.workerEnv set', async () => {
+    const hidden = [
+      'DELIVER_SESSION_TOKEN',
+      'DELIVER_APP_ID',
+      'DELIVER_APP_KEY_FILE',
+      'DELIVER_APP_KEY_COMMAND',
+      'DELIVER_APP_API_URL',
+      'DELIVER_REVIEW_FILE',
+    ];
+    const env = { ...process.env, ...Object.fromEntries(hidden.map((n) => [n, 'secret'])) };
+    const found = await gateWith(
+      {
+        gate: node(
+          "console.log(JSON.stringify(Object.keys(process.env).filter(k => k.startsWith('DELIVER_')))); console.log('w=' + process.env.WORKER_X); process.exit(1)",
+        ),
+      },
+      undefined,
+      { env, workerEnv: { WORKER_X: 'set' } },
+    );
+    const output = String(found.evidence.output);
+    for (const name of hidden) expect(output).not.toContain(name);
+    expect(output).toContain('DELIVER_BASE');
+    expect(output).toContain('w=set');
+  });
+
+  it('a stop request kills the command: retry, stopped', async () => {
+    let listed = false;
+    let enlisted!: (kill: () => void) => void;
+    const kill = new Promise<() => void>((done) => (enlisted = done));
+    const begun = Date.now();
+    const running = gateWith({ gate: node('setTimeout(() => {}, 20000)') }, undefined, {
+      enlist: (stop) => {
+        listed = true;
+        enlisted(stop);
+        return () => (listed = false);
+      },
+    });
+    (await kill)();
+    expect(await running).toMatchObject({ result: 'retry', reason: 'stopped' });
+    expect(listed).toBe(false);
     expect(Date.now() - begun).toBeLessThan(10_000);
     expect(existsSync(gateDir())).toBe(false);
   });

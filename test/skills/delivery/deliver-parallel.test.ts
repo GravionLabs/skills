@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile';
 import { type Span, fixture, loop, repo, skill } from './deliver/run-loop';
 
-const { MergeLocks, Slots } = (await import(
+const { Lease, MergeLocks, Slots } = (await import(
   path.join(skill, 'scripts/parallel.mts')
 )) as typeof import('../../../skills/delivery/deliver/scripts/parallel.mts');
 
@@ -114,6 +114,42 @@ describe('Slots and MergeLocks', () => {
     release();
     await Promise.all([first, second]);
     expect(order).toEqual(['first', 'second']);
+  });
+
+  it('a lease gives the lock up while its gate runs, and holds it again afterwards (#1652)', async () => {
+    const lock = new MergeLocks().of('o/r', 'main');
+    const lease = new Lease(lock);
+    const order: string[] = [];
+    let finishGate = () => {};
+    const gateRuns = new Promise<void>((done) => {
+      finishGate = done;
+    });
+    let gateStarted = () => {};
+    const started = new Promise<void>((done) => {
+      gateStarted = done;
+    });
+    const step = lease.run(async () => {
+      order.push('step');
+      await lease.outside(async () => {
+        gateStarted();
+        await gateRuns;
+        order.push('gate');
+      });
+      order.push('after gate');
+    });
+    await started;
+    // another issue's step gets the lock while the gate runs
+    await lock.run(async () => order.push('other'));
+    // and the step goes on only once it holds the lock again
+    const free = await lock.acquire();
+    finishGate();
+    for (let tick = 0; tick < 20; tick++) await Promise.resolve();
+    const resumed = order.includes('after gate');
+    free();
+    await step;
+    expect(resumed).toBe(false);
+    expect(order).toEqual(['step', 'other', 'gate', 'after gate']);
+    expect(lock.active).toBe(0);
   });
 });
 

@@ -11,9 +11,11 @@ import { HANDS_OFF, guardCli } from './gates/guard.mts';
 import { readRunEvents } from './gates/limits.mts';
 import { mergeApprovedCli } from './gates/merge-approved.mts';
 import { mergedMeanwhile } from './gates/merged-meanwhile.mts';
+import { projectGate } from './gates/project-gate.mts';
 import { type LeafGates, type ProjectConfig, type StepResult, leafStep } from './leaf.mts';
 import { queuedIssue } from './leaf-events.mts';
 import { driveLeaf } from './leaf-driver.mts';
+import { Lease } from './parallel.mts';
 import { unitEvents } from './objective-report.mts';
 import { type WorkerStart, commandOf, lightReviewOf, processHost } from './process-host.mts';
 import { HARNESSES } from './harness.mts';
@@ -180,6 +182,7 @@ function hostOf(r: RepositoryRun, item: Item): Host {
 function gatesOf(
   r: RepositoryRun,
   worktree: string,
+  lease: Lease,
   checks: (ms: number) => void,
 ): Partial<LeafGates> {
   const unit = r.options.unit;
@@ -191,6 +194,16 @@ function gatesOf(
         ? mergedMeanwhile({ ...input, workspace: worktree })
         : { result: 'pass', reason: 'new worktree', evidence: { commits: [], files: [] } },
     guard: (args) => guardCli([...args, ...inRepo]),
+    // the install and the command run for minutes: without the lock of the repository, so the steps and merges of the
+    // other issues go on; the environment of a session, and a stop request kills the command (#1652)
+    gate: (input) =>
+      lease.outside(async () =>
+        projectGate({
+          ...input,
+          env: await r.sessionEnv(),
+          enlist: (stop) => r.signal.enlist(stop),
+        }),
+      ),
     // a stop request that came in during a read of the gate stops the merge
     mergeApproved: async (args) => {
       const begun = Date.now();
@@ -209,13 +222,20 @@ function gatesOf(
 }
 
 /** One call of the step script for the item; one step at a time in the repository (merges are one at a time). */
-function stepper(r: RepositoryRun, leaf: LeafSetup, item: Item, gates: Partial<LeafGates>) {
+function stepper(
+  r: RepositoryRun,
+  leaf: LeafSetup,
+  item: Item,
+  gates: Partial<LeafGates>,
+  lease: Lease,
+) {
   const { unit, review, sessionMinutes, mergeMinutes } = r.options;
   const { eventDir, eventRun } = r;
   // the first step is the start of the item: it reads the tracker, whatever `agent:*` stage it is in (#1312)
   return (result: StepResult | undefined) =>
-    // one step at a time in the repository: the run file has one writer at a time, merges are one at a time
-    r.mergeLock.run(() =>
+    // one step at a time in the repository: the run file has one writer at a time, merges are one at a time; the gate
+    // of the repository gives the lock up while its command runs (#1652), and no event is written meanwhile
+    lease.run(() =>
       leafStep({
         tracker: r.tracker,
         trackerAt: leaf.trackerAt,
@@ -307,11 +327,13 @@ export async function driveItem(r: RepositoryRun, leaf: LeafSetup, item: Item): 
   r.worked.add(item.id);
   // the time the merge gate spends (waiting for the checks of the pull request), summed over its calls
   let checksMs = 0;
-  const gates = gatesOf(r, worktree, (ms) => (checksMs += ms));
+  // the lock of the repository for the steps of this item; the gate gives it up while it runs
+  const lease = new Lease(r.mergeLock);
+  const gates = gatesOf(r, worktree, lease, (ms) => (checksMs += ms));
   let outcome: Outcome;
   try {
     outcome = await driveLeaf({
-      step: stepper(r, leaf, item, gates),
+      step: stepper(r, leaf, item, gates, lease),
       host: harnessAware(r, item, host),
       stopped: () => r.signal.stopped || r.harnessDead !== undefined,
     });
