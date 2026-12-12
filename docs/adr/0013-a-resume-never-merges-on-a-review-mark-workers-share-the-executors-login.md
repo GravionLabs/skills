@@ -20,7 +20,7 @@ The workers (implementer, reviewer, repair) run under the same OS user and the s
 **Marks are no approval.**
 
 - An `approve` mark never leads to a merge. A resumed pull request in `agent:approved` with only a mark for its head is reviewed again by a review session of the resuming executor; the merge follows that session's verdict. This holds for `deliver-loop` (both values of `deliver.leafFlow`) and for `deliver-lead`.
-- A verdict of the same run counts as before when the executor can tie it to its own round record: the `step.finished` of the review round in the run's agent-events names the head and the SHA-256 of the verdict file (#1183), and the file is unchanged.
+- A verdict of the same run counts as before when the executor can tie it to its own round record: the `step.finished` of the review round in the run's agent-events names the head and the SHA-256 of the verdict file, and the file is unchanged. #1183 implemented it in `deliver-lead`, #1312 removed it; since #1660 the leaf flow records it (`roundRecord` in `leaf-review.mts`, `deliver.verdictSha256`, of the merged file of a round of two reviewers) and `merge-approved` compares it (`--verdict-sha256`): a changed file or a call without the hash merges nothing.
 - `changes` marks keep working: they only hold a pull request back, and a resumed `agent:changes` hands their findings to the implementer.
 - A pull request handed over for its risk (`agent:handover`) may go to the merge gate again on a mark only together with that hold: the gate hands it over again and never merges it.
 - `recordVerdict` stays: people read the marks, and the `changes` resume uses them.
@@ -33,7 +33,7 @@ The workers (implementer, reviewer, repair) run under the same OS user and the s
 - A pull request whose level was known only from a mark is handed over, or held at `medium`, instead of merged at the recorded level.
 - **Remaining gaps.** This ADR does not close them; only an isolated worker account does:
   - Verdict, result and event files stay writable by a worker, and a result file with a low risk level is not detected.
-  - `deliver-lead` ties a verdict to its round record in the agent-events: a worker has to rewrite the verdict file and that record together.
+  - The leaf flow ties a verdict to its round record in the agent-events (#1660): a worker has to rewrite the verdict file and that record together.
   - The loop (`deliver.leafFlow: legacy`) keeps no round record: it reads the verdict file of a review it runs right after the session, so a parallel worker only has to write that review's verdict file in the run folder before the loop reads it.
   - The worker token has contents write on the repository: a worker can push, and with the executor's login it can still comment, label and edit its pull request.
 

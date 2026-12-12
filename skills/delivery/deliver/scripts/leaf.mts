@@ -610,7 +610,8 @@ async function reviewerDone(
       text: `review round ${round}: ${merged.verdict.verdict}`,
       recorded: {},
       round: {
-        deliver: roundRecord(merged.verdict.verdict, head, merged.file).deliver as Body,
+        deliver: roundRecord(merged.verdict.verdict, head, merged.file, merged.content)
+          .deliver as Body,
         worker: w.cd.firstWorker,
       },
     };
@@ -618,7 +619,7 @@ async function reviewerDone(
   publishVerdict(s, w, Number(round), verifiedVerdict(verdict, checked), head, content!);
   return {
     text: `review round ${round}: ${verdict}`,
-    recorded: roundRecord(verdict, head, String(w.cd.verdictFile)),
+    recorded: roundRecord(verdict, head, String(w.cd.verdictFile), content!),
   };
 }
 
@@ -719,6 +720,11 @@ async function reviewed(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
   const head = String(cd.head);
   // a round of two reviewers is judged by its merged verdict
   const verdictFile = String(cd.mergedFile ?? cd.verdictFile);
+  // the hash the round recorded of that file: without one the merge gate merges nothing (ADR 0013)
+  const round = ofType(s, 'step.finished').find(
+    (event) => stepName(event) === w.name.replace(/-second$/, '') && w.after(event),
+  );
+  const sha256 = fieldsOf(round, 'deliver').verdictSha256;
   const pull: Pull = { id: Number(cd.number), title: '', url: String(cd.pr), branch: '' };
   s.merge = { at, pull, head };
   const merging = ofType(s, 'step.started').find(
@@ -740,6 +746,7 @@ async function reviewed(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
     head,
     '--verdict',
     verdictFile,
+    ...(typeof sha256 === 'string' ? ['--verdict-sha256', sha256] : []),
     '--tracker',
     at.name,
     ...(inMerge > UNREPORTED_OK_S ? ['--unreported-ok'] : []),

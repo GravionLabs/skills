@@ -3,7 +3,9 @@
 // closed. The script holds no lock and does not wait: an executor calls it under its merge lock of the base branch,
 // backs off on `retry` and decides when it has waited long enough for a check to report; without any reported check
 // only a repository with `deliver.noChecks: true` at the merge base merges (#1645). The CLI wraps `mergeApproved`:
-//   node scripts/gates/merge-approved.mts <pr> <sha> --verdict <file> [--tracker <name>] [--unreported-ok] [--queued]
+//   node scripts/gates/merge-approved.mts <pr> <sha> --verdict <file> --verdict-sha256 <hex> [--tracker <name>]
+//     [--unreported-ok] [--queued]
+import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -181,11 +183,18 @@ export async function mergeApproved(input: MergeApprovedInput): Promise<GateResu
 }
 
 const USAGE =
-  'usage: merge-approved <pr> <sha> --verdict <file> [--tracker <name>] [--repo <owner/name>] [--unreported-ok] [--queued]';
+  'usage: merge-approved <pr> <sha> --verdict <file> --verdict-sha256 <hex> [--tracker <name>] [--repo <owner/name>] [--unreported-ok] [--queued]';
 
-const readIfThere = (file: string): string | undefined => {
+/**
+ * The SHA-256 (hex) of the content of a verdict file: the `step.finished` of a review round records it (`roundRecord`),
+ * and the CLI compares it with the file it is given (ADR 0013).
+ */
+export const verdictSha256 = (content: string | Uint8Array): string =>
+  createHash('sha256').update(content).digest('hex');
+
+const readIfThere = (file: string): Uint8Array | undefined => {
   try {
-    return readFileSync(file, 'utf8');
+    return readFileSync(file);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
@@ -205,7 +214,8 @@ const verdictHead = (content: string): unknown => {
  * The CLI. Settings never come from the checkout: the base branch (required checks, merge method) and the title are
  * read from the pull request; protected paths and the tracker check from the config at its merge base (the guard
  * CLI), and `deliver.noChecks` from there too. The guard reads the risk level from `## Risk` of the pull request; without one nothing is merged. The verdict file must name `head` equal to `<sha>`: an approval of
- * another commit is no approval of this one.
+ * another commit is no approval of this one. Its SHA-256 must equal `--verdict-sha256`, the hash the `step.finished` of
+ * the review round recorded: a file changed after the round, or a call without a recorded hash, is no approval (ADR 0013).
  */
 export async function mergeApprovedCli(
   args: string[],
@@ -217,6 +227,7 @@ export async function mergeApprovedCli(
     allowPositionals: true,
     options: {
       verdict: { type: 'string' },
+      'verdict-sha256': { type: 'string' },
       tracker: { type: 'string' },
       repo: { type: 'string' },
       'unreported-ok': { type: 'boolean' },
@@ -232,7 +243,9 @@ export async function mergeApprovedCli(
   const repo = values.repo ? ['--repo', values.repo] : [];
   const guardArgv = [pr, '--head', sha, '--tracker', trackerName, ...repo];
 
-  const content = readIfThere(values.verdict);
+  const bytes = readIfThere(values.verdict);
+  const content =
+    bytes === undefined ? undefined : new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
   const verdict = verifyVerdict({ content, reviewedHead: sha, prHead: sha });
   // the verdict object itself is not printed
   let verdictResult: GateResult = {
@@ -249,6 +262,17 @@ export async function mergeApprovedCli(
           ? `the verdict is of ${named}, not of ${sha}`
           : 'the verdict file names no head',
       evidence: { verdictHead: typeof named === 'string' ? named : null },
+    };
+  // the file the review round decided on: a verdict written or edited after its `step.finished` is no approval
+  const expected = values['verdict-sha256']?.toLowerCase();
+  const actual = bytes === undefined ? undefined : verdictSha256(bytes);
+  if (verdictResult.result === 'pass' && (!expected || expected !== actual))
+    verdictResult = {
+      result: 'fail',
+      reason: expected
+        ? 'the verdict file changed after the review round'
+        : 'no recorded hash of the verdict file',
+      evidence: { verdictSha256: actual ?? null, recordedSha256: expected ?? null },
     };
 
   const root = checkoutRoot();

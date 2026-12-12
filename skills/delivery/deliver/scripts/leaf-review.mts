@@ -3,6 +3,7 @@
 import path from 'node:path';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { countOf, previousVerdictFile, reviewRound, type RunEvent } from './gates/limits.mts';
+import { verdictSha256 } from './gates/merge-approved.mts';
 import type { GateResult } from './gates/result.mts';
 import { leafExecutor, reviewComment, reviewNote } from './handover.mts';
 import { fieldsOf, readIfThere, stepName } from './leaf-events.mts';
@@ -75,9 +76,12 @@ export function failedRound(s: LeafState, started: RunEvent): void {
   );
 }
 
-/** What the `step.finished` of a review round keeps: the verdict, the commit and its file. */
-export function roundRecord(verdict: string, head: string, file: string): Body {
-  return { deliver: { verdict, head, verdictFile: file } };
+/**
+ * What the `step.finished` of a review round keeps: the verdict, the commit, its file and the SHA-256 of the content the
+ * round decided on; the merge gate merges only a file with that hash (ADR 0013).
+ */
+export function roundRecord(verdict: string, head: string, file: string, content: string): Body {
+  return { deliver: { verdict, head, verdictFile: file, verdictSha256: verdictSha256(content) } };
 }
 
 /**
