@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // deliver loop: the command line. It parses the flags, reads the project config, loads the tracker and the token
 // source and runs the repository once (run-repository.mts, which holds the loop itself), then exits with its code.
-import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { appSettings, readTokens, tokenSource as makeSource, tokenSources } from './app-token.mts';
@@ -13,6 +13,7 @@ import { mergeBase } from './gates/merge-base.mts';
 import { type Report, finishReport, programStatus } from './program-status.mts';
 import { HARNESSES } from './harness.mts';
 import { adoptLegacyEnv, unknownConfigKeys } from './legacy.mts';
+import { type ProjectConfig, readProjectConfig } from './project-config.mts';
 import { readMachineConfig, resolveSetting } from './machine-config.mts';
 import { workerEnv } from './worker-env.mts';
 import { protectedList } from './protected-paths.mts';
@@ -158,29 +159,11 @@ if (opt.clean) {
   if (results.length === 0) console.log('no worktrees of the loop');
   process.exit(0);
 }
-const config: {
-  deliver?: {
-    base?: string;
-    harness?: string;
-    tracker?: string;
-    protectedPaths?: string[];
-    handoverMinutes?: number;
-    waitMinutes?: number;
-    requireReady?: unknown;
-    parallel?: unknown;
-    workerEnv?: unknown;
-    maxSessions?: unknown;
-    machineSessions?: unknown;
-    maxLoad?: unknown;
-    review?: unknown;
-    retro?: unknown;
-  };
-} = (() => {
+const config: ProjectConfig = (() => {
   try {
-    return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8'));
-  } catch {
-    // no project config
-    return {};
+    return readProjectConfig(root);
+  } catch (error) {
+    return fail((error as Error).message, 64);
   }
 })();
 // How long the loop waits for handed-over pull requests when nothing else can start: the flag, then the config, else 120.
@@ -503,7 +486,8 @@ if (chosen.ref !== undefined && opt['dry-run']) {
 const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issues'> = {
   dryRun: opt['dry-run'],
   repair: opt.repair,
-  allowNoRequiredChecks: opt['allow-no-required-checks'],
+  // a repository without CI states it (#1645); its pull requests merge without a reported check
+  allowNoRequiredChecks: opt['allow-no-required-checks'] || config.deliver?.noChecks === true,
   max: MAX,
   parallel: PARALLEL,
   machineSessions: MACHINE_SESSIONS,

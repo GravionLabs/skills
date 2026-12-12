@@ -321,8 +321,21 @@
           "description": "Only leaves whose ready mark verifies (label ready and a marker with the hash of the current body, planner refine) start; every other open leaf waits as not ready (default false).",
           "type": "boolean"
         },
+        "noChecks": {
+          "description": "The repository has no CI: a run starts on a base without required checks and a pull request without a reported check merges. Read at the merge base of the pull request.",
+          "type": "boolean",
+          "default": false
+        },
         "protectedPaths": {
           "description": "A pull request that changes one of these paths is not merged by the loop; replaces the default list.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "verifierPaths": {
+          "description": "Files that decide whether a change passes (gate, ratchet scripts, linter and test configs): a diff that touches one is reviewed on the strong tier and named in the pull request. `dir/` is a directory at the root, anything else a file name anywhere, `*` matches inside a file name. Replaces the default list; read at the merge base, an invalid list means strong.",
           "type": "array",
           "items": {
             "type": "string",

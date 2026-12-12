@@ -662,6 +662,29 @@ describe('leafStep off the pass path', () => {
     profile.expectRun(out.events);
   });
 
+  // #1645: a workflow that never starts is no green
+  it.each([
+    ['hands over', '{}', 'ended'],
+    ['merges with deliver.noChecks at the merge base', '{"deliver":{"noChecks":true}}', 'merged'],
+  ])(
+    '%s a pull request on which no check reported after the merge window',
+    async (_n, base, outcome) => {
+      const out = await lead(12, {
+        tracker: {
+          gates: [{ state: 'ready', reported: false, head: 'abc123' }],
+          projectConfig: { base, head: '{"deliver":{"noChecks":true}}' },
+        },
+      });
+      expect(out.report).toMatchObject({ outcome });
+      if (outcome === 'ended')
+        expect(out.report).toMatchObject({
+          result: 'retry',
+          reason: 'checks did not finish (no check reported yet)',
+        });
+      expect(out.merges).toHaveLength(outcome === 'merged' ? 1 : 0);
+    },
+  );
+
   // #1621: a base with a merge queue
   const queueing = (...queue: unknown[]) => ({ tracker: { ...SHARED, queue }, repeat: false });
   const queuedCalls = (calls: Record<string, unknown>[]) =>

@@ -3,15 +3,24 @@
 // Steps on the changed files (diff against the merge-base with the base, plus untracked files):
 // format check, lint, typecheck, related tests, then every `checks` entry of `.agents/config.json`.
 // Success prints one line; a failed step prints its full output (only that step) and the exit is 1.
-// A pass is cached under `<git-common-dir>/check-changed/` (key: content of the changed files, base commit,
-// step list), so worktrees and agents share it; only passes are cached. A hit prints `cached pass`.
+// A pass is cached under `<git-common-dir>/check-changed/` (key: content of the changed files, deleted files, base commit,
+// merge base, step list), so worktrees and agents share it; only passes are cached. A hit prints `cached pass`.
 // Usage: node scripts/check-changed.mts [--base=<ref>] [--no-cache]   (GATE_MAX_WORKERS limits the test workers)
-// Base: --base, else `base` of `.agents/config.json`, else origin/HEAD, else main/master.
+// Base: --base, else $DELIVER_BASE (the loop sets it), else `deliver.base` of `.agents/config.json`, else
+// origin/release/next when it exists, else origin/HEAD, else main/master. The gate asks no server.
+// A tool that `package.json` lists (or whose config file exists) but `node_modules/.bin` lacks fails its step.
+// Repository settings (type-check command, test mapping) live in the marked block below; keep the rest equal.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import * as path from 'node:path';
+
+// <repository-settings>
+const TYPECHECK = { config: 'tsconfig.json', args: ['--noEmit'] };
+// Tests a change to a file that is no script runs: returns test files (paths relative to the repository root).
+const testsFor = (_file: string): string[] => [];
+// </repository-settings>
 
 interface Step {
   name: string;
@@ -28,19 +37,33 @@ function configBase(): string | undefined {
   const file = path.resolve('.agents/config.json');
   if (!existsSync(file)) return undefined;
   try {
-    const base = (JSON.parse(readFileSync(file, 'utf8')) as { base?: unknown }).base;
+    const base = (JSON.parse(readFileSync(file, 'utf8')) as { deliver?: { base?: unknown } })
+      .deliver?.base;
     return typeof base === 'string' && base ? base : undefined;
   } catch {
     return undefined; // a broken config is reported by configChecks
   }
 }
 
+// A bare branch name (the loop sets DELIVER_BASE=release/next) means the remote one: the local branch is missing or stale.
+const remoteFirst = (ref: string) =>
+  git('rev-parse', '--verify', '--quiet', `refs/remotes/origin/${ref}`).ok ? `origin/${ref}` : ref;
+
 function baseRef(argv: string[]): string {
   const flag = argv.find((a) => a.startsWith('--base='));
   if (flag) return flag.slice('--base='.length);
+  const fromEnv = process.env.DELIVER_BASE?.trim();
+  if (fromEnv) return remoteFirst(fromEnv);
   const configured = configBase();
-  if (configured) return configured;
-  for (const ref of ['origin/HEAD', 'origin/main', 'origin/master', 'main', 'master'])
+  if (configured) return remoteFirst(configured);
+  for (const ref of [
+    'origin/release/next',
+    'origin/HEAD',
+    'origin/main',
+    'origin/master',
+    'main',
+    'master',
+  ])
     if (git('rev-parse', '--verify', '--quiet', ref).ok) return ref;
   throw new Error('no base branch found; pass --base=<ref>');
 }
@@ -64,13 +87,64 @@ const bin = (tool: string) => {
   const dir = path.resolve('node_modules/.bin');
   return ['', '.cmd'].some((e) => existsSync(path.join(dir, tool + e))) ? tool : undefined;
 };
-const tool = (...names: string[]) => names.find((n) => bin(n));
+
+const CONFIG_FILES: Record<string, RegExp> = {
+  oxfmt: /^\.oxfmtrc/,
+  oxlint: /^\.oxlintrc/,
+  biome: /^biome\.jsonc?$/,
+  prettier: /^\.prettierrc|^prettier\.config\./,
+  eslint: /^eslint\.config\.|^\.eslintrc/,
+  stylelint: /^stylelint\.config\.|^\.stylelintrc/,
+  vitest: /^vitest\.config\./,
+  jest: /^jest\.config\./,
+  tsc: /^tsconfig\.json$/,
+};
+const packageNames = (): Set<string> => {
+  try {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as Record<
+      string,
+      Record<string, string>
+    >;
+    return new Set(
+      ['dependencies', 'devDependencies', 'optionalDependencies'].flatMap((k) =>
+        Object.keys(pkg[k] ?? {}),
+      ),
+    );
+  } catch {
+    return new Set();
+  }
+};
+// The repository names a tool when package.json lists it (tsc: `typescript`) or its config file exists.
+const named = (t: string): boolean => {
+  const pkgName = t === 'tsc' ? 'typescript' : t;
+  return (
+    packageNames().has(pkgName) ||
+    readdirSync('.').some((f) => CONFIG_FILES[t]?.test(f) && existsSync(f))
+  );
+};
+type Result = { status: number | null; output: string };
+type Picked = { tool: string } | { missing: Result } | undefined; // undefined: the repository names no tool
+const pick = (...names: string[]): Picked => {
+  const found = names.find((n) => bin(n));
+  if (found) return { tool: found };
+  const wanted = names.find(named);
+  if (!wanted) return undefined;
+  return {
+    missing: {
+      status: 1,
+      output: `${wanted} is named by this repository but is not in node_modules/.bin; install the dependencies (pnpm install).`,
+    },
+  };
+};
 
 function exec(cmd: string, args: string[]) {
   const r = spawnSync(cmd, args, {
     encoding: 'utf8',
     shell: process.platform === 'win32',
-    env: { ...process.env, PATH: `${path.resolve('node_modules/.bin')}${path.delimiter}${process.env.PATH}` },
+    env: {
+      ...process.env,
+      PATH: `${path.resolve('node_modules/.bin')}${path.delimiter}${process.env.PATH}`,
+    },
   });
   const output = `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `${r.error.message}\n` : ''}`;
   return { status: r.error ? 1 : r.status, output };
@@ -80,8 +154,8 @@ const ext = (files: string[], re: RegExp) => files.filter((f) => re.test(f));
 const FORMAT = /\.(m?[jt]sx?|cjs|cts|json|jsonc|css|scss|html|md|ya?ml)$/;
 const LINT = /\.(m?[jt]sx?|cjs|cts)$/;
 const STYLES = /\.(css|scss)$/;
-const hasStylelint = () =>
-  readdirSync('.').some((f) => /^stylelint\.config\.|^\.stylelintrc/.test(f)) && bin('stylelint');
+const toolStep = (picked: Picked, run: (t: string) => Result): Result | undefined =>
+  !picked ? undefined : 'missing' in picked ? picked.missing : run(picked.tool);
 
 export function steps(files: string[]): Step[] {
   const out: Step[] = [];
@@ -91,45 +165,71 @@ export function steps(files: string[]): Step[] {
     name: 'format',
     run: () => {
       if (!fmtFiles.length) return undefined;
-      const t = tool('oxfmt', 'biome', 'prettier');
-      if (t === 'oxfmt') return exec(t, ['--check', '--no-error-on-unmatched-pattern', ...fmtFiles]);
-      if (t === 'biome') return exec(t, ['format', '--no-errors-on-unmatched', ...fmtFiles]);
-      if (t === 'prettier') return exec(t, ['--check', '--ignore-unknown', ...fmtFiles]);
-      return undefined;
+      return toolStep(pick('oxfmt', 'biome', 'prettier'), (t) => {
+        if (t === 'oxfmt')
+          return exec(t, ['--check', '--no-error-on-unmatched-pattern', ...fmtFiles]);
+        if (t === 'biome') return exec(t, ['format', '--no-errors-on-unmatched', ...fmtFiles]);
+        return exec(t, ['--check', '--ignore-unknown', ...fmtFiles]);
+      });
     },
   });
   out.push({
     name: 'lint',
     run: () => {
       if (!lintFiles.length) return undefined;
-      const t = tool('oxlint', 'biome', 'eslint');
-      if (t === 'oxlint') return exec(t, ['--no-error-on-unmatched-pattern', ...lintFiles]);
-      if (t === 'biome') return exec(t, ['lint', '--no-errors-on-unmatched', ...lintFiles]);
-      if (t === 'eslint') return exec(t, ['--no-warn-ignored', ...lintFiles]);
-      return undefined;
+      return toolStep(pick('oxlint', 'biome', 'eslint'), (t) => {
+        if (t === 'oxlint') return exec(t, ['--no-error-on-unmatched-pattern', ...lintFiles]);
+        if (t === 'biome') return exec(t, ['lint', '--no-errors-on-unmatched', ...lintFiles]);
+        return exec(t, ['--no-warn-ignored', ...lintFiles]);
+      });
     },
   });
   const styleFiles = ext(files, STYLES);
   out.push({
     name: 'stylelint',
-    run: () => (styleFiles.length && hasStylelint() ? exec('stylelint', styleFiles) : undefined),
+    run: () => {
+      if (!styleFiles.length) return undefined;
+      return toolStep(pick('stylelint'), (t) => exec(t, styleFiles));
+    },
   });
   out.push({
     name: 'typecheck',
     run: () => {
-      if (!lintFiles.length || !existsSync('tsconfig.json') || !bin('tsc')) return undefined;
-      return exec('tsc', ['--noEmit']);
+      if (!lintFiles.length || !existsSync(TYPECHECK.config)) return undefined;
+      return toolStep(pick('tsc'), (t) => exec(t, TYPECHECK.args));
     },
   });
   out.push({
     name: 'tests',
     run: () => {
-      if (!lintFiles.length) return undefined;
+      const mapped = [...new Set(files.flatMap((f) => (LINT.test(f) ? [] : testsFor(f))))].filter(
+        (f) => existsSync(f),
+      );
+      if (!lintFiles.length && !mapped.length) return undefined;
       const n = String(workers());
-      if (bin('vitest')) return exec('vitest', ['related', '--run', `--maxWorkers=${n}`, ...lintFiles]);
-      if (bin('jest'))
-        return exec('jest', ['--findRelatedTests', `--maxWorkers=${n}`, '--passWithNoTests', ...lintFiles]);
-      return undefined;
+      const picked = pick('vitest', 'jest');
+      if (!picked) return undefined;
+      if ('missing' in picked) return picked.missing;
+      const runs: Result[] = [];
+      if (picked.tool === 'vitest') {
+        if (lintFiles.length)
+          runs.push(exec('vitest', ['related', '--run', `--maxWorkers=${n}`, ...lintFiles]));
+        if (mapped.length) runs.push(exec('vitest', ['run', `--maxWorkers=${n}`, ...mapped]));
+      } else {
+        runs.push(
+          exec('jest', [
+            '--findRelatedTests',
+            `--maxWorkers=${n}`,
+            '--passWithNoTests',
+            ...lintFiles,
+            ...mapped,
+          ]),
+        );
+      }
+      return {
+        status: runs.find((r) => r.status !== 0)?.status ?? 0,
+        output: runs.map((r) => r.output).join(''),
+      };
     },
   });
   return out;
@@ -147,11 +247,16 @@ export function configChecks(): { name: string; command: string[] }[] {
   }));
 }
 
-// Cache key: content of the changed files (name + bytes), commit of the base, names of the steps.
+// Cache key: content of the changed files (name + bytes), names of deleted files, base commit, merge base, step list.
 export function cacheKey(files: string[], base: string, stepList: string[]): string {
   const h = createHash('sha256');
   const baseSha = git('rev-parse', '--verify', base);
-  h.update(`base\0${baseSha.ok ? baseSha.out : base}\0steps\0${stepList.join('\n')}\0`);
+  const mb = git('merge-base', base, 'HEAD');
+  const deleted = lines(
+    git('diff', '--name-only', '--diff-filter=D', mb.ok ? mb.out : base).out,
+  ).sort();
+  h.update(`base\0${baseSha.ok ? baseSha.out : base}\0merge-base\0${mb.ok ? mb.out : ''}\0`);
+  h.update(`deleted\0${deleted.join('\n')}\0steps\0${stepList.join('\n')}\0`);
   for (const f of [...files].sort()) h.update(`file\0${f}\0`).update(readFileSync(f)).update('\0');
   return h.digest('hex');
 }
@@ -183,7 +288,9 @@ function main(): number {
     ...steps(files).map((s) => s.name),
     ...checks.map((c) => `check ${c.name}: ${c.command.join(' && ')}`),
   ];
-  const cache = argv.includes('--no-cache') ? undefined : cacheFile(cacheKey(files, base, stepList));
+  const cache = argv.includes('--no-cache')
+    ? undefined
+    : cacheFile(cacheKey(files, base, stepList));
   if (cache && existsSync(cache)) {
     console.log('cached pass');
     return 0;
@@ -192,13 +299,18 @@ function main(): number {
   const report = (name: string, r: { status: number | null; output: string } | undefined) => {
     if (!r || r.status === 0) return;
     failed.push(name);
-    console.log(`=== check:changed ${name}: FAILED (exit ${r.status}) ===\n${r.output.replace(/\s+$/, '')}`);
+    console.log(
+      `=== check:changed ${name}: FAILED (exit ${r.status}) ===\n${r.output.replace(/\s+$/, '')}`,
+    );
   };
   for (const s of steps(files)) report(s.name, s.run());
   for (const c of checks) {
     for (const cmd of c.command) {
       const r = spawnSync(cmd, { shell: true, encoding: 'utf8' });
-      report(`check ${c.name}`, { status: r.status ?? 1, output: `${r.stdout ?? ''}${r.stderr ?? ''}` });
+      report(`check ${c.name}`, {
+        status: r.status ?? 1,
+        output: `${r.stdout ?? ''}${r.stderr ?? ''}`,
+      });
     }
   }
   if (failed.length) {

@@ -33,7 +33,7 @@
     },
     {
       "name": "ratchets",
-      "command": "node skills/shared/ratchet/scripts/run-ratchets.mts --dir scripts/ratchets",
+      "command": "node skills/shared/ratchet/scripts/run-ratchets.mts --dir scripts/ratchets --fix",
       "fast": true
     }
   ],

@@ -2,12 +2,13 @@
 // Gate `objective-plan <owner>/<repo>#<nr> [--json]` (references/gates.md): the plan of an Objective, read through the
 // tracker. `--dry-run` of the loop prints the same plan as lines (`planObjective`).
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type IssueRef, objectivePlan, parseObjective } from '../objective.mts';
 import { type Tracker, loadTracker } from '../tracker.mts';
+import { readProjectConfig } from '../project-config.mts';
 import { UsageError, gateMain } from './result.mts';
 
 const USAGE = 'objective-plan <owner>/<repo>#<nr> [--json]';
@@ -25,12 +26,7 @@ export async function trackerOf(repo?: string): Promise<Tracker> {
     if (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${path.sep}`))
       throw new UsageError('DELIVER_TRACKER_DIR must not be inside the repository');
   }
-  let config: { deliver?: { tracker?: string; requireReady?: boolean } } = {};
-  try {
-    config = JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8'));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
+  const config = readProjectConfig(root);
   const name = config.deliver?.tracker ?? 'github';
   return loadTracker(name, {
     cwd: root,

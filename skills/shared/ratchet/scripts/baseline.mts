@@ -3,6 +3,8 @@
 // key → number. Current violations come from stdin (entry: one key per line; count: `key<TAB>count`
 // per line) or from `--current <file>`.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export type Kind = 'entry' | 'count';
@@ -85,12 +87,88 @@ export function compare(
   };
 }
 
+function git(args: string[]): string {
+  return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+}
+
+/** `old path → new path` of the files the working tree renamed against `mergeBase` (`git diff -M`). */
+export function renamedPaths(mergeBase: string): Array<[string, string]> {
+  const parts = git(['diff', '-M', '-z', '--name-status', mergeBase]).split('\0');
+  const out: Array<[string, string]> = [];
+  for (let i = 0; i < parts.length; i++) {
+    const status = parts[i];
+    if (!status) continue;
+    if (status[0] === 'R' || status[0] === 'C') {
+      if (status[0] === 'R') out.push([parts[i + 1], parts[i + 2]]);
+      i += 2;
+    } else i += 1;
+  }
+  return out;
+}
+
+/** Entries or counts of `current` that grew against `base`; a key under a renamed path is compared with its old key. */
+export function growth(
+  kind: Kind,
+  base: string[] | Counts,
+  current: string[] | Counts,
+  renames: Array<[string, string]>,
+): string[] {
+  const oldKeys = (key: string): string[] => [
+    key,
+    ...renames
+      .filter(([, to]) => key.startsWith(to))
+      .map(([from, to]) => from + key.slice(to.length)),
+  ];
+  const grew: string[] = [];
+  if (kind === 'entry') {
+    const known = new Set(base as string[]);
+    for (const k of current as string[]) if (!oldKeys(k).some((o) => known.has(o))) grew.push(k);
+  } else {
+    const b = base as Counts;
+    const c = current as Counts;
+    for (const k of Object.keys(c)) {
+      const was = Math.max(0, ...oldKeys(k).map((o) => b[o] ?? 0));
+      if (c[k] > was) grew.push(`${k} (${was} -> ${c[k]})`);
+    }
+  }
+  return grew.sort();
+}
+
+/** Growth of the baseline file against the same file at the merge base with `baseRef`; throws when no base is available. */
+export function growthAgainstBase(kind: Kind, file: string, baseRef: string): string[] {
+  let mergeBase: string;
+  try {
+    mergeBase = git(['merge-base', baseRef, 'HEAD']).trim();
+  } catch {
+    throw new Error(
+      `ratchet: no merge base with ${baseRef}: fetch the base branch with its history (git fetch origin <base>, in CI actions/checkout with fetch-depth: 0)`,
+    );
+  }
+  const top = git(['rev-parse', '--show-toplevel']).trim();
+  const rel = path
+    .relative(realpathSync(top), realpathSync(path.dirname(path.resolve(file))))
+    .split(path.sep);
+  const repoPath = [...rel, path.basename(file)].filter(Boolean).join('/');
+  let baseText: string;
+  try {
+    baseText = git(['show', `${mergeBase}:${repoPath}`]);
+  } catch {
+    return []; // the file is new: a new ratchet with its first baseline
+  }
+  return growth(
+    kind,
+    parseBaseline(kind, baseText),
+    parseBaseline(kind, readFileSync(file, 'utf8')),
+    renamedPaths(mergeBase),
+  );
+}
+
 export function report(r: Result, file: string): string {
   const out: string[] = [];
   if (r.added.length) {
     out.push(`New violations (not in ${file}):`, ...r.added.map((a) => `  + ${a}`));
     out.push(
-      'Fix the violation. A new baseline entry or a higher count needs reviewer sign-off: never add one just to get green.',
+      'Fix the violation. A new baseline entry or a higher count needs reviewer sign-off: never add one just to get green. The check compares the baseline file with the base branch; the owner merges a pull request that grows a baseline by hand.',
     );
   }
   if (r.stale.length) {
@@ -99,21 +177,21 @@ export function report(r: Result, file: string): string {
       ...r.stale.map((s) => `  - ${s}`),
     );
     out.push(
-      `Lower the baseline in this change: run with --prune to remove stale entries and lower counts.`,
+      `Lower the baseline in this change: run the gate with --fix (run-ratchets.mts), or this script with --prune, to remove stale entries and lower counts.`,
     );
   }
   return out.join('\n');
 }
 
 function usage(): string {
-  return 'usage: node baseline.mts --baseline <file> --kind entry|count [--current <file>] [--init | --prune]  (current violations on stdin unless --current)';
+  return 'usage: node baseline.mts --baseline <file> --kind entry|count [--current <file>] [--init | --prune | --fix]  (current violations on stdin unless --current)';
 }
 
 export function main(argv: string[], stdin: () => string): number {
   const opt: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--init' || a === '--prune') opt[a.slice(2)] = true;
+    if (a === '--init' || a === '--prune' || a === '--fix') opt[a.slice(2)] = true;
     else if (a === '--baseline' || a === '--kind' || a === '--current')
       opt[a.slice(2)] = argv[++i] ?? '';
     else {
@@ -123,7 +201,11 @@ export function main(argv: string[], stdin: () => string): number {
   }
   const kind = opt.kind as Kind;
   const file = opt.baseline as string;
-  if (!file || (kind !== 'entry' && kind !== 'count') || (opt.init && opt.prune)) {
+  if (
+    !file ||
+    (kind !== 'entry' && kind !== 'count') ||
+    Number(!!opt.init) + Number(!!opt.prune) + Number(!!opt.fix) > 1
+  ) {
     console.error(usage());
     return 2;
   }
@@ -133,6 +215,12 @@ export function main(argv: string[], stdin: () => string): number {
       typeof opt.current === 'string' ? readFileSync(opt.current, 'utf8') : stdin(),
     );
     if (opt.init) {
+      if (existsSync(file)) {
+        console.error(
+          `baseline ${file} exists: --init never overwrites it. Lower it with --prune; to replace it, delete the file first (the comparison with the base branch judges the new one).`,
+        );
+        return 1;
+      }
       writeFileSync(file, serialize(kind, current));
       console.log(`baseline written: ${file}`);
       return 0;
@@ -144,6 +232,17 @@ export function main(argv: string[], stdin: () => string): number {
       return 2;
     }
     const result = compare(kind, parseBaseline(kind, readFileSync(file, 'utf8')), current);
+    const baseRef = process.env.RATCHET_BASE;
+    const grew = !opt.prune && baseRef ? growthAgainstBase(kind, file, baseRef) : [];
+    if (grew.length) {
+      console.error(
+        `Baseline grew against ${baseRef} (${file}):`,
+        ...grew.map((g) => `\n  + ${g}`),
+        '\nA new baseline entry or a higher count is never accepted from the branch: fix the violation. An intended growth is merged by the owner by hand.',
+      );
+      if (!result.ok) console.error(report(result, file));
+      return 1;
+    }
     if (opt.prune) {
       writeFileSync(file, serialize(kind, result.baseline));
       if (result.added.length) {
@@ -152,6 +251,14 @@ export function main(argv: string[], stdin: () => string): number {
       }
       console.log(`baseline pruned: ${file}`);
       return 0;
+    }
+    if (opt.fix && result.stale.length && !process.env.CI) {
+      writeFileSync(file, serialize(kind, result.baseline));
+      console.error(
+        `baseline lowered: ${file}\n  ${result.stale.join('\n  ')}\nCommit these files and run the gate again.`,
+      );
+      if (result.added.length) console.error(report({ ...result, stale: [] }, file));
+      return 1;
     }
     if (result.ok) {
       console.log('ratchet ok');

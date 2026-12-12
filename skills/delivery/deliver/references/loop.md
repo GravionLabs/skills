@@ -12,47 +12,49 @@ For one issue: `--issues <nr>`. Gates: [gates.md](gates.md). Host verbs: [host-v
 
 One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` config key. `machineSessions`, `maxLoad`, `workerEnv` also come from the [machine config](machine-config.md) `$XDG_CONFIG_HOME/gravionlabs/deliver.json`.
 
-| Flag                         | Key               | Default         | Meaning                                 |
-| :--------------------------- | :---------------- | :-------------- | :-------------------------------------- |
-| `--milestone <M>`            |                   |                 | open PBIs, Bugs of M; `next`: in order  |
-| `--feature <nr>`             |                   |                 | open PBIs, Bugs below the Feature       |
-| `--issues <nr,…>`            |                   |                 | those issues                            |
-| `--objective [<o>/<r>#<nr>]` |                   |                 | an Objective; bare: `objective-next`    |
-| `--base`                     | `base`            | `release/next`¹ | base branch                             |
-| `--tracker`                  | `tracker`         | `github`        | `scripts/tracker/<name>.mts`            |
-| `--harness`                  | `harness`         | `claude`        | `claude` or `copilot`                   |
-| `--max`                      |                   | 0 (no cap)      | most issues of the run                  |
-| `--parallel`                 | `parallel`        | 2               | sessions per repository and base        |
-| `--max-sessions`             | `maxSessions`     | 3               | cap across an Objective                 |
-| `--machine-sessions`         | `machineSessions` | 4               | slots of all loops; 0: off              |
-| `--max-load`                 | `maxLoad`         | 1.5             | load per core for a start; 0: off       |
-| `--model`, `--review-model`  |                   |                 | refused (exit 64): set `models`         |
-| `--review-harness`           | `review`          | implementer's   | `{ model, harness, effort, issueNote }` |
-| `--session-minutes`          |                   | 90              | one session (< 60 with an app token)    |
-| `--merge-minutes`            |                   | 30              | wait for checks, the merge queue        |
-| `--handover-minutes`         | `handoverMinutes` | 120             | handed-over PRs; 0: exit 3 at once      |
-| `--wait-minutes`             | `waitMinutes`     | 120             | wait for blockers; 0: exit 2 at once    |
-| `--dry-run`                  |                   |                 | print the order only                    |
-| `--repair`                   |                   |                 | only the repair phase                   |
-| `--clean`                    |                   |                 | remove old worktrees                    |
-| `--ignore-blockers`          |                   |                 | ignore `blocked-by` and `Requires:`     |
-| `--allow-no-required-checks` |                   |                 | base without required checks            |
-| `--trust-authors`            |                   |                 | any author's issues                     |
-| `--no-retro`                 | `retro`           | off             | `{ enabled, model }`                    |
-|                              | `requireReady`    | `false`         | only a valid ready mark starts          |
-|                              | `protectedPaths`  | see below       | a hit is handed over                    |
-|                              | `workerEnv`       |                 | env of workers; `DELIVER_*` refused     |
+| Flag                         | Key               | Default           | Meaning                                 |
+| :--------------------------- | :---------------- | :---------------- | :-------------------------------------- |
+| `--milestone <M>`            |                   |                   | open PBIs, Bugs of M; `next`: in order  |
+| `--feature <nr>`             |                   |                   | open PBIs, Bugs below the Feature       |
+| `--issues <nr,…>`            |                   |                   | those issues                            |
+| `--objective [<o>/<r>#<nr>]` |                   |                   | an Objective; bare: `objective-next`    |
+| `--base`                     | `base`            | `release/next`¹   | base branch                             |
+| `--tracker`                  | `tracker`         | `github`          | `scripts/tracker/<name>.mts`            |
+| `--harness`                  | `harness`         | `claude`          | `claude` or `copilot`                   |
+| `--max`                      |                   | 0 (no cap)        | most issues of the run                  |
+| `--parallel`                 | `parallel`        | 2                 | sessions per repository and base        |
+| `--max-sessions`             | `maxSessions`     | 3                 | cap across an Objective                 |
+| `--machine-sessions`         | `machineSessions` | 4                 | slots of all loops; 0: off              |
+| `--max-load`                 | `maxLoad`         | 1.5               | load per core for a start; 0: off       |
+| `--model`, `--review-model`  |                   |                   | refused (exit 64): set `models`         |
+| `--review-harness`           | `review`          | implementer's     | `{ model, harness, effort, issueNote }` |
+| `--session-minutes`          |                   | 90                | one session (< 60 with an app token)    |
+| `--merge-minutes`            |                   | 30                | wait for checks, the merge queue        |
+| `--handover-minutes`         | `handoverMinutes` | 120               | handed-over PRs; 0: exit 3 at once      |
+| `--wait-minutes`             | `waitMinutes`     | 120               | wait for blockers; 0: exit 2 at once    |
+| `--dry-run`                  |                   |                   | print the order only                    |
+| `--repair`                   |                   |                   | only the repair phase                   |
+| `--clean`                    |                   |                   | remove old worktrees                    |
+| `--ignore-blockers`          |                   |                   | ignore `blocked-by` and `Requires:`     |
+| `--allow-no-required-checks` | `noChecks`        |                   | base without required checks            |
+| `--trust-authors`            |                   |                   | any author's issues                     |
+| `--no-retro`                 | `retro`           | off               | `{ enabled, model }`                    |
+|                              | `requireReady`    | `false`           | only a valid ready mark starts          |
+|                              | `protectedPaths`  | see below         | a hit is handed over                    |
+|                              | `verifierPaths`   | verifier-paths.md | a hit: `strong` review                  |
+|                              | `workerEnv`       |                   | env of workers; `DELIVER_*` refused     |
 
 ¹ `release/next` for `--milestone` and `--feature`, else the default branch.
 
 - `review.issueNote` (default `false`) writes the review summary on the issue too. `review.model` defaults to the role `review`.
-- `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` is read from the config at the merge base.
+- `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` and `noChecks` are read at the merge base.
+- `noChecks` (no CI): only then a pull request without a reported check merges ([gates](gates.md)).
 - `localFullSuite` (default `false`) is read by `/deliver`: `true` runs the full suite before the pull request.
-- Unknown `deliver` keys are ignored and `DELIVER_MIN_*` is read as `DELIVER_*`, each with a warning.
+- Unknown `deliver` keys are ignored, `DELIVER_MIN_*` is read as `DELIVER_*`, with a warning.
 
-`machineSessions`: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots` taken after the repository slot, freed at session end. A dead process's lock is reused. None free: logs `waiting for a machine slot`.
+`machineSessions`: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots`, freed at session end. None free: `waiting for a machine slot`.
 
-`maxLoad`: no session starts while the 1-minute load per core is above it (logs `waiting for load` each minute); running ones stay.
+`maxLoad`: no session starts while the 1-minute load per core is above it (`waiting for load`); running ones stay.
 
 ## Repair phase
 
@@ -60,7 +62,7 @@ A run first repairs its pull requests (`<type>/<nr>-…`) that are red, conflict
 
 ## Flow
 
-`leafStep` (`scripts/leaf.mts`, [leaf driver](orchestration.md#leaf-driver)) delivers each issue. Each call returns one action from events and tracker: `start-worker`, `wait-any` or `end`. By hand: `step.mts leaf <nr> --run <run>`. `--report`: `report.md` (flow, cost).
+`leafStep` (`scripts/leaf.mts`, [leaf driver](orchestration.md#leaf-driver)) delivers each issue. Each call returns `start-worker`, `wait-any` or `end`. By hand: `step.mts leaf <nr> --run <run>`. `--report`: `report.md` (flow, cost).
 
 ```mermaid
 stateDiagram-v2
@@ -85,18 +87,18 @@ stateDiagram-v2
 - `approve`: only the reviewed commit merges; a later push hands over. Red check: one rerun, then a fix round.
 - Base with a `merge_queue` rule: the reviewed commit is queued, one pull request at a time, up to `--merge-minutes` (above the queue's 20). Removed for a failed check or conflict: an `update` round; otherwise set aside (`owner-decides`). The loop removes no entry; a new run waits for it.
 - `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict or queue removal: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
-- No worker result: one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; the fourth in a row ends the run (exit 5).
+- No worker result: one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; a fourth in a row ends the run (exit 5).
 - A merge closes the issue. Several open pull requests: hand over.
-- An unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push command (#1569).
+- An unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push (#1569).
 
 An unmerged end has a `class`, starting its hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 
 ## Risk and labels
 
 - Level: `Level:` of `## Risk` of the pull request, at least the issue's (ADR 0020). None: handed over.
-- No level hands over (ADR 0022, #1459): it sets the review tier and `risk-raised`; a merge at `high` gets a comment.
-- Ready issue: merged within plan (#1427); a level above the issue's adds `risk-raised`.
-- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, 400 lines, 15 files, 40,000 characters); `low` on `fast`: light; `high`: [second review](second-review.md).
+- No level hands over (ADR 0022, #1459); a merge at `high` gets a comment.
+- Ready issue: merged within plan (#1427); a higher level adds `risk-raised`.
+- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, [verifier file](verifier-paths.md), 400 lines, 15 files, 40,000 characters); `low` on `fast`: light; `high`: [second review](second-review.md).
 - Never started: a label `needs-decision`, `needs-refinement`, `interactive`, `release-test` or `decision:<type>`; it is the reason.
 - Only the loop writes `agent:handover` (ADR 0017). No mark authorizes a merge (ADR 0013).
 - One comment per marker, on the first line (`<!-- deliver-handover: … -->`).
@@ -107,19 +109,19 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 ## Objective run
 
-`--objective <o>/<r>#<nr>`: one frontier over repositories, each in a clone (`scripts/objective-run.mts`). Unit: the milestone of open, not `deferred` Features; starts when its `Requires:` hold (polled/60 s). `--dry-run`: plan. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`; `stop` file stops. `partly released` (exit 0): only `deferred` Features open.
+`--objective <o>/<r>#<nr>`: one frontier over repositories, each in a clone. Unit: the milestone of open, not `deferred` Features; starts when its `Requires:` hold. `--dry-run`: plan. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`; `partly released` (exit 0): only `deferred` Features open.
 
 ## Retro and release
 
-`--milestone`, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled`, default `false`; `deliver.retro.model`; `--no-retro`; once per release), then the release pull request to the default branch, never merged, with `Retro: <url>`. `release/next` is cut if missing.
+`--milestone`, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled`, default `false`; `deliver.retro.model`; `--no-retro`; once per release), then the release pull request to the default branch, never merged, with `Retro: <url>`.
 
 ## Waiting and ends
 
-- Handed-over pull requests: polled/60 s to `handoverMinutes`; a conflict gets one repair.
+- Handed-over pull requests: polled/60 s to `handoverMinutes`.
 - Blockers: polled/60 s to `waitMinutes`.
 - Red base: rerun once, else `[Bug] fix: <base> is red` goes first; max 2 per run.
 - Rate limit: wait, max 3 in a row.
-- Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login. Setup: [guide](https://gravionlabs.github.io/skills/guides/machine-setup).
+- Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login. [Setup](https://gravionlabs.github.io/skills/guides/machine-setup).
 - Stop: Ctrl-C or `stop` file; rerun resumes. `.worktrees/wt-<nr>` goes after a merge; Windows: `taskkill /T`.
 
 | Exit | Meaning                        |
