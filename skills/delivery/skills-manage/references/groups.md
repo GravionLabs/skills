@@ -1,6 +1,6 @@
 # Skill groups
 
-A group is a plugin in `.claude-plugin/marketplace.json` of GravionLabs/skills; `scripts/groups.json` is its copy. Install form: `npx skills add GravionLabs/skills --skill <name> ... [-g]`. `skills-manage` builds that call from the groups, skips skills already present and adds the external dependencies pinned to a commit.
+A group is a plugin in `.claude-plugin/marketplace.json` of GravionLabs/skills; `scripts/groups.json` is its copy. Install form: `npx skills add GravionLabs/skills --skill <name> ... [-g]`. `skills-manage` builds that call from the groups, skips skills already present and adds the external dependencies pinned to a commit. The vault groups are external, see [Vault groups](#vault-groups).
 
 | Group        | Brings                                                                                                  | Install         |
 | :----------- | :------------------------------------------------------------------------------------------------------ | :-------------- |
@@ -12,9 +12,16 @@ A group is a plugin in `.claude-plugin/marketplace.json` of GravionLabs/skills; 
 | `rust`       | `rust-implementation`, `rust-test`                                                                      | per project     |
 | `go`         | `go-implementation`, `go-test`                                                                          | per project     |
 | `ng`         | Angular skills, plus `angular/skills` (`angular-developer`)                                             | per project     |
-| `vault`      | notes vault skills (`vault-inbox`, `vault-setup`, ...)                                                  | per vault       |
-| `school`     | school vault skills (`school-summary`, `school-exam`, ...); builds on `vault`                           | per vault       |
+| `vault`      | external: notes vault skills of GravionLabs/nixe (`vault-inbox`, ...), through `vault-setup`            | per vault       |
+| `school`     | external: school vault skills of GravionLabs/nixe (`school-summary`, `school-exam`, ...)                | per vault       |
+| `teacher`    | external: teacher vault skills of GravionLabs/nixe (`teach-unit`, `teach-lesson`, ...)                  | per vault       |
 | `dotnet`     | .NET skills, plus `dotnet/skills` (`csharp-scripts`, `dotnet-pinvoke`, `nuget-trusted-publishing`)      | per project     |
+
+## Vault groups
+
+`vault`, `school` and `teacher` are external: their skills live in GravionLabs/nixe. For them `skills-manage` installs only `vault-setup` (`npx skills add GravionLabs/nixe --skill vault-setup`) and points to `/vault-setup <profile>` (`para`, `school`, `teacher`), which installs the skills of the profile. The list of a profile is data of Nixe, so this repository keeps no second copy (a `-Global` install gets `vault-setup` user-wide; the profile skills are installed into the vault).
+
+The source is not pinned to a commit and `-Ref` does not apply: a vault follows the released Nixe (`npx skills update`). An installed `vault-setup` is kept only when `skills-lock.json` (`-Global`: the global lock file of the skills CLI) records GravionLabs/nixe as its source; else it is installed again from there, and its `/vault-setup update` then moves vault skills installed from GravionLabs/skills.
 
 ## Presets
 
@@ -26,4 +33,4 @@ Groups only exist at install time: `npx skills` records single skills in `skills
 
 ## Detection mapping
 
-detect-techstack emits `ts`, `js`, `py`, `dotnet`, `rust`, `go`: `ts` and `js` map to `ts`, the others to the group of the same name. angular framework: `ng` (next to `ts`). notes vault (`.nixe/` or `.obsidian/` folder in the project root, no build file such as `package.json`, `Cargo.toml`, `go.mod`, `*.csproj`): `vault`, plus `school` when `Profile.md` exists in the root. tauri framework: informational, no group; a Tauri project reports `rust` and usually `ts`, so both are proposed.
+detect-techstack emits `ts`, `js`, `py`, `dotnet`, `rust`, `go`: `ts` and `js` map to `ts`, the others to the group of the same name. angular framework: `ng` (next to `ts`). notes vault (`.nixe/` or `.obsidian/` folder in the project root, no build file such as `package.json`, `Cargo.toml`, `go.mod`, `*.csproj`): `vault`, plus `school` when `Profile.md` exists in the root or `.nixe/config.json` has `files.school-profile`, plus `teacher` when `Teacher.md` or `Lehrkraft.md` exists in the root or it has `files.teacher-profile`. tauri framework: informational, no group; a Tauri project reports `rust` and usually `ts`, so both are proposed.

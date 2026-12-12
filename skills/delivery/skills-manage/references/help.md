@@ -12,9 +12,10 @@ Detects the stack of the project (or uses the named groups), shows a dry run, as
 ## Arguments and flags
 
 - `dry-run`: print the proposal and the commands only, install nothing (`-DryRun`)
-- `<group>...`: skip detection and install these groups: `shared`, `github`, `delivery`, `statusline`, `ts`, `py`, `ng`, `dotnet`, `rust`, `go`, `vault`, `school`; anything else exits 1
+- `<group>...`: skip detection and install these groups: `shared`, `github`, `delivery`, `statusline`, `ts`, `py`, `ng`, `dotnet`, `rust`, `go`, `vault`, `school`, `teacher`; anything else exits 1
 - `core`: preset with `shared`, `github`, `delivery`, `statusline`, no stack skills
 - `all`: preset with every group except `skill-tooling`, `vault` and `school`
+- `vault`, `school`, `teacher` are external: only `vault-setup` is installed, from GravionLabs/nixe (not pinned); then run `/vault-setup para|school|teacher` for the skills of the profile
 - `-g`: install user-wide instead of into the project (`-Global`)
 - Pinned external packs: `ng` adds `angular/skills` (`angular-developer`), `dotnet` adds `dotnet/skills` (`csharp-scripts`, `dotnet-pinvoke`, `nuget-trusted-publishing`), each at a fixed commit
 - `update`: `npx skills check` (shown), after confirmation `npx skills update`, then skills that are new in the installed groups are proposed (`-Update`); `-g` for the global scope
