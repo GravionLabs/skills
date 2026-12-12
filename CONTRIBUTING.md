@@ -95,6 +95,7 @@ The title of an issue starts with its level: `[Epic]`, `[Feature]`, `[PBI]` or `
 
 Releases are cut from a single rolling branch, `release/next`. The version bump comes from the Conventional Commits on the branch: `fix:` → patch, `feat:` → minor, `<type>!:` or `BREAKING CHANGE:` → major; a release with only fixes is a patch release. `github-release finish` adds no bump commit. The release PR into `main` is merged with a merge commit, never squashed, so the `feat:`/`fix:` commits stay visible to GitVersion and git-cliff. A release is a git tag; consumers pin it with `npx skills add GravionLabs/skills#v<x.y.z>` or `skills-manage -Ref v<x.y.z>`.
 
+- Before the release pull request (`github-release finish`): run the [gate drill](site/usage/gate-drill.md) against a sandbox repository; every case must be `ok`.
 - Major on purpose: `github-release finish major` adds an empty commit with `+semver: major` in its message. Renames ship here, see [Public surface and renames](#public-surface-and-renames).
 - Hotfix: fix on `main` (merge commit, the `main` ruleset allows only merge), then merge `main` into `release/next`.
 - Parallel lines: use `release/<x.y>` branches.
