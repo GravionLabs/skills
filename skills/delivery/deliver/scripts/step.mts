@@ -6,7 +6,6 @@
 // Wrong arguments or config print a gate result (`usage`, exit 64), any other error `fail` (exit 1), as the gate
 // scripts do (`emit` of `deliver/scripts/gates/result.mts`).
 import { readFileSync, realpathSync } from 'node:fs';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { eventsDirectory } from './event-dir.mts';
@@ -15,6 +14,7 @@ import { UsageError, emit } from './gates/result.mts';
 import { readRunEvents } from './gates/limits.mts';
 import { readLayers, resolveModel } from './resolve-model.mts';
 import { loadTracker } from './tracker.mts';
+import { readProjectConfig } from './project-config.mts';
 import { type Action, type ProjectConfig, type StepResult, leafStep } from './leaf.mts';
 import { sessionOf } from './worker-record.mts';
 
@@ -64,11 +64,11 @@ export async function stepCli(args: string[]): Promise<Action> {
     );
   const root = checkoutRoot();
   trackerDirOutside(root);
-  let config: ProjectConfig = {};
+  let config: ProjectConfig;
   try {
-    config = JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8'));
-  } catch {
-    // no project config
+    config = readProjectConfig(root);
+  } catch (error) {
+    throw new UsageError((error as Error).message);
   }
   const name = config.deliver?.tracker ?? 'github';
   const context = (base: string) => ({

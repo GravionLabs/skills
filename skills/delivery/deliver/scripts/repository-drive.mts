@@ -3,7 +3,7 @@
 // gates, limits, hand-over and merge happen in `leafStep`; the loop around the driver keeps the frontier, the stop
 // request, the slots and the output of the run.
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { reasonCode } from './events.mts';
 import { limitsReporterOf } from './limits-report.mts';
@@ -34,6 +34,7 @@ import { writeResult } from './repository-results.mts';
 import { cleanup, untilClosed } from './repository-waits.mts';
 import { type HarnessName, readLayers } from './resolve-model.mts';
 import { type Item, type Pull, type Tracker, loadTracker } from './tracker.mts';
+import { readProjectConfig } from './project-config.mts';
 import { readMachineConfig } from './machine-config.mts';
 import { workerEnv } from './worker-env.mts';
 
@@ -53,11 +54,7 @@ type Outcome = Awaited<ReturnType<typeof driveLeaf>> | { error: string };
 function projectDeliver(
   root: string,
 ): { review?: { issueNote?: unknown }; workerEnv?: unknown } | undefined {
-  try {
-    return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8')).deliver;
-  } catch {
-    return undefined; // no project config
-  }
+  return readProjectConfig(root).deliver as ReturnType<typeof projectDeliver>;
 }
 
 /**

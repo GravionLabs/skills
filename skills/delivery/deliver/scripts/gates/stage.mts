@@ -2,12 +2,12 @@
 // Gate `stage`: reads and writes the `agent:*` stage label of an issue (ADR 0017) through the tracker.
 // `node gates/stage.mts get <issue>` or `set <issue> <stage>`, with `--tracker <name>` and `--repo <owner/name>`.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
-import path from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { STAGES, type Stage, stageOf } from '../stage.mts';
 import { type Item, type Tracker, loadTracker } from '../tracker.mts';
+import { readProjectConfig } from '../project-config.mts';
 import { isRateLimit } from '../tracker/github.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
@@ -80,12 +80,7 @@ async function checkoutTracker(name: string | undefined, repo: string | undefine
   } catch {
     // no checkout: the tracker needs `--repo`
   }
-  let config: { deliver?: { tracker?: string; base?: string } } = {};
-  try {
-    config = JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8'));
-  } catch {
-    // no project config
-  }
+  const config = readProjectConfig(root);
   return loadTracker(name ?? config.deliver?.tracker ?? 'github', {
     cwd: root,
     repo,

@@ -80,7 +80,10 @@ const words = (line: string) =>
  * What the Technical Notes of an issue body say: the files declared dependency-only and the other words (file
  * names). `check-protected.mts` of `planner` and the guard of a ready issue match a protected path by this name.
  */
-export function technicalNotes(body: string): { declared: Set<string>; named: Set<string> } {
+export function technicalNotes(body: string): {
+  declared: Set<string>;
+  named: Set<string>;
+} {
   const declared = new Set<string>();
   const named = new Set<string>();
   const range = notesRange(body);
@@ -90,3 +93,38 @@ export function technicalNotes(body: string): { declared: Set<string>; named: Se
   }
   return { declared, named };
 }
+
+/** `deliver.verifierPaths` replaces the default list, `verifier-paths.json` next to the skill. */
+export const verifierList = (configured: string[] | undefined): string[] =>
+  configured ??
+  JSON.parse(
+    readFileSync(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), '../verifier-paths.json'),
+      'utf8',
+    ),
+  );
+
+const globOf = (entry: string): RegExp =>
+  new RegExp(
+    `^${entry
+      .split('*')
+      .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+      .join('[^/]*')}$`,
+  );
+
+/**
+ * The files of a list of verifier paths: files that decide whether a change passes. Entries match as protected paths
+ * do (`dir/` at the root, else a file name anywhere, without regard to case), plus `*` inside a file name.
+ */
+export const verifierHits = (files: string[], list: string[]): string[] =>
+  files.filter((file) => {
+    const name = file.toLowerCase();
+    return list.some((entry) => {
+      const verifier = entry.toLowerCase();
+      if (verifier.endsWith('/'))
+        return name.startsWith(verifier) || name === verifier.slice(0, -1);
+      return verifier.includes('*')
+        ? globOf(verifier).test(path.posix.basename(name))
+        : name === verifier || path.posix.basename(name) === verifier;
+    });
+  });

@@ -2,12 +2,12 @@
 // Gate `next-issue <issue|milestone>` (references/gates.md): the next ready PBI or Bug of the tree below a Feature,
 // Epic, Objective or milestone. The deliver loop picks its items with the same `inPickOrder`.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
-import path from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { issueTier } from '../session-models.mts';
 import { type Item, type Tracker, loadTracker } from '../tracker.mts';
+import { ConfigError, readProjectConfig } from '../project-config.mts';
 import { type GateResult, UsageError, gateMain } from './result.mts';
 
 /**
@@ -65,8 +65,10 @@ function configuredDeliver(cwd: string): { tracker?: string; requireReady?: bool
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
-    return JSON.parse(readFileSync(path.join(root, '.agents/config.json'), 'utf8')).deliver ?? {};
-  } catch {
+    return readProjectConfig(root).deliver ?? {};
+  } catch (error) {
+    // not a git checkout: no project config; an invalid config is an error
+    if (error instanceof ConfigError) throw error;
     return {};
   }
 }

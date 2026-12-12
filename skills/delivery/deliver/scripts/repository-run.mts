@@ -345,6 +345,8 @@ export class RepositoryRun {
       CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: '0',
       ...process.env,
       DELIVER_RUN: this.context.runId,
+      // the gate script (`check-changed.mts`) compares against the branch the loop works on
+      DELIVER_BASE: this.options.base,
       ...(token ? this.tracker.sessionEnv(token) : {}),
     };
     // the session gets the token, never the way to mint one
