@@ -9,6 +9,7 @@ import {
   CLOSED,
   type MergeApprovedInput,
   mergeApproved,
+  verdictSha256,
 } from '../../../skills/delivery/deliver/scripts/gates/merge-approved.mts';
 import {
   type GateResult,
@@ -361,6 +362,7 @@ describe('merge-approved CLI', () => {
       deliver = {},
       head,
       verdict = approve,
+      recorded = verdict === null ? undefined : verdictSha256(verdict),
       risk = 'low',
       body = `## Risk\n\nLevel: ${risk}. x. Backout: revert.\n`,
     }: {
@@ -368,6 +370,8 @@ describe('merge-approved CLI', () => {
       deliver?: object;
       head?: object;
       verdict?: string | null;
+      /** The hash the round recorded (`--verdict-sha256`, added to a call with the verdict file); `null`: none. */
+      recorded?: string | null;
       /** The level of `## Risk` of the pull request. */
       risk?: string;
       /** The whole description of the pull request. */
@@ -389,7 +393,8 @@ describe('merge-approved CLI', () => {
         ...scenario,
       }),
     );
-    return runGate(script, ['--tracker', 'fake', ...args], {
+    const hash = args.includes(verdictFile) && recorded ? ['--verdict-sha256', recorded] : [];
+    return runGate(script, ['--tracker', 'fake', ...args, ...hash], {
       cwd: repo,
       env: {
         ...process.env,
@@ -417,6 +422,28 @@ describe('merge-approved CLI', () => {
       reason: 'no approving verdict (no verdict), merge it yourself',
     });
     await expect(run(['7', SHA])).resolves.toMatchObject({ result: 'usage' });
+    expect(merges()).toEqual([]);
+  });
+
+  it('merges nothing when the verdict file changed after the review round (#1660)', async () => {
+    const recorded = verdictSha256(approve);
+    const edited = JSON.stringify({ verdict: 'approve', findings: [], unmet: [], head: SHA, x: 1 });
+    await expect(run(withVerdict('7', SHA), { verdict: edited, recorded })).resolves.toMatchObject({
+      result: 'owner',
+      reason:
+        'no approving verdict (the verdict file changed after the review round), merge it yourself',
+    });
+    expect(merges()).toEqual([]);
+  });
+
+  it('merges nothing without a recorded hash of the verdict file (#1660)', async () => {
+    await expect(run(withVerdict('7', SHA), { recorded: null })).resolves.toMatchObject({
+      result: 'owner',
+      reason: 'no approving verdict (no recorded hash of the verdict file), merge it yourself',
+    });
+    await expect(
+      run(withVerdict('7', SHA, '--verdict-sha256', ''), { recorded: null }),
+    ).resolves.toMatchObject({ result: 'owner' });
     expect(merges()).toEqual([]);
   });
 
