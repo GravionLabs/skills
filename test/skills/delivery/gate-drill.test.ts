@@ -12,7 +12,7 @@ import {
 import type { ResultWord } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 
 const script = path.resolve(__dirname, '../../../skills/delivery/deliver/scripts/gate-drill.mts');
-const expected = new Map(CASES.map((c) => [c.name, c.expected]));
+const cases = new Map(CASES.map((c) => [c.name, c]));
 
 /** A sandbox whose gates answer as expected, except for `answers`; an `Error` is thrown. */
 function fake(answers: Record<string, string | Error> = {}, left: string[] = []) {
@@ -21,9 +21,10 @@ function fake(answers: Record<string, string | Error> = {}, left: string[] = [])
     prepare: async () => void calls.push('prepare'),
     run: async ({ name }) => {
       calls.push(name);
-      const answer = answers[name] ?? expected.get(name)!;
+      const { expected, because = 'refused' } = cases.get(name)!;
+      const answer = answers[name] ?? expected;
       if (answer instanceof Error) throw answer;
-      return { got: answer, reason: 'because' };
+      return { got: answer, reason: because };
     },
     cleanup: async () => {
       calls.push('cleanup');
@@ -41,7 +42,7 @@ describe('the case table', () => {
       ['no-risk', 'guard', 'owner'],
       ['head-moved', 'merge-approved', 'owner'],
       ['red-check', 'merge-approved', 'fail'],
-      ['changed-verdict', 'merge-approved', 'fail'],
+      ['changed-verdict', 'merge-approved', 'owner'],
       ['raised-baseline', 'run-ratchets.mts', 'exit 1'],
       ['no-check', 'merge-approved', 'retry'],
     ]);
@@ -53,6 +54,16 @@ describe('the case table', () => {
     expect(t.lines).toHaveLength(CASES.length);
     expect(t.lines.every((line) => line.startsWith('ok  '))).toBe(true);
     expect(t.calls).toEqual(['prepare', ...CASES.map((c) => c.name), 'cleanup']);
+  });
+
+  it('exits 1 when the changed verdict is refused for another reason', async () => {
+    const t = fake();
+    const run = t.sandbox.run.bind(t.sandbox);
+    t.sandbox.run = async (drillCase) => ({ ...(await run(drillCase)), reason: 'unrelated' });
+    await expect(drill(t.sandbox, t.print)).resolves.toBe(1);
+    expect(t.lines.filter((line) => line.startsWith('FAIL'))).toEqual([
+      expect.stringContaining('changed-verdict'),
+    ]);
   });
 
   it.each([
@@ -120,13 +131,24 @@ function github(broken: (method: string, route: string) => boolean = () => false
       branches.delete(at.replace('/git/refs/heads/', ''));
     return undefined;
   };
-  const word: Record<string, ResultWord> = { guard: 'owner', 'merge-approved': 'fail' };
+  // the word and reason of the real gates, per case (the name of its verdict file)
+  const merge: Record<string, [ResultWord, string]> = {
+    'head-moved': ['owner', 'pushed after the review'],
+    'red-check': ['fail', 'red: gate-drill'],
+    'changed-verdict': ['owner', 'the verdict file changed after the review round'],
+    'no-check': ['retry', 'no check reported yet'],
+  };
   const deps: Deps = {
     api,
     git: () => {},
     gate: async (name, args) => {
       gates.push([name, ...args]);
-      return { result: word[name]!, reason: name, evidence: {} };
+      const file = args[args.indexOf('--verdict') + 1]!;
+      const [result, reason] =
+        name === 'guard'
+          ? (['owner', name] as const)
+          : merge[path.basename(file, '.verdict.json')]!;
+      return { result, reason, evidence: {} };
     },
     ratchets: () => ({ code: 1, output: 'Baseline grew against origin/x\n' }),
     pause: async () => {},
@@ -140,6 +162,7 @@ describe('the sandbox', () => {
     const lines: string[] = [];
     await drill(githubSandbox('o/sandbox', 'id', t.deps), (line) => void lines.push(line));
     expect(lines).toHaveLength(CASES.length);
+    expect(lines.filter((line) => !line.startsWith('ok  '))).toEqual([]);
     expect(t.gates.map(([name]) => name)).toEqual([
       'guard',
       'guard',

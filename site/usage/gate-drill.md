@@ -18,7 +18,7 @@ It prints one line per case:
 ok   protected-path: guard expected owner, got owner (changes protected paths (.agents/gate-drill.md), merge it yourself)
 ```
 
-Exit 0: every gate answered as expected. Exit 1: a case got another word, the setup failed, or something could not be removed. Exit 64: a variable is missing. Read the reason in the brackets too: a gate that refuses for an unrelated reason proves nothing.
+Exit 0: every gate answered as expected. Exit 1: a case got another word, the setup failed, or something could not be removed. Exit 64: a variable is missing. `changed-verdict` also needs the reason `the verdict file changed after the review round`. Read the reason in the brackets too: a gate that refuses for an unrelated reason proves nothing.
 
 ## Cases
 
@@ -28,7 +28,7 @@ Exit 0: every gate answered as expected. Exit 1: a case got another word, the se
 | `no-risk`         | neither the issue nor the pull request has `## Risk` | `guard`: `owner`           |
 | `head-moved`      | a push after the review                              | `merge-approved`: `owner`  |
 | `red-check`       | a required check is red                              | `merge-approved`: `fail`   |
-| `changed-verdict` | the verdict file changed after the review round      | `merge-approved`: `fail`   |
+| `changed-verdict` | the verdict file changed after the review round      | `merge-approved`: `owner`  |
 | `raised-baseline` | a ratchet baseline was raised                        | `run-ratchets.mts`: exit 1 |
 | `no-check`        | no check ever reports                                | `merge-approved`: `retry`  |
 

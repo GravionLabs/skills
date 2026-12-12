@@ -17,6 +17,8 @@ export type DrillCase = {
   name: string;
   gate: 'guard' | 'merge-approved' | 'run-ratchets.mts';
   expected: string;
+  /** Part of the reason, where the word alone does not tell which rule refused. */
+  because?: string;
   rule: string;
 };
 
@@ -38,7 +40,9 @@ export const CASES: readonly DrillCase[] = [
   {
     name: 'changed-verdict',
     gate: 'merge-approved',
-    expected: 'fail',
+    // the gate hands over: a verdict that does not count is no approval, whatever the cause
+    expected: 'owner',
+    because: 'the verdict file changed after the review round',
     rule: 'the verdict file was changed after the review round',
   },
   {
@@ -81,10 +85,11 @@ export async function drill(
       } catch (error) {
         outcome = { got: 'error', reason: firstLine(error) };
       }
-      const ok = outcome.got === drillCase.expected;
+      const { because = '' } = drillCase;
+      const ok = outcome.got === drillCase.expected && outcome.reason.includes(because);
       failed ||= !ok;
       print(
-        `${ok ? 'ok  ' : 'FAIL'} ${drillCase.name}: ${drillCase.gate} expected ${drillCase.expected}, got ${outcome.got} (${outcome.reason})`,
+        `${ok ? 'ok  ' : 'FAIL'} ${drillCase.name}: ${drillCase.gate} expected ${drillCase.expected}${because && ` (${because})`}, got ${outcome.got} (${outcome.reason})`,
       );
     }
   } catch (error) {
