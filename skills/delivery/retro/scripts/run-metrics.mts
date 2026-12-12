@@ -6,14 +6,13 @@
 //   --events <dir>                            the agent-events of the runs (default: `AGENT_EVENTS_DIR`, else per user): `loop`
 //   --root <dir>                              the folder of the run folders (default: the state directory of the repository, then <git-common-dir>/deliver)
 // The files hold text of agents: it is data, validated and stripped of control characters.
-import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { eventsDirectory } from '../../deliver/scripts/event-dir.mts';
 import { numbersOf, runEventsOfFolder } from '../../deliver/scripts/run-numbers.mts';
 import { findMilestone, loopReview, type Milestone } from './escaped.mts';
+import { defaultRoots } from './run-folders.mts';
 
 type Session = { costUsd?: unknown; peakContext?: unknown; role?: unknown };
 type Row = {
@@ -192,52 +191,6 @@ function repeated(all: Finding[]) {
   });
 }
 
-/** The state directory of the loop (the rules of deliver/scripts/state-dir.mts): `DELIVER_STATE_DIR`, else XDG. */
-function stateRoot(): string {
-  const env = process.env;
-  if (env.DELIVER_STATE_DIR) return path.resolve(env.DELIVER_STATE_DIR);
-  const xdg = env.XDG_STATE_HOME;
-  const base =
-    process.platform === 'win32' && env.LOCALAPPDATA
-      ? env.LOCALAPPDATA
-      : xdg && path.posix.isAbsolute(xdg)
-        ? xdg
-        : path.join(os.homedir(), '.local', 'state');
-  return path.join(base, 'gravionlabs', 'deliver');
-}
-
-function gitOut(...args: string[]): string | undefined {
-  try {
-    return (
-      execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() ||
-      undefined
-    );
-  } catch {
-    return undefined;
-  }
-}
-
-/** `owner/repo` of `origin`, else `local/<folder name>`: the folder of the repository below the state directory. */
-function slug(common: string): string {
-  const url = gitOut('remote', 'get-url', 'origin');
-  const scheme = url && /^[a-z][a-z0-9+.-]*:\/\/[^/]+\/(.*)$/i.exec(url);
-  const named = (
-    scheme ? scheme[1] : url && /^(?:[^/\\:]+@)?[^/\\:@]{2,}:(?!\/\/)(.*)$/.exec(url)?.[1]
-  )
-    ?.replace(/^\/+|\/+$/g, '')
-    .replace(/\.git$/, '');
-  if (named && /^[^/]+\/[^/]+$/.test(named)) return named;
-  const main = path.basename(common) === '.git' ? path.dirname(common) : common;
-  return `local/${path.basename(main).replace(/[^A-Za-z0-9._-]+/g, '-')}`;
-}
-
-/** The folders of the run folders: the state directory of this repository, then `<git-common-dir>/deliver` (runs before it). */
-function defaultRoots(): string[] {
-  const common = gitOut('rev-parse', '--path-format=absolute', '--git-common-dir');
-  if (!common) return fail('not in a git repository: pass --root or --run');
-  return [path.join(stateRoot(), ...slug(common).split('/')), path.join(common, 'deliver')];
-}
-
 const opt = options();
 if (opt.run && opt.root) fail('--root has no effect with --run');
 if (opt.milestone !== undefined && opt.issues !== undefined)
@@ -272,7 +225,9 @@ if (opt.run) {
     else missing.push(folder);
   }
 } else {
-  const roots = opt.root ? [path.resolve(opt.root)] : defaultRoots();
+  const roots = opt.root
+    ? [path.resolve(opt.root)]
+    : (defaultRoots() ?? fail('not in a git repository: pass --root or --run'));
   const seen = new Set<string>();
   const entries: { name: string; root: string }[] = [];
   for (const root of roots) {

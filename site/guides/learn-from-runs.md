@@ -24,6 +24,8 @@ For a `deliver` run the figures come from its run folder (`<git-common-dir>/deli
 
 With `--milestone` the report also shows `loop review: <x> changes requested, <y> escaped` and links the escaped findings: problems the loop review approved that another review, a later PBI or Bug, or a Bug within 7 days of the release found. More escaped than requested ranks a candidate on the review rules.
 
+With `--milestone` the report also names the merged pull requests that broke a merge rule: the loop merged one without an approving verdict for its head, or with a protected path its issue does not name.
+
 Shortened result:
 
 ```text
