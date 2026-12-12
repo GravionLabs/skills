@@ -8,6 +8,7 @@ export const CONFIG_KEYS = [
   'harness',
   'protectedPaths',
   'verifierPaths',
+  'testPaths',
   'noChecks',
   'handoverMinutes',
   'waitMinutes',
