@@ -1,6 +1,8 @@
 ---
 name: vault-setup
 description: 'Set up a notes vault as a PARA or school vault, set folder roles, update its skills and CLAUDE.md core rules. Use for "/vault-setup para", "school", "role" or "update".'
+metadata:
+  requires: school-summary, vault-inbox
 ---
 
 # vault-setup

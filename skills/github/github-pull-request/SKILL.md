@@ -2,6 +2,8 @@
 name: github-pull-request
 description: 'Create a GitHub PR from the current branch and linked issue via gh. Use for "create a PR" or to finish a branch.'
 context: fork
+metadata:
+  requires: github-release
 ---
 
 Create a PR from the current branch. No dialogue — tool calls only. On Claude Code the skill runs in a forked context without the session history, so everything comes from the arguments, `git` and `gh`.
@@ -10,16 +12,16 @@ Create a PR from the current branch. No dialogue — tool calls only. On Claude 
 
 - `issue_number` (default: the number in the branch name `<type>/<nr>-<slug>`; stop when neither exists, except in release mode)
 - `title` (default: computed per step 2; required in release mode, e.g. `release: <branch>`)
-- `merged_prs` (release mode: `#<n> <title>` lines merged into the release branch; default: `gh pr list --base <branch> --state merged --limit 200 --search "merged:>=<date of the last tag on origin/<base>>" --json number,title`, so already released PRs are left out)
+- `merged_prs` (release mode: `#<n> <title>` lines merged into the release branch; default: `gh pr list --base <branch> --state merged --limit 200 --search "merged:>=<date of the last tag on origin/<base>>" --json number,title`, so released PRs are left out)
 - `feature_number` (release mode only, optional)
 - `risks_above_plan` (release mode only, default: `None.`): the `## Risks above plan` section from `github-release` (`scripts/Get-RaisedRisks.ps1`)
 - `release_review_notes` (release mode only, default: empty): note lines of the release review
-- `branch` (default: `git branch --show-current`). Passed: `<head>` below is `origin/<branch>` (after `git fetch origin <branch>`) and the local HEAD, the working tree and uncommitted changes are ignored, even when the current branch has the same name (a caller's work sits in another worktree; a detached HEAD or dirty tree is no reason to refuse). Not passed: `<head>` is `HEAD`
+- `branch` (default: `git branch --show-current`). Passed: `<head>` below is `origin/<branch>` (after `git fetch origin <branch>`) and the local HEAD, the working tree and uncommitted changes are ignored, even when the current branch has the same name (the caller's work is in another worktree; a detached HEAD or dirty tree is no reason to refuse). Not passed: `<head>` is `HEAD`
 - `base_branch` (default: the default branch, or `release/next` when the caller works through a milestone, per the `github-issue` skill's `references/release-branches.md`: `pwsh <github-release dir>/scripts/Get-ReleaseState.ps1 -Mode base -Issue <nr>`; `<base>` below)
 - `not_delivered` (default: empty): acceptance-criterion text this PR leaves open; the PR body lists no task numbers
 - `review_notes` (default: empty): lines `file:line title — <why>` for findings not fixed (declined, deferred, advisory)
 - `spec_notes` (default: empty): lines `no spec change needed: <spec> — <reason>`, from the implementer notes
-- `risk` (default: none): `level` low|medium|high, `what` could break and for whom, `backout` how to undo it; levels in `references/risk-and-proof.md`. The `## Risk` of the issue (step 1) is the floor: the level written is at least that one, never lower
+- `risk` (default: none): `level` low|medium|high, `what` could break and for whom, `backout` how to undo it; levels in `references/risk-and-proof.md`. The `## Risk` of the issue (step 1) is the floor: the written level is never lower
 - `visual_proof` (default: none): lines `before: <path or text>`, `after: <path or text>`, or `N/A: <reason>`
 - `auto_merge` (default: false)
 - `add_reviewer` (default: false)
@@ -27,7 +29,7 @@ Create a PR from the current branch. No dialogue — tool calls only. On Claude 
 ## Steps
 
 1. **Gather context** (parallel): `git branch --show-current`, `git log origin/<base>..<head> --oneline`, `git diff --stat origin/<base>...<head>`, `gh issue view <nr> --json title,body,labels` (release mode: no `gh issue view`, the `git log`/`git diff` of the release head against `origin/<base>` still run)
-2. **Title**: release mode uses the caller `title`. Otherwise `<type>: <description> (#<issue_number>)` from the issue title: strip the level prefix `[Epic|Feature|PBI|Task|Bug] ` (the squash commit must stay a conventional commit), keep type, scope and summary word for word (never shorten or rephrase them) and append ` (#<issue_number>)`: `[PBI] feat(adapters): read the subagents of Claude Code workflows` → `feat(adapters): read the subagents of Claude Code workflows (#436)`. An issue title without a conventional type: type from the commits (`feat`, `fix`, `docs`, `refactor`, `perf`; mixed → dominant type or the issue's labels) before the summary.
+2. **Title**: release mode uses the caller `title`. Otherwise `<type>: <description> (#<issue_number>)` from the issue title: strip the level prefix `[Epic|Feature|PBI|Task|Bug] ` (the squash commit must stay a conventional commit), keep type, scope and summary word for word (never rephrase) and append ` (#<issue_number>)`: `[PBI] feat(adapters): read the subagents of Claude Code workflows` → `feat(adapters): read the subagents of Claude Code workflows (#436)`. An issue title without a conventional type: type from the commits (`feat`, `fix`, `docs`, `refactor`, `perf`; mixed → dominant type or the issue's labels) before the summary.
    `GLOSSARY.md` at the repository root exists: read it and use its terms in title and body (never one listed under `_Avoid_`); absent: no note, no suggestion to create it.
 3. **Body**:
 

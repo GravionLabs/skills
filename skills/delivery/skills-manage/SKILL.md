@@ -3,6 +3,7 @@ name: skills-manage
 description: 'Install the GravionLabs skill groups matching the detected stack, into the project or globally (-g), or update installed skills. Use for "install the skills", "update the skills".'
 disable-model-invocation: true
 metadata:
+  requires: deliver, detect-techstack, implementation
   opencode/autoinvoke: 'false'
 ---
 
@@ -28,19 +29,19 @@ metadata:
 
 2. Ask for confirmation. Never install without it, even when the groups were named in the slash command.
 3. Run the same command without `-DryRun`. The result lists `installed`, `skipped` (already present in the target scope), `failed`, `dependencies` (`angular/skills` for `ng`, `dotnet/skills` for `dotnet`) and `notes`. Tell the user what was installed, which dependencies came along, and any failure.
-4. Relay the `notes` and follow [after install](references/after-install.md): what to commit, and the verify commands of the repository's `AGENTS.md` for `/deliver`.
+4. Relay `missingRequirements` (per installed skill, the required skills the target scope lacks; offer to install their groups), the `notes` and follow [after install](references/after-install.md): what to commit, and the verify commands of the repository's `AGENTS.md` for `/deliver`.
 
 5. After a project install (not `-g`) that brought the `shared` group (or already had `project-setup`): ask whether to run `/project-setup` (formatter, linter, base files, `.editorconfig`). On yes, load the `project-setup` skill and run it, no logic here. On no, say it runs later with `/project-setup`. Never run it unasked.
 
 ## Update
 
-`/skills-manage update [dry-run] [<group>...] [-g]` (`-Update`): `pwsh scripts/Install-Skills.ps1 -Update -DryRun [-Global]` runs `npx skills check` and shows its output as `check`. Ask for confirmation, then run it without `-DryRun`: `npx skills update` runs, then the script starts itself in a new process (refreshed `groups.json`) and lists the skills new in the installed groups as `newMembers`. Offer them: dry run and confirmation as for an install, `-Groups <groups>` without `-Update`.
+`/skills-manage update [dry-run] [<group>...] [-g]` (`-Update`): `pwsh scripts/Install-Skills.ps1 -Update -DryRun [-Global]` runs `npx skills check` and shows its output as `check`. Ask for confirmation, then run it without `-DryRun`: `npx skills update` runs, then the script starts itself in a new process (refreshed `groups.json`) and lists the skills new in the installed groups as `newMembers` and the lacking requirements as `missingRequirements`. Offer them: dry run and confirmation as for an install, `-Groups <groups>` without `-Update`.
 
 ## Script inputs and output
 
 - Inputs: `-Groups` (comma-separated; skips detection), `-Global`, `-DryRun`, `-Ref <tag|sha>` (installs `GravionLabs/skills#<ref>`; without it the default branch), `-Agents` (default `claude-code,opencode,github-copilot`), `-Copy` (on by default on Windows), `-TrustProject`.
 - Without `-Groups` the script runs `detect-techstack` (also under `-DryRun`) from your home skill directories. A copy found only in the project is repository code and is not run unless `-TrustProject` is passed; ask the user before doing so in a repository they do not trust.
-- Output is JSON on stdout: `dryRun`, `groups`, `wouldInstall` or `installed`, `skipped`, `failed`, `commands`, `dependencies`, `notes`. A failing `npx skills add` stops the run with exit 1.
+- Output is JSON on stdout: `dryRun`, `groups`, `wouldInstall` or `installed`, `skipped`, `failed`, `missingRequirements`, `commands`, `dependencies`, `notes`. A failing `npx skills add` stops the run with exit 1.
 
 ## Missing prerequisites
 

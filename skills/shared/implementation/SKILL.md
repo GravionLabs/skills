@@ -1,6 +1,8 @@
 ---
 name: implementation
 description: 'Rules for code changes: every change ships with tests, dispatches to <lang>-implementation. Use for implement, write code, add feature, test requests.'
+metadata:
+  requires: lessons
 ---
 
 ## Golden rule

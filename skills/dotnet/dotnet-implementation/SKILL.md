@@ -1,6 +1,8 @@
 ---
 name: dotnet-implementation
 description: 'C#/.NET implementation and test rules extending `implementation`. Use when writing or changing C# code.'
+metadata:
+  requires: implementation
 ---
 
 The official `dotnet` plugin skills (dependency `dotnet/skills`) cover general C#/.NET style. Only project conventions follow.

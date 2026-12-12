@@ -1,6 +1,8 @@
 ---
 name: py-implementation
 description: 'Python implementation and test rules (pytest) extending `implementation`. Use when writing or changing Python code.'
+metadata:
+  requires: implementation
 ---
 
 ## Framework

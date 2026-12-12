@@ -1,6 +1,8 @@
 ---
 name: github-issue
 description: 'GitHub issue conventions: types, [Level] titles, branches, commits, native sub-issues, plan-to-issue creation. Use for any GitHub issue work.'
+metadata:
+  requires: deliver, github-release
 ---
 
 ## Overview
@@ -66,4 +68,4 @@ Milestones: a Feature is planned into one or none; a PBI and a Bug get theirs at
 - Never merge a PR with failing checks.
 - `gh issue close --comment` on an already closed issue drops the comment and still exits 0: comment first (`gh issue comment`), then close.
 - `.agents/config.json` has `governance`: an issue whose outcome is a decision follows `references/decisions.md`.
-- Closing a child is all that's needed — the native sub-issue link updates the parent's progress automatically. There is no checklist to tick. If a child turns out not to be linked to its parent, link it (`references/sub-issues.md`) instead of adding a checklist.
+- Just close a child: the native sub-issue link updates the parent's progress automatically. If a child is not linked to its parent, link it (`references/sub-issues.md`) instead of adding a checklist.

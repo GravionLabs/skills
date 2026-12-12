@@ -13,7 +13,7 @@ What each skill does and the constraints of the group. Read before changing any 
 - `planner`: plans an issue one level down; `refine <nr>` checks readiness.
 - `retro`: retrospective of runs and milestones; files lesson and PBI drafts.
 - `roadmap`: assigns open Features to `M<nnn>` milestones after approval.
-- `skills-manage`: installs and updates skill groups.
+- `skills-manage`: installs and updates skill groups, and reports the `metadata.requires` an install lacks.
 
 `skills-manage` uses `github` and `shared`; stack groups are installed per project. `vault` and `school` are outside its presets `core` and `all`.
 

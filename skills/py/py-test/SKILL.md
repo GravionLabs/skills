@@ -3,6 +3,8 @@ name: py-test
 description: >
   Python test rules using pytest with pytest-asyncio (runner config, marks, mocking,
   coverage). Use when writing or running tests in a Python project.
+metadata:
+  requires: py-implementation
 ---
 
 ## Prerequisites

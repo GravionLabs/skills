@@ -75,6 +75,29 @@ metadata:
 `metadata` values are free-form strings; hosts ignore them. Authorship/attribution
 (e.g. upstream copyright) also lives here.
 
+## Requirements: `metadata.requires`
+
+Skills are installed one by one, so a path into another skill only works when that skill is
+installed too. A skill that names a path of another skill states it:
+
+```yaml
+---
+name: ts-implementation
+description: TypeScript implementation rules. Use when writing or changing TypeScript code.
+metadata:
+  requires: implementation
+---
+```
+
+- The value is one unquoted line of comma-separated skill names. It is not a new top-level key.
+- It covers every file of the skill, comments included, and every form of the path:
+  `../<skill>/…`, `../../<group>/<skill>/…`, `<skill>/scripts/…`, `.claude/skills/<skill>/` and
+  `<<skill>-dir>`.
+- `test/repo/skill-requires.test.ts` fails a reference without the requirement.
+- `npx skills` does not know requirements. `skills-manage` reports, on install and update, per
+  installed skill the required skills that are not installed (`missingRequirements`); it installs
+  nothing for them.
+
 A user-only skill (see _Optional client keys_):
 
 ```yaml

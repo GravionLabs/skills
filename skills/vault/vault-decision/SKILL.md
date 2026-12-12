@@ -1,6 +1,8 @@
 ---
 name: vault-decision
 description: 'Write a decision record with context, options, outcome and consequences. Use when a decision was made or needs to be prepared and should stay traceable.'
+metadata:
+  requires: vault-inbox
 ---
 
 # vault-decision

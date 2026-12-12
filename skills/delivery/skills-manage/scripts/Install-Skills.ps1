@@ -54,7 +54,9 @@
   Print the commands in the JSON result, run nothing. The result lists `wouldInstall`, not `installed`.
 
 .OUTPUTS
-  JSON {dryRun, groups, installed|wouldInstall, skipped, failed, commands, dependencies, notes}.
+  JSON {dryRun, groups, installed|wouldInstall, skipped, failed, missingRequirements, commands, dependencies, notes}.
+  missingRequirements (also of -Update): [{skill, missing}], per installed skill of the target scope the skills
+  of its metadata.requires that the scope lacks. Reported only, nothing is installed for it.
   Exit 1 when npx or pwsh 7 is missing, a group name is invalid or an install command fails.
 #>
 param(
@@ -118,6 +120,22 @@ function Test-Installed([string]$skill, [string]$base, [string[]]$dirs) {
   return $false
 }
 
+# Per installed skill of the target scope: the skills of its metadata.requires that the scope lacks
+# (planned = what this run installs). The skills CLI knows no requirements, so this only reports.
+function Get-MissingRequirement([string[]]$planned) {
+  $seen = [System.Collections.Generic.HashSet[string]]::new()
+  foreach ($d in $scopeDirs) {
+    foreach ($dir in @(Get-ChildItem -LiteralPath (Join-Path $scopeBase $d) -ErrorAction SilentlyContinue | Sort-Object Name)) {
+      $md = Join-Path $dir.FullName 'SKILL.md'
+      if (-not (Test-Path -LiteralPath $md -PathType Leaf) -or -not $seen.Add($dir.Name)) { continue }
+      if ("$(Get-Content -Raw -LiteralPath $md)" -notmatch '(?s)\A---\r?\n(.*?)\r?\n---') { continue }
+      if ($Matches[1] -notmatch '(?m)^[ \t]+requires:[ \t]*[''"]?([a-z0-9, -]+)') { continue }
+      $missing = @($Matches[1] -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin $planned -and -not (Test-Installed $_ $scopeBase $scopeDirs) })
+      if ($missing.Count -gt 0) { [ordered]@{ skill = $dir.Name; missing = $missing } }
+    }
+  }
+}
+
 # User-trusted locations first; a project-local copy is repository code
 function Find-Detect {
   foreach ($d in $homeDirs) {
@@ -176,6 +194,7 @@ if ($Update) {
   } elseif ($DryRun) { $notes.Add('Dry run: new group members are proposed after the update, with the refreshed group definition.') }
   $uResult.newMembers = $newMembers
   $uResult.newMemberCommands = $newCmds
+  $uResult.missingRequirements = @(Get-MissingRequirement @())
   $uResult.notes = @($notes)
   $uResult | ConvertTo-Json -Depth 4
   if ($uFailed) { exit 1 }
@@ -300,6 +319,7 @@ $result = [ordered]@{ dryRun = [bool]$DryRun; groups = @($wanted) }
 $result[$(if ($DryRun) { 'wouldInstall' } else { 'installed' })] = @($done)
 $result.skipped = @($skipped)
 $result.failed = $failed
+$result.missingRequirements = @(Get-MissingRequirement @($done))
 $result.commands = @($commands)
 $result.dependencies = @($deps)
 $result.notes = @($notes)
