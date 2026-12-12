@@ -10,13 +10,13 @@ The GitHub Pages sites of GravionLabs are built with VitePress: the `github-page
 
 The spike of #1676 built the agentlens documentation on Starlight 0.43.3 with a theme draft that copies the VitePress default theme: [spike report](../spikes/starlight-vitepress-theme.md). Figures below come from that report unless they name another source. It covers one site.
 
-| Criterion | Stay on VitePress | Move to Astro Starlight |
-| --------- | ----------------- | ----------------------- |
-| Look | the look wanted, unchanged | close to VitePress at desktop width in light and dark; the draft's header is broken at narrow width; every page loads in full (no single-page app) |
-| Maintenance | default theme, little own code | a theme package of our own: 4 overridden components and CSS on internal class names of Starlight, both can break on a 0.x minor update |
-| Security (vite advisories) | stable VitePress stays on Vite 5 (`vite ^5.4.14`); the Vite 6 override is needed in every site | Astro 7.5.1 asks for `vite ^8.4.2` (npm registry, 2026-12-12): no override for the site build |
-| Migration effort | none | theme work, the Vue parts rewritten, `pages.yml`, the `github-pages` template, one migration per site; only the theme gap is estimated |
-| Risk | the override leaves the versions VitePress supports; an advisory without a Vite 6 fix has no way out | theme breakage on updates; other sites may need things the agentlens docs do not (they use no Vue component) |
+| Criterion                  | Stay on VitePress                                                                                    | Move to Astro Starlight                                                                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Look                       | the look wanted, unchanged                                                                           | close to VitePress at desktop width in light and dark; the draft's header is broken at narrow width; every page loads in full (no single-page app) |
+| Maintenance                | default theme, little own code                                                                       | a theme package of our own: 4 overridden components and CSS on internal class names of Starlight, both can break on a 0.x minor update             |
+| Security (vite advisories) | stable VitePress stays on Vite 5 (`vite ^5.4.14`); the Vite 6 override is needed in every site       | Astro 7.5.1 asks for `vite ^8.4.2` (npm registry, 2026-12-12): no override for the site build                                                      |
+| Migration effort           | none                                                                                                 | theme work, the Vue parts rewritten, `pages.yml`, the `github-pages` template, one migration per site; only the theme gap is estimated             |
+| Risk                       | the override leaves the versions VitePress supports; an advisory without a Vite 6 fix has no way out | theme breakage on updates; other sites may need things the agentlens docs do not (they use no Vue component)                                       |
 
 Build time is about the same. On content pages Starlight loads about 35 % less JavaScript; a page with a Mermaid diagram loads far more (859 kB, 224 kB gzip).
 
