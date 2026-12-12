@@ -114,7 +114,7 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 ## Retro and release
 
-Milestone, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled`; `deliver.retro.model`; `--no-retro`; once per release), then the release PR to the default branch, never merged, with `Retro: <url>`.
+Milestone, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled`; `deliver.retro.model`; `--no-retro`; once per release), then the release pull request to the default branch (never merged), with `Retro: <url>`.
 
 ## Waiting and ends
 
@@ -135,7 +135,7 @@ Milestone, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled
 
 ## Output and events
 
-`${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`; `state-dir.mts`), `runs.jsonl` index in root, old runs `migrate-run-data.mts`; log `loop.log` there; OSC 7501 (ADR 0007; `DELIVER_PROGRAM_STATUS=0` off); agent-events (`<run>.jsonl`, `AGENT_EVENTS_DIR`). Event contract: profile `deliver@2`, fields under `deliver`, `reason` and `text` of handover and aside on top, reason codes prefixed `deliver.` (`reasonCode` in `events.mts`). Within `v` 1 fields are only added. Rows also have `repo`.
+`${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`; `state-dir.mts`), `runs.jsonl` index in root, old runs `migrate-run-data.mts`; its log `loop.log`; OSC 7501 (ADR 0007; `DELIVER_PROGRAM_STATUS=0` off); agent-events (`<run>.jsonl`, `AGENT_EVENTS_DIR`). Event contract: profile `deliver@2`, fields under `deliver`, `reason` and `text` of handover and aside on top, reason codes prefixed `deliver.` (`reasonCode` in `events.mts`). Within `v` 1 fields are only added. Rows also have `repo`.
 
 | `type`                            | Fields under `deliver`                             |
 | :-------------------------------- | :------------------------------------------------- |
