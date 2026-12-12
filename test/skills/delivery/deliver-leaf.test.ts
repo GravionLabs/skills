@@ -35,7 +35,11 @@ import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resol
 import { featureText, parseMark } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
-import { runGate } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
+import { verdictSha256 } from '../../../skills/delivery/deliver/scripts/gates/merge-approved.mts';
+import {
+  type GateResult,
+  runGate,
+} from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile.ts';
 import { type HostScenario, type WorkerScript, runLead } from './deliver/fake-host.mts';
 import { create } from './deliver/tracker/fake.mts';
@@ -47,6 +51,18 @@ const profile = profileValidator(
   'deliver@2',
   'skills/delivery/deliver/schema/deliver-profile.schema.json',
 );
+
+/** The `deliver` fields of the `step.finished` of review round `name` and the arguments of the last merge call. */
+function roundHash(
+  out: { events: ProfileEvent[]; calls: Record<string, unknown>[] },
+  name: string,
+) {
+  const record = out.events.find(
+    (e) => e.type === 'step.finished' && (e.step as { name: string }).name === name,
+  )!.deliver as Record<string, unknown>;
+  const merge = out.calls.filter((c) => c.gate === 'mergeApproved').at(-1)!.args as string[];
+  return { record, merge };
+}
 
 const ISSUES = [
   { number: 12, title: '[PBI] feat: leaf step', labels: ['pbi'], body: 'Tier: strong' },
@@ -456,6 +472,8 @@ describe('leafStep on the pass path', () => {
       'mergedMeanwhile',
       // the paths of the open pull request before the reviewer checks it out (#1194)
       'guard',
+      // the gate of the repository at the pushed head, before the review (#1652)
+      'gate',
       // the file of the round when the report comes in, then bound to the head of the pull request
       'verifyVerdict',
       'verifyVerdict',
@@ -467,34 +485,55 @@ describe('leafStep on the pass path', () => {
     expect(out.merges).toEqual([
       { pull: 112, head: 'abc123', base: 'release/next', title: 'fake #112' },
     ]);
+    // the round records the hash of its verdict file, and the merge gate is given it (#1660)
+    const { record, merge } = roundHash(out, 'review-1');
+    expect(record).toMatchObject({ verdict: 'approve', head: 'abc123' });
+    expect(record.verdictSha256).toBe(verdictSha256(readFileSync(String(record.verdictFile))));
+    expect(merge).toEqual(
+      expect.arrayContaining([
+        '--verdict',
+        record.verdictFile,
+        '--verdict-sha256',
+        record.verdictSha256,
+      ]),
+    );
     profile.expectRun(out.events);
-    expect(out.events.map((e) => e.type)).toEqual([
+    expect(out.events.map((e) => e.type).filter((type) => type !== 'deliver.gate')).toEqual([
       'run.started',
       'task.started',
-      'deliver.gate',
       'step.started',
       'deliver.worker',
       'step.finished',
-      'deliver.gate',
       'step.started',
       'deliver.closed',
       'deliver.worker',
       'step.finished',
-      'deliver.gate',
       'step.started',
-      'deliver.gate',
       'step.finished',
       'deliver.merged',
       'task.finished',
       'deliver.closed',
     ]);
-    // every result of the three gates, passing ones too (#1244)
+    // every result of every gate of the leaf flow, passing ones too (#1244, #1654), once per word between the
+    // events of the task
     expect(gateResults(out.events)).toEqual([
       'merge-base pass',
+      'stage pass',
+      'merged-meanwhile pass',
       'guard pass',
+      'gate pass',
+      'verify-verdict pass',
+      'verify-verdict pass',
       'guard pass',
       'merge-approved pass',
+      'stage pass',
     ]);
+    for (const event of ofType(out.events, 'deliver.gate')) {
+      const d = event.deliver as Record<string, unknown>;
+      expect(d).toMatchObject({ ms: expect.any(Number), calls: expect.any(Number) });
+      // a pass says no reason, unless the gate did not run (no gate configured, #1652)
+      if (d.skipped !== true) expect(d).not.toHaveProperty('reason');
+    }
     expect(out.events.find((e) => e.type === 'deliver.merged')).toMatchObject({
       deliver: { repo: 'fake/repo', issue: 12, pr: 'https://example.test/pull/112', risk: 'low' },
     });
@@ -586,6 +625,15 @@ describe('leafStep off the pass path', () => {
       { pull: 112, head: 'fade02', base: 'release/next', title: 'fake #112' },
     ]);
     expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
+    // the one gate the pass path does not call, and the reason of a word that is not `pass`
+    expect(gateResults(out.events)).toEqual(
+      expect.arrayContaining(['limits pass', 'verify-verdict fail']),
+    );
+    expect(
+      ofType(out.events, 'deliver.gate')
+        .map((e) => e.deliver as Record<string, unknown>)
+        .find((d) => d.result === 'fail'),
+    ).toMatchObject({ reason: expect.any(String), ms: expect.any(Number), calls: 1 });
     expect(out.stages).toEqual([null, null]);
     // the verdict of each round names deliver-loop; its hidden mark line is the loop's
     expect(out.verdicts.map((v) => v.head)).toEqual(['abc123', 'fade02']);
@@ -634,9 +682,13 @@ describe('leafStep off the pass path', () => {
       'stage',
     ]);
     // the same word again (the second pending read) is written once
-    expect(gateResults(out.events).slice(-2)).toEqual([
-      'merge-approved retry',
-      'merge-approved pass',
+    const merging = ofType(out.events, 'deliver.gate')
+      .map((e) => e.deliver as Record<string, unknown>)
+      .filter((d) => d.gate === 'merge-approved');
+    // two reads answered `retry`: one event, and the next one counts them
+    expect(merging).toMatchObject([
+      { result: 'retry', reason: 'checks pending', calls: 1 },
+      { result: 'pass', calls: 3 },
     ]);
     profile.expectRun(out.events);
   });
@@ -877,6 +929,27 @@ describe('leafStep off the pass path', () => {
     expect(out.report).toMatchObject({ outcome: 'merged' });
   });
 
+  // #1660: the merge gate merges only the verdict file whose hash the review round recorded (ADR 0013)
+  it('merges nothing when the verdict file changed after the review round: the owner decides', async () => {
+    const out = await lead(12, {
+      override: {
+        mergeApproved: async (args) => {
+          const file = args[args.indexOf('--verdict') + 1]!;
+          writeFileSync(file, `${readFileSync(file, 'utf8')} `);
+          return GATES.mergeApproved(args);
+        },
+      },
+    });
+    expect(out.merges).toEqual([]);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      gate: 'merge-approved',
+      result: 'owner',
+      reason:
+        'no approving verdict (the verdict file changed after the review round), merge it yourself',
+    });
+  });
+
   it('hands over on owner of guard: one comment, the label, deliver.handover, end', async () => {
     const out = await lead(12, { tracker: { files: ['.github/workflows/ci.yml'] } });
     expect(out.report).toMatchObject({ outcome: 'ended', gate: 'guard', result: 'owner' });
@@ -901,9 +974,16 @@ describe('leafStep off the pass path', () => {
       text: 'changes protected paths (.github/workflows/ci.yml)',
       deliver: { issue: 12, pr: 'https://example.test/pull/112', head: 'abc123', gate: 'guard' },
     });
-    expect(gateResults(out.events)).toEqual(['merge-base pass', 'guard owner']);
-    expect(out.events.slice(-3).map((e) => e.type)).toEqual([
+    expect(gateResults(out.events)).toEqual([
+      'merge-base pass',
+      'stage pass',
+      'merged-meanwhile pass',
+      'guard owner',
+      'stage pass',
+    ]);
+    expect(out.events.slice(-4).map((e) => e.type)).toEqual([
       'deliver.handover',
+      'deliver.gate',
       'task.finished',
       'attention',
     ]);
@@ -1903,6 +1983,8 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     ['gate.reason', 'owner-merges', 'failed'],
     // a third fix round: the review still asks for changes, or the conflict is still there
     ['`${limit.reason} (${line})`', 'owner-decides'],
+    // the gate is still red after the fix rounds (#1652)
+    ['`${limit.reason} (gate: ${gate.reason})`', 'owner-decides'],
     ['`${merge.reason} (no round left for a red check: ${RED_ROUNDS} per run)`', 'owner-decides'],
     ['`${merge.reason} (no update left: ${UPDATE_ROUNDS} per run)`', 'owner-decides'],
     // the merge queue removed the pull request (#1621), also a fourth time (#1622)
@@ -2189,7 +2271,8 @@ describe('leafStep: the review model by risk', () => {
   });
 
   it('keeps the light haiku at 400 lines in 15 unprotected files', async () => {
-    const diff = lines(386, ...Array<number>(14).fill(1));
+    const diff = lines(386, ...Array<number>(13).fill(1));
+    diff.push({ path: 'test/a.test.ts', lines: 0, characters: 0 });
     const out = await lead(12, { tracker: { diff } });
     expect(reviews(out.actions)).toEqual([['haiku', 'risk']]);
   });
@@ -2472,6 +2555,11 @@ describe('leafStep: the second review of a high-risk pull request', () => {
       { deliver: { handle: 'w2-reviewer', step: 'review-1' } },
     ]);
     expect(out.report).not.toHaveProperty('open');
+    // the round records the hash of the merged file, the one the merge gate is given (#1660)
+    const { record, merge } = roundHash(out, 'review-1');
+    expect(path.basename(String(record.verdictFile))).toBe('12.review-1.merged.json');
+    expect(record.verdictSha256).toBe(verdictSha256(readFileSync(String(record.verdictFile))));
+    expect(merge).toEqual(expect.arrayContaining(['--verdict-sha256', record.verdictSha256]));
     profile.expectRun(out.events);
   });
 
@@ -2544,5 +2632,99 @@ describe('leafStep: the second review of a high-risk pull request', () => {
       const out = await lead(12, { layers, tracker: SHARED, host: { implementer: { risk } } });
       expect(reviewers(out.actions)).toHaveLength(1);
     }
+  });
+});
+
+describe('leafStep runs the gate of the repository before the review (#1652)', () => {
+  const OUTPUT = 'FAIL test/a.test.ts: expected 1, got 2';
+  const red = (reason: string): GateResult => ({
+    result: 'fail',
+    reason,
+    evidence: {
+      command: 'pnpm check:changed',
+      step: 'gate',
+      code: reason === 'timeout' ? null : 1,
+      output: OUTPUT,
+      head: 'abc123',
+      timeoutMs: 15 * 60_000,
+    },
+  });
+  /** A gate that answers `words` in turn, the last one from then on. */
+  const gateOf = (...words: GateResult[]): Partial<LeafGates> => {
+    let n = 0;
+    return { gate: async () => words[Math.min(n++, words.length - 1)]! };
+  };
+  const green: GateResult = { result: 'pass', reason: 'gate passed', evidence: {} };
+
+  it.each([
+    ['gate failed (exit 1)', /failed in step gate \(gate failed \(exit 1\)\)/],
+    ['timeout', /ran past 15 min \(step gate\) and was stopped/],
+  ])(
+    'a red gate (%s): a fix round with its output and no review, then the review of the fixed head',
+    async (reason, says) => {
+      const out = await lead(12, { tracker: SHARED, override: gateOf(red(reason), green) });
+      expect(starts(out.actions).map((a) => a.name)).toEqual([
+        '#12 implement',
+        '#12 fix 1',
+        '#12 review 1',
+      ]);
+      const fix = starts(out.actions)[1]!;
+      const file = /--review-file (\S+\.gate-1\.json)/.exec(fix.brief)![1]!;
+      const verdict = JSON.parse(readFileSync(file, 'utf8'));
+      expect(verdict).toMatchObject({ verdict: 'changes', unmet: [] });
+      expect(verdict.findings).toHaveLength(1);
+      expect(verdict.findings[0].summary).toMatch(says);
+      expect(verdict.findings[0].summary).toContain(OUTPUT);
+      // the failed step, never the protected config: the fix is in the change
+      expect(verdict.findings[0].file).toBe('gate step gate');
+      // counted with the fix rounds of the review
+      expect(
+        ofType(out.events, 'step.started').find(
+          (e) => (e.step as { name: string }).name === 'fix-1',
+        ),
+      ).toMatchObject({ deliver: { counted: 'fix', reviewFile: file } });
+      const gates = ofType(out.events, 'deliver.gate')
+        .map((e) => e.deliver as Record<string, unknown>)
+        .filter((d) => d.gate === 'gate');
+      expect(gates).toMatchObject([{ result: 'fail', reason }, { result: 'pass' }]);
+      expect(out.report).toMatchObject({ outcome: 'merged' });
+      profile.expectRun(out.events);
+    },
+  );
+
+  it('a red gate past the fix rounds hands over without a review', async () => {
+    const out = await lead(12, { tracker: SHARED, override: gateOf(red('gate failed (exit 1)')) });
+    expect(starts(out.actions).map((a) => a.name)).toEqual([
+      '#12 implement',
+      '#12 fix 1',
+      '#12 fix 2',
+      '#12 fix 3',
+      '#12 fix 4',
+    ]);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      class: 'owner-decides',
+      gate: 'limits',
+      reason: expect.stringContaining('(gate: gate failed (exit 1))'),
+    });
+    expect(out.merges).toEqual([]);
+    profile.expectRun(out.events);
+  });
+
+  it('a repository without a gate: the review starts as before, with one skipped gate event', async () => {
+    const out = await lead(12, { tracker: SHARED });
+    expect(starts(out.actions).map((a) => a.name)).toEqual(['#12 implement', '#12 review 1']);
+    const gates = ofType(out.events, 'deliver.gate')
+      .map((e) => e.deliver as Record<string, unknown>)
+      .filter((d) => d.gate === 'gate');
+    expect(gates).toEqual([
+      expect.objectContaining({
+        result: 'pass',
+        skipped: true,
+        reason: 'skipped: no gate configured',
+        calls: 1,
+      }),
+    ]);
+    profile.expectRun(out.events);
   });
 });

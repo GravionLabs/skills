@@ -341,6 +341,14 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "testPaths": {
+          "description": "Which files are tests: a diff that changes source files and no test file, or a test file after three fix rounds, is reviewed on the strong tier and the files are named to the reviewer. `dir/` is a directory at any depth, anything else a file name anywhere, `*` matches inside a name, case counts. Replaces the default list; read at the merge base, an invalid list means strong.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     }

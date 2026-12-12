@@ -16,7 +16,9 @@
     ".work",
     // templates and assets are copied into other projects as they are
     "skills/**/templates/**",
-    "skills/**/assets/**"
+    "skills/**/assets/**",
+    // the case repositories of the reviewer evals are data the reviewer reads, defects included
+    "evals/deliver-review/*/base/**"
   ],
   "rules": {
     "typescript/no-explicit-any": "warn",
