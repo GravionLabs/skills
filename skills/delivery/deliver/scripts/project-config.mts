@@ -9,6 +9,8 @@ export const CONFIG_FILE = '.agents/config.json';
 
 /** The config of a checkout as the scripts read it; other keys stay as written. */
 export type ProjectConfig = {
+  /** The gate command of the repository (`implementation`, `references/gate.md`); `false`: none. */
+  gate?: string | false;
   deliver?: {
     base?: string;
     harness?: string;
@@ -47,6 +49,8 @@ export function parseProjectConfig(text: string | undefined, file = CONFIG_FILE)
     throw new ConfigError(`${file} is not valid JSON: ${(error as Error).message.split('\n')[0]}`);
   }
   if (!isObject(value)) throw new ConfigError(`${file} is not a JSON object`);
+  if (value.gate !== undefined && value.gate !== false && typeof value.gate !== 'string')
+    throw new ConfigError(`${file}: gate is not a string or false`);
   const { deliver } = value;
   if (deliver === undefined) return value as ProjectConfig;
   if (!isObject(deliver)) throw new ConfigError(`${file}: deliver is not an object`);

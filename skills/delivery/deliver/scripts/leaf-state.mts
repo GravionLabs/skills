@@ -144,6 +144,7 @@ export function openStep(input: LeafInput): LeafState {
     },
     mergeApproved: async (args) =>
       record(s, 'merge-approved', clock(), await given.mergeApproved(args), args[1]),
+    gate: async (of) => record(s, 'gate', clock(), await given.gate(of), of.head),
   };
   s.steps = history(s).filter(
     (event) => event.type === 'step.started' && WORKER_STEP.test(stepName(event)),

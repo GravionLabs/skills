@@ -25,6 +25,7 @@ import type { Pick } from './session-models.mts';
 import { type StageEvent, stageAfter } from './stage.mts';
 import type { StopSignal } from './stop-signal.mts';
 import type { Item, Pull, Tracker } from './tracker.mts';
+import { withoutHidden } from './worker-env.mts';
 
 /** The fields of `deliver.merged`, under `deliver` as the profile rule wants them. */
 type MergedFields = { repo: string; issue: number; pr?: string; risk?: string };
@@ -350,19 +351,7 @@ export class RepositoryRun {
       ...(token ? this.tracker.sessionEnv(token) : {}),
     };
     // the session gets the token, never the way to mint one
-    for (const name of [
-      'DELIVER_SESSION_TOKEN',
-      'DELIVER_APP_ID',
-      'DELIVER_APP_KEY_FILE',
-      'DELIVER_APP_KEY_COMMAND',
-      'DELIVER_APP_API_URL',
-      // a session gets only the file it writes
-      'DELIVER_REVIEW_FILE',
-      'DELIVER_RETRO_FILE',
-      'DELIVER_TRIAGE_FILE',
-    ])
-      delete env[name];
-    return env;
+    return withoutHidden(env);
   }
 
   /** The worktree of an issue (or of the retro, a triage case) below `.worktrees/` of the checkout. */

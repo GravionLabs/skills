@@ -35,7 +35,10 @@ import type { ConfigLayer } from '../../../skills/delivery/deliver/scripts/resol
 import { featureText, parseMark } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { uuid7 } from '../../../skills/delivery/deliver/scripts/events.mts';
 import { limits } from '../../../skills/delivery/deliver/scripts/gates/limits.mts';
-import { runGate } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
+import {
+  type GateResult,
+  runGate,
+} from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile.ts';
 import { type HostScenario, type WorkerScript, runLead } from './deliver/fake-host.mts';
 import { create } from './deliver/tracker/fake.mts';
@@ -456,6 +459,8 @@ describe('leafStep on the pass path', () => {
       'mergedMeanwhile',
       // the paths of the open pull request before the reviewer checks it out (#1194)
       'guard',
+      // the gate of the repository at the pushed head, before the review (#1652)
+      'gate',
       // the file of the round when the report comes in, then bound to the head of the pull request
       'verifyVerdict',
       'verifyVerdict',
@@ -491,6 +496,7 @@ describe('leafStep on the pass path', () => {
       'stage pass',
       'merged-meanwhile pass',
       'guard pass',
+      'gate pass',
       'verify-verdict pass',
       'verify-verdict pass',
       'guard pass',
@@ -500,7 +506,8 @@ describe('leafStep on the pass path', () => {
     for (const event of ofType(out.events, 'deliver.gate')) {
       const d = event.deliver as Record<string, unknown>;
       expect(d).toMatchObject({ ms: expect.any(Number), calls: expect.any(Number) });
-      expect(d).not.toHaveProperty('reason');
+      // a pass says no reason, unless the gate did not run (no gate configured, #1652)
+      if (d.skipped !== true) expect(d).not.toHaveProperty('reason');
     }
     expect(out.events.find((e) => e.type === 'deliver.merged')).toMatchObject({
       deliver: { repo: 'fake/repo', issue: 12, pr: 'https://example.test/pull/112', risk: 'low' },
@@ -1930,6 +1937,8 @@ describe('the classes of the ends of leaf.mts (#1318)', () => {
     ['gate.reason', 'owner-merges', 'failed'],
     // a third fix round: the review still asks for changes, or the conflict is still there
     ['`${limit.reason} (${line})`', 'owner-decides'],
+    // the gate is still red after the fix rounds (#1652)
+    ['`${limit.reason} (gate: ${gate.reason})`', 'owner-decides'],
     ['`${merge.reason} (no round left for a red check: ${RED_ROUNDS} per run)`', 'owner-decides'],
     ['`${merge.reason} (no update left: ${UPDATE_ROUNDS} per run)`', 'owner-decides'],
     // the merge queue removed the pull request (#1621), also a fourth time (#1622)
@@ -2571,5 +2580,99 @@ describe('leafStep: the second review of a high-risk pull request', () => {
       const out = await lead(12, { layers, tracker: SHARED, host: { implementer: { risk } } });
       expect(reviewers(out.actions)).toHaveLength(1);
     }
+  });
+});
+
+describe('leafStep runs the gate of the repository before the review (#1652)', () => {
+  const OUTPUT = 'FAIL test/a.test.ts: expected 1, got 2';
+  const red = (reason: string): GateResult => ({
+    result: 'fail',
+    reason,
+    evidence: {
+      command: 'pnpm check:changed',
+      step: 'gate',
+      code: reason === 'timeout' ? null : 1,
+      output: OUTPUT,
+      head: 'abc123',
+      timeoutMs: 15 * 60_000,
+    },
+  });
+  /** A gate that answers `words` in turn, the last one from then on. */
+  const gateOf = (...words: GateResult[]): Partial<LeafGates> => {
+    let n = 0;
+    return { gate: async () => words[Math.min(n++, words.length - 1)]! };
+  };
+  const green: GateResult = { result: 'pass', reason: 'gate passed', evidence: {} };
+
+  it.each([
+    ['gate failed (exit 1)', /failed in step gate \(gate failed \(exit 1\)\)/],
+    ['timeout', /ran past 15 min \(step gate\) and was stopped/],
+  ])(
+    'a red gate (%s): a fix round with its output and no review, then the review of the fixed head',
+    async (reason, says) => {
+      const out = await lead(12, { tracker: SHARED, override: gateOf(red(reason), green) });
+      expect(starts(out.actions).map((a) => a.name)).toEqual([
+        '#12 implement',
+        '#12 fix 1',
+        '#12 review 1',
+      ]);
+      const fix = starts(out.actions)[1]!;
+      const file = /--review-file (\S+\.gate-1\.json)/.exec(fix.brief)![1]!;
+      const verdict = JSON.parse(readFileSync(file, 'utf8'));
+      expect(verdict).toMatchObject({ verdict: 'changes', unmet: [] });
+      expect(verdict.findings).toHaveLength(1);
+      expect(verdict.findings[0].summary).toMatch(says);
+      expect(verdict.findings[0].summary).toContain(OUTPUT);
+      // the failed step, never the protected config: the fix is in the change
+      expect(verdict.findings[0].file).toBe('gate step gate');
+      // counted with the fix rounds of the review
+      expect(
+        ofType(out.events, 'step.started').find(
+          (e) => (e.step as { name: string }).name === 'fix-1',
+        ),
+      ).toMatchObject({ deliver: { counted: 'fix', reviewFile: file } });
+      const gates = ofType(out.events, 'deliver.gate')
+        .map((e) => e.deliver as Record<string, unknown>)
+        .filter((d) => d.gate === 'gate');
+      expect(gates).toMatchObject([{ result: 'fail', reason }, { result: 'pass' }]);
+      expect(out.report).toMatchObject({ outcome: 'merged' });
+      profile.expectRun(out.events);
+    },
+  );
+
+  it('a red gate past the fix rounds hands over without a review', async () => {
+    const out = await lead(12, { tracker: SHARED, override: gateOf(red('gate failed (exit 1)')) });
+    expect(starts(out.actions).map((a) => a.name)).toEqual([
+      '#12 implement',
+      '#12 fix 1',
+      '#12 fix 2',
+      '#12 fix 3',
+      '#12 fix 4',
+    ]);
+    expect(out.report).toMatchObject({
+      outcome: 'ended',
+      class: 'owner-decides',
+      gate: 'limits',
+      reason: expect.stringContaining('(gate: gate failed (exit 1))'),
+    });
+    expect(out.merges).toEqual([]);
+    profile.expectRun(out.events);
+  });
+
+  it('a repository without a gate: the review starts as before, with one skipped gate event', async () => {
+    const out = await lead(12, { tracker: SHARED });
+    expect(starts(out.actions).map((a) => a.name)).toEqual(['#12 implement', '#12 review 1']);
+    const gates = ofType(out.events, 'deliver.gate')
+      .map((e) => e.deliver as Record<string, unknown>)
+      .filter((d) => d.gate === 'gate');
+    expect(gates).toEqual([
+      expect.objectContaining({
+        result: 'pass',
+        skipped: true,
+        reason: 'skipped: no gate configured',
+        calls: 1,
+      }),
+    ]);
+    profile.expectRun(out.events);
   });
 });

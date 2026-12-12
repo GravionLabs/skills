@@ -46,10 +46,10 @@ One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` conf
 
 ¹ `release/next` for `--milestone` and `--feature`, else the default branch.
 
-- `review.issueNote` (default `false`) writes the review summary on the issue too. `review.model` defaults to the role `review`.
+- `review.issueNote` (default `false`) writes the review summary on the issue too.
 - `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` and `noChecks` are read at the merge base.
 - `noChecks` (no CI): only then a pull request without a reported check merges ([gates](gates.md)).
-- `localFullSuite` (default `false`) is read by `/deliver`: `true` runs the full suite before the pull request.
+- `localFullSuite` (default `false`, read by `/deliver`): `true` runs the full suite before the pull request.
 - Unknown `deliver` keys are ignored, `DELIVER_MIN_*` is read as `DELIVER_*`, with a warning.
 
 `machineSessions`: a lock file per slot in `$XDG_STATE_HOME/agent-events/slots`; none free: `waiting for a machine slot`.
@@ -67,11 +67,13 @@ A run first repairs its pull requests (`<type>/<nr>-…`) that are red, conflict
 ```mermaid
 stateDiagram-v2
   [*] --> implement: start, no open pull request
-  [*] --> review: start, open pull request
+  [*] --> gate: start, open pull request
   [*] --> merged: start, merged pull request
-  implement --> review: pull request open
+  implement --> gate: pull request open
+  fix --> gate: pull request pushed
+  gate --> review: pass
+  gate --> fix: red, timeout
   review --> fix: changes (fix round left)
-  fix --> review: pull request pushed
   review --> merge: approve, guard pass
   merge --> fix: conflict, red check not red on the base, removed by the merge queue for either (round left)
   merge --> merged: merge-approved pass
@@ -83,6 +85,7 @@ stateDiagram-v2
   ended --> [*]: class
 ```
 
+- Gate ([`project-gate`](gates.md)): red or `timeout`: a fix round with its output.
 - Start: only the tracker decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`, from round 2 `--previous` (rubric blocks only where named or changed); none if the guard hands over.
 - `approve`: only the reviewed commit merges; a later push hands over. Red check: one rerun, then a fix round.
 - Base with a `merge_queue` rule: the reviewed commit is queued, one pull request at a time, up to `--merge-minutes` (above the queue's 20). Removed for a failed check or conflict: an `update` round; otherwise set aside (`owner-decides`). A new run waits for the entry.
@@ -113,7 +116,7 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 ## Retro and release
 
-`--milestone`, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled`, default `false`; `deliver.retro.model`; `--no-retro`; once per release), then the release pull request to the default branch, never merged, with `Retro: <url>`.
+`--milestone`, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled`; `deliver.retro.model`; `--no-retro`; once per release), then the release pull request to the default branch, never merged, with `Retro: <url>`.
 
 ## Waiting and ends
 
@@ -148,6 +151,6 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 | `deliver.milestone.done`          | `milestone`, `merged`, `aside`, `pr`               |
 | `deliver.triage.started`, `.done` | `case`, `issue`, `action`                          |
 
-`deliver.session` (additive): once per worker, after its `deliver.worker`, once its id is known (`claude`: stream `init`; `copilot`: `--session-id`), `deliver`: `{"handle":"issue-12-implement.1","session":{"harness":"claude","id":"0cb916db","cwd":"/repo/wt-12"}}`.
+`deliver.session` (additive): once per worker, after its `deliver.worker`, once its id is known (`claude`: stream `init`; `copilot`: `--session-id`), `deliver`: `{ handle, session: { harness, id, cwd } }`.
 
 `ci.publish.ok`, `ci.publish.failed`: `Get-PublishState.ps1 -Events`.

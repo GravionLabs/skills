@@ -2,6 +2,28 @@
 // lead pass it in `env` of `start-worker`). A name that would change the gates is refused: wrong input, exit 64.
 import { UsageError } from './gates/result.mts';
 
+/**
+ * What no session and no command of a worker's commit ever gets: the way to mint an App token (the session gets the
+ * token, never the way to mint one) and the files only the loop names to one session.
+ */
+export const HIDDEN_ENV = [
+  'DELIVER_SESSION_TOKEN',
+  'DELIVER_APP_ID',
+  'DELIVER_APP_KEY_FILE',
+  'DELIVER_APP_KEY_COMMAND',
+  'DELIVER_APP_API_URL',
+  'DELIVER_REVIEW_FILE',
+  'DELIVER_RETRO_FILE',
+  'DELIVER_TRIAGE_FILE',
+] as const;
+
+/** A copy of `env` without the variables of `HIDDEN_ENV`. */
+export function withoutHidden(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const copy = { ...env };
+  for (const name of HIDDEN_ENV) delete copy[name];
+  return copy;
+}
+
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const REFUSED = /^(DELIVER_|GH_|GITHUB_)/i;
 

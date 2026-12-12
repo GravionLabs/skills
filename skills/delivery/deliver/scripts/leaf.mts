@@ -21,6 +21,10 @@
 // (`step.mts --lead <file>`: harness, model, session, usage).
 // Between them, each result of a gate is a `deliver.gate` event without a task (`deliver`: `gate`, `result`, `reason`
 // unless `pass`, `ms`, `calls`), once per word until the next event of the task. No decision reads it.
+// Before every review round the executor runs the gate of the repository (`gate` of `.agents/config.json` at the
+// merge base) at the pushed head in a worktree of its own (#1652, `gates/project-gate.mts`): red, or past its timeout,
+// starts `fix-<n>` (`deliver.counted` fix) whose review file is the output of the failed step, and no review; a
+// repository without a gate passes (`deliver.gate` with `skipped`).
 // Off it: a `changes` verdict starts `fix-<n>` (`deliver.counted` fix, `deliver.reviewFile`), then the next review
 // round; a missing verdict, a timeout, `error` (also a harness failure) or `gone` start the same step once more
 // (`deliver.counted` retry, `deliver.attempt`); both only while the limits gate allows it. `retry` waits (`wait-any`
@@ -85,6 +89,7 @@ import {
   closeDelivered,
   finishWorkerStep,
   fixRound,
+  gateReviewFile,
   mergedOf,
   performedMerge,
   recordMerged,
@@ -136,6 +141,7 @@ import { workflowPushReason } from './handover.mts';
 import { type Verdict, findingsLine } from './review.mts';
 import type { Pull, Tracker } from './tracker.mts';
 import { unpushedWorkflows } from './worktrees.mts';
+import { workerEnv } from './worker-env.mts';
 
 export * from './leaf-types.mts';
 export { GUARD_BRIEF, SCRATCH_BRIEF } from './leaf-brief.mts';
@@ -652,7 +658,10 @@ async function implemented(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
   if (target !== base) return end(`the pull request goes into ${target}, not into ${base}`);
   const held = await beforeSession(at, pull);
   if (held) return held;
-  const head = at.compareRefs(pull).head;
+  const refs = at.compareRefs(pull);
+  const head = refs.head;
+  const red = await gateHead(s, f, w, pull, refs);
+  if (red) return red;
   const { feature, start } = prepareReview(s, w, pull, head);
   if ('problem' in feature)
     return handOver(`review failed: ${feature.problem}`, 'limits', {
@@ -664,6 +673,44 @@ async function implemented(s: LeafState, f: Flow, w: StepAt): Promise<Action> {
     });
   start();
   return startAction(s.issue, s.all.at(-1)!, s.config);
+}
+
+/**
+ * The gate of the repository at the pushed head, after every implement and fix step (#1652). Red (the command failed
+ * or timed out) starts a fix round with its output as the findings, counted as a fix round, and no review; a repository
+ * without a gate passes. `undefined`: the review starts.
+ */
+async function gateHead(
+  s: LeafState,
+  f: Flow,
+  w: StepAt,
+  pull: Pull,
+  refs: { base: string; head: string },
+): Promise<Action | undefined> {
+  const { handOver, decide } = f;
+  const gate = await s.gates.gate({
+    tracker: w.at,
+    mergeBase: refs.base,
+    head: refs.head,
+    branch: pull.branch,
+    base: w.base,
+    root: s.cwd,
+    issue: s.issue,
+    workerEnv: workerEnv(s.config.deliver),
+  });
+  if (gate.result === 'pass') return undefined;
+  // an invalid config or no worktree: the change is not judged, no round starts
+  if (gate.result !== 'fail' || typeof gate.evidence.output !== 'string')
+    return decide('gate', gate);
+  const limit = s.gates.limits({ events: s.all, issue: s.issue, kind: 'fix', repo: s.repo });
+  if (limit.result === 'owner')
+    return handOver(`${limit.reason} (gate: ${gate.reason})`, 'limits', {
+      endClass: 'owner-decides',
+      head: refs.head,
+    });
+  return fixRound(s, f, w, limit, pull, `gate: ${gate.reason}`, {
+    reviewFile: gateReviewFile(s, limit, gate),
+  });
 }
 
 /** The review finished: verdict, guard, merge, each a gate; only the commit of this round is merged. */

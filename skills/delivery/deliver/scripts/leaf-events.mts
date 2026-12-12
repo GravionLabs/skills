@@ -373,7 +373,11 @@ export const gateFields = (
 ): Body => ({
   gate,
   result: found.result,
-  ...(found.result !== 'pass' && { reason: found.reason.slice(0, 1000) }),
+  // a gate that did not run says why
+  ...((found.result !== 'pass' || found.evidence.skipped === true) && {
+    reason: found.reason.slice(0, 1000),
+  }),
+  ...(found.evidence.skipped === true && { skipped: true }),
   ms: Math.round(performance.now() - since),
   calls,
 });
