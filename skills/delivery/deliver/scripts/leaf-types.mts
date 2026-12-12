@@ -6,6 +6,7 @@ import { limits, type RunEvent } from './gates/limits.mts';
 import { mergeApprovedCli } from './gates/merge-approved.mts';
 import { mergeBaseGate } from './gates/merge-base.mts';
 import { type MergedMeanwhile, mergedMeanwhile } from './gates/merged-meanwhile.mts';
+import { type ProjectGateInput, projectGate } from './gates/project-gate.mts';
 import type { GateResult } from './gates/result.mts';
 import { setStageGate } from './gates/stage.mts';
 import { verifyVerdict } from './gates/verify-verdict.mts';
@@ -147,6 +148,8 @@ export type LeafGates = {
   guard(args: string[]): Promise<GateResult>;
   /** The merge-approved CLI: the only path to a merge. */
   mergeApproved(args: string[]): Promise<GateResult>;
+  /** The gate command of the repository at the pushed head, in a worktree of its own (#1652). */
+  gate(input: ProjectGateInput): Promise<GateResult>;
 };
 
 export const GATES: LeafGates = {
@@ -162,6 +165,7 @@ export const GATES: LeafGates = {
   limits,
   guard: guardCli,
   mergeApproved: mergeApprovedCli,
+  gate: projectGate,
 };
 
 export type ProjectConfig = {

@@ -69,6 +69,7 @@ export function startAction(issue: number, started: RunEvent, config: ProjectCon
             ]
           : []),
         'Never wait for the checks of the pull request (no `gh pr checks --watch`, no polling): end once it is open and pushed; the merge gate waits for them.',
+        'After your session the loop runs the gate of the repository (`gate` of `.agents/config.json`) on the pushed head in a worktree of its own, before any review: a red gate comes back as a fix round with its output, so run the gate yourself before you push.',
         'End with a final report: the outcome, the pull request URL and the files you changed.',
       ].join('\n'),
       branch: String(d.branch),

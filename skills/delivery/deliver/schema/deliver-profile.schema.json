@@ -282,13 +282,15 @@
             "merged-meanwhile",
             "verify-verdict",
             "limits",
-            "release-gate"
+            "release-gate",
+            "gate"
           ]
         },
         "result": { "enum": ["pass", "fail", "usage", "retry", "owner"] },
         "reason": { "type": "string" },
         "ms": { "$ref": "#/$defs/count" },
-        "calls": { "type": "integer", "minimum": 1 }
+        "calls": { "type": "integer", "minimum": 1 },
+        "skipped": { "type": "boolean" }
       },
       "if": { "properties": { "gate": { "const": "release-gate" } } },
       "else": { "required": ["issue"] }
