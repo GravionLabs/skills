@@ -1,5 +1,7 @@
 // The state of one call of the leaf flow (leaf.mts): its input, the events of the run and of the task, the gates and
 // what the task knows of its pull request. The functions here read and record; every end of a task is in leaf.mts.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { runOrigin } from './event-dir.mts';
 import { readRunEvents, type RunEvent } from './gates/limits.mts';
 import { type GateResult, UsageError } from './gates/result.mts';
@@ -7,6 +9,7 @@ import { type EndClass, handoverNote, leafExecutor } from './handover.mts';
 import {
   eventWriter,
   fieldsOf,
+  gateFields,
   runFolder,
   seqOf,
   stepName,
@@ -56,6 +59,8 @@ export type LeafState = {
   pr: string | undefined;
   /** The pull request `pr` names, once known. */
   prNumber: number | undefined;
+  /** The head of the open pull request a worker is about to check out, once read. */
+  head?: string;
   /** The pull request whose checks the merge gate reads, once the review finished. */
   merge?: { at: Tracker; pull: Pull; head: string };
 };
@@ -123,11 +128,22 @@ export function openStep(input: LeafInput): LeafState {
     all,
     emit: view ? viewWriter(view, all) : eventWriter(input.events, run, all, now),
   } as LeafState;
+  // the clock of `ms` is read before the gate runs: arguments are evaluated from left to right
+  const clock = () => performance.now();
   s.gates = {
-    ...given,
-    mergeBase: (...args) => record(s, 'merge-base', given.mergeBase(...args)),
-    guard: async (args) => record(s, 'guard', await given.guard(args)),
-    mergeApproved: async (args) => record(s, 'merge-approved', await given.mergeApproved(args)),
+    stage: (...args) => record(s, 'stage', clock(), given.stage(...args)),
+    mergeBase: (...args) => record(s, 'merge-base', clock(), given.mergeBase(...args)),
+    mergedMeanwhile: (of) => record(s, 'merged-meanwhile', clock(), given.mergedMeanwhile(of)),
+    verifyVerdict: (of) =>
+      record(s, 'verify-verdict', clock(), given.verifyVerdict(of), of.reviewedHead),
+    limits: (of) => record(s, 'limits', clock(), given.limits(of)),
+    guard: async (args) => {
+      const at = args.indexOf('--head');
+      const head = at < 0 ? undefined : args[at + 1];
+      return record(s, 'guard', clock(), await given.guard(args), head);
+    },
+    mergeApproved: async (args) =>
+      record(s, 'merge-approved', clock(), await given.mergeApproved(args), args[1]),
   };
   s.steps = history(s).filter(
     (event) => event.type === 'step.started' && WORKER_STEP.test(stepName(event)),
@@ -192,10 +208,18 @@ export function about(s: LeafState, type: string): RunEvent[] {
 
 /**
  * The `deliver.gate` event of a result, passing ones too (#1244). It names no task, so no count, decision or wait
- * reads it; the same word again before the next event of the task (a repeated call, a retry) is not written.
+ * reads it; the same word again before the next event of the task (a repeated call, a retry) is not written, and the
+ * next event of the gate carries the raised `calls`.
  */
-function record(s: LeafState, gate: string, found: GateResult): GateResult {
+function record(
+  s: LeafState,
+  gate: string,
+  started: number,
+  found: GateResult,
+  head = s.head ?? str(fieldsOf(s.reviews?.at(-1), 'deliver').head) ?? 'none',
+): GateResult {
   const { repo, issue } = s;
+  const calls = countCall(s, `${repo} ${gate} ${head}`);
   const since = seqOf(history(s).at(-1));
   const known = s.all.some((event) => {
     const d = fieldsOf(event, 'deliver');
@@ -208,8 +232,33 @@ function record(s: LeafState, gate: string, found: GateResult): GateResult {
       d.result === found.result
     );
   });
-  if (!known) s.emit('deliver.gate', { deliver: { repo, issue, gate, result: found.result } });
+  if (!known)
+    s.emit('deliver.gate', {
+      deliver: { repo, issue, ...gateFields(gate, found, started, calls) },
+    });
   return found;
+}
+
+/**
+ * The calls of a gate for a head, this one included. They are counted in the run folder: every call of the step is
+ * stateless and a repeated word writes no event. A count that cannot be kept never fails a gate.
+ */
+function countCall(s: LeafState, key: string): number {
+  const file = path.join(s.runDir, `${s.issue}.gate-calls.json`);
+  let counts: Record<string, number> = {};
+  try {
+    counts = JSON.parse(readFileSync(file, 'utf8')) as Record<string, number>;
+  } catch {
+    // the first call of the run
+  }
+  const calls = (Number(counts[key]) || 0) + 1;
+  try {
+    mkdirSync(s.runDir, { recursive: true });
+    writeFileSync(file, JSON.stringify({ ...counts, [key]: calls }));
+  } catch {
+    // the event then counts from one again
+  }
+  return calls;
 }
 
 export const itemOf = (s: LeafState, title = ''): Item => ({

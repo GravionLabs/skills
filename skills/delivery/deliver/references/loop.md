@@ -1,6 +1,6 @@
 # Loop
 
-Start the loop with:
+Start:
 
 ```powershell
 node <skill-dir>/scripts/deliver-loop.mts --milestone M<nnn>
@@ -12,37 +12,37 @@ For one issue: `--issues <nr>`. Gates: [gates.md](gates.md). Host verbs: [host-v
 
 One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` config key. `machineSessions`, `maxLoad`, `workerEnv` also come from the [machine config](machine-config.md) `$XDG_CONFIG_HOME/gravionlabs/deliver.json`.
 
-| Flag                         | Key               | Default           | Meaning                                 |
-| :--------------------------- | :---------------- | :---------------- | :-------------------------------------- |
-| `--milestone <M>`            |                   |                   | open PBIs, Bugs of M; `next`: in order  |
-| `--feature <nr>`             |                   |                   | open PBIs, Bugs below the Feature       |
-| `--issues <nr,…>`            |                   |                   | those issues                            |
-| `--objective [<o>/<r>#<nr>]` |                   |                   | an Objective; bare: `objective-next`    |
-| `--base`                     | `base`            | `release/next`¹   | base branch                             |
-| `--tracker`                  | `tracker`         | `github`          | `scripts/tracker/<name>.mts`            |
-| `--harness`                  | `harness`         | `claude`          | `claude` or `copilot`                   |
-| `--max`                      |                   | 0 (no cap)        | most issues of the run                  |
-| `--parallel`                 | `parallel`        | 2                 | sessions per repository and base        |
-| `--max-sessions`             | `maxSessions`     | 3                 | cap across an Objective                 |
-| `--machine-sessions`         | `machineSessions` | 4                 | slots of all loops; 0: off              |
-| `--max-load`                 | `maxLoad`         | 1.5               | load per core for a start; 0: off       |
-| `--model`, `--review-model`  |                   |                   | refused (exit 64): set `models`         |
-| `--review-harness`           | `review`          | implementer's     | `{ model, harness, effort, issueNote }` |
-| `--session-minutes`          |                   | 90                | one session (< 60 with an app token)    |
-| `--merge-minutes`            |                   | 30                | wait for checks, the merge queue        |
-| `--handover-minutes`         | `handoverMinutes` | 120               | handed-over PRs; 0: exit 3 at once      |
-| `--wait-minutes`             | `waitMinutes`     | 120               | wait for blockers; 0: exit 2 at once    |
-| `--dry-run`                  |                   |                   | print the order only                    |
-| `--repair`                   |                   |                   | only the repair phase                   |
-| `--clean`                    |                   |                   | remove old worktrees                    |
-| `--ignore-blockers`          |                   |                   | ignore `blocked-by` and `Requires:`     |
-| `--allow-no-required-checks` | `noChecks`        |                   | base without required checks            |
-| `--trust-authors`            |                   |                   | any author's issues                     |
-| `--no-retro`                 | `retro`           | off               | `{ enabled, model }`                    |
-|                              | `requireReady`    | `false`           | only a valid ready mark starts          |
-|                              | `protectedPaths`  | see below         | a hit is handed over                    |
-|                              | `verifierPaths`   | verifier-paths.md | a hit: `strong` review                  |
-|                              | `workerEnv`       |                   | env of workers; `DELIVER_*` refused     |
+| Flag                         | Key               | Default           | Meaning                              |
+| :--------------------------- | :---------------- | :---------------- | :----------------------------------- |
+| `--milestone <M>`            |                   |                   | open PBIs, Bugs; `next`: in order    |
+| `--feature <nr>`             |                   |                   | open PBIs, Bugs below the Feature    |
+| `--issues <nr,…>`            |                   |                   | those issues                         |
+| `--objective [<o>/<r>#<nr>]` |                   |                   | an Objective; bare: `objective-next` |
+| `--base`                     | `base`            | `release/next`¹   | base branch                          |
+| `--tracker`                  | `tracker`         | `github`          | `scripts/tracker/<name>.mts`         |
+| `--harness`                  | `harness`         | `claude`          | `claude` or `copilot`                |
+| `--max`                      |                   | 0 (no cap)        | most issues of the run               |
+| `--parallel`                 | `parallel`        | 2                 | sessions per repository and base     |
+| `--max-sessions`             | `maxSessions`     | 3                 | cap across an Objective              |
+| `--machine-sessions`         | `machineSessions` | 4                 | slots of all loops; 0: off           |
+| `--max-load`                 | `maxLoad`         | 1.5               | load per core for a start; 0: off    |
+| `--model`, `--review-model`  |                   |                   | refused (exit 64): set `models`      |
+| `--review-harness`           | `review`          | implementer's     | `{model,harness,effort,issueNote}`   |
+| `--session-minutes`          |                   | 90                | one session (< 60 with an app token) |
+| `--merge-minutes`            |                   | 30                | wait for checks, the merge queue     |
+| `--handover-minutes`         | `handoverMinutes` | 120               | handed-over PRs; 0: exit 3 at once   |
+| `--wait-minutes`             | `waitMinutes`     | 120               | wait for blockers; 0: exit 2 at once |
+| `--dry-run`                  |                   |                   | print the order only                 |
+| `--repair`                   |                   |                   | only the repair phase                |
+| `--clean`                    |                   |                   | remove old worktrees                 |
+| `--ignore-blockers`          |                   |                   | ignore `blocked-by` and `Requires:`  |
+| `--allow-no-required-checks` | `noChecks`        |                   | base without required checks         |
+| `--trust-authors`            |                   |                   | any author's issues                  |
+| `--no-retro`                 | `retro`           | off               | `{ enabled, model }`                 |
+|                              | `requireReady`    | `false`           | only a valid ready mark starts       |
+|                              | `protectedPaths`  | see below         | a hit is handed over                 |
+|                              | `verifierPaths`   | verifier-paths.md | a hit: `strong` review               |
+|                              | `workerEnv`       |                   | env of workers; `DELIVER_*` refused  |
 
 ¹ `release/next` for `--milestone` and `--feature`, else the default branch.
 
@@ -52,9 +52,9 @@ One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` conf
 - `localFullSuite` (default `false`) is read by `/deliver`: `true` runs the full suite before the pull request.
 - Unknown `deliver` keys are ignored, `DELIVER_MIN_*` is read as `DELIVER_*`, with a warning.
 
-`machineSessions`: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots`, freed at session end. None free: `waiting for a machine slot`.
+`machineSessions`: a lock file per slot in `$XDG_STATE_HOME/agent-events/slots`; none free: `waiting for a machine slot`.
 
-`maxLoad`: no session starts while the 1-minute load per core is above it (`waiting for load`); running ones stay.
+`maxLoad`: no session starts above this 1-minute load per core (`waiting for load`).
 
 ## Repair phase
 
@@ -85,7 +85,7 @@ stateDiagram-v2
 
 - Start: only the tracker decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`, from round 2 `--previous` (rubric blocks only where named or changed); none if the guard hands over.
 - `approve`: only the reviewed commit merges; a later push hands over. Red check: one rerun, then a fix round.
-- Base with a `merge_queue` rule: the reviewed commit is queued, one pull request at a time, up to `--merge-minutes` (above the queue's 20). Removed for a failed check or conflict: an `update` round; otherwise set aside (`owner-decides`). The loop removes no entry; a new run waits for it.
+- Base with a `merge_queue` rule: the reviewed commit is queued, one pull request at a time, up to `--merge-minutes` (above the queue's 20). Removed for a failed check or conflict: an `update` round; otherwise set aside (`owner-decides`). A new run waits for the entry.
 - `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict or queue removal: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
 - No worker result: one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; a fourth in a row ends the run (exit 5).
 - A merge closes the issue. Several open pull requests: hand over.
@@ -134,18 +134,19 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 ## Output and events
 
-`${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`; `state-dir.mts`), `runs.jsonl` index in root, old runs `migrate-run-data.mts`; log `loop.log` there; OSC 7501 (ADR 0007; `DELIVER_PROGRAM_STATUS=0` off); agent-events (`<run>.jsonl`, `AGENT_EVENTS_DIR`). Event contract: profile `deliver@2`, fields under `deliver`, `reason` and `text` of handover and aside on top, reason codes prefixed `deliver.` (`reasonCode` in `events.mts`). Within `v` 1 fields are only added
+`${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`; `state-dir.mts`), `runs.jsonl` index in root, old runs `migrate-run-data.mts`; log `loop.log` there; OSC 7501 (ADR 0007; `DELIVER_PROGRAM_STATUS=0` off); agent-events (`<run>.jsonl`, `AGENT_EVENTS_DIR`). Event contract: profile `deliver@2`, fields under `deliver`, `reason` and `text` of handover and aside on top, reason codes prefixed `deliver.` (`reasonCode` in `events.mts`). Within `v` 1 fields are only added. Each row below also has `repo`.
 
-| `type`                            | Fields under `deliver`                       |
-| :-------------------------------- | :------------------------------------------- |
-| `deliver.merged`                  | `repo`, `issue`, `pr`, `risk`, `raised`      |
-| `deliver.handover`                | `repo`, `issue`, `pr`                        |
-| `deliver.aside`                   | `repo`, `issue`, `pr`, `hold`                |
-| `deliver.queued`                  | `repo`, `issue`, `head`, `raised`            |
-| `deliver.gate`                    | `repo`, `issue`, `gate`, `result`            |
-| `deliver.sessions`                | `repo`, `running`, `limit`                   |
-| `deliver.milestone.done`          | `repo`, `milestone`, `merged`, `aside`, `pr` |
-| `deliver.triage.started`, `.done` | `repo`, `case`, `issue`, `action`            |
+| `type`                            | Fields under `deliver`                             |
+| :-------------------------------- | :------------------------------------------------- |
+| `deliver.merged`                  | `issue`, `pr`, `risk`, `raised`                    |
+| `deliver.handover`                | `issue`, `pr`                                      |
+| `deliver.aside`                   | `issue`, `pr`, `hold`                              |
+| `deliver.queued`                  | `issue`, `head`, `raised`                          |
+| `deliver.gate`                    | `issue`, `gate`, `result`, `reason`, `ms`, `calls` |
+| `deliver.rerun`                   | `issue`, `head`, `why`, `runs`                     |
+| `deliver.sessions`                | `running`, `limit`                                 |
+| `deliver.milestone.done`          | `milestone`, `merged`, `aside`, `pr`               |
+| `deliver.triage.started`, `.done` | `case`, `issue`, `action`                          |
 
 `deliver.session` (additive): once per worker, after its `deliver.worker`, once its id is known (`claude`: stream `init`; `copilot`: `--session-id`), `deliver`: `{"handle":"issue-12-implement.1","session":{"harness":"claude","id":"0cb916db","cwd":"/repo/wt-12"}}`.
 

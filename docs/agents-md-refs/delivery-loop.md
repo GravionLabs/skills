@@ -20,6 +20,7 @@ Traps and decisions of the loop (`skills/delivery/deliver/scripts/`). Flags, set
 - Models, tiers and effort: roles and defaults are in `resolve-model.mts`, `config.schema.json`, `references/loop.md` and `site/usage/project-config.md`; change all.
 - `references/orchestration.md` role names are checked against the resolver (`orchestration.test.ts`).
 - Events: a new field goes under `deliver` and into `schema/deliver-profile.schema.json`; a new reason of the loop gets its code in `reasonCode` (`events.mts`).
+- The gates of the leaf flow are wrapped in `openStep` (`leaf-state.mts`) to emit `deliver.gate`: a new gate of `LeafGates` is wrapped there too. `calls` is counted in the run folder, since a repeated word writes no event (#1654).
 - Worktree removal never deletes uncommitted or unpushed work.
 
 ## Tests

@@ -1,6 +1,7 @@
 // The end of the run of one repository (run-repository.mts): a fully delivered milestone ends with the retro and the
 // release pull request, which a person merges; a red base and a milestone that is not done are attention cases.
 import { releaseGate } from './gates/release-gate.mts';
+import { gateFields } from './leaf-events.mts';
 import { type Retro, firstLine, seeStop } from './repository-common.mts';
 import type { RepositoryRun } from './repository-run.mts';
 import { retro, triage } from './repository-triage.mts';
@@ -60,7 +61,13 @@ export async function release(r: RepositoryRun): Promise<Release> {
 async function releasePull(r: RepositoryRun, milestone: string, done: Release): Promise<void> {
   const { tracker } = r;
   const { base: BASE } = r.options;
-  const { evidence } = releaseGate({ tracker, milestone });
+  const started = performance.now();
+  const found = releaseGate({ tracker, milestone });
+  // no issue and no head: the gate is of the milestone, asked once per run
+  r.emit('deliver.gate', {
+    deliver: { repo: tracker.repo, ...gateFields('release-gate', found, started, 1) },
+  });
+  const { evidence } = found;
   const { unread } = evidence;
   if (unread.open) throw new Error(unread.open);
   // an item that is open by now: no release; the publish state and a ready pull request hold nothing back here

@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { Tone } from './events.mts';
 import { readRunEvents, type RunEvent } from './gates/limits.mts';
+import type { GateResult } from './gates/result.mts';
 import type { EndClass } from './handover.mts';
 import type {
   Action,
@@ -359,3 +360,20 @@ export function closeWorkers(input: LeafInput, action: Action): Action {
   }
   return action;
 }
+
+/**
+ * The fields of a `deliver.gate` event besides the task it is about: the word, why it is not `pass`, the milliseconds
+ * since `since` (`performance.now()` before the gate) and the calls of the gate so far.
+ */
+export const gateFields = (
+  gate: string,
+  found: GateResult,
+  since: number,
+  calls: number,
+): Body => ({
+  gate,
+  result: found.result,
+  ...(found.result !== 'pass' && { reason: found.reason.slice(0, 1000) }),
+  ms: Math.round(performance.now() - since),
+  calls,
+});
