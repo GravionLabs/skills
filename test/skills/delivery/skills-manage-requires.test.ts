@@ -55,6 +55,27 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')(
       expect(run(['-DryRun', '-Groups', 'shared'])).toEqual([]);
     });
 
+    it('not for a requirement installed globally, in a project install', () => {
+      install('home/.config/opencode/skills', 'implementation');
+      try {
+        expect(run(['-Groups', 'ts'])).toEqual([]);
+        expect(run(['-Update', '-Groups', 'ts'])).toEqual([]);
+      } finally {
+        fs.rmSync(path.join(tmp, 'home'), { recursive: true });
+      }
+    });
+
+    it('for a global install, not satisfied by a project skill', () => {
+      install('home/.claude/skills', 'ts-test', 'detect-techstack');
+      try {
+        expect(run(['-DryRun', '-Global', '-Groups', 'ts'])).toEqual([
+          { skill: 'ts-test', missing: ['detect-techstack'] },
+        ]);
+      } finally {
+        fs.rmSync(path.join(tmp, 'home'), { recursive: true });
+      }
+    });
+
     it('on update', () => {
       expect(run(['-Update', '-Groups', 'ts'])).toEqual(lacking);
     });

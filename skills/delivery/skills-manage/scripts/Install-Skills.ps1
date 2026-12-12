@@ -56,7 +56,8 @@
 .OUTPUTS
   JSON {dryRun, groups, installed|wouldInstall, skipped, failed, missingRequirements, commands, dependencies, notes}.
   missingRequirements (also of -Update): [{skill, missing}], per installed skill of the target scope the skills
-  of its metadata.requires that the scope lacks. Reported only, nothing is installed for it.
+  of its metadata.requires that are not installed (a project install also counts the home skill directories).
+  Reported only, nothing is installed for it.
   Exit 1 when npx or pwsh 7 is missing, a group name is invalid or an install command fails.
 #>
 param(
@@ -120,7 +121,8 @@ function Test-Installed([string]$skill, [string]$base, [string[]]$dirs) {
   return $false
 }
 
-# Per installed skill of the target scope: the skills of its metadata.requires that the scope lacks
+# Per installed skill of the target scope: the skills of its metadata.requires that the host does not
+# load there: a project also loads the home skills, a global install only those.
 # (planned = what this run installs). The skills CLI knows no requirements, so this only reports.
 function Get-MissingRequirement([string[]]$planned) {
   $seen = [System.Collections.Generic.HashSet[string]]::new()
@@ -130,7 +132,7 @@ function Get-MissingRequirement([string[]]$planned) {
       if (-not (Test-Path -LiteralPath $md -PathType Leaf) -or -not $seen.Add($dir.Name)) { continue }
       if ("$(Get-Content -Raw -LiteralPath $md)" -notmatch '(?s)\A---\r?\n(.*?)\r?\n---') { continue }
       if ($Matches[1] -notmatch '(?m)^[ \t]+requires:[ \t]*[''"]?([a-z0-9, -]+)') { continue }
-      $missing = @($Matches[1] -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin $planned -and -not (Test-Installed $_ $scopeBase $scopeDirs) })
+      $missing = @($Matches[1] -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin $planned -and -not (Test-Installed $_ $scopeBase $scopeDirs) -and -not (Test-Installed $_ $userHome $homeDirs) })
       if ($missing.Count -gt 0) { [ordered]@{ skill = $dir.Name; missing = $missing } }
     }
   }
