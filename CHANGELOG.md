@@ -5,6 +5,23 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.23.0] — 2026-12-12
+
+### Bug Fixes
+- **deliver**: Merge-approved never merges a pull request whose checks did not report (#1645) (#1669)
+- **ratchet**: --init refuses an existing baseline, and the gate lowers a stale baseline itself (#1647) (#1670)
+- **implementation**: The gate script fails on a missing tool, uses the base of the loop and keys its pass cache on the lockfile (#1651) (#1672)
+
+
+### Features
+- **ratchet**: The runner fails a baseline that grew against the base branch (#1646) (#1667)
+- **deliver**: A diff that touches a verifier file is reviewed on the strong tier and named in the pull request (#1648) (#1671)
+
+
+### Refactoring
+- **deliver**: One helper reads .agents/config.json for every gate and fails closed (#1650) (#1673)
+
+
 ## [6.22.0] — 2026-12-11
 
 ### Bug Fixes
