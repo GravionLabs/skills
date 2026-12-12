@@ -2225,7 +2225,8 @@ describe('leafStep: the review model by risk', () => {
   });
 
   it('keeps the light haiku at 400 lines in 15 unprotected files', async () => {
-    const diff = lines(386, ...Array<number>(14).fill(1));
+    const diff = lines(386, ...Array<number>(13).fill(1));
+    diff.push({ path: 'test/a.test.ts', lines: 0, characters: 0 });
     const out = await lead(12, { tracker: { diff } });
     expect(reviews(out.actions)).toEqual([['haiku', 'risk']]);
   });

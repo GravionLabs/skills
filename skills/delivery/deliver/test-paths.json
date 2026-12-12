@@ -1,0 +1,16 @@
+[
+  "test/",
+  "tests/",
+  "Test/",
+  "Tests/",
+  "__tests__/",
+  "*.test.*",
+  "*.spec.*",
+  "*_test.*",
+  "*_spec.*",
+  "test_*",
+  "*Test.cs",
+  "*Tests.cs",
+  "*.Test/",
+  "*.Tests/"
+]

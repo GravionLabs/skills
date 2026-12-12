@@ -2,14 +2,22 @@
 // what a verdict leaves on the pull request and the issue. Every end of a task is in leaf.mts.
 import path from 'node:path';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
-import { previousVerdictFile, reviewRound, type RunEvent } from './gates/limits.mts';
+import { countOf, previousVerdictFile, reviewRound, type RunEvent } from './gates/limits.mts';
 import type { GateResult } from './gates/result.mts';
 import { leafExecutor, reviewComment, reviewNote } from './handover.mts';
 import { fieldsOf, readIfThere, stepName } from './leaf-events.mts';
 import type { Body } from './leaf-types.mts';
 import { type LeafState, type StepAt, itemOf } from './leaf-state.mts';
 import { type HarnessName, secondReview } from './resolve-model.mts';
-import { protectedListAt, reviewFloor, verifierFilesOf, verifierListAt } from './review-floor.mts';
+import {
+  type TestSignals,
+  protectedListAt,
+  reviewFloor,
+  testListAt,
+  testSignalsOf,
+  verifierFilesOf,
+  verifierListAt,
+} from './review-floor.mts';
 import {
   type Verdict,
   judgeRisk,
@@ -84,7 +92,7 @@ function reviewModel(
   pull: Pull,
   head: string,
   body: string,
-): { picked: Body; risk: string; verifierFiles: string[] } {
+): { picked: Body; risk: string; verifierFiles: string[]; signals: TestSignals } {
   const { config, input } = s;
   const harness = config.deliver?.harness ?? 'claude';
   const settings = reviewSettings({
@@ -99,6 +107,10 @@ function reviewModel(
     // unreadable is unknown
   }
   const risk = stated ?? 'high';
+  let compared: ReturnType<Tracker['compareRefs']> | undefined;
+  const refs = () => (compared ??= at.compareRefs(pull, head));
+  const testPaths = (base: string) => testListAt(at, base);
+  const fixRounds = countOf(s.all, s.issue, 'fix', s.repo);
   const reviewHarness = input.reviewHarness ?? (harness as HarnessName);
   // a model or effort set for another harness is none of the reviewer
   const own = settings.harnessName === reviewHarness ? settings : undefined;
@@ -112,24 +124,33 @@ function reviewModel(
     floor: () =>
       reviewFloor({
         tracker: at,
-        refs: () => at.compareRefs(pull, head),
+        refs,
         protectedPaths: (base) => protectedListAt(at, base),
         verifierPaths: (base) => verifierListAt(at, base),
+        testPaths,
+        fixRounds,
       }),
   });
   let verifierFiles: string[] = [];
   try {
     verifierFiles = verifierFilesOf({
       tracker: at,
-      refs: () => at.compareRefs(pull, head),
+      refs,
       verifierPaths: (base) => verifierListAt(at, base),
     });
+  } catch {
+    // unreadable: the floor applies, no file is named
+  }
+  let signals: TestSignals = { untested: [], lateTests: [] };
+  try {
+    signals = testSignalsOf({ tracker: at, refs, testPaths, fixRounds });
   } catch {
     // unreadable: the floor applies, no file is named
   }
   return {
     risk,
     verifierFiles,
+    signals,
     picked: {
       model,
       tier,
@@ -162,7 +183,7 @@ export function prepareReview(
   const before = previousVerdictFile(all, issue, repo);
   const previousFile = before && before !== verdictFile && existsSync(before) ? before : undefined;
   const body = s.tracker.issue({ repo, number: issue })?.body ?? '';
-  const { picked, risk, verifierFiles } = reviewModel(s, w.at, pull, head, body);
+  const { picked, risk, verifierFiles, signals } = reviewModel(s, w.at, pull, head, body);
   // a high-risk round has a second reviewer on another model family (`models.secondReview`), else it says so (#1586)
   const second = risk === 'high' ? secondReview(s.input.layers) : undefined;
   const secondNote =
@@ -200,6 +221,8 @@ export function prepareReview(
         verdictFile,
         ...(previousFile && { previousFile }),
         ...(verifierFiles.length > 0 && { verifierFiles }),
+        ...(signals.untested.length > 0 && { untestedFiles: signals.untested }),
+        ...(signals.lateTests.length > 0 && { lateTestFiles: signals.lateTests }),
         ...(!failed && feature.file && { featureFile: feature.file }),
         // a failed read before this attempt used the second try of the step
         ...((failed || feature.retried) && { counted: 'retry' }),

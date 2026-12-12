@@ -110,6 +110,16 @@ export function startAction(issue: number, started: RunEvent, config: ProjectCon
             `The diff touches files that decide whether a change passes: ${d.verifierFiles.map(String).join(', ')}. Check whether the change weakens a check (a relaxed rule, a lowered threshold, a skipped test, a wider allowlist); a weakened check without a reason in the issue is a finding.`,
           ]
         : []),
+      ...(Array.isArray(d.untestedFiles) && d.untestedFiles.length > 0
+        ? [
+            `The diff changes source files and no test file: ${d.untestedFiles.map(String).join(', ')}. Check whether a test covers the behavior that changed; changed behavior without one is a finding.`,
+          ]
+        : []),
+      ...(Array.isArray(d.lateTestFiles) && d.lateTestFiles.length > 0
+        ? [
+            `Three or more fix rounds ran and the diff changes test files: ${d.lateTestFiles.map(String).join(', ')}. Check that no test was bent to get green (a removed or relaxed assertion, a skipped case, an expectation copied from wrong output); a weakened test without a reason in the issue is a finding.`,
+          ]
+        : []),
       `Write the verdict as JSON to ${file} (DELIVER_REVIEW_FILE), with \`head\` the commit you reviewed.`,
       'Post no comment: put the review text into the `comment` field of that same JSON; the step script posts it.',
       fileBrief(file),

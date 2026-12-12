@@ -128,3 +128,43 @@ export const verifierHits = (files: string[], list: string[]): string[] =>
         : name === verifier || path.posix.basename(name) === verifier;
     });
   });
+
+/** `deliver.testPaths` replaces the default list, `test-paths.json` next to the skill. */
+export const testList = (configured: string[] | undefined): string[] =>
+  configured ??
+  JSON.parse(
+    readFileSync(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), '../test-paths.json'),
+      'utf8',
+    ),
+  );
+
+/**
+ * The files of a list of test paths. `dir/` is a directory at any depth, anything else a file name anywhere; `*`
+ * matches inside a name. With regard to case, so that `contest.cs` is no `*Test.cs`.
+ */
+export const testHits = (files: string[], list: string[]): string[] => {
+  const patterns = list.map((entry) => {
+    const parts = entry.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'));
+    return new RegExp(`(^|/)${parts.join('[^/]*')}${entry.endsWith('/') ? '' : '$'}`);
+  });
+  return files.filter((file) => patterns.some((pattern) => pattern.test(file)));
+};
+
+const CODE =
+  /\.(?:[cm]?[jt]sx?|cs|fs|vb|go|rs|py|java|kt|kts|scala|swift|c|h|cc|cpp|cxx|hpp|m|mm|rb|php|ps1|psm1|sh|bash|sql|vue|svelte|dart|ex|exs|clj|lua|r|zig)$/i;
+
+/** A code file that is no test: not below `docs/` or `site/`, not a config file (`*.config.*`, a dot file). */
+export const sourceFiles = (files: string[], tests: string[]): string[] => {
+  const isTest = new Set(testHits(files, tests));
+  return files.filter((file) => {
+    const name = path.posix.basename(file);
+    return (
+      CODE.test(name) &&
+      !isTest.has(file) &&
+      !/^(docs|site)\//.test(file) &&
+      !name.startsWith('.') &&
+      !/\.config\.[^.]+$/.test(name)
+    );
+  });
+};

@@ -28,6 +28,7 @@ export type ProjectConfig = {
     review?: unknown;
     retro?: unknown;
     verifierPaths?: unknown;
+    testPaths?: unknown;
   };
 };
 
