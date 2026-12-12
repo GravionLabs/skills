@@ -8,25 +8,32 @@
   groups: core = shared, github, delivery, statusline; all = every group except skill-tooling, vault and school
   (those are for notes vaults, not code repositories).
 
+  The groups vault, school and teacher are external: their skills live in GravionLabs/nixe. Only vault-setup
+  is installed from there; `/vault-setup <profile>` (para, school, teacher) installs the skills of the profile.
+
   Without -Groups (project install) the installed detect-techstack script maps the stack to groups
   (ts/js -> ts, py -> py, dotnet -> dotnet, rust -> rust, go -> go, angular -> ng). It is looked up in the
   user's own skill directories first; a copy that only exists in the project is repository code and runs
   only with -TrustProject. The base groups shared, github, delivery are added when their marker skill is
   missing from the user's skill directories. -Global without -Groups proposes only the base groups.
 
-  A notes vault (a .nixe/ or .obsidian/ folder in the current directory and no build file) gets vault, and
-  school when Profile.md exists; a project install without -Groups only.
+  A notes vault (a .nixe/ or .obsidian/ folder in the current directory and no build file) gets vault, school
+  when Profile.md exists or .nixe/config.json has files.school-profile, and teacher when Teacher.md or
+  Lehrkraft.md exists or it has files.teacher-profile; a project install without -Groups only.
 
   Every wanted skill that is already installed in the target scope (a directory of that name in one of the
-  agent skill directories) is skipped. All remaining GravionLabs skills go into one call:
+  agent skill directories) is skipped; vault-setup only when the lock file of the scope records
+  GravionLabs/nixe as its source, else it is installed again from there. All remaining GravionLabs/skills skills go into one call:
     npx -y skills add GravionLabs/skills[#<ref>] --skill <a> --skill <b> ... -a <agent> ... -y [-g] [--copy]
+  vault, school and teacher get one call for vault-setup from GravionLabs/nixe, not pinned (-Ref does not apply),
+  so a vault follows the released Nixe (`npx skills update`).
   External dependencies get their own pinned call: ng -> angular/skills (angular-developer),
   dotnet -> dotnet/skills (the three skills of its dotnet plugin).
   npx output goes to stderr, so stdout is pure JSON.
 
 .PARAMETER Groups
   Comma-separated groups or presets: shared, github, delivery, statusline, ts, py, ng, dotnet, rust, go, vault, school,
-  core, all (vault and school are not part of either preset). Skips detection.
+  teacher, core, all (vault, school and teacher are not part of either preset). Skips detection.
 
 .PARAMETER Global
   Install user-wide (skills -g) instead of into the project.
@@ -92,7 +99,10 @@ $external = @{
   ng     = [ordered]@{ source = 'angular/skills#fb461d70b5227ca49389f9ad5b4f2fe3a4ff6efa'; skills = @('angular-developer') }
   dotnet = [ordered]@{ source = 'dotnet/skills#cb7c10bd32b250459632df9e6fa1350cdaf00b18'; skills = @('csharp-scripts', 'dotnet-pinvoke', 'nuget-trusted-publishing') }
 }
-$valid = @($groupMap.Keys | Where-Object { $_ -notin @('skill-tooling') }) + @('core', 'all') | Sort-Object
+# Vault groups -> profile of /vault-setup; their skills come from GravionLabs/nixe, not from groups.json
+$vaultSource = 'GravionLabs/nixe'
+$vaultProfiles = [ordered]@{ vault = 'para'; school = 'school'; teacher = 'teacher' }
+$valid = @($groupMap.Keys | Where-Object { $_ -notin @('skill-tooling') }) + @('core', 'all', 'teacher') | Sort-Object
 
 # pwsh -File passes "ts,ng" as one string: split on commas, then validate
 if ($PSBoundParameters.ContainsKey('Groups')) {
@@ -119,6 +129,16 @@ $scopeDirs = if ($Global) { $homeDirs } else { $projectDirs }
 function Test-Installed([string]$skill, [string]$base, [string[]]$dirs) {
   foreach ($d in $dirs) { if (Test-Path (Join-Path $base "$d/$skill/SKILL.md")) { return $true } }
   return $false
+}
+
+# The source the skills CLI recorded for an installed skill of the target scope; $null without a lock entry
+function Get-LockSource([string]$skill) {
+  $lock = if (-not $Global) { Join-Path $scopeBase 'skills-lock.json' }
+  elseif ($env:XDG_STATE_HOME) { Join-Path $env:XDG_STATE_HOME 'skills/.skill-lock.json' }
+  else { Join-Path $userHome '.agents/.skill-lock.json' }
+  if (-not (Test-Path -LiteralPath $lock -PathType Leaf)) { return $null }
+  try { return (Get-Content -Raw -LiteralPath $lock | ConvertFrom-Json -AsHashtable -ErrorAction Stop).skills.$skill.source }
+  catch { $notes.Add("$lock is not valid JSON: the source of $skill is unknown."); return $null }
 }
 
 # Per installed skill of the target scope: the skills of its metadata.requires that the host does not
@@ -235,7 +255,7 @@ if ($Groups) {
       $notes.Add('detect-techstack not installed: only base groups resolved. Pass -Groups for stack groups.')
     }
   }
-  # A notes vault: .nixe/ or .obsidian/ and no build file; school when the pupil's Profile.md exists
+  # A notes vault: .nixe/ or .obsidian/ and no build file; school and teacher by their profile file
   if (-not $Global) {
     $buildFiles = 'package.json', 'pyproject.toml', 'setup.py', 'requirements.txt', 'Cargo.toml', 'go.mod', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Gemfile', 'composer.json', 'CMakeLists.txt', 'Makefile'
     $hasBuild = @($buildFiles | Where-Object { Test-Path -LiteralPath (Join-Path (Get-Location) $_) -PathType Leaf }).Count -gt 0 -or
@@ -244,9 +264,20 @@ if ($Groups) {
     if ($isVault -and -not $hasBuild) {
       Add-Group 'vault'
       $notes.Add('Notes vault detected (.nixe/ or .obsidian/, no build file): proposing vault.')
-      if (Test-Path -LiteralPath (Join-Path (Get-Location) 'Profile.md') -PathType Leaf) {
-        Add-Group 'school'
-        $notes.Add('Profile.md found: proposing school.')
+      $files = $null
+      $config = Join-Path (Get-Location) '.nixe/config.json'
+      if (Test-Path -LiteralPath $config -PathType Leaf) {
+        try { $files = (Get-Content -Raw -LiteralPath $config | ConvertFrom-Json -AsHashtable -ErrorAction Stop)['files'] }
+        catch { $notes.Add('.nixe/config.json is not valid JSON: school and teacher are detected by their files only.') }
+      }
+      $profileFiles = [ordered]@{ school = @('Profile.md'); teacher = @('Teacher.md', 'Lehrkraft.md') }
+      foreach ($p in $profileFiles.Keys) {
+        $found = @($profileFiles[$p] | Where-Object { Test-Path -LiteralPath (Join-Path (Get-Location) $_) -PathType Leaf })
+        $why = if ($files -is [System.Collections.IDictionary] -and $files.Contains("$p-profile")) { "files.$p-profile in .nixe/config.json" } elseif ($found) { $found[0] }
+        if ($why) {
+          Add-Group $p
+          $notes.Add("$why found: proposing $p.")
+        }
       }
     }
   }
@@ -262,6 +293,7 @@ if ($Groups) {
 $skills = [System.Collections.Generic.List[string]]::new()
 $skipped = [System.Collections.Generic.List[string]]::new()
 foreach ($g in $wanted) {
+  if ($vaultProfiles.Contains($g)) { continue }
   foreach ($s in $groupMap[$g]) {
     if ($skills.Contains($s) -or $skipped.Contains($s)) { continue }
     if (Test-Installed $s $scopeBase $scopeDirs) { $skipped.Add($s) } else { $skills.Add($s) }
@@ -280,6 +312,23 @@ $calls = [System.Collections.Generic.List[object]]::new()
 if ($skills.Count -gt 0) {
   $spec = $source + $(if ($Ref) { "#$Ref" } else { '' })
   $calls.Add([ordered]@{ name = $source; skills = @($skills); args = @('-y', 'skills', 'add', $spec) + @($skills | ForEach-Object { '--skill', $_ }) + $common })
+}
+$profiles = @($vaultProfiles.Keys | Where-Object { $wanted.Contains($_) } | ForEach-Object { $vaultProfiles[$_] })
+if ($profiles.Count -gt 0) {
+  # school and teacher bring their own vault skills; para only on request
+  if ($profiles.Count -gt 1) { $profiles = @($profiles | Where-Object { $_ -ne 'para' }) }
+  # an installed vault-setup is kept only when it is the one of GravionLabs/nixe: the one of GravionLabs/skills
+  # installs from there and has no teacher profile
+  $hasSetup = Test-Installed 'vault-setup' $scopeBase $scopeDirs
+  if ($hasSetup -and (Get-LockSource 'vault-setup') -eq $vaultSource) {
+    $skipped.Add('vault-setup')
+  } else {
+    if ($hasSetup) { $notes.Add("The installed vault-setup is not recorded as from ${vaultSource}: it is installed again from there; then ``/vault-setup update`` moves vault skills installed from $source.") }
+    $calls.Add([ordered]@{ name = $vaultSource; skills = @('vault-setup'); args = @('-y', 'skills', 'add', $vaultSource, '--skill', 'vault-setup') + $common })
+  }
+  $run = ($profiles | ForEach-Object { "``/vault-setup $_``" }) -join ', then '
+  $notes.Add("The vault skills come from ${vaultSource}: run $run in the vault to install them (needs Nixe 1.26.0 or newer).")
+  if ($profiles -notcontains 'para') { $notes.Add('For the PARA vault skills also run `/vault-setup para` (it adds the PARA folders).') }
 }
 $deps = [System.Collections.Generic.List[string]]::new()
 foreach ($g in $wanted) {

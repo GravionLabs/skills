@@ -32,26 +32,51 @@ describe.skipIf(!hasPwsh)('Install-Skills.ps1 notes vaults', () => {
     }
     return dir;
   };
-  const dry = (cwd: string, args: string[] = []) => {
+  const dry = (cwd: string, args: string[] = [], userHome = home) => {
     const r = spawnSync('pwsh', ['-NoProfile', '-File', SCRIPT, '-DryRun', ...args], {
       encoding: 'utf8',
       cwd,
-      env: { ...process.env, HOME: home },
+      env: { ...process.env, HOME: userHome, XDG_STATE_HOME: '' },
     });
     expect(r.status).toBe(0);
-    return JSON.parse(r.stdout) as { groups: string[]; wouldInstall: string[] };
+    return JSON.parse(r.stdout) as {
+      groups: string[];
+      wouldInstall: string[];
+      commands: string[];
+      notes: string[];
+    };
   };
+  const nixeCall =
+    'npx -y skills add GravionLabs/nixe --skill vault-setup -a claude-code -a opencode -a github-copilot -y';
 
-  it('proposes vault for a .obsidian folder without build file', () => {
+  it('installs vault-setup from nixe for a .obsidian folder without build file', () => {
     const r = dry(project('obs', ['.obsidian/']));
     expect(r.groups).toEqual(['vault']);
-    expect(r.wouldInstall).toContain('vault-inbox');
+    expect(r.wouldInstall).toEqual(['vault-setup']);
+    expect(r.commands).toEqual([expect.stringContaining(nixeCall)]);
+    expect(r.notes.join(' ')).toContain('/vault-setup para');
   });
 
-  it('proposes vault and school for a .nixe vault with Profile.md', () => {
+  it('proposes school for Profile.md', () => {
     const r = dry(project('nixe', ['.nixe/', 'Profile.md']));
     expect(r.groups).toEqual(['vault', 'school']);
-    expect(r.wouldInstall).toContain('school-exam');
+    expect(r.commands).toEqual([expect.stringContaining(nixeCall)]);
+    expect(r.notes.join(' ')).toContain('/vault-setup school');
+  });
+
+  it.each(['school', 'teacher'])('proposes %s for its profile in .nixe/config.json', (profile) => {
+    const dir = project(`cfg-${profile}`, ['.nixe/']);
+    const config = { files: { [`${profile}-profile`]: 'X.md' } };
+    fs.writeFileSync(path.join(dir, '.nixe', 'config.json'), JSON.stringify(config));
+    const r = dry(dir);
+    expect(r.groups).toEqual(['vault', profile]);
+    expect(r.notes.join(' ')).toContain(`/vault-setup ${profile}`);
+  });
+
+  it.each(['Teacher.md', 'Lehrkraft.md'])('proposes teacher for %s', (file) => {
+    const r = dry(project(`t-${file}`, ['.obsidian/', file]));
+    expect(r.groups).toEqual(['vault', 'teacher']);
+    expect(r.commands).toEqual([expect.stringContaining(nixeCall)]);
   });
 
   it('proposes nothing for a vault-like folder with a build file', () => {
@@ -72,8 +97,50 @@ describe.skipIf(!hasPwsh)('Install-Skills.ps1 notes vaults', () => {
     }
   });
 
-  it('installs vault and school by name', () => {
-    const r = dry(project('named', []), ['-Groups', 'vault,school']);
-    expect(r.groups).toEqual(['vault', 'school']);
+  it('keeps vault skills out of the GravionLabs/skills call and unpinned', () => {
+    const r = dry(project('named', []), ['-Groups', 'vault,school,teacher,go', '-Ref', 'v1']);
+    expect(r.groups).toEqual(['vault', 'school', 'teacher', 'go']);
+    expect(r.commands).toHaveLength(2);
+    expect(r.commands[0]).toContain('GravionLabs/skills#v1 --skill go-implementation');
+    expect(r.commands[0]).not.toMatch(/(vault|school|teach)-/);
+    expect(r.commands[1]).toContain(nixeCall);
+  });
+
+  const installed = (name: string, source?: string) => {
+    const dir = project(name, ['.obsidian/', '.claude/skills/vault-setup/']);
+    fs.writeFileSync(path.join(dir, '.claude/skills/vault-setup/SKILL.md'), '');
+    if (source) {
+      const lock = { version: 1, skills: { 'vault-setup': { source } } };
+      fs.writeFileSync(path.join(dir, 'skills-lock.json'), JSON.stringify(lock));
+    }
+    return dir;
+  };
+
+  it('skips an installed vault-setup of nixe', () => {
+    const r = dry(installed('has-nixe', 'GravionLabs/nixe'));
+    expect(r.commands).toEqual([]);
+    expect(r.notes.join(' ')).toContain('/vault-setup para');
+  });
+
+  it.each([
+    ['old', 'GravionLabs/skills'],
+    ['unlocked', undefined],
+  ])('installs vault-setup from nixe over an %s one', (name, source) => {
+    const r = dry(installed(`has-${name}`, source));
+    expect(r.wouldInstall).toEqual(['vault-setup']);
+    expect(r.commands).toEqual([expect.stringContaining(nixeCall)]);
+    expect(r.notes.join(' ')).toContain('/vault-setup update');
+  });
+
+  it('reads the global lock file for -Global', () => {
+    const userHome = path.join(tmp, 'global-home');
+    const skill = path.join(userHome, '.claude', 'skills', 'vault-setup');
+    fs.mkdirSync(skill, { recursive: true });
+    fs.writeFileSync(path.join(skill, 'SKILL.md'), '');
+    fs.mkdirSync(path.join(userHome, '.agents'));
+    const lock = { version: 3, skills: { 'vault-setup': { source: 'GravionLabs/nixe' } } };
+    fs.writeFileSync(path.join(userHome, '.agents', '.skill-lock.json'), JSON.stringify(lock));
+    const r = dry(project('global', []), ['-Global', '-Groups', 'vault'], userHome);
+    expect(r.commands).toEqual([]);
   });
 });
