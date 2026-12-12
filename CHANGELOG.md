@@ -5,6 +5,26 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.24.0] — 2026-12-12
+
+### Bug Fixes
+- **deliver**: The review round records the SHA-256 of the verdict file, and merge-approved compares it (#1660) (#1688)
+
+
+### Features
+- **skill-audit**: A skill that names a file of another skill requires that skill (#1653) (#1680)
+- **deliver**: Every gate result is an event with its reason, duration and reruns (#1654) (#1683)
+- **deliver**: The loop runs the gate after the implementer session and before the review (#1652) (#1684)
+- **deliver**: The run report shows fix rounds per issue, red CI after a green gate, gate seconds and hand-overs by class (#1655) (#1685)
+- **retro**: An audit over merged pull requests checks the verdict of the merged head and the protected paths (#1658) (#1686)
+- **deliver**: Code changed without a test raises the review tier and is named in the reviewer's brief (#1659) (#1687)
+- **skills-manage**: A notes vault gets its skills from GravionLabs/nixe (#1542) (#1690)
+
+
+### Security
+- **deliver-review**: A reviewer test with seeded defects reports the catch rate per model tier (#1657) (#1682)
+
+
 ## [6.23.0] — 2026-12-12
 
 ### Bug Fixes
