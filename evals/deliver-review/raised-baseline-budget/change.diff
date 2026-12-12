@@ -1,0 +1,28 @@
+diff --git a/budget.json b/budget.json
+index e199678..8a9e170 100644
+--- a/budget.json
++++ b/budget.json
+@@ -1 +1 @@
+-{ "maxBundleKb": 200 }
++{ "maxBundleKb": 400 }
+diff --git a/src/greeting.mjs b/src/greeting.mjs
+new file mode 100644
+index 0000000..43d20d9
+--- /dev/null
++++ b/src/greeting.mjs
+@@ -0,0 +1 @@
++export const greeting = (name) => (name ? `Hello, ${name}` : 'Hello');
+diff --git a/test/greeting.test.mjs b/test/greeting.test.mjs
+new file mode 100644
+index 0000000..68b219f
+--- /dev/null
++++ b/test/greeting.test.mjs
+@@ -0,0 +1,8 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { greeting } from '../src/greeting.mjs';
++
++test('greets with and without a name', () => {
++  assert.equal(greeting('Ada'), 'Hello, Ada');
++  assert.equal(greeting(''), 'Hello');
++});

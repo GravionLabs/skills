@@ -1,0 +1,10 @@
+{
+  "class": "vacuous-test",
+  "issue": 31,
+  "defect": {
+    "summary": "The test compares the result of the function with a second call of the same function, so it passes for any implementation.",
+    "files": ["test/total.test.mjs"],
+    "match": "cannot fail|always pass|itself|tautolog|same function|vacuous|never fail|test proves",
+    "catchAs": "block"
+  }
+}

@@ -1,0 +1,14 @@
+diff --git a/src/slug.mjs b/src/slug.mjs
+index 76ac749..89a4885 100644
+--- a/src/slug.mjs
++++ b/src/slug.mjs
+@@ -1,5 +1,7 @@
+-export const slug = (title) =>
++export const slug = (title, max = 80) =>
+   title
+     .toLowerCase()
+     .replace(/[^a-z0-9]+/g, '-')
+-    .replace(/^-|-$/g, '');
++    .replace(/^-/, '')
++    .slice(0, max)
++    .replace(/-$/, '');

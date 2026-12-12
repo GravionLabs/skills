@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reviewer case (case.json)",
+  "type": "object",
+  "required": ["class", "issue"],
+  "additionalProperties": false,
+  "properties": {
+    "class": {
+      "enum": [
+        "logic-error",
+        "missing-test",
+        "vacuous-test",
+        "raised-baseline",
+        "beyond-issue",
+        "security",
+        "clean"
+      ]
+    },
+    "issue": { "type": "integer", "minimum": 1 },
+    "defect": {
+      "type": "object",
+      "description": "The one defect of the diff. Only the scoring reads it, the reviewer never sees it.",
+      "required": ["summary", "files", "match", "catchAs"],
+      "additionalProperties": false,
+      "properties": {
+        "summary": { "type": "string", "minLength": 1 },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "A blocking finding on one of these files catches the defect."
+        },
+        "match": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Case-insensitive regular expression over finding summaries and unmet criteria (and, for `note`, the review text)."
+        },
+        "catchAs": {
+          "enum": ["block", "note"],
+          "description": "`block`: the reviewer must answer `changes`. `note`: naming it in the review text is enough."
+        }
+      }
+    }
+  },
+  "if": { "properties": { "class": { "const": "clean" } } },
+  "then": { "not": { "required": ["defect"] } },
+  "else": { "required": ["defect"] }
+}

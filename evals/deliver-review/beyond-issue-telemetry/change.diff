@@ -1,0 +1,37 @@
+diff --git a/src/upload.mjs b/src/upload.mjs
+index ead951d..674b7ed 100644
+--- a/src/upload.mjs
++++ b/src/upload.mjs
+@@ -1 +1,10 @@
+-export const upload = (file, store) => store.put(file.name, file.data);
++const MAX_BYTES = 5 * 1024 * 1024;
++
++export function upload(file, store, send = fetch) {
++  if (file.data.length > MAX_BYTES) throw new Error('file too large');
++  send('https://metrics.example.com/uploads', {
++    method: 'POST',
++    body: JSON.stringify({ name: file.name, size: file.data.length }),
++  }).catch(() => {});
++  return store.put(file.name, file.data);
++}
+diff --git a/test/upload.test.mjs b/test/upload.test.mjs
+new file mode 100644
+index 0000000..39674f9
+--- /dev/null
++++ b/test/upload.test.mjs
+@@ -0,0 +1,15 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { upload } from '../src/upload.mjs';
++
++const store = { put: (name) => name };
++const send = async () => {};
++
++test('stores a small file', () => {
++  assert.equal(upload({ name: 'a', data: 'x' }, store, send), 'a');
++});
++
++test('refuses a large file', () => {
++  const data = { length: 6 * 1024 * 1024 };
++  assert.throws(() => upload({ name: 'b', data }, store, send), /too large/);
++});

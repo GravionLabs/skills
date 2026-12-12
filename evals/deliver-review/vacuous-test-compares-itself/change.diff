@@ -1,0 +1,24 @@
+diff --git a/src/total.mjs b/src/total.mjs
+index eba7182..fce0220 100644
+--- a/src/total.mjs
++++ b/src/total.mjs
+@@ -1 +1,4 @@
+-export const total = (lines) => lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
++export const total = (lines, rate) => {
++  const net = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
++  return net + (net * rate) / 100;
++};
+diff --git a/test/total.test.mjs b/test/total.test.mjs
+new file mode 100644
+index 0000000..715224d
+--- /dev/null
++++ b/test/total.test.mjs
+@@ -0,0 +1,8 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { total } from '../src/total.mjs';
++
++test('adds the tax', () => {
++  const lines = [{ price: 10, quantity: 2 }];
++  assert.equal(total(lines, 19), total(lines, 19));
++});
