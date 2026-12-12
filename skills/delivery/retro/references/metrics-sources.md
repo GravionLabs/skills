@@ -61,6 +61,26 @@ Every non-`ok` result is a finding of category `checks`, with the step, the sess
 - Edits are `Edit`, `Write`, `MultiEdit` and `NotebookEdit` calls below the `cwd`. An edit made by a shell command is not seen, so `ok` does not prove there was none.
 - A pipe hides the exit code of the gate: failure lines of its output count before the error flag of the call.
 
+## Merged pull requests
+
+Did the rules of the merge hold? Below the metrics table, show every row with a `problem` with its link and the problem, else `merged audit: no problem`; each problem is a finding of category `checks`. `merged-audit.mts` only reads; run it inside the repository:
+
+```powershell
+node scripts/merged-audit.mts --milestone M016                       # PRs of the milestone or closing its issues
+node scripts/merged-audit.mts --since 2026-12-01 --until 2026-12-11  # PRs merged in the time span
+node scripts/merged-audit.mts --since 2026-12-01 --run <path>        # --root <dir>, --events <dir> move the sources
+```
+
+Output: `pulls`, `marksOf`, `runsWithoutEvents`, `truncated`, and `milestone` or `since`/`until`. One row per merged PR: `number`, `url`, `title`, `issue`, `mergedAt`, `head` (merged), `approvedHead` (head of the last approving `deliver-review` mark), `protected` (protected paths of the diff, judged as the guard does at the merge base), `loop` and `problem` (`null`: none). Only a PR the loop merged has a problem:
+
+- no approving mark names the merged head;
+- a protected path the Technical Notes of its issue, as they are now, do not name.
+
+- `loop`: a `deliver.merged` event of the run folders names the PR (the login cannot tell, ADR 0013), without a `deliver.handover` of the issue before it in the run: then a person merged it.
+- A merge of a run in `runsWithoutEvents`, or of another machine, reads as `loop: false`: say so.
+- `marksOf`: the login whose unedited marks count. A token that cannot be asked for its login (an app's): `trusted authors` (owner, member, collaborator).
+- `truncated`: only the newest 1000 merged PRs were read.
+
 ## Escaped findings
 
 Only with `--milestone`. `loopReview` is `{ changesRequested, escaped, items }`; the report shows `loop review: <x> changes requested, <y> escaped`.
