@@ -1,0 +1,30 @@
+diff --git a/lint-baseline.json b/lint-baseline.json
+index aa3903c..ec301ef 100644
+--- a/lint-baseline.json
++++ b/lint-baseline.json
+@@ -1 +1 @@
+-{ "todo": 1 }
++{ "todo": 0 }
+diff --git a/src/report.mjs b/src/report.mjs
+index 69427cc..ad6d6d3 100644
+--- a/src/report.mjs
++++ b/src/report.mjs
+@@ -1,2 +1 @@
+-// TODO: sort the rows
+-export const report = (rows) => rows;
++export const report = (rows) => [...rows].sort((a, b) => a.name.localeCompare(b.name));
+diff --git a/test/report.test.mjs b/test/report.test.mjs
+new file mode 100644
+index 0000000..63e72a9
+--- /dev/null
++++ b/test/report.test.mjs
+@@ -0,0 +1,9 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { report } from '../src/report.mjs';
++
++test('sorts by name and keeps the input', () => {
++  const rows = [{ name: 'b' }, { name: 'a' }];
++  assert.deepEqual(report(rows), [{ name: 'a' }, { name: 'b' }]);
++  assert.deepEqual(rows, [{ name: 'b' }, { name: 'a' }]);
++});

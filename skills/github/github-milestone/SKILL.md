@@ -1,15 +1,17 @@
 ---
 name: github-milestone
 description: 'Show, list, create, insert, assign and close milestones (releases) M<nnn>. Use for "/github-milestone current", "which milestone are we on", "list the milestones" or "show milestone M3".'
+metadata:
+  requires: github-release
 ---
 
-Shows the milestones of the repository as tables in the chat. A milestone is a release. Open, its title is `M<nnn>` or `M<nnn> <Topic>` (`nnn` a three-digit number `001` to `999`, optional topic, no version; `M003 Market data`); a sub-number `M001.1` (`M<nnn>.<m>`, `m` a single digit `1` to `9`) sorts between `M001` and `M002`; on `close` the version is added at the end (`M003 Market data (x.y.z)`) with the version of the release tag `v<x.y.z>`. Legacy titles `x.y.z` stay valid (no flag day); they are closed without renaming. `deliver --milestone <name>` delivers one, `github-release` owns the branches and the release PR. Paths are relative to this skill's directory.
+Shows the repository's milestones as chat tables. A milestone is a release. Open, its title is `M<nnn>` or `M<nnn> <Topic>` (`nnn` a three-digit number `001` to `999`, optional topic, no version; `M003 Market data`); a sub-number `M001.1` (`M<nnn>.<m>`, `m` a single digit `1` to `9`) sorts between `M001` and `M002`; on `close` the version is added at the end (`M003 Market data (x.y.z)`) with the version of the release tag `v<x.y.z>`. Legacy titles `x.y.z` stay valid (no flag day); they are closed without renaming. `deliver --milestone <name>` delivers one, `github-release` owns the branches and the release PR. Paths are relative to this skill's directory.
 
-Prerequisites: `gh` authenticated, run from the repository root. Usage: `/github-milestone current|list|<name>|rename <name> <new title>|create [M<nnn>[.<m>] [<Topic>]] [--no-release-test]|insert M<nnn> [--dry-run] [--no-release-test]|renumber [--repo o/r|--all-repos] [--dry-run]|migrate [--repo o/r|--all-repos [--owner o]] [--dry-run]|assign M<nnn>|none #a #b … [--dry-run] [--force]|close M<nnn> [--version <x.y.z>] [--move-to M<nnn>]`; no argument means `current`.
+Needs authenticated `gh`, run from the repo root. Usage: `/github-milestone current|list|<name>|rename <name> <new title>|create [M<nnn>[.<m>] [<Topic>]] [--no-release-test]|insert M<nnn> [--dry-run] [--no-release-test]|renumber [--repo o/r|--all-repos] [--dry-run]|migrate [--repo o/r|--all-repos [--owner o]] [--dry-run]|assign M<nnn>|none #a #b … [--dry-run] [--force]|close M<nnn> [--version <x.y.z>] [--move-to M<nnn>]`; no argument means `current`.
 
 ## Instructions
 
-1. Run the script for the mode; it prints JSON (`schema/milestones.schema.json`). `current`, `list` and `<name>` are read-only and use only `gh api` GET calls; only `create`, `close`, `rename`, `insert`, `assign`, `renumber` and `migrate` write (`renumber` PATCHes titles).
+1. Run the script for the mode; it prints JSON (`schema/milestones.schema.json`). `current`, `list` and `<name>` are read-only and use only `gh api` GET calls; only `create`, `close`, `rename`, `insert`, `assign`, `renumber`, `migrate` write (`renumber` patches titles).
 
    ```powershell
    pwsh scripts/Get-Milestones.ps1 -Mode current            # or: -Mode list | -Mode show -Name <M<nnn>|x.y.z> | -Mode create [-Name "M<nnn>[.<m>] [<Topic>]"] | -Mode insert -Name M<nnn> [-DryRun] | -Mode renumber [-Repo o/r | -AllRepos [-Owner o]] [-DryRun] | -Mode migrate [-Repo o/r | -AllRepos [-Owner o]] [-DryRun] | -Mode assign -Name <M<nnn>|none> -Issues a,b [-DryRun] [-Force] | -Mode rename -Name <name> -To "M<nnn> [<Topic>] [(x.y.z)]" | -Mode close -Name M<nnn> [-Version <x.y.z>] [-MoveTo M<nnn>]
@@ -30,7 +32,7 @@ Prerequisites: `gh` authenticated, run from the repository root. Usage: `/github
    | claimed          | #16 title | @login                  |
    | ready            | #17 title | via #9                  |
 
-   Order the rows ready, blocked, needs-decision, needs-refinement, claimed; a blocker with `repository` is written `<repository>#<number>`, else `#<number>`; an issue with `via` adds `via #<feature>` to its note; omit empty groups, and write `no open issues` instead of an empty table. `shipped[]` non-empty → a line `Shipped: #a title, #b title` (the closed PBIs and Bugs of the milestone). `warnings[]` non-empty → a `Warnings` list below the table: `epic-in-milestone` as `Epic #n has a milestone, remove it`. `releasePr` set → end with `Release PR: #<number> <url>`.
+   Order the rows ready, blocked, needs-decision, needs-refinement, claimed; a blocker with `repository` is written `<repository>#<number>`, else `#<number>`; an issue with `via` adds `via #<feature>` to its note; omit empty groups; write `no open issues`, not an empty table. `shipped[]` non-empty → a line `Shipped: #a title, #b title` (the closed PBIs and Bugs of the milestone). `warnings[]` non-empty → a `Warnings` list below the table: `epic-in-milestone` as `Epic #n has a milestone, remove it`. `releasePr` set → end with `Release PR: #<number> <url>`.
 
 4. `list` → one table `Milestone | State | Open | Closed | Progress | Due | Tag`, in the script's order (legacy semver, then M number, other titles last); `Tag` is `v<version>` (the version in the parentheses, legacy: the title) when `tagged`, else `—`. Below it `Latest release: <latestTag>`.
 5. `create [M<nnn> [<Topic>]]` → without a name the next free number. `created: true` reports `created milestone <title>`; `created: false` reports `milestone <title> exists (<state>)` and changes nothing. `releaseTest` set (only with `release.test` in `.agents/config.json`, `site/usage/project-config.md`; `-NoReleaseTest` skips it) → add `release-test issue #<n> created|exists`; `New-ReleaseTestIssue.ps1` makes `[PBI] test: release candidate test of M<nnn> on <platforms>` (labels `pbi`, `release-test`, `interactive`, body from `release.test.template` plus `Tier: interactive`), never a second one per milestone. `insert` does the same after creating `M<nnn>`.

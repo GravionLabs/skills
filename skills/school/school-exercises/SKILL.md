@@ -1,6 +1,8 @@
 ---
 name: school-exercises
 description: 'Create exercises with solutions for a school topic, graded by difficulty level. Use when a pupil wants to practise a topic or quiz themselves.'
+metadata:
+  requires: school-summary, vault-inbox
 ---
 
 # school-exercises

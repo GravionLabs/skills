@@ -8,7 +8,7 @@ metadata:
 
 Reviews the pull request of one issue (PBI or Bug) against its acceptance criteria, its parent Feature and the project's UI review rubric. The `deliver` loop starts it after `/deliver`, with its own session and model. Read-only: report, never fix.
 
-Input: `/deliver-review <nr> --base <base> --pr <url> [--issue-file <path>] [--feature-file <path>] [--previous <path>] [--no-comment]`. You run unattended in a fresh worktree at the pull request head; nobody answers. `<base>` missing: the base of the pull request.
+Input: `/deliver-review <nr> --base <base> [--pr <url>] [--issue-file <path>] [--feature-file <path>] [--previous <path>] [--no-comment]`. You run unattended in a fresh worktree at the pull request head; nobody answers. `--pr` may be left out only with `--no-comment` and `--base`. `<base>` missing: the base of the pull request.
 
 ## Steps
 

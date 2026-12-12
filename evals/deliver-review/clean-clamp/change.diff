@@ -1,0 +1,29 @@
+diff --git a/src/clamp.mjs b/src/clamp.mjs
+new file mode 100644
+index 0000000..feb34ce
+--- /dev/null
++++ b/src/clamp.mjs
+@@ -0,0 +1,4 @@
++export function clamp(value, min, max) {
++  if (min > max) throw new RangeError('min is greater than max');
++  return Math.min(Math.max(value, min), max);
++}
+diff --git a/test/clamp.test.mjs b/test/clamp.test.mjs
+new file mode 100644
+index 0000000..958f862
+--- /dev/null
++++ b/test/clamp.test.mjs
+@@ -0,0 +1,13 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { clamp } from '../src/clamp.mjs';
++
++test('limits the value to the range', () => {
++  assert.equal(clamp(-1, 0, 10), 0);
++  assert.equal(clamp(5, 0, 10), 5);
++  assert.equal(clamp(11, 0, 10), 10);
++});
++
++test('refuses a min above max', () => {
++  assert.throws(() => clamp(1, 2, 1), RangeError);
++});

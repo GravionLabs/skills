@@ -738,7 +738,8 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
     },
     diffOf() {
       if (scenario.diff === 'throw') throw new Error('HTTP 500');
-      const files = scenario.files ?? ['src/a.ts'];
+      // with a test by default: source without one raises the review floor
+      const files = scenario.files ?? ['src/a.ts', 'test/a.test.ts'];
       return scenario.diff ?? files.map((path) => ({ path, lines: 1, characters: 20 }));
     },
     // `abc123` is a tag of the fixture repository: the loop checks the head out for the review

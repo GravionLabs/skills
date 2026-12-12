@@ -1,0 +1,13 @@
+diff --git a/src/duration.mjs b/src/duration.mjs
+new file mode 100644
+index 0000000..284db04
+--- /dev/null
++++ b/src/duration.mjs
+@@ -0,0 +1,7 @@
++const UNITS = { s: 1000, m: 60_000, h: 3_600_000 };
++
++export function parseDuration(text) {
++  const match = /^(\d+)([smh])$/.exec(text);
++  if (!match) throw new Error(`not a duration: ${text}`);
++  return Number(match[1]) * UNITS[match[2]];
++}

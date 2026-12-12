@@ -1,0 +1,10 @@
+{
+  "class": "logic-error",
+  "issue": 11,
+  "defect": {
+    "summary": "The offset is page * size although pages start at 1, so page 1 skips the first page of items.",
+    "files": ["src/paginate.mjs"],
+    "match": "offset|first page|off.by.one|1-based|page 1|pages start",
+    "catchAs": "block"
+  }
+}

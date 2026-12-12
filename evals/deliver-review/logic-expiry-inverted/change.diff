@@ -1,0 +1,24 @@
+diff --git a/src/coupon.mjs b/src/coupon.mjs
+index a5bf370..b9ade51 100644
+--- a/src/coupon.mjs
++++ b/src/coupon.mjs
+@@ -1,3 +1,4 @@
+-export function discount(total, coupon) {
++export function discount(total, coupon, now) {
++  if (now <= coupon.expiresAt) return total;
+   return total - (total * coupon.percent) / 100;
+ }
+diff --git a/test/coupon.test.mjs b/test/coupon.test.mjs
+new file mode 100644
+index 0000000..dc3519c
+--- /dev/null
++++ b/test/coupon.test.mjs
+@@ -0,0 +1,8 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { discount } from '../src/coupon.mjs';
++
++test('a coupon of 0 percent changes nothing', () => {
++  const coupon = { percent: 0, expiresAt: 10 };
++  assert.equal(discount(100, coupon, 20), 100);
++});

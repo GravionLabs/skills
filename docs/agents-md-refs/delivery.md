@@ -4,7 +4,7 @@ What each skill does and the constraints of the group. Read before changing any 
 
 ## Skills
 
-- `deliver`: delivers one PBI or Bug as a pull request, never merges it; holds `deliver-loop`, the gates and the leaf flow.
+- `deliver`: delivers one PBI or Bug as a pull request, never merges it; holds `deliver-loop`, the gates, the leaf flow and `gate-drill.mts` (seeded pull requests in a sandbox that every gate must refuse; a person runs it before a release).
 - `deliver-review`: reviews a pull request of the loop and writes the verdict; never pushes. Its UI rules are in `references/rubric.md`, loaded only for the file patterns `SKILL.md` names (#1598).
 - `deliver-triage`: judges one attention case of an Objective run and writes one action; changes nothing on the tracker.
 - `grill-me`: interviews the user until no decision is left open.
@@ -13,9 +13,9 @@ What each skill does and the constraints of the group. Read before changing any 
 - `planner`: plans an issue one level down; `refine <nr>` checks readiness.
 - `retro`: retrospective of runs and milestones; files lesson and PBI drafts.
 - `roadmap`: assigns open Features to `M<nnn>` milestones after approval.
-- `skills-manage`: installs and updates skill groups.
+- `skills-manage`: installs and updates skill groups, and reports the `metadata.requires` an install lacks.
 
-`skills-manage` uses `github` and `shared`; stack groups are installed per project. `vault` and `school` are outside its presets `core` and `all`.
+`skills-manage` uses `github` and `shared`; stack groups are installed per project. `vault` and `school` are outside its presets `core` and `all`. `vault`, `school` and `teacher` (no group here) are external for it: it installs only `vault-setup` from GravionLabs/nixe, unpinned, and points to `/vault-setup <profile>`.
 
 ## Across skills
 
@@ -27,7 +27,8 @@ Change both sides together:
 - `deliver-triage` actions and `parseTriage` (`deliver/scripts/triage.mts`; anything else becomes `needs-owner`).
 - The shape of `results.jsonl` or the verdict file and `retro/scripts/run-metrics.mts`.
 - The run events `step.started` and `deliver.session` and `retro/scripts/transcript-audit.mts`, which reads them.
-- The path rules of the run data: `deliver/scripts/state-dir.mts` and their copy in `run-metrics.mts`.
+- The path rules of the run data: `deliver/scripts/state-dir.mts` and their copy in `retro/scripts/run-folders.mts`.
+- The events `deliver.merged` and `deliver.handover`, the review mark (`reviewMarks`) and the protected-path judgement of the guard, and `retro/scripts/merged-audit.mts`.
 - The milestone retro marker or its `loop review:` row and `retro/scripts/objective.mts` (which also parses like `deliver/scripts/objective.mts`).
 - The checklist of `retro/references/post.md` and `retro/scripts/file-drafts.mts`.
 - The Feature rule of the retro comment: `retro/scripts/post-comment.mts` and `Tracker.hasRetroFeature`.

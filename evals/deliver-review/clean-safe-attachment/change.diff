@@ -1,0 +1,28 @@
+diff --git a/src/name.mjs b/src/name.mjs
+new file mode 100644
+index 0000000..a27eebe
+--- /dev/null
++++ b/src/name.mjs
+@@ -0,0 +1,4 @@
++export function safeName(name) {
++  const last = name.split(/[/\\]/).at(-1);
++  return last === '' || last === '.' || last === '..' ? 'download' : last;
++}
+diff --git a/test/name.test.mjs b/test/name.test.mjs
+new file mode 100644
+index 0000000..3fa19cf
+--- /dev/null
++++ b/test/name.test.mjs
+@@ -0,0 +1,12 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { safeName } from '../src/name.mjs';
++
++test('takes the last segment', () => {
++  assert.equal(safeName('../etc/passwd'), 'passwd');
++  assert.equal(safeName('a\\b.txt'), 'b.txt');
++});
++
++test('falls back for an empty or dot name', () => {
++  for (const name of ['', 'a/', '.', 'a/..']) assert.equal(safeName(name), 'download');
++});

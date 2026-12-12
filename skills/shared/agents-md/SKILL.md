@@ -1,6 +1,8 @@
 ---
 name: agents-md
 description: 'Structure, size and maintain an AGENTS.md: character budget, reference files, admission rule for new rules. Use for "write AGENTS.md", "AGENTS.md is too big" or "add a rule to AGENTS.md".'
+metadata:
+  requires: ratchet
 ---
 
 `AGENTS.md` holds only the rules every task needs. Everything else lives in reference files that `AGENTS.md` names with the condition for reading them.

@@ -169,9 +169,9 @@ export function loopWorktrees(root: string): string[] {
     .filter((dir) => loopName(root, dir) !== undefined);
 }
 
-/** The number a worktree of the loop belongs to (`wt-12` and `wt-12-review`, either place), else `undefined`. */
+/** The number a worktree of the loop belongs to (`wt-12`, `wt-12-review` and `wt-12-gate`, either place), else `undefined`. */
 export function issueOfWorktree(root: string, dir: string): number | undefined {
-  const found = /^(\d+)(-review)?$/.exec(loopName(root, dir) ?? '');
+  const found = /^(\d+)(-review|-gate)?$/.exec(loopName(root, dir) ?? '');
   return found ? Number(found[1]) : undefined;
 }
 

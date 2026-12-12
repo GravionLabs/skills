@@ -3,6 +3,7 @@ name: dotnet-create-solution
 description: 'Scaffold a .NET solution with src/test layout, Central Package Management, Directory.Build.props and .editorconfig for libraries or apps. Use when starting a .NET solution.'
 disable-model-invocation: true
 metadata:
+  requires: project-setup
   opencode/autoinvoke: 'false'
 ---
 

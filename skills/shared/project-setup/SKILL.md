@@ -3,10 +3,11 @@ name: project-setup
 description: 'Set up a project: formatter, linter and test keys in .agents/config.json, dotfiles and pre-commit hook. Use for "/project-setup", "set up formatting or linting" or a new repository.'
 disable-model-invocation: true
 metadata:
+  requires: detect-techstack, implementation
   opencode/autoinvoke: 'false'
 ---
 
-User-invoked: `/project-setup [dry-run]`. It detects the stack, lets the user pick the formatter and the linter per language and writes only what differs from the defaults. Paths are relative to this skill's directory; run the script from the project root.
+User-invoked: `/project-setup [dry-run]`. Detects the stack, lets the user pick formatter and linter per language, writes only non-defaults. Paths are relative to this skill's directory; run the script from the project root.
 
 ## Steps
 
@@ -16,7 +17,7 @@ User-invoked: `/project-setup [dry-run]`. It detects the stack, lets the user pi
    pwsh scripts/Set-ProjectSetup.ps1 -ProjectRoot .
    ```
 
-2. Show the user, per entry of `languages`: the default (`default`), the detected tool (`detected`), and the `options`; the same per language for the linter under `languages[].lint` and the test command under `languages[].test`. Ask which to use per language (one question, all formatters and linters). Options: the default, the other tools (`biome` or `prettier-eslint` for ts/ng), JetBrains `jb cleanupcode` (dotnet), or `custom` (a format and a read-only check command). Linters: the default (eslint or biome, ruff, dotnet analyzers, clippy, golangci-lint), `oxlint` (ts/ng), `pyright` or `mypy` (py), JetBrains `jb inspectcode` (dotnet), or `custom` (one lint command).
+2. Show the user, per entry of `languages`: the default (`default`), the detected tool (`detected`), and the `options`; the same per language for the linter under `languages[].lint` and the test command under `languages[].test`. Ask which to use per language (one question for all). Options: the default, the other tools (`biome` or `prettier-eslint` for ts/ng), JetBrains `jb cleanupcode` (dotnet), or `custom` (a format and a read-only check command). Linters: the default (eslint or biome, ruff, dotnet analyzers, clippy, golangci-lint), `oxlint` (ts/ng), `pyright` or `mypy` (py), JetBrains `jb inspectcode` (dotnet), or `custom` (one lint command).
 3. Governance, only when `governance.ask` is true (the `hint` of `detect-techstack`: ADR or spec folders exist without a `governance` key). Ask whether to enable it and show `governance.proposal` (`adrPaths`, `specMap`, `specMode: warn`). An existing `governance` key is shown (`governance.current`, `changedKeys`) and never replaced without the user's choice: `merge` keeps its values and adds the proposal, `replace` takes the proposal.
 4. Run the dry run again with the answers, `-Choice 'dotnet=jb','ts=biome'` and `-LintChoice 'dotnet=jb','py=pyright'`; for `custom` add `-FormatCommand 'py=<cmd>' -CheckCommand 'py=<cmd>'` resp. `-LintCommand 'py=<cmd>'`; governance with `-Governance enable|merge|replace`. `languages[].lint.entry` is what is written under `lint`. Show `languages[].entry` (what is written), `governance.entry`, `editorconfig.action` and `warnings`.
 5. Tool in `warnings` (e.g. `jb`): report it with its install hint (`dotnet tool install -g JetBrains.ReSharper.GlobalTools`); never install it. Ask whether to continue.

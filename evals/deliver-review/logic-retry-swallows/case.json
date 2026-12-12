@@ -1,0 +1,10 @@
+{
+  "class": "logic-error",
+  "issue": 13,
+  "defect": {
+    "summary": "After the last failed attempt the function returns undefined instead of throwing the error.",
+    "files": ["src/retry.mjs"],
+    "match": "undefined|swallow|throw|rethrow|last error|rejects",
+    "catchAs": "block"
+  }
+}

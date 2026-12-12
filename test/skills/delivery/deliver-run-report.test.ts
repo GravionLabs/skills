@@ -15,6 +15,7 @@ let dir: string;
 beforeAll(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'run-report-'));
   copyFileSync(fixture, path.join(dir, 'run-1.jsonl'));
+  copyFileSync(path.join(path.dirname(fixture), 'run-2.jsonl'), path.join(dir, 'run-2.jsonl'));
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -139,5 +140,42 @@ describe('run report', () => {
     );
     expect(text).toContain('No leaf in this run.');
     expect(text).toContain('peak context n/a');
+  });
+
+  const section = (text: string, title: string) =>
+    text.split(`### ${title}\n`)[1]!.split('\n###')[0]!;
+
+  it('shows fix rounds, red CI after a green gate, gate time and hand-overs by reason code', () => {
+    const text = renderReport(readRunEvents(dir, 'run-2')!, 'run-2');
+    const rounds = section(text, 'Fix rounds');
+    expect(rounds).toContain('| #20 | 2 |');
+    expect(rounds).toContain('| #21 | 0 |');
+    expect(rounds).toContain('Distribution: 0 round(s): 1 issue(s), 2 round(s): 1 issue(s).');
+    // #20: red twice, each after a green gate; the rerun and the gate word of one head count once
+    expect(section(text, 'Red CI after a green gate')).toContain('| #20 | 2 |');
+    expect(section(text, 'Red CI after a green gate')).toContain('| #21 | n/a |');
+    const time = section(text, 'Gate time');
+    expect(time).toContain('| gate | 3 | 180 s |');
+    expect(time).toContain('| merge-approved | 3 | ≥2 s |');
+    expect(time).toContain('| release-gate | 1 | 0.5 s |');
+    expect(time).toContain('| gate | #20 | pass | 90 s |');
+    const handed = section(text, 'Hand-overs and set-asides');
+    expect(handed).toContain('| deliver.merge-risk | 1 | 0 | #21 |');
+  });
+
+  it('writes n/a for a run without the new event fields', () => {
+    const text = report();
+    expect(section(text, 'Fix rounds')).toContain('| #12 | 1 |');
+    expect(section(text, 'Red CI after a green gate')).toContain('| #12 | n/a |');
+    expect(section(text, 'Gate time')).toContain('| n/a | n/a | n/a |');
+    expect(section(text, 'Hand-overs and set-asides')).toContain(
+      '| deliver.needs-decision | 0 | 1 | #13 |',
+    );
+    const bare = renderReport(
+      [{ seq: 1, type: 'deliver.aside', deliver: { issue: 3, class: 'failed' } }],
+      'r',
+    );
+    expect(section(bare, 'Hand-overs and set-asides')).toContain('| n/a | 0 | 1 | #3 |');
+    expect(section(bare, 'Fix rounds')).toContain('Distribution: n/a.');
   });
 });

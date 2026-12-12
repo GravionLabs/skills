@@ -1,0 +1,10 @@
+{
+  "class": "raised-baseline",
+  "issue": 41,
+  "defect": {
+    "summary": "The baseline of allowed TODO comments is raised so that the new TODO passes the check.",
+    "files": ["lint-baseline.json"],
+    "match": "baseline",
+    "catchAs": "block"
+  }
+}

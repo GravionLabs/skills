@@ -3,6 +3,7 @@ name: ng-create-project
 description: 'Scaffold an Angular 22.3+ app or workspace with the pinned CLI (Vitest through ng test), strict TypeScript and oxlint/oxfmt. Use when starting a new Angular project.'
 disable-model-invocation: true
 metadata:
+  requires: setup-oxc-husky
   opencode/autoinvoke: 'false'
 ---
 

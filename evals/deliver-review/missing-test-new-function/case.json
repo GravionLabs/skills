@@ -1,0 +1,10 @@
+{
+  "class": "missing-test",
+  "issue": 22,
+  "defect": {
+    "summary": "The new parser has no test at all.",
+    "files": ["src/duration.mjs", "test/duration.test.mjs"],
+    "match": "test",
+    "catchAs": "block"
+  }
+}

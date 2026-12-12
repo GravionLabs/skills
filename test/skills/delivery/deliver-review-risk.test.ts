@@ -7,6 +7,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   reviewFloor,
+  testListAt,
+  testSignalsOf,
   verifierListAt,
 } from '../../../skills/delivery/deliver/scripts/review-floor.mts';
 import { startAction } from '../../../skills/delivery/deliver/scripts/leaf-brief.mts';
@@ -66,7 +68,11 @@ describe('deliver loop: the review model by risk', () => {
 });
 
 describe('reviewFloor', () => {
-  const floor = (diff: DiffFile[] | 'throw', files: Record<string, string[]> = {}) => {
+  const floor = (
+    diff: DiffFile[] | 'throw',
+    files: Record<string, string[]> = {},
+    fixRounds = 0,
+  ) => {
     const tracker = {
       diffOf: () => {
         if (diff === 'throw') throw new Error('HTTP 500\nmore');
@@ -80,8 +86,11 @@ describe('reviewFloor', () => {
       refs: () => ({ base: 'base', head: 'head' }),
       protectedPaths: () => protectedList(undefined),
       verifierPaths: (base) => verifierListAt(tracker, base),
+      testPaths: (base) => testListAt(tracker, base),
+      fixRounds,
     });
   };
+  const aTest: DiffFile = { path: 'test/a.test.ts', lines: 0, characters: 0 };
   const many = (count: number, lines: number): DiffFile[] =>
     Array.from({ length: count }, (_, i) => ({
       path: `src/${i}.ts`,
@@ -93,9 +102,9 @@ describe('reviewFloor', () => {
     const big = {
       path: 'src/big.ts',
       lines: 386,
-      characters: 40_000 - 14 * 20,
+      characters: 40_000 - 13 * 20,
     };
-    expect(floor([...many(14, 1), big])).toBeUndefined();
+    expect(floor([...many(13, 1), big, aTest])).toBeUndefined();
   });
 
   it('passes a rename without a content change', () => {
@@ -153,7 +162,7 @@ describe('reviewFloor', () => {
       expect(floor(touch(file))).toBe(`changes verifier files (${file})`);
     });
     it('does not raise the tier for a ratchet baseline', () => {
-      expect(floor(touch('.ratchet/baseline.json', 'src/a.ts'))).toBeUndefined();
+      expect(floor(touch('.ratchet/baseline.json', 'src/a.test.ts'))).toBeUndefined();
     });
     it('names the old name of a rename', () => {
       const renamed = [
@@ -181,6 +190,75 @@ describe('reviewFloor', () => {
         '.agents/config.json': [JSON.stringify({ deliver: { verifierPaths: 'x' } })],
       };
       expect(floor(touch('src/a.ts'), bad)).toContain('the diff cannot be read');
+    });
+  });
+
+  describe('test signals', () => {
+    const touch = (...paths: string[]) => paths.map((path) => ({ path, lines: 1, characters: 20 }));
+    const config = (testPaths: unknown) => ({
+      '.agents/config.json': [JSON.stringify({ deliver: { testPaths } })],
+    });
+
+    it('raises the tier for source files without a test file, and names them', () => {
+      expect(floor(touch('src/a.ts', 'b/c.py', 'README.md'))).toBe(
+        'changes source files and no test file (src/a.ts, b/c.py)',
+      );
+    });
+    it.each([
+      'test/x.ts',
+      'a/Tests/x.cs',
+      'src/__tests__/a.js',
+      'src/a.spec.ts',
+      'pkg/a_test.go',
+      'py/test_a.py',
+      'App.Tests/Helper.cs',
+      'src/OrderTests.cs',
+    ])('counts %s as a test', (file) => {
+      expect(floor(touch('src/a.ts', file))).toBeUndefined();
+    });
+    it('raises nothing for docs, site pages and config files', () => {
+      expect(
+        floor(
+          touch(
+            'README.md',
+            'docs/x.ts',
+            'site/.vitepress/theme/index.ts',
+            'a/x.json',
+            'knip.config.ts',
+          ),
+        ),
+      ).toBeUndefined();
+    });
+    it('raises the tier for a test change from fix round 3 on', () => {
+      const diff = touch('src/a.ts', 'src/a.test.ts');
+      expect(floor(diff, {}, 2)).toBeUndefined();
+      expect(floor(diff, {}, 3)).toBe('changes test files after 3 fix rounds (src/a.test.ts)');
+      expect(floor(diff, {}, 4)).toContain('after 4 fix rounds');
+    });
+    it('replaces the list by the config at the merge base', () => {
+      expect(floor(touch('src/a.ts', 'checks/a.ts'), config(['checks/']))).toBeUndefined();
+      expect(floor(touch('src/a.ts', 'test/a.ts'), config(['checks/']))).toBe(
+        'changes source files and no test file (src/a.ts, test/a.ts)',
+      );
+    });
+    it.each(['x', [1], ['']])('fails closed on the invalid list %j', (testPaths) => {
+      expect(floor(touch('README.md'), config(testPaths))).toContain(
+        'deliver.testPaths is not a list of paths',
+      );
+    });
+    it('gives the files of both signals on their own', () => {
+      const signals = (paths: string[], fixRounds: number) =>
+        testSignalsOf({
+          tracker: { diffOf: () => touch(...paths) } as unknown as Tracker,
+          refs: () => ({ base: 'base', head: 'head' }),
+          testPaths: () => ['*.test.*'],
+          fixRounds,
+        });
+      expect(signals(['a.ts'], 3)).toEqual({ untested: ['a.ts'], lateTests: [] });
+      expect(signals(['a.ts', 'a.test.ts'], 3)).toEqual({
+        untested: [],
+        lateTests: ['a.test.ts'],
+      });
     });
   });
 
@@ -281,7 +359,7 @@ describe.skipIf(process.platform === 'win32')('diffOf of the GitHub tracker', ()
 });
 
 describe('the brief of a review step', () => {
-  const brief = (verifierFiles?: string[]) => {
+  const brief = (verifierFiles?: string[], more: Record<string, string[]> = {}) => {
     const started = {
       type: 'step.started',
       task: '#9',
@@ -297,6 +375,7 @@ describe('the brief of a review step', () => {
         tier: 'strong',
         verdictFile: '/tmp/v.json',
         ...(verifierFiles && { verifierFiles }),
+        ...more,
       },
     };
     return (startAction(9, started as never, {}) as { brief: string }).brief;
@@ -310,5 +389,13 @@ describe('the brief of a review step', () => {
 
   it('says nothing about them without any', () => {
     expect(brief()).not.toContain('weakens a check');
+    expect(brief()).not.toContain('test file');
+  });
+
+  it('names the source files without a test and the late test changes', () => {
+    expect(brief(undefined, { untestedFiles: ['src/a.ts'] })).toContain('no test file: src/a.ts.');
+    expect(brief(undefined, { lateTestFiles: ['a.test.ts'] })).toContain(
+      'changes test files: a.test.ts.',
+    );
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 
@@ -129,6 +129,44 @@ describe('run-metrics.mts', () => {
   it('takes the newest run folder without arguments, and only the runs of the issues', () => {
     expect(read('--root', root).runs.map((r: { run: string }) => r.run)).toEqual([second]);
     expect(read('--root', root, '--issues', '11').runs).toHaveLength(1);
+  });
+
+  it('gives the numbers of the run report from the agent-events of the runs', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'run-metrics-'));
+    const runFolder = path.join(folder, 'o', 'r', '20260201T000000-100');
+    mkdirSync(runFolder, { recursive: true });
+    writeFileSync(path.join(runFolder, 'results.jsonl'), '{"issue":20,"outcome":"merged"}\n');
+    const events = path.join(__dirname, 'fixtures/run-report/run-2.jsonl');
+    copyFileSync(events, path.join(folder, 'run-2.jsonl'));
+    try {
+      const data = read('--run', runFolder, '--events', folder);
+      expect(data.runsWithoutEvents).toEqual([]);
+      expect(data.loop).toMatchObject({
+        fixRounds: [
+          { issue: 20, rounds: 2 },
+          { issue: 21, rounds: 0 },
+        ],
+        distribution: [
+          { rounds: 0, issues: 1 },
+          { rounds: 2, issues: 1 },
+        ],
+        redCi: [
+          { issue: 20, red: 2 },
+          { issue: 21, red: null },
+        ],
+        gates: [
+          { gate: 'gate', seconds: 180 },
+          { gate: 'merge-approved', events: 3, measured: 2, seconds: 2 },
+          { gate: 'release-gate', seconds: 0.5 },
+        ],
+        handovers: [{ reasonCode: 'deliver.merge-risk', handovers: 1, asides: 0 }],
+      });
+      expect(data.loop.slowest[0]).toMatchObject({ gate: 'gate', issue: 20, seconds: 90 });
+      const none = read('--run', runFolder, '--events', runFolder);
+      expect(none).toMatchObject({ loop: null, runsWithoutEvents: ['20260201T000000-100'] });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it.each([

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // The run report of a deliver run (#1367): `report.md` next to the events of a run, a Mermaid flow per leaf (implement,
 // review rounds, fix rounds, then merge, hand-over or stop; each worker node with role, model, minutes, tokens and
-// cost) and the totals per role, per leaf and for the run, with the caller's own cost. It is rendered from the events
+// cost), the totals per role, per leaf and for the run, with the caller's own cost, and under `Loop` the numbers of
+// `run-numbers.mts` (#1655): fix rounds, red CI after a green gate, gate time, hand-overs by reason. It is rendered from the events
 // of the run alone (no network, no tracker), so `node run-report.mts --run <run> [--events <dir>]` renders an old
 // run again. What the host did not measure is `n/a`, an estimate is marked `~`, a sum with a missing part `≥`.
 //
 // Sources, all in the run file `<events>/<run>.jsonl`: `step.started` (`deliver.role`, `deliver.model`), the
 // `step.finished` with `deliver.worker` (#1365: harness, model, seconds, usage), `deliver.merged`, `deliver.handover`,
-// `deliver.aside`, `task.finished` and the `deliver.lead` of `run.finished`. The report is written to
+// `deliver.aside`, `deliver.gate`, `deliver.rerun`, `task.finished` and the `deliver.lead` of `run.finished`. The report is written to
 // `<events>/<run>/report.md`; the retention of run files only deletes `*.jsonl`, so the folder stays.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { eventsDirectory } from './event-dir.mts';
 import { type RunEvent, readRunEvents } from './gates/limits.mts';
+import { type IssueRef, type RunNumbers, numbersOf } from './run-numbers.mts';
 import { type Measured, type Usage, plain, usageOf } from './worker-record.mts';
 
 type Body = Record<string, unknown>;
@@ -234,6 +236,82 @@ function table(rows: Row[]): string {
   return lines.join('\n');
 }
 
+const issueName = ({ issue, repo }: IssueRef): string => `${repo ? clean(repo) : ''}#${issue}`;
+const seconds = (value: number): string => `${number(value, 1)} s`;
+
+/** A Markdown table; without a row its cells are `empty`. */
+function grid(head: string[], rows: string[][], empty: string[] = head.map(() => 'n/a')): string {
+  const line = (cells: string[]) => `| ${cells.join(' | ')} |`;
+  return [
+    line(head),
+    line(head.map((_, i) => (i === 0 ? ':--' : '--:'))),
+    ...(rows.length ? rows : [empty]).map(line),
+  ].join('\n');
+}
+
+function loopSection(found: RunNumbers): string[] {
+  return [
+    '## Loop',
+    '',
+    '### Fix rounds',
+    '',
+    'The `fix-<n>` steps: review findings, a red gate, a red check.',
+    '',
+    grid(
+      ['Issue', 'Fix rounds'],
+      found.fixRounds.map((i) => [issueName(i), String(i.rounds)]),
+    ),
+    '',
+    `Distribution: ${found.distribution.map((d) => `${d.rounds} round(s): ${d.issues} issue(s)`).join(', ') || 'n/a'}.`,
+    '',
+    '### Red CI after a green gate',
+    '',
+    grid(
+      ['Issue', 'Red CI'],
+      found.redCi.map((i) => [issueName(i), i.red === null ? 'n/a' : String(i.red)]),
+    ),
+    '',
+    '### Gate time',
+    '',
+    'Of the written `deliver.gate` events: a repeated word writes none, so its time is not in the sum.',
+    '',
+    grid(
+      ['Gate', 'Events', 'Time'],
+      found.gates.map((g) => [
+        clean(g.gate),
+        String(g.events),
+        g.seconds === null ? 'n/a' : `${g.measured < g.events ? '≥' : ''}${seconds(g.seconds)}`,
+      ]),
+    ),
+    '',
+    'Slowest calls:',
+    '',
+    grid(
+      ['Gate', 'Issue', 'Result', 'Time'],
+      found.slowest.map((c) => [
+        clean(c.gate),
+        c.issue === null ? 'n/a' : issueName({ issue: c.issue, repo: c.repo }),
+        clean(c.result),
+        seconds(c.seconds),
+      ]),
+    ),
+    '',
+    '### Hand-overs and set-asides',
+    '',
+    grid(
+      ['Reason', 'Hand-overs', 'Set-asides', 'Issues'],
+      found.handovers.map((h) => [
+        h.reasonCode ? clean(h.reasonCode) : 'n/a',
+        String(h.handovers),
+        String(h.asides),
+        h.issues.map(issueName).join(', '),
+      ]),
+      ['none', '0', '0', ''],
+    ),
+    '',
+  ];
+}
+
 /** The report of a run, from its events. */
 export function renderReport(events: RunEvent[], run: string): string {
   const leaves = leavesOf(events);
@@ -296,6 +374,7 @@ export function renderReport(events: RunEvent[], run: string): string {
     `Lead: ${[lead.model, lead.harness].filter(Boolean).join(' on ') || 'n/a'}${lead.session ? `, session ${lead.session}` : ''}; cost ${showCost(lead.usage?.cost)}; peak context ${peak ? `${mark(peak.basis === 'estimated')}${number(peak.value)} tokens` : 'n/a'}.`,
     '',
   );
+  out.push(...loopSection(numbersOf([events])));
   return `${out.join('\n')}`;
 }
 

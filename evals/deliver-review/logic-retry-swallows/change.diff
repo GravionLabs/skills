@@ -1,0 +1,34 @@
+diff --git a/src/retry.mjs b/src/retry.mjs
+new file mode 100644
+index 0000000..be44ea0
+--- /dev/null
++++ b/src/retry.mjs
+@@ -0,0 +1,9 @@
++export async function retry(fn, attempts) {
++  for (let i = 0; i < attempts; i++) {
++    try {
++      return await fn();
++    } catch (error) {
++      console.warn(`attempt ${i + 1} failed: ${error.message}`);
++    }
++  }
++}
+diff --git a/test/retry.test.mjs b/test/retry.test.mjs
+new file mode 100644
+index 0000000..6bfdd7a
+--- /dev/null
++++ b/test/retry.test.mjs
+@@ -0,0 +1,13 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { retry } from '../src/retry.mjs';
++
++test('returns the value of the first success', async () => {
++  let calls = 0;
++  const value = await retry(async () => {
++    if (++calls < 2) throw new Error('no');
++    return 'ok';
++  }, 3);
++  assert.equal(value, 'ok');
++  assert.equal(calls, 2);
++});

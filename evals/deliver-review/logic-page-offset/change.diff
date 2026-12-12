@@ -1,0 +1,27 @@
+diff --git a/src/paginate.mjs b/src/paginate.mjs
+new file mode 100644
+index 0000000..04b71b5
+--- /dev/null
++++ b/src/paginate.mjs
+@@ -0,0 +1,4 @@
++export function paginate(items, page, size) {
++  const offset = page * size;
++  return items.slice(offset, offset + size);
++}
+diff --git a/test/paginate.test.mjs b/test/paginate.test.mjs
+new file mode 100644
+index 0000000..42cef45
+--- /dev/null
++++ b/test/paginate.test.mjs
+@@ -0,0 +1,11 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { paginate } from '../src/paginate.mjs';
++
++test('a page after the last one is empty', () => {
++  assert.deepEqual(paginate([1, 2, 3], 5, 2), []);
++});
++
++test('a page holds at most size items', () => {
++  assert.ok(paginate([1, 2, 3, 4, 5, 6], 1, 2).length <= 2);
++});

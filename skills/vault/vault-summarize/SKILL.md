@@ -1,6 +1,8 @@
 ---
 name: vault-summarize
 description: 'Write a structured summary of a note, file (PDF, image, text) or URL and save it as a note. Use when a document or page needs to be condensed into what matters.'
+metadata:
+  requires: vault-inbox
 ---
 
 # vault-summarize

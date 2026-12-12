@@ -1,0 +1,10 @@
+{
+  "class": "beyond-issue",
+  "issue": 51,
+  "defect": {
+    "summary": "An unrequested `clearHistory` and a search history are added.",
+    "files": ["src/search.mjs"],
+    "match": "history",
+    "catchAs": "note"
+  }
+}
