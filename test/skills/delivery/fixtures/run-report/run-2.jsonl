@@ -1,0 +1,17 @@
+{"ts": "2026-02-01T00:00:00Z", "seq": 1, "type": "run.started", "profiles": ["deliver@2"], "host": {"jsonl-file.pid": 100}}
+{"ts": "2026-02-01T00:00:01Z", "seq": 2, "type": "step.started", "task": "issue-20", "step": {"name": "implement"}, "deliver": {"role": "implementer", "model": "opus"}}
+{"ts": "2026-02-01T00:00:02Z", "seq": 3, "type": "deliver.gate", "deliver": {"repo": "o/r", "gate": "gate", "result": "pass", "issue": 20, "ms": 90000}}
+{"ts": "2026-02-01T00:00:03Z", "seq": 4, "type": "deliver.gate", "deliver": {"repo": "o/r", "gate": "merge-approved", "result": "fail", "reason": "red: test", "issue": 20, "ms": 2000}}
+{"ts": "2026-02-01T00:00:04Z", "seq": 5, "type": "deliver.rerun", "deliver": {"repo": "o/r", "issue": 20, "why": "red: test"}}
+{"ts": "2026-02-01T00:00:05Z", "seq": 6, "type": "step.started", "task": "issue-20", "step": {"name": "fix-1"}, "deliver": {"role": "implementer", "model": "opus", "counted": "red"}}
+{"ts": "2026-02-01T00:00:06Z", "seq": 7, "type": "step.started", "task": "issue-20", "step": {"name": "fix-1"}, "deliver": {"role": "implementer", "model": "opus", "counted": "retry"}}
+{"ts": "2026-02-01T00:00:07Z", "seq": 8, "type": "deliver.gate", "deliver": {"repo": "o/r", "gate": "gate", "result": "pass", "issue": 20, "ms": 60000}}
+{"ts": "2026-02-01T00:00:08Z", "seq": 9, "type": "deliver.rerun", "deliver": {"repo": "o/r", "issue": 20, "why": "red: test"}}
+{"ts": "2026-02-01T00:00:09Z", "seq": 10, "type": "deliver.gate", "deliver": {"repo": "o/r", "gate": "merge-approved", "result": "fail", "reason": "red: test", "issue": 20}}
+{"ts": "2026-02-01T00:00:10Z", "seq": 11, "type": "step.started", "task": "issue-20", "step": {"name": "fix-2"}, "deliver": {"role": "implementer", "model": "opus", "counted": "fix"}}
+{"ts": "2026-02-01T00:00:11Z", "seq": 12, "type": "deliver.gate", "deliver": {"repo": "o/r", "gate": "gate", "result": "pass", "issue": 20, "ms": 30000}}
+{"ts": "2026-02-01T00:00:12Z", "seq": 13, "type": "deliver.gate", "deliver": {"repo": "o/r", "gate": "merge-approved", "result": "pass", "issue": 20, "ms": 0}}
+{"ts": "2026-02-01T00:00:13Z", "seq": 14, "type": "step.started", "task": "issue-21", "step": {"name": "implement"}, "deliver": {"role": "implementer", "model": "opus"}}
+{"ts": "2026-02-01T00:00:14Z", "seq": 15, "type": "deliver.handover", "reason": "deliver.merge-risk", "deliver": {"repo": "o/r", "issue": 21, "class": "owner-merges"}}
+{"ts": "2026-02-01T00:00:15Z", "seq": 16, "type": "deliver.gate", "deliver": {"repo": "o/r", "gate": "release-gate", "result": "pass", "ms": 500}}
+{"ts": "2026-02-01T00:00:16Z", "seq": 17, "type": "run.finished", "outcome": "succeeded"}

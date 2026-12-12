@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { runEventsOfFolder } from '../../deliver/scripts/run-numbers.mts';
 
 type Result = 'ok' | 'gate missing' | 'edit after gate' | 'gate failed' | 'no transcript';
 type Block = {
@@ -84,37 +85,6 @@ function eventsDirectory(): string {
   const base =
     state && path.posix.isAbsolute(state) ? state : path.join(os.homedir(), '.local', 'state');
   return path.join(base, 'agent-events');
-}
-
-/**
- * The events of the run of a run folder `<yyyymmdd>T<hhmmss>-<pid>`: the event file whose `run.started` names that
- * pid within ten minutes of that time. `undefined` when it is gone or the folder name is none of the loop.
- */
-function runEvents(
-  directory: string,
-  folder: string,
-): { file: string; events: Json[] } | undefined {
-  const name = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)-(\d+)$/.exec(path.basename(folder));
-  if (!name || !existsSync(directory)) return undefined;
-  const [, y, mo, d, h, mi, s, pid] = name;
-  const started = Date.parse(`${y}-${mo}-${d}T${h}:${mi}:${s}Z`);
-  for (const entry of readdirSync(directory)) {
-    if (!entry.endsWith('.jsonl')) continue;
-    const file = path.join(directory, entry);
-    let first: Json;
-    try {
-      first = JSON.parse(readFileSync(file, 'utf8').split('\n', 1)[0] as string);
-    } catch {
-      continue;
-    }
-    if (
-      first?.type === 'run.started' &&
-      String(first.host?.['jsonl-file.pid']) === pid &&
-      Math.abs(Date.parse(String(first.ts)) - started) < 600_000
-    )
-      return { file, events: lines(file).map((l) => l.value) };
-  }
-  return undefined;
 }
 
 /**
@@ -264,7 +234,7 @@ const projects = path.resolve(
   opt.projects ??
     path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects'),
 );
-const found = runEvents(path.resolve(opt.events ?? eventsDirectory()), folder);
+const found = runEventsOfFolder(path.resolve(opt.events ?? eventsDirectory()), folder);
 
 console.log(
   JSON.stringify(
@@ -272,19 +242,21 @@ console.log(
       run: path.basename(folder),
       events: found?.file ?? null,
       gate,
-      steps: stepsOf(found?.events, folder).map(({ issue, step, session }) => {
-        const file = session && transcriptOf(projects, session);
-        const verdict = file
-          ? audit(file, session.cwd, gate)
-          : { result: 'no transcript' as Result, line: null };
-        return {
-          issue,
-          step,
-          harness: session?.harness ?? null,
-          session: session?.id ?? null,
-          ...verdict,
-        };
-      }),
+      steps: stepsOf(found?.events as Json[] | undefined, folder).map(
+        ({ issue, step, session }) => {
+          const file = session && transcriptOf(projects, session);
+          const verdict = file
+            ? audit(file, session.cwd, gate)
+            : { result: 'no transcript' as Result, line: null };
+          return {
+            issue,
+            step,
+            harness: session?.harness ?? null,
+            session: session?.id ?? null,
+            ...verdict,
+          };
+        },
+      ),
     },
     null,
     2,
