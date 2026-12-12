@@ -24,6 +24,8 @@ A group is a set of skills for one domain, listed in `.claude-plugin/marketplace
 
 Presets of `/skills-manage`: `core` (`shared`, `github`, `delivery`, `statusline`, for the global install) and `all` (every group except `skill-tooling`). The full list with descriptions is generated into [skill-list.md](skill-list.md).
 
+The skills for notes vaults (`vault-*`, `school-*`) live in [GravionLabs/nixe](https://github.com/GravionLabs/nixe).
+
 ## How the skills fit together
 
 `detect-techstack` names the language skills, `implementation` and `code-review` dispatch to them, and `planner` and `deliver` sit on top; `github-issue` is the entry point for issue work. The diagram is on [skill composition](concepts/composition.md), the issue hierarchy and labels on the [issue model](concepts/issue-model.md).
