@@ -55,3 +55,5 @@ deliver-review: docs/styleguide/ux-review-rubric.md
 deliver: app-token
 # app-dark is a CSS class of an Angular app, not a skill
 ng-helix: app-dark
+# project-gate is a gate of deliver (gates/project-gate.mts, references/gates.md), not a skill
+deliver: project-gate
