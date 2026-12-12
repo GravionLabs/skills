@@ -19,8 +19,8 @@
 // `output`, `cache` and `cost`, each `{ value, basis: measured|estimated }`; what the host did not report is left out.
 // A run of its own (`step.mts`) ends with `run.finished`, whose `deliver.lead` holds the caller's session
 // (`step.mts --lead <file>`: harness, model, session, usage).
-// Between them, each result of the gates merge-base, guard and merge-approved is a `deliver.gate` event without a task
-// (`deliver.gate`, `deliver.result`), once per word until the next event of the task. No decision reads it.
+// Between them, each result of a gate is a `deliver.gate` event without a task (`deliver`: `gate`, `result`, `reason`
+// unless `pass`, `ms`, `calls`), once per word until the next event of the task. No decision reads it.
 // Off it: a `changes` verdict starts `fix-<n>` (`deliver.counted` fix, `deliver.reviewFile`), then the next review
 // round; a missing verdict, a timeout, `error` (also a harness failure) or `gone` start the same step once more
 // (`deliver.counted` retry, `deliver.attempt`); both only while the limits gate allows it. `retry` waits (`wait-any`
@@ -303,6 +303,7 @@ function gateWords(s: LeafState, ends: ReturnType<typeof endings>): Flow {
     }
     s.pr = pull.url;
     s.prNumber = pull.id;
+    s.head = head;
     const others = pull.others ?? [];
     if (others.length)
       return handOver(`${MORE_PULLS} (${[pull.url, ...others].join(', ')})${HANDS_OFF}`, 'guard', {

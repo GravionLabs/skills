@@ -468,33 +468,40 @@ describe('leafStep on the pass path', () => {
       { pull: 112, head: 'abc123', base: 'release/next', title: 'fake #112' },
     ]);
     profile.expectRun(out.events);
-    expect(out.events.map((e) => e.type)).toEqual([
+    expect(out.events.map((e) => e.type).filter((type) => type !== 'deliver.gate')).toEqual([
       'run.started',
       'task.started',
-      'deliver.gate',
       'step.started',
       'deliver.worker',
       'step.finished',
-      'deliver.gate',
       'step.started',
       'deliver.closed',
       'deliver.worker',
       'step.finished',
-      'deliver.gate',
       'step.started',
-      'deliver.gate',
       'step.finished',
       'deliver.merged',
       'task.finished',
       'deliver.closed',
     ]);
-    // every result of the three gates, passing ones too (#1244)
+    // every result of every gate of the leaf flow, passing ones too (#1244, #1654), once per word between the
+    // events of the task
     expect(gateResults(out.events)).toEqual([
       'merge-base pass',
+      'stage pass',
+      'merged-meanwhile pass',
       'guard pass',
+      'verify-verdict pass',
+      'verify-verdict pass',
       'guard pass',
       'merge-approved pass',
+      'stage pass',
     ]);
+    for (const event of ofType(out.events, 'deliver.gate')) {
+      const d = event.deliver as Record<string, unknown>;
+      expect(d).toMatchObject({ ms: expect.any(Number), calls: expect.any(Number) });
+      expect(d).not.toHaveProperty('reason');
+    }
     expect(out.events.find((e) => e.type === 'deliver.merged')).toMatchObject({
       deliver: { repo: 'fake/repo', issue: 12, pr: 'https://example.test/pull/112', risk: 'low' },
     });
@@ -586,6 +593,15 @@ describe('leafStep off the pass path', () => {
       { pull: 112, head: 'fade02', base: 'release/next', title: 'fake #112' },
     ]);
     expect(out.report).toMatchObject({ outcome: 'merged', reason: BY_SCRIPT });
+    // the one gate the pass path does not call, and the reason of a word that is not `pass`
+    expect(gateResults(out.events)).toEqual(
+      expect.arrayContaining(['limits pass', 'verify-verdict fail']),
+    );
+    expect(
+      ofType(out.events, 'deliver.gate')
+        .map((e) => e.deliver as Record<string, unknown>)
+        .find((d) => d.result === 'fail'),
+    ).toMatchObject({ reason: expect.any(String), ms: expect.any(Number), calls: 1 });
     expect(out.stages).toEqual([null, null]);
     // the verdict of each round names deliver-loop; its hidden mark line is the loop's
     expect(out.verdicts.map((v) => v.head)).toEqual(['abc123', 'fade02']);
@@ -634,9 +650,13 @@ describe('leafStep off the pass path', () => {
       'stage',
     ]);
     // the same word again (the second pending read) is written once
-    expect(gateResults(out.events).slice(-2)).toEqual([
-      'merge-approved retry',
-      'merge-approved pass',
+    const merging = ofType(out.events, 'deliver.gate')
+      .map((e) => e.deliver as Record<string, unknown>)
+      .filter((d) => d.gate === 'merge-approved');
+    // two reads answered `retry`: one event, and the next one counts them
+    expect(merging).toMatchObject([
+      { result: 'retry', reason: 'checks pending', calls: 1 },
+      { result: 'pass', calls: 3 },
     ]);
     profile.expectRun(out.events);
   });
@@ -901,9 +921,16 @@ describe('leafStep off the pass path', () => {
       text: 'changes protected paths (.github/workflows/ci.yml)',
       deliver: { issue: 12, pr: 'https://example.test/pull/112', head: 'abc123', gate: 'guard' },
     });
-    expect(gateResults(out.events)).toEqual(['merge-base pass', 'guard owner']);
-    expect(out.events.slice(-3).map((e) => e.type)).toEqual([
+    expect(gateResults(out.events)).toEqual([
+      'merge-base pass',
+      'stage pass',
+      'merged-meanwhile pass',
+      'guard owner',
+      'stage pass',
+    ]);
+    expect(out.events.slice(-4).map((e) => e.type)).toEqual([
       'deliver.handover',
+      'deliver.gate',
       'task.finished',
       'attention',
     ]);

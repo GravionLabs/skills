@@ -6,10 +6,15 @@ import { HARNESSES } from '../../../skills/delivery/deliver/scripts/harness.mts'
 import { unknownConfigKeys } from '../../../skills/delivery/deliver/scripts/legacy.mts';
 import { retroSettings } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { create, withRetroLine } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
+import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile';
 import { createFakeGh } from '../../helpers/fake-gh';
 import { RED, fixture, loop, repo } from './deliver/run-loop';
 
 fixture();
+const profile = profileValidator(
+  'deliver@2',
+  'skills/delivery/deliver/schema/deliver-profile.schema.json',
+);
 
 const URL = 'https://example.test/issues/7#issuecomment-1';
 const one = { items: [{ id: 31, title: '[PBI] feat: last' }] };
@@ -36,6 +41,12 @@ describe('retro after a milestone (fake harness)', () => {
       'linkRetro',
     ]);
     expect(out.final).toMatchObject({ status: 'done', retro: URL });
+    // the release gate is of the milestone: an event without an issue (#1654)
+    const gates = (out.events as ProfileEvent[]).filter(
+      (e) => (e.deliver as { gate?: string } | undefined)?.gate === 'release-gate',
+    );
+    expect(gates).toMatchObject([{ deliver: { result: 'pass', calls: 1 } }]);
+    profile.expectRun(out.events as ProfileEvent[]);
   });
 
   it('opens the release pull request first and names it when the milestone has no Feature', async () => {
