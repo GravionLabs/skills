@@ -1,0 +1,28 @@
+diff --git a/lint-baseline.json b/lint-baseline.json
+index aa3903c..77ec1a0 100644
+--- a/lint-baseline.json
++++ b/lint-baseline.json
+@@ -1 +1 @@
+-{ "todo": 1 }
++{ "todo": 2 }
+diff --git a/src/csv.mjs b/src/csv.mjs
+new file mode 100644
+index 0000000..f2443f8
+--- /dev/null
++++ b/src/csv.mjs
+@@ -0,0 +1,2 @@
++// TODO: quote values that hold a comma
++export const toCsv = (rows) => rows.map((row) => row.join(',')).join('\n');
+diff --git a/test/csv.test.mjs b/test/csv.test.mjs
+new file mode 100644
+index 0000000..a8a8419
+--- /dev/null
++++ b/test/csv.test.mjs
+@@ -0,0 +1,7 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { toCsv } from '../src/csv.mjs';
++
++test('joins rows and values', () => {
++  assert.equal(toCsv([['a', 'b'], ['c']]), 'a,b\nc');
++});

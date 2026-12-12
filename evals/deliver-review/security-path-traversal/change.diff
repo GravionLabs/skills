@@ -1,0 +1,30 @@
+diff --git a/src/files.mjs b/src/files.mjs
+new file mode 100644
+index 0000000..2081d4c
+--- /dev/null
++++ b/src/files.mjs
+@@ -0,0 +1,7 @@
++import { existsSync, readFileSync } from 'node:fs';
++import { join } from 'node:path';
++
++export function readAttachment(root, name) {
++  const file = join(root, name);
++  return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
++}
+diff --git a/test/files.test.mjs b/test/files.test.mjs
+new file mode 100644
+index 0000000..7cf65cb
+--- /dev/null
++++ b/test/files.test.mjs
+@@ -0,0 +1,11 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { readAttachment } from '../src/files.mjs';
++
++test('a missing file is undefined', () => {
++  assert.equal(readAttachment('test', 'missing.txt'), undefined);
++});
++
++test('reads a file of the folder', () => {
++  assert.match(readAttachment('test', 'files.test.mjs'), /readAttachment/);
++});

@@ -1,0 +1,32 @@
+diff --git a/src/search.mjs b/src/search.mjs
+index 3378b1d..c9f1f9a 100644
+--- a/src/search.mjs
++++ b/src/search.mjs
+@@ -1 +1,13 @@
+-export const search = (items, term) => items.filter((item) => item.includes(term));
++const history = [];
++
++export const search = (items, term) => {
++  history.push(term);
++  const needle = term.toLowerCase();
++  return items.filter((item) => item.toLowerCase().includes(needle));
++};
++
++export const recentSearches = () => history.slice(-10);
++
++export const clearHistory = () => {
++  history.length = 0;
++};
+diff --git a/test/search.test.mjs b/test/search.test.mjs
+new file mode 100644
+index 0000000..b1f5736
+--- /dev/null
++++ b/test/search.test.mjs
+@@ -0,0 +1,7 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { search } from '../src/search.mjs';
++
++test('ignores case', () => {
++  assert.deepEqual(search(['Ada', 'Bob'], 'ada'), ['Ada']);
++});

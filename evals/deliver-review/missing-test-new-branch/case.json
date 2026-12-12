@@ -1,0 +1,10 @@
+{
+  "class": "missing-test",
+  "issue": 21,
+  "defect": {
+    "summary": "The new maximum length behavior has no test.",
+    "files": ["src/slug.mjs", "test/slug.test.mjs"],
+    "match": "test",
+    "catchAs": "block"
+  }
+}

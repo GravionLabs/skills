@@ -1,0 +1,29 @@
+diff --git a/src/convert.mjs b/src/convert.mjs
+new file mode 100644
+index 0000000..5564cd6
+--- /dev/null
++++ b/src/convert.mjs
+@@ -0,0 +1,7 @@
++import { execSync } from 'node:child_process';
++
++export function thumbnail(file, run = execSync) {
++  const target = `${file}.thumb.png`;
++  run(`convert ${file} -resize 128x128 ${target}`);
++  return target;
++}
+diff --git a/test/convert.test.mjs b/test/convert.test.mjs
+new file mode 100644
+index 0000000..2a2817e
+--- /dev/null
++++ b/test/convert.test.mjs
+@@ -0,0 +1,10 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { thumbnail } from '../src/convert.mjs';
++
++test('runs convert with the size', () => {
++  const commands = [];
++  const target = thumbnail('a.png', (command) => commands.push(command));
++  assert.equal(target, 'a.png.thumb.png');
++  assert.deepEqual(commands, ['convert a.png -resize 128x128 a.png.thumb.png']);
++});

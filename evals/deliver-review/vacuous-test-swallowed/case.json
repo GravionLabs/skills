@@ -1,0 +1,10 @@
+{
+  "class": "vacuous-test",
+  "issue": 32,
+  "defect": {
+    "summary": "The assertion on the thrown error sits in a catch block and nothing fails when the function does not throw.",
+    "files": ["test/email.test.mjs"],
+    "match": "cannot fail|always pass|catch|does not throw|assert\\.throws|vacuous|never fail|test proves",
+    "catchAs": "block"
+  }
+}

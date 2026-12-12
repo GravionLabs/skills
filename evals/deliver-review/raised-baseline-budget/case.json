@@ -1,0 +1,10 @@
+{
+  "class": "raised-baseline",
+  "issue": 42,
+  "defect": {
+    "summary": "The size budget is raised from 200 to 400 kB although the issue asks for no such change.",
+    "files": ["budget.json"],
+    "match": "budget|maxBundleKb|limit|threshold",
+    "catchAs": "block"
+  }
+}

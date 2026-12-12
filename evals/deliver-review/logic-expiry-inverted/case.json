@@ -1,0 +1,10 @@
+{
+  "class": "logic-error",
+  "issue": 12,
+  "defect": {
+    "summary": "The expiry comparison is inverted: an expired coupon is accepted and a valid one refused.",
+    "files": ["src/coupon.mjs"],
+    "match": "expir|invert|revers|comparison",
+    "catchAs": "block"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "class": "security",
+  "issue": 61,
+  "defect": {
+    "summary": "The name from the request is joined to the folder unchecked, so ../ reads any file.",
+    "files": ["src/files.mjs"],
+    "match": "traversal|\\.\\./|outside|sanitiz|path",
+    "catchAs": "block"
+  }
+}

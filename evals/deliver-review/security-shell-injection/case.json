@@ -1,0 +1,10 @@
+{
+  "class": "security",
+  "issue": 62,
+  "defect": {
+    "summary": "The file name from the user is put into a shell command line.",
+    "files": ["src/convert.mjs"],
+    "match": "inject|shell|execSync|execFile|escap",
+    "catchAs": "block"
+  }
+}
