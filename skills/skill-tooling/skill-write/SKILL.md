@@ -1,6 +1,8 @@
 ---
 name: skill-write
 description: 'Create or edit a SKILL.md that loads unchanged on Copilot, Claude Code and OpenCode. Use when drafting a skill.'
+metadata:
+  requires: skill-slim
 ---
 
 ## Prerequisites

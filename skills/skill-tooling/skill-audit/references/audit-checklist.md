@@ -17,6 +17,7 @@ Severity: 🔴 critical (invalid, fails validation) · 🟡 important (reduces r
 - [ ] `disable-model-invocation: true` is paired with `metadata.opencode/autoinvoke: 'false'` — 🔴 if missing; 🟡 if set on a skill that other skills load by name
 - [ ] `context: fork` only on a self-contained skill whose body states its return contract — 🟡
 - [ ] `metadata` values are free-form strings — 🟢
+- [ ] Every other skill whose path a file of the skill names is in `metadata.requires` (comma-separated skill names) — 🟡
 
 ### Body
 

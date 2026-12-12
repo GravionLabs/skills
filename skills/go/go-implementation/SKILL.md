@@ -1,6 +1,8 @@
 ---
 name: go-implementation
 description: 'Go implementation rules (gofmt, go vet, golangci-lint) extending `implementation`. Use when writing or changing Go code.'
+metadata:
+  requires: implementation
 ---
 
 ## Framework

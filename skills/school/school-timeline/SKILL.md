@@ -1,6 +1,8 @@
 ---
 name: school-timeline
 description: 'Create a timeline of a school topic as Mermaid diagram plus event table. Use for history, politics, literary periods, biographies or any chronological sequence.'
+metadata:
+  requires: school-summary, vault-inbox
 ---
 
 # school-timeline

@@ -3,6 +3,7 @@ name: deliver-triage
 description: 'Judge one attention case of the deliver loop in its own session and write a result file with one allowed action. Use for "/deliver-triage --case <file> --result <file>".'
 disable-model-invocation: true
 metadata:
+  requires: deliver
   opencode/autoinvoke: 'false'
 ---
 

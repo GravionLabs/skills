@@ -1,6 +1,8 @@
 ---
 name: school-exam
 description: 'Prepare an exam: create the exam note with scope and study plan and a mock exam with marking scheme. Use when an exam date is coming up.'
+metadata:
+  requires: school-summary, vault-inbox
 ---
 
 # school-exam

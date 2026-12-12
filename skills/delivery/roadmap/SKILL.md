@@ -3,6 +3,7 @@ name: roadmap
 description: 'Plan the releases: assign open Features to M<nnn> milestones and keep ROADMAP.md. Use for "/roadmap" or "plan the milestones".'
 disable-model-invocation: true
 metadata:
+  requires: github-milestone
   opencode/autoinvoke: 'false'
 ---
 

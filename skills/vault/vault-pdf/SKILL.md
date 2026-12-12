@@ -1,6 +1,8 @@
 ---
 name: vault-pdf
 description: 'Write vault notes, one or a folder of them, as PDF files with diagrams and math. Use when notes such as exam summaries and timelines should be printed, sent or handed in as PDF.'
+metadata:
+  requires: school-summary, vault-inbox
 ---
 
 # vault-pdf

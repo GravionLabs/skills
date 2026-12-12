@@ -3,6 +3,7 @@ name: retro
 description: 'Retrospective on a run or session: metrics, ranked environment improvements, draft PBIs and lessons. Use for "retro #<issue>" or "analyse this run"; creates no issue without approval.'
 disable-model-invocation: true
 metadata:
+  requires: deliver, lessons
   opencode/autoinvoke: 'false'
 ---
 
@@ -22,7 +23,7 @@ Retrospective on a finished run. You improve the agent **environment** (steering
 
 ## Steps
 
-1. **Metrics.** The run folder of `deliver` comes first: `node scripts/run-metrics.mts` with `--run <path>`, with `--issues <nr,…>`, or with no argument (newest run folder). `--milestone <M>`: `node scripts/run-metrics.mts --milestone <M>`, which also returns `loopReview`, the escaped findings (`references/metrics-sources.md`, section "Escaped findings"). Several runs merge by issue; the last result per issue wins. `agentlens` (`agentlens cost --by issue --format json`) and `gh` (`gh pr view <pr> --json commits,reviews,statusCheckRollup,createdAt,mergedAt`) fill only what the run folder lacks. Source per column: `references/metrics-sources.md`; the report names it. No target found for a milestone or a session id: ask for the issue number. The metrics table has exactly these seven columns; a column without a source or value is `n/a`, never estimated. A value that agentlens marks `~` stays marked as an estimate.
+1. **Metrics.** First the run folder of `deliver`: `node scripts/run-metrics.mts` with `--run <path>`, with `--issues <nr,…>`, or with no argument (newest run folder). `--milestone <M>`: `node scripts/run-metrics.mts --milestone <M>`, which also returns `loopReview`, the escaped findings (`references/metrics-sources.md`, section "Escaped findings"). Several runs merge by issue; the last result per issue wins. `agentlens` (`agentlens cost --by issue --format json`) and `gh` (`gh pr view <pr> --json commits,reviews,statusCheckRollup,createdAt,mergedAt`) fill only what the run folder lacks. Source per column: `references/metrics-sources.md`; the report names it. No target for a milestone or session id: ask for the issue number. The metrics table has exactly these seven columns; a column without a source or value is `n/a`, never estimated. A value agentlens marks `~` stays an estimate.
    - No run folder (`runs` is empty, or a session id): say "no run folder" in the report and use `agentlens` and `gh` for every column; issues in `uncovered` too.
    - `--milestone <M>`: below the table the row `loop review: <x> changes requested, <y> escaped` (`changesRequested`, `n/a` when null; `escaped`), then the escaped items as Markdown links with their source. `y > x`: a candidate in category review, evidence the escaped items.
    - For each run folder: `node scripts/transcript-audit.mts --run <path>` (`references/metrics-sources.md`, section "Gate audit"). Every step with a result other than `ok` is a finding of category `checks`; `no transcript` is reported as such and the retro continues.

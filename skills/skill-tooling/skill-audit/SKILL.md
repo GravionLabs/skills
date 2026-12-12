@@ -1,6 +1,8 @@
 ---
 name: skill-audit
 description: 'Audit one skill against the writing rules and emit a findings report. Use to check or verify a single skill; for a package or repo use skill-slim.'
+metadata:
+  requires: skill-write
 ---
 
 Audit one skill against the repo's skill-writing rules and report findings by severity.

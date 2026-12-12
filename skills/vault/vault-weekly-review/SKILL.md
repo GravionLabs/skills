@@ -1,6 +1,8 @@
 ---
 name: vault-weekly-review
 description: 'Review the past week from journal, meeting and project notes and plan the next week. Use at the end of the week or when asked for a status overview.'
+metadata:
+  requires: vault-inbox
 ---
 
 # vault-weekly-review
