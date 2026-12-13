@@ -37,30 +37,36 @@ only with `-Force`; `-Uninstall` removes only the entries this installer wrote a
 
 ## Context warning hook
 
-`npx skills` installs no hooks, so the installer registers `scripts/context-warning.sh` of the skill (no copy) unless you pass `-NoContextWarning`:
+`npx skills` installs no hooks, so the installer registers `scripts/context-warning.sh` and `scripts/handoff-offer.sh` of the skill (no copy) unless you pass `-NoContextWarning`:
 
-- Claude Code: `hooks.UserPromptSubmit` in `~/.claude/settings.json`, `{"hooks":[{"type":"command","command":"bash <scripts>/context-warning.sh","timeout":5}]}`.
-- Copilot CLI (`-Client copilot|all`): `hooks.postToolUse` in `<copilot home>/settings.json`, `{"type":"command","bash":"bash <scripts>/context-warning.sh","timeoutSec":5}`. Verified live against Copilot CLI 1.0.105: `hooks` in the user `settings.json` are read (same schema as `.github/hooks/*.json`, documented in `copilot help config`), the payload carries `sessionId` but no `transcriptPath`, so the hook reads `${COPILOT_HOME:-~/.copilot}/session-state/<sessionId>/events.jsonl` (on Windows `~` is `USERPROFILE` converted to `/c/...`, not Git Bash's `HOME`).
-- Idempotent, foreign hooks are kept, the same backup and `-WhatIf` rules apply; `-Uninstall` removes only our hook entry (and an emptied `hooks` key).
+- Claude Code: `hooks.UserPromptSubmit` and `hooks.SessionStart` in `~/.claude/settings.json`, each `{"hooks":[{"type":"command","command":"bash <scripts>/<script>.sh","timeout":5}]}`.
+- Copilot CLI (`-Client copilot|all`): `hooks.postToolUse` and `hooks.sessionStart` in `<copilot home>/settings.json`, each `{"type":"command","bash":"bash <scripts>/<script>.sh","timeoutSec":5}`. The warning was verified live against Copilot CLI 1.0.105: `hooks` in the user `settings.json` are read (same schema as `.github/hooks/*.json`, documented in `copilot help config`), the payload carries `sessionId` but no `transcriptPath`, so the hook reads `${COPILOT_HOME:-~/.copilot}/session-state/<sessionId>/events.jsonl` (on Windows `~` is `USERPROFILE` converted to `/c/...`, not Git Bash's `HOME`).
+- Idempotent, foreign hooks are kept, the same backup and `-WhatIf` rules apply; `-Uninstall` removes only our hook entries (and an emptied `hooks` key).
 
-The context size is `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` of the last usage line in the last 2 MB of the transcript (Copilot: the last `session.usage_record`, `inputTokens`). At or above the threshold the hook prints `systemMessage` (the user sees it in Claude Code) and `additionalContext` (the model sees it; on Copilot only the top-level `additionalContext` reaches the model, the nested `hookSpecificOutput` of Claude Code is ignored there; the hook prints both). On Copilot the `systemMessage` is not visible in `-p` mode and unverified interactively, so the user hint there is not guaranteed; the model hint is: finish the step, write a short hand-off, then `/clear` (or `/compact`).
+The context size is `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` of the last usage line in the last 2 MB of the transcript (Copilot: the last `session.usage_record`, `inputTokens`). At or above the threshold the hook prints `systemMessage` (the user sees it in Claude Code) and `additionalContext` (the model sees it; on Copilot only the top-level `additionalContext` reaches the model, the nested `hookSpecificOutput` of Claude Code is ignored there; the hook prints both). On Copilot the `systemMessage` is not visible in `-p` mode and unverified interactively, so the user hint there is not guaranteed; the model hint is: finish the step, then hand off. With the `handoff` skill installed (user skills, or a project directory at or above the session's) the text names `/handoff` and `/clear` and says that a fresh session in the directory is offered the file; else it asks for a short hand-off, then `/clear` (or `/compact`).
 
 | Variable              | Default  | Meaning                                                               |
 | :-------------------- | :------- | :-------------------------------------------------------------------- |
-| `CONTEXT_WARN_TOKENS` | derived  | Context size from which the hook warns; default below                 |
+| `CONTEXT_WARN_TOKENS` | `150000` | Context size from which the hook warns, whatever the window size      |
 | `CONTEXT_WARN_STEP`   | `100000` | Growth before the next warning; the state resets below the threshold  |
 | `CONTEXT_WARN_DEBUG`  | unset    | `1` prints a note on stderr when payload or transcript cannot be read |
 
-Default of `CONTEXT_WARN_TOKENS`: with a known window size `min(50 %, 250k)` of it (the yellow `ctx` colour of the status line: 200k window 100k, 272k window 136k, 1M window 250k), else `150000`. An explicit valid value always wins. The message ("limit <n>k") names the threshold actually used.
-
-Where the hook gets the window size (checked against the scripts and the recorded fixtures, 2026-11-05):
-
-- Copilot CLI: `maxPromptTokens` of the `session.usage_record` in `events.jsonl` (verified in `copilot-events.jsonl`; the `postToolUse` payload itself carries no size).
-- Claude Code: the `UserPromptSubmit` payload carries `session_id` and `transcript_path`; a window size field there is unverified and not read. The hook reads the `model` of the last usage line of the transcript and takes 1M when the id ends in `[1m]` (unverified assumption about the transcript content). Otherwise the size is unknown and `150000` stays; set `CONTEXT_WARN_TOKENS` for a 1M model without that suffix.
+An explicit valid `CONTEXT_WARN_TOKENS` always wins over the default. The message ("limit <n>k") names the threshold actually used.
 
 The variables are read by the script, not by a client: they work for every host as long as they are in the hook's process environment. Claude Code: `"env": {"CONTEXT_WARN_TOKENS": "400000"}` in `settings.json` (verified). Copilot CLI: no documented way verified here; export them in the shell profile that starts `copilot`.
 
-Invalid values (non-numeric, empty, more than 9 digits) fall back to the defaults (for the threshold: the derived default). State lives in `$TMPDIR/<host>-context-warning-<session>`. jq is optional (a bash scanner parses the payload without it); every path exits 0 and nothing touches the network.
+Invalid values (non-numeric, empty, more than 9 digits) fall back to the defaults (for the threshold: 150000). State lives in `$TMPDIR/<host>-context-warning-<session>`. jq is optional (a bash scanner parses the payload without it); every path exits 0 and nothing touches the network.
+
+## Hand-off at session start
+
+[`/handoff`](../guides/work-an-issue-by-hand.md) records the working directory of the session in the file it writes (`Directory:`, a plain path, the one exception to its redaction of home paths; the file stays local). `handoff-offer.sh` runs at session start and adds one line of context when a hand-off of the current directory waits:
+
+- `handoff-*.md` in the OS temp directory (`$TMPDIR` or `/tmp`, on Windows `TMP`/`TEMP`), owned by you; a file saved elsewhere with `--path` is not offered.
+- Its `Directory:` is the current directory, and it is younger than `CONTEXT_HANDOFF_MAX_AGE_HOURS` (default 24).
+- Only the newest one, offered once: the hook creates `<file>.offered` next to it (also for the older ones of that directory). Delete that file to be offered again.
+- A resumed or compacted session is not offered anything; a new or cleared one is.
+
+The line names the path only. The model tells you and asks whether to continue from it; the content is not put into the context by the hook. Claude Code adds it through `SessionStart` (`hookSpecificOutput.additionalContext`), Copilot CLI through `sessionStart` (`additionalContext`). **On Copilot CLI this is experimental**: it follows the hook documentation (2026-12-11) and is not verified live.
 
 ## GitHub Copilot CLI
 

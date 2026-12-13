@@ -1,4 +1,6 @@
+import { spawnSync } from 'child_process';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { expectSkillHelp } from '../../helpers/skill-help';
 
@@ -30,6 +32,29 @@ describe('handoff skill', () => {
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'records the working directory on a line the session-start hook matches',
+    () => {
+      const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'handoff-')));
+      const hook = path.join(root, 'skills/statusline/context-statusline/scripts/handoff-offer.sh');
+      const filled = template
+        .split('```markdown\n')[1]
+        .split('```\n')[0]
+        .replace(/^Directory: <[^>]+>$/m, `Directory: ${tmp}`);
+      const file = path.join(tmp, 'handoff-2026-01-01-t.md');
+      fs.writeFileSync(file, filled);
+      const r = spawnSync('bash', [hook], {
+        input: JSON.stringify({ cwd: tmp, source: 'new' }),
+        encoding: 'utf8',
+        env: { ...process.env, TMPDIR: tmp },
+      });
+      const offered = fs.existsSync(`${file}.offered`);
+      fs.rmSync(tmp, { recursive: true, force: true });
+      expect(r.status).toBe(0);
+      expect(offered).toBe(true);
+    },
+  );
 
   it('links instead of copying and redacts', () => {
     expect(skill).toContain('Link, do not copy');
