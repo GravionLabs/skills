@@ -4,13 +4,11 @@
 # Copilot CLI: postToolUse carries sessionId but no transcriptPath, so the hook reads
 # ${COPILOT_HOME:-~/.copilot}/session-state/<sessionId>/events.jsonl (also what agentStop sends as transcriptPath);
 # the last session.usage_record gives inputTokens, which already includes cache reads and writes.
-# CONTEXT_WARN_TOKENS is the threshold. Default: with a known window size min(50 %, 250k) of it (the yellow ctx colour of the
-# status line), else 150000. Window size: Copilot maxPromptTokens of the usage record (verified); Claude Code: 1000000 when the
-# model id of the last usage line ends in [1m] (unverified), else unknown. An explicit valid value always wins. CONTEXT_WARN_STEP (default 100000) the growth
-# before the next warning. Never blocks: every path exits 0; no network.
-# The payload is parsed with jq when present, else with a bash JSON string scanner (no required dependency);
-# both handle escapes, pretty-printed payloads, spaces after colons and any field order. Token counts are read
-# from the last transcript line holding a usage object (one JSON object per line, spaces after colons allowed).
+# CONTEXT_WARN_TOKENS is the threshold (default 150000, whatever the window size; an explicit valid value wins).
+# CONTEXT_WARN_STEP (default 100000) is the growth before the next warning. With the handoff skill installed the warning
+# names /handoff (handoff-offer.sh offers that file to the next session). Never blocks: every path exits 0; no network.
+# Token counts are read from the last transcript line holding a usage object (one JSON object per line, spaces after
+# colons allowed). Payload parsing: hook-lib.sh.
 # CONTEXT_WARN_DEBUG=1 prints a one-line note on stderr when payload or transcript cannot be parsed; silent otherwise.
 
 threshold="${CONTEXT_WARN_TOKENS:-}"
@@ -24,61 +22,33 @@ payload="$(cat 2>/dev/null || true)"
 
 note() { [ -n "${CONTEXT_WARN_DEBUG:-}" ] && printf 'context-warning: %s\n' "$*" >&2; return 0; }
 
-jdecode() { # jdecode <string body>: JD = decoded JSON string (\001 and \002 stand for \\ and \")
-  local x="$1"
-  x=${x//'\n'/$'\n'}; x=${x//'\t'/$'\t'}; x=${x//'\r'/$'\r'}; x=${x//'\/'/"/"}
-  x=${x//$'\002'/'"'}; JD=${x//$'\001'/'\'}
-}
-# Home directory: on Windows (Git Bash/MSYS/Cygwin) from USERPROFILE as /c/... path, since HOME may differ; else $HOME.
-user_home() {
-  case "$(uname -s 2>/dev/null)" in
-    MINGW*|MSYS*|CYGWIN*)
-      if [ -n "${USERPROFILE:-}" ]; then
-        local up="${USERPROFILE//\\//}" drive
-        if [[ "$up" =~ ^([A-Za-z]):(.*)$ ]]; then
-          drive="$(printf '%s' "${BASH_REMATCH[1]}" | tr 'A-Z' 'a-z')"
-          up="/$drive${BASH_REMATCH[2]}"
-        fi
-        printf '%s' "${up%/}"; return 0
-      fi ;;
-  esac
-  printf '%s' "$HOME"
-}
+lib="${BASH_SOURCE[0]%/*}"; [ "$lib" != "${BASH_SOURCE[0]}" ] || lib=.
+. "$lib/hook-lib.sh" 2>/dev/null || { note "hook-lib.sh not found"; exit 0; }
 
-jsonscan() { # jsonscan <json>: sets J_transcript, J_session from the first "key": "string" pairs (keys outside strings)
-  local rest between str prev="" have=0
-  rest=${1//'\\'/$'\001'}; rest=${rest//'\"'/$'\002'}
-  while :; do
-    between="${rest%%\"*}"
-    [ ${#between} -eq ${#rest} ] && break
-    rest="${rest:${#between}+1}"
-    str="${rest%%\"*}"
-    [ ${#str} -eq ${#rest} ] && break
-    rest="${rest:${#str}+1}"
-    if [ "$have" = 1 ] && [[ "$between" =~ ^[[:space:]]*:[[:space:]]*$ ]]; then
-      have=0
-      case "$prev" in
-        transcript_path) [ -n "$J_transcript" ] || { jdecode "$str"; J_transcript="$JD"; } ;;
-        session_id) [ -n "$J_session" ] || { jdecode "$str"; J_session="$JD"; } ;;
-        transcriptPath) [ -n "$J_ctranscript" ] || { jdecode "$str"; J_ctranscript="$JD"; } ;;
-        sessionId) [ -n "$J_csession" ] || { jdecode "$str"; J_csession="$JD"; } ;;
-      esac
-    else
-      prev="$str"; have=1
-    fi
+# Is the handoff skill installed for this client: in the user skills or in a project directory at or above cwd?
+has_handoff() {
+  local home dir d
+  home="$(user_home)"
+  local -a names
+  if [ "$host" = copilot ]; then
+    names=(.agents .github .claude)
+    [ -f "${COPILOT_HOME:-$home/.copilot}/skills/handoff/SKILL.md" ] && return 0
+    [ -f "$home/.agents/skills/handoff/SKILL.md" ] && return 0
+    [ -f "$home/.claude/skills/handoff/SKILL.md" ] && return 0
+  else
+    names=(.claude)
+    [ -f "$home/.claude/skills/handoff/SKILL.md" ] && return 0
+  fi
+  dir="${J_cwd//\\//}"
+  while [ -n "$dir" ]; do
+    for d in "${names[@]}"; do [ -f "$dir/$d/skills/handoff/SKILL.md" ] && return 0; done
+    case "$dir" in */*) dir="${dir%/*}" ;; *) break ;; esac
   done
+  return 1
 }
 
-J_transcript=""; J_session=""; J_ctranscript=""; J_csession=""
-if command -v jq >/dev/null 2>&1; then
-  transcript="$(printf '%s' "$payload" | jq -r '.transcript_path // empty' 2>/dev/null)"
-  session="$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null)"
-  J_ctranscript="$(printf '%s' "$payload" | jq -r '.transcriptPath // empty' 2>/dev/null)"
-  J_csession="$(printf '%s' "$payload" | jq -r '.sessionId // empty' 2>/dev/null)"
-else
-  jsonscan "$payload"
-  transcript="$J_transcript"; session="$J_session"
-fi
+parse_payload "$payload"
+transcript="$J_transcript"; session="$J_session"
 host=claude
 if [ -z "$transcript" ] && [ -z "$session" ] && { [ -n "$J_ctranscript" ] || [ -n "$J_csession" ]; }; then
   host=copilot
@@ -108,20 +78,7 @@ else
 fi
 ctx=$(( ${a:-0} + ${b:-0} + ${c:-0} )) 2>/dev/null || { note "unreadable token counts"; exit 0; }
 
-if [ -z "$threshold" ]; then # no explicit value: relative to the window size when known
-  window=0
-  if [ "$host" = copilot ]; then
-    window="$(num maxPromptTokens)"
-  elif printf '%s' "$line" | grep -qE '"model"[[:space:]]*:[[:space:]]*"[^"]*\[1m\]"'; then
-    window=1000000
-  fi
-  case "$window" in ''|*[!0-9]*) window=0 ;; esac
-  if [ ${#window} -le 9 ] && [ "$((10#$window))" -gt 0 ]; then
-    threshold=$(( 10#$window / 2 )); [ "$threshold" -gt 250000 ] && threshold=250000
-  else
-    threshold=150000
-  fi
-fi
+[ -n "$threshold" ] || threshold=150000
 
 state="${TMPDIR:-/tmp}/$host-context-warning-${session//[^A-Za-z0-9_-]/_}"
 
@@ -139,7 +96,12 @@ fi
 
 printf '%s' "$ctx" > "$state" 2>/dev/null
 
-msg="$(printf 'Context is %sk tokens (limit %sk). Finish the current step, write a short hand-off, then /clear (or /compact) and resume.' "$(( ctx / 1000 ))" "$(( threshold / 1000 ))")"
+if has_handoff; then
+  advice='run /handoff, then /clear: a fresh session in this directory is offered the file.'
+else
+  advice='write a short hand-off, then /clear (or /compact) and resume.'
+fi
+msg="$(printf 'Context is %sk tokens (limit %sk). Finish the current step, %s' "$(( ctx / 1000 ))" "$(( threshold / 1000 ))" "$advice")"
 if [ "$host" = copilot ]; then
   printf '{"systemMessage":"%s","additionalContext":"%s","hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"%s"}}\n' "$msg" "$msg" "$msg"
 else

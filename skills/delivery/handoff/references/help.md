@@ -17,6 +17,8 @@ Writes this session as a handoff document for a fresh session: goal, state, next
 
 Sections: Goal, State, Next steps, Open decisions, Suggested skills, Pointers. Content that is already in an issue, PR, ADR or commit is linked, not repeated. An existing file is never overwritten. The absolute path is reported.
 
+The file records the working directory of the session (`Directory:`, a plain path, not redacted). With `/context-statusline` installed, the next new session of that directory is told that the file waits and asks whether to continue from it: once, for a file in the OS temp dir younger than 24 hours. On Copilot CLI this is experimental.
+
 Not part of it: starting the next session, memory files.
 
 ## Examples
