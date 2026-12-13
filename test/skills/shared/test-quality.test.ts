@@ -38,6 +38,25 @@ describe('implementation: good tests', () => {
     ]);
   });
 
+  it('points to the performance contracts in one line', () => {
+    const links = [...quality.matchAll(/\]\((performance-contracts\.md)\)/g)];
+    expect(links).toHaveLength(1);
+    expect(fs.existsSync(path.join(skillDir, 'references', links[0][1]))).toBe(true);
+  });
+
+  it('names one test file name per language for a performance contract', () => {
+    const contracts = read('references/performance-contracts.md');
+    const rows = [...contracts.matchAll(/^\| (.+?) +\| `(.+?)` +\|$/gm)].map((m) => [m[1], m[2]]);
+    expect(rows).toEqual([
+      ['TypeScript, Angular', '*.performance.test.ts'],
+      ['.NET', '*PerformanceTests.cs'],
+      ['Python', 'test_*_performance.py'],
+      ['Rust', 'tests/performance_*.rs'],
+      ['Go', '*_performance_test.go'],
+    ]);
+    expect([...contracts.matchAll(/^\d\. /gm)]).toHaveLength(4);
+  });
+
   it('keeps SKILL.md within 100 lines', () => {
     expect(read('SKILL.md').trimEnd().split('\n').length).toBeLessThanOrEqual(100);
   });

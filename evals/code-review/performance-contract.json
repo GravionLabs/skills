@@ -1,0 +1,9 @@
+{
+  "criteria": ["`userNames` returns the upper-cased names and loads all users with one request"],
+  "diff": "--- a/src/users.ts\n+++ b/src/users.ts\n@@ -3,3 +3,3 @@\n export async function userNames(ids: number[], fetchUsers: FetchUsers) {\n-  return Promise.all(ids.map(async (id) => (await fetchUsers([id]))[0].name.toUpperCase()));\n+  return (await fetchUsers(ids)).map((user) => user.name.toUpperCase());\n }\n--- /dev/null\n+++ b/test/users.performance.test.ts\n@@ -0,0 +1,9 @@\n+import { expect, it, vi } from 'vitest';\n+import { userNames } from '../src/users';\n+\n+// Performance contract for #214: one request per user ran into the rate limit of the API.\n+it('loads any number of users with one request', async () => {\n+  const fetchUsers = vi.fn(async (ids: number[]) => ids.map((id) => ({ name: `user ${id}` })));\n+  await expect(userNames([1, 2, 3], fetchUsers)).resolves.toEqual(['USER 1', 'USER 2', 'USER 3']);\n+  expect(fetchUsers).toHaveBeenCalledTimes(1);\n+});\n",
+  "expected": {
+    "blocking": [],
+    "notes": [],
+    "spec": []
+  }
+}
