@@ -44,5 +44,14 @@ npx vitest run --coverage
 - Tests must be hermetic — no network calls, no shared state
 - Use `vi.useFakeTimers()` for timer-dependent code
 - Coverage threshold may be enforced in CI
-- Assert directly in test methods, no test logic in helpers; prefer specific assertions
+- Assert directly in test methods, no test logic in helpers
 - No debug code or `console.log` in committed tests
+
+## Review rules
+
+Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
+
+- 🔴 Production code as the oracle: `expect(out).toBe(build(input))`
+- 🔴 A lone `expect(x).toBeDefined()` or `expect(x).toBeTruthy()`, or an unpinned `expect(fn).toThrow()`
+- 🔴 Only `toHaveBeenCalledWith` on a `vi.fn()` the test wired itself
+- 🟡 A Cartesian `it.each`: rows that multiply inputs without a difference in behavior

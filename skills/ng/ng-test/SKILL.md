@@ -53,3 +53,11 @@ describe('My', () => {
 - `fakeAsync`/`tick()` only when the project still uses zone.js and loads the polyfill `zone.js/plugins/vitest-patch`
 - `rxResource` resolves synchronously when its source does: no wait needed
 - Set signal inputs with `fixture.componentRef.setInput('name', value)`
+
+## Review rules
+
+Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
+
+- 🔴 `expect(component).toBeTruthy()` as the only assertion (the generated "should create" test)
+- 🔴 Only spy-call assertions (`toHaveBeenCalled…`) on an injected fake
+- 🟡 Layout or interaction claimed from static markup or class strings (`classList.contains(…)`)
