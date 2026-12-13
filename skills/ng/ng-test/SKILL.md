@@ -11,7 +11,7 @@ description: 'Angular test rules with Vitest and TestBed (components, signals, m
 
 ## Test Runner
 
-The project's test command: the `test` key of `.agents/config.json`, run by `implementation`'s `scripts/Invoke-Tests.ps1`; the list below is the default.
+Defaults below; override: `implementation`.
 
 - **Framework**: Vitest through the builder; `tsconfig.spec.json` has `types: ["vitest/globals"]`
 - **Run all**: `<pm> test` (package manager from `detect-techstack`), that is `ng test`

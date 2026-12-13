@@ -10,7 +10,7 @@ description: 'Write and run Rust tests: unit and tests/ integration, cargo test,
 
 ## Test Runner
 
-The project's test command: the `test` key of `.agents/config.json`, run by `implementation`'s `scripts/Invoke-Tests.ps1`; the list below is the default.
+Defaults below; override: `implementation`.
 
 - **Run all**: `cargo test --all-features`
 - **Single test**: `cargo test <name_filter>`; one integration file: `cargo test --test <file>`

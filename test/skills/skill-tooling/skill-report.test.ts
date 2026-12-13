@@ -116,6 +116,20 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Get-SkillReport.ps1 (
     expect(low.report.overBudget.map((s: { name: string }) => s.name)).toEqual(['big', 'small']);
   });
 
+  it('lists the lines shared by skills with their extra bytes and the total', async () => {
+    const long = `${'a'.repeat(59)}é`; // 60 characters, 61 UTF-8 bytes
+    const short = 'b'.repeat(50);
+    skill('one', [long, short, 'c'.repeat(49), 'd'.repeat(60), 'd'.repeat(60)].join('\n'));
+    skill('two', [long, short, 'c'.repeat(49)].join('\n'));
+    skill('three', long);
+    const { report } = await run();
+    expect(report.duplicatedLines).toEqual([
+      { skills: ['one', 'three', 'two'], line: long, extraBytes: 122 },
+      { skills: ['one', 'two'], line: short, extraBytes: 50 },
+    ]);
+    expect(report.duplicatedExtraBytes).toBe(172);
+  });
+
   it('no SKILL.md of this repository is over the line limit', async () => {
     const r = await worker.run(['-Root', repo, '-FailOnOverLimit'], { cwd: repo });
     expect(r.status, r.stderr).toBe(0);

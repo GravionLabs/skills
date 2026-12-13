@@ -22,7 +22,7 @@ pwsh scripts/Get-SkillReport.ps1 -Root . -FailOnDangling   # CI: exit 1 on a dan
 pwsh scripts/Get-SkillReport.ps1 -Root . -FailOnOverLimit  # exit 1 on a SKILL.md over -LineLimit
 ```
 
-JSON on stdout: sizes (`chars` per skill), skills over the 100-line limit, `overBudget` (a `SKILL.md` over 6 000 characters, `-CharLimit`), `danglingCandidates` across `SKILL.md` and `references/*.md`, also references into other skills (known false positives: `scripts/skill-report-allowlist.txt`, `skill: ref` per line with a comment why), `duplicatedLines` across skills.
+JSON on stdout: sizes (`chars` per skill), skills over the 100-line limit, `overBudget` (a `SKILL.md` over 6 000 characters, `-CharLimit`), `danglingCandidates` across `SKILL.md` and `references/*.md`, also references into other skills (known false positives: `scripts/skill-report-allowlist.txt`, `skill: ref` per line with a comment why), `duplicatedLines` (lines of 50 characters or more in several skills, `-MinDuplicateLength`; the 25 with the most `extraBytes`) and their total `duplicatedExtraBytes`.
 
 ### 2. Classify
 

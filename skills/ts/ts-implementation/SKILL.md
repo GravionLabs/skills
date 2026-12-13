@@ -21,7 +21,6 @@ Run after green tests, before the commit: `pwsh <implementation dir>/scripts/For
 
 ## Conventions
 
-- Types: never `any`. Use explicit interfaces or type aliases.
 - Async: `async/await` only, no raw `.then()`.
 - File naming: `kebab-case.ts`.
 
@@ -31,13 +30,12 @@ Runner config, test file naming, mocking and coverage live in `ts-test`.
 
 ## Gate
 
-Run `pnpm check:changed` once when the work is done (the gate of this stack; `implementation` runs it through `Invoke-Gate.ps1`): `../../shared/implementation/references/gate.md`.
+`pnpm check:changed`, once when done: `../../shared/implementation/references/gate.md`.
 
 ## Review rules
 
 - 🔴 Lint run (`Format-Changed.ps1 -Lint -Language ts` of the shared skill `implementation`, see `## Format`; oxlint, ESLint or Biome) exits non-zero: error-level findings; 🟡 warning-level findings
-- No `any` — use `unknown` and narrow; `strict: true` in `tsconfig.json`
-- No floating promises; async functions propagate or handle errors
+- `strict: true` in `tsconfig.json`
 - ESM `import` only; `path.join`/`path.resolve` for file paths
 - No `eval()`/`new Function()`; validate input before queries, paths, shell commands
 - Tests isolated with specific assertions (not just `toBeTruthy()`) — rules in `ts-test`

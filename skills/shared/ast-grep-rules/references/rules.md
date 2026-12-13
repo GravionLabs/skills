@@ -55,7 +55,13 @@ Check them from the skill directory: `ast-grep test --config templates/sgconfig.
 
 ## Opt-in rules
 
-`templates/optional/` (rules, rule-tests, snapshots, `sgconfig.yml`) holds `no-module-mock-outside-tests`, `no-widen-then-assert` and `no-reduce-copy-accumulator`. None is enabled by default. To enable one:
+`templates/optional/` (rules, rule-tests, snapshots, `sgconfig.yml`) holds three anti-slop rules. None is part of the starter set or enabled by default: a repository copies one rule and its test after its first incident of that kind.
+
+- `no-module-mock-outside-tests`: `vi.mock`/`jest.mock` in a non-test source.
+- `no-widen-then-assert`: `expect(x as any)` or `expect(x as unknown as T)` in a test.
+- `no-reduce-copy-accumulator`: `reduce` whose callback spreads the accumulator (`{ ...acc, … }`, `[...acc, …]`).
+
+To enable one:
 
 1. Copy `optional/rules/<id>.yml` to `ast-grep/rules/`, and `optional/rule-tests/<id>-test.yml` plus `optional/rule-tests/__snapshots__/<id>-snapshot.yml` to `ast-grep/rule-tests/` (with its `__snapshots__/`).
 2. Replace `#<nr>` in the message with the issue of your incident, and adjust `files`/`ignores` to the repository layout.

@@ -15,12 +15,19 @@ describe('rust gate mapping and review rules', () => {
     expect(rust).toContain('cargo test');
   });
 
-  it('review rules cover allow, missing reason and panics outside tests', () => {
+  it('the lint set, not the review rules, covers allow, missing reason and panics', () => {
+    const lints = read('skills/rust/rust-implementation/templates/workspace-lints.toml');
+    for (const lint of [
+      'unwrap_used',
+      'expect_used',
+      'panic',
+      'allow_attributes',
+      'allow_attributes_without_reason',
+    ]) {
+      expect(lints).toMatch(new RegExp(`^${lint} = "warn"$`, 'm'));
+    }
     const text = read('skills/rust/rust-implementation/SKILL.md');
     const rules = text.slice(text.indexOf('## Review rules'));
-    expect(rules).toMatch(/🟡 `#\[allow\(\.\.\.\)\]`[^\n]*🔴[^\n]*-D warnings/);
-    expect(rules).toMatch(/🟡[^\n]*`#\[expect\]` without a `reason`/);
-    expect(rules).toMatch(/🔴 `unwrap\(\)`\/`expect\(\)`\/`panic!` outside tests/);
     expect(rules).toContain('cargo deny check');
     expect(text.split('\n').length).toBeLessThanOrEqual(100);
   });

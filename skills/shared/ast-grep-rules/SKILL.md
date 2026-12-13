@@ -34,7 +34,7 @@ The number is the issue or PR that caused the rule. A message the reader cannot 
 
 ## Gate
 
-Wire the three commands as `checks` entries of `.agents/config.json` with `fast: true` so `implementation` and the gate run them (example in `references/rules.md`):
+Wire the three commands as `checks` entries of `.agents/config.json` with `fast: true` so `implementation` and the gate run them:
 
 - `ast-grep scan`
 - `ast-grep test`
@@ -46,12 +46,6 @@ Wire the three commands as `checks` entries of `.agents/config.json` with `fast:
 
 ## Opt-in rules
 
-`templates/optional/` holds three anti-slop rules with rule tests. They are not part of the starter set and no default setup copies them: a repository copies one rule and its test after its first incident of that kind.
+`templates/optional/` holds three rules that no default setup copies: `no-module-mock-outside-tests`, `no-widen-then-assert`, `no-reduce-copy-accumulator`.
 
-- `no-module-mock-outside-tests`: `vi.mock`/`jest.mock` in a non-test source.
-- `no-widen-then-assert`: `expect(x as any)` or `expect(x as unknown as T)` in a test.
-- `no-reduce-copy-accumulator`: `reduce` whose callback spreads the accumulator (`{ ...acc, … }`, `[...acc, …]`).
-
-How to enable one: `references/rules.md`.
-
-Details, rule syntax pointers and pitfalls: `references/rules.md`.
+`references/rules.md`: the gate wiring example, rule syntax, the opt-in rules and how to enable one, pitfalls.
