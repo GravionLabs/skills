@@ -82,6 +82,16 @@ Every item of the plan is a Feature with a `repo` (`owner/repo`, the same owner 
 
 When `.agents/config.json` has `governance` ([ADRs and specs](../usage/governance.md)), an item that touches `adrPaths`, adds a service or an external dependency, or reverses an accepted ADR gets its own decision PBI (`docs: ADR <topic>`, label `needs-decision`). The implementing item lists it in `blocked_by`. The ADR is written as Proposed; the owner accepts it.
 
+A capability spec (a `Spec:` file with `## Requirements`) gets one criterion per behavior the item adds, changes or removes, in this form:
+
+```markdown
+- [ ] Scenario (added|changed|removed): Expiring reset link / Link used after it expired — WHEN the user opens the link THEN the page says that the link has expired
+```
+
+`changed` and `removed` name the requirement and the scenario as the spec file has them today; `added` names an existing requirement or a new one. Criteria that are not behavior (docs, refactoring) stay plain bullets. The format and the rules are in [governance](../usage/governance.md#capability-specs).
+
+## Next
+
 ## Next
 
 Deliver the planned PBIs with `/deliver 42` ([delivery](../delivery.md)) and see [work an issue by hand](work-an-issue-by-hand.md) for the session routine.
