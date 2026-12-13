@@ -343,6 +343,8 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
     },
     ...(requireReady && {
       readyReason(ref: { repo: string; number: number }) {
+        // the Bug of a red base of this run needs no ready mark (#1616)
+        if (baseBug?.id === ref.number) return undefined;
         const mark = repository(ref.repo)?.issues?.find((i) => i.number === ref.number)?.ready;
         if (mark === 'marked') return undefined;
         return mark === 'changed' ? 'not ready: changed since its acceptance' : 'not ready';
