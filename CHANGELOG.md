@@ -9,6 +9,134 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 The skills for notes vaults (`vault-*`, `school-*`) are removed here and live in [GravionLabs/nixe](https://github.com/GravionLabs/nixe). A vault moves with `/vault-setup update` of a current install, or with `npx skills add GravionLabs/nixe --skill vault-setup -y` and then `/vault-setup update`.
 
+## [6.24.0] — 2026-12-12
+
+### Bug Fixes
+- **deliver**: The review round records the SHA-256 of the verdict file, and merge-approved compares it (#1660) (#1688)
+
+
+### Features
+- **skill-audit**: A skill that names a file of another skill requires that skill (#1653) (#1680)
+- **deliver**: Every gate result is an event with its reason, duration and reruns (#1654) (#1683)
+- **deliver**: The loop runs the gate after the implementer session and before the review (#1652) (#1684)
+- **deliver**: The run report shows fix rounds per issue, red CI after a green gate, gate seconds and hand-overs by class (#1655) (#1685)
+- **retro**: An audit over merged pull requests checks the verdict of the merged head and the protected paths (#1658) (#1686)
+- **deliver**: Code changed without a test raises the review tier and is named in the reviewer's brief (#1659) (#1687)
+- **skills-manage**: A notes vault gets its skills from GravionLabs/nixe (#1542) (#1690)
+
+
+### Security
+- **deliver-review**: A reviewer test with seeded defects reports the catch rate per model tier (#1657) (#1682)
+
+
+## [6.23.0] — 2026-12-12
+
+### Bug Fixes
+- **deliver**: Merge-approved never merges a pull request whose checks did not report (#1645) (#1669)
+- **ratchet**: --init refuses an existing baseline, and the gate lowers a stale baseline itself (#1647) (#1670)
+- **implementation**: The gate script fails on a missing tool, uses the base of the loop and keys its pass cache on the lockfile (#1651) (#1672)
+
+
+### Features
+- **ratchet**: The runner fails a baseline that grew against the base branch (#1646) (#1667)
+- **deliver**: A diff that touches a verifier file is reviewed on the strong tier and named in the pull request (#1648) (#1671)
+
+
+### Refactoring
+- **deliver**: One helper reads .agents/config.json for every gate and fails closed (#1650) (#1673)
+
+
+## [6.22.0] — 2026-12-11
+
+### Bug Fixes
+- AGENTS.md fits its 8000-character budget and the gate checks it (#1582) (#1589)
+- The evidence tests of code-review pin no prose (#1610) (#1611)
+
+
+### Documentation
+- The group files delivery.md and shared.md fit the reference-file budget (#1591) (#1614)
+
+
+### Features
+- **code-review**: Every blocking finding names the level of its evidence (#1584) (#1606)
+- **deliver**: A high-risk pull request gets a second review on another model family (#1586) (#1609)
+- **retro**: Retro audits that each worker ran the gate after its last edit (#1588) (#1613)
+- **agents-md**: A rule a check enforces is not admitted, and AGENTS.md of this repository keeps none (#1592) (#1615)
+- Trigger evals report the spread between runs and call a gap inside it inconclusive (#1593) (#1620)
+- **skill-slim**: A SKILL.md has a character budget and a ratchet holds the files over it (#1599) (#1627)
+- **app-verification**: Create generates a verify-<app> skill and proves it once (#1602) (#1630)
+- **app-verification**: Maintain keeps a verify skill and its feature map true to the app (#1603) (#1631)
+- **deliver**: A worker drives the touched features with the repository's verify skill (#1604) (#1632)
+- A description has a character budget and a skill only another skill opens is not listed (#1600) (#1629)
+- Blinded A/B behavior evals measure a skill change (#1585) (#1608)
+- **agents-md**: A reference file has a character budget and the check reports a file over it (#1590) (#1633)
+- **deliver**: An approved pull request merges through the merge queue of its base (#1621) (#1636)
+- **deliver**: A pull request the merge queue removed gets an update round (#1622) (#1637)
+- **github-release**: A script sets the merge queue in the rulesets of a repository (#1625) (#1638)
+- The CI templates of new projects run for a merge group (#1624) (#1635)
+- **ci**: The checks of this repository run for a merge group (#1623) (#1639)
+
+
+### Refactoring
+- **deliver**: The skill loads the text of a fix round, a lockfile conflict and the loop only in that case (#1597) (#1619)
+- Deliver-review and code-review load a conditional check only on its condition (#1598) (#1628)
+
+
+## [6.21.0] — 2026-12-09
+
+### Bug Fixes
+- **host-poimen**: A reviewer worktree cannot start detached at the head of the pull request (#1353) (#1575)
+- **host-poimen**: Closing finished workers is refused while the agent still runs (#1354) (#1574)
+- **deliver**: The author check accepts authors without write access (#1570) (#1579)
+
+
+### Features
+- **deliver**: Name the agent session of a worker in deliver.worker (#1527) (#1577)
+- **deliver**: Report rate_limit_event readings to poimen-server (#1550) (#1578)
+
+
+## [6.20.1] — 2026-12-08
+
+### Bug Fixes
+- **deliver**: A workflow change is stranded because the App cannot push it (#1569) (#1571)
+
+
+## [6.20.0] — 2026-12-08
+
+### Features
+- **deliver-review**: Rubric findings in one pass, later rounds block only on changed lines (#1566) (#1567)
+
+
+## [6.19.0] — 2026-12-07
+
+### Bug Fixes
+- **deliver**: No worker session starts the shared sccache server (#1554) (#1557)
+- **ng-ag-grid**: Pin the version of the ag-mcp server (#1559) (#1563)
+- **ts-create-project**: No secret and no write permissions for pull requests in the CI template (#1560) (#1564)
+- **deliver**: Every hold label ends the blocker wait (#1561) (#1562)
+
+
+### Features
+- **deliver**: The machine config names the GitHub App of the loop (#1552) (#1555)
+- **deliver**: The loop reads issues and pull requests with the app token (#1553) (#1556)
+
+
+## [6.18.0] — 2026-12-07
+
+### Documentation
+- **deliver**: Guide to set up a machine for the loop (GitHub App, sccache, limits) (#1546) (#1549)
+
+
+### Features
+- **deliver**: A machine config sets machineSessions, maxLoad and workerEnv per machine (#1545) (#1547)
+
+
+## [6.17.1] — 2026-12-05
+
+### Security
+- Renovate opens one grouped pull request on release/next (#1523) (#1524)
+
+
 ## [6.17.0] — 2026-12-05
 
 ### Bug Fixes

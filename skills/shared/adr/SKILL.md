@@ -25,6 +25,10 @@ Details: `references/when.md`.
 
 `-Supersedes <nnnn>` writes `- Supersedes: [ADR nnnn](<old file>)` into the new ADR only and prints the old path. Then edit the old ADR's Status by hand: what was superseded (whole or in part, which part) and by which ADR. The old file stays. Procedure: `references/superseding.md`.
 
+## Pull request of a PBI
+
+The pull request of an ADR written for a PBI closes it (`Closes #<n>` in the body) or does not name it in its title. A title reference without a close reads as a delivered PBI.
+
 ## Rules
 
 - Issues never fix an ADR number; write "the next free ADR number".

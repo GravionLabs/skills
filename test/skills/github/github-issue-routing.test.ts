@@ -150,3 +150,12 @@ describe('github-issue without new Task issues (#890)', () => {
     expect(pr).not.toMatch(/#<task>|open Task/);
   });
 });
+
+describe('github-issue ADR first rule for hand-written issues (#934)', () => {
+  it('standalone-issue.md has an ADR first section', () => {
+    const heads = read('github/github-issue/references/standalone-issue.md')
+      .split('\n')
+      .filter((l) => l.startsWith('## '));
+    expect(heads.find((h) => h === '## ADR first')).toBeDefined();
+  });
+});
