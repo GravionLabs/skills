@@ -10,7 +10,7 @@ What each skill does and the constraints of the group. Read before changing any 
 - `grill-me`: interviews the user until no decision is left open.
 - `handoff`: writes the session as a handoff file for another session.
 - `host-poimen`: maps the host verbs `start-worker` and `wait-any` to poimen.
-- `planner`: plans an issue one level down; `refine <nr>` checks readiness.
+- `planner`: plans an issue one level down; `refine <nr>` checks readiness. With `governance.specMap` and a capability spec, behavior criteria are scenario criteria (added, changed or removed).
 - `retro`: retrospective of runs and milestones; files lesson and PBI drafts.
 - `roadmap`: assigns open Features to `M<nnn>` milestones after approval.
 - `skills-manage`: installs and updates skill groups, and reports the `metadata.requires` an install lacks.
