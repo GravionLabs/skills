@@ -36,6 +36,11 @@ describe('parseProjectConfig', () => {
     ['a tracker number', '{"deliver":{"tracker":1}}', /deliver\.tracker is not a string/],
     ['a base number', '{"deliver":{"base":1}}', /deliver\.base is not a string/],
     ['requireReady text', '{"deliver":{"requireReady":"yes"}}', /requireReady is not a boolean/],
+    [
+      'mergeProtected text',
+      '{"deliver":{"mergeProtected":"yes"}}',
+      /mergeProtected is not a boolean/,
+    ],
     ['protectedPaths text', '{"deliver":{"protectedPaths":"a"}}', /protectedPaths is not a list/],
     ['protectedPaths 7', '{"deliver":{"protectedPaths":[7]}}', /protectedPaths is not a list/],
   ])('throws on %s and names the file', (_name, text, message) => {

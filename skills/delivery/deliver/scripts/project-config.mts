@@ -20,6 +20,8 @@ export type ProjectConfig = {
     handoverMinutes?: number;
     waitMinutes?: number;
     requireReady?: boolean;
+    /** The loop also merges protected paths and workflow changes (#1728); read at the merge base. */
+    mergeProtected?: boolean;
     parallel?: unknown;
     workerEnv?: unknown;
     maxSessions?: unknown;
@@ -58,8 +60,9 @@ export function parseProjectConfig(text: string | undefined, file = CONFIG_FILE)
   for (const key of ['tracker', 'base'])
     if (deliver[key] !== undefined && typeof deliver[key] !== 'string')
       throw new ConfigError(`${file}: deliver.${key} is not a string`);
-  if (deliver.requireReady !== undefined && typeof deliver.requireReady !== 'boolean')
-    throw new ConfigError(`${file}: deliver.requireReady is not a boolean`);
+  for (const key of ['requireReady', 'mergeProtected'])
+    if (deliver[key] !== undefined && typeof deliver[key] !== 'boolean')
+      throw new ConfigError(`${file}: deliver.${key} is not a boolean`);
   const paths = deliver.protectedPaths;
   if (paths !== undefined && !(Array.isArray(paths) && paths.every((e) => typeof e === 'string')))
     throw new ConfigError(`${file}: deliver.protectedPaths is not a list of strings`);

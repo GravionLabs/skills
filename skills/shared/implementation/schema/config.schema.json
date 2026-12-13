@@ -326,6 +326,11 @@
           "type": "boolean",
           "default": false
         },
+        "mergeProtected": {
+          "description": "The loop also merges a reviewed, green pull request that changes protected paths or workflows; a missing risk level and unreadable changed files still hand over (default false). Read at the merge base.",
+          "type": "boolean",
+          "default": false
+        },
         "protectedPaths": {
           "description": "A pull request that changes one of these paths is not merged by the loop; replaces the default list.",
           "type": "array",

@@ -4,6 +4,7 @@
 - Date: 2026-12-04
 - Issues: #1426 (Feature #1418)
 - Amended by: [ADR 0025](0025-the-bug-of-a-red-base-is-delivered-without-a-ready-mark.md) (the Bug of a red base that the loop filed starts without a ready mark)
+- Amended by: [ADR 0026](0026-a-repository-may-let-the-loop-merge-protected-paths-and-workflow-changes.md) (with `deliver.mergeProtected` the loop merges protected paths and workflow changes too)
 - Amends: [ADR 0018](0018-the-risk-level-is-read-from-the-pull-request.md): the risk level of the pull request no longer decides the merge of a ready issue. [ADR 0020](0020-a-pbi-carries-an-expected-risk-that-is-the-floor-of-its-pull-request.md): the expected risk stays the floor of the review tier, and `Merge: lead.` is superseded. [ADR 0011](0011-objective-runs-in-three-layers-loop-code-deliver-triage-poimen-as-host.md): the protected-path rule of the owner.
 
 ## Context

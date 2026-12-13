@@ -97,6 +97,65 @@ describe('guardCheck of a ready issue', () => {
   });
 });
 
+describe('guardCheck with deliver.mergeProtected (#1728)', () => {
+  const ci = '.github/workflows/ci.yml';
+  it('passes a workflow change and an unnamed protected path of a ready issue', () => {
+    expect(
+      guardCheck({
+        files: [ci, 'package.json', 'pnpm-workspace.yaml'],
+        compare,
+        protectedList: LIST,
+        risk: 'high',
+        merge: true,
+        ready: ready(),
+        mergeProtected: true,
+      }),
+    ).toEqual({
+      result: 'pass',
+      reason: 'ready issue',
+      evidence: { ready: true, risk: 'high', mergeProtected: true },
+    });
+  });
+
+  it('passes a protected path without a ready mark and says the paths were not checked', () => {
+    expect(
+      guardCheck({
+        files: ['.agents/config.json', ci],
+        protectedList: LIST,
+        risk: 'low',
+        merge: true,
+        mergeProtected: true,
+      }),
+    ).toEqual({
+      result: 'pass',
+      reason: 'paths not checked (deliver.mergeProtected)',
+      evidence: { mergeProtected: true },
+    });
+  });
+
+  it('still hands over without a level and with unreadable files', () => {
+    expect(
+      guardCheck({ files: [ci], merge: true, ready: ready(), mergeProtected: true }),
+    ).toMatchObject({
+      result: 'owner',
+      reason: 'no risk level in ## Risk of the pull request, merge it yourself',
+    });
+    expect(
+      guardCheck({ files: { error: 'HTTP 502' }, risk: 'low', merge: true, mergeProtected: true }),
+    ).toMatchObject({
+      result: 'owner',
+      reason: 'could not read the changed files (HTTP 502), merge it yourself',
+    });
+  });
+
+  it('hands over as before without the key', () => {
+    expect(guardCheck({ files: [ci], ready: ready(ci) })).toMatchObject({ result: 'owner' });
+    expect(guardCheck({ files: ['.agents/config.json'], protectedList: LIST })).toMatchObject({
+      result: 'owner',
+    });
+  });
+});
+
 describe('readyOf', () => {
   const body = '## What\n\nx\n\n## Technical notes\n\nFiles: `package.json`, `src/a.ts`.\n';
   const mark = {
@@ -158,11 +217,14 @@ describe('guard CLI of a ready issue', () => {
     notes = 'src/a.ts',
     marked = true,
     extra = '',
+    config = { base: JSON.stringify({ deliver: { mergeRisk: 'low' } }) },
   }: {
     risk: string;
     files?: string[];
     notes?: string;
     marked?: boolean;
+    /** `.agents/config.json` at the merge base and at the head of the pull request. */
+    config?: { base?: string; head?: string };
     /** More lines of `## Risk` of the pull request. */
     extra?: string;
   }) => {
@@ -177,8 +239,8 @@ describe('guard CLI of a ready issue', () => {
       path.join(fake, 'scenario.json'),
       JSON.stringify({
         items: [{ id: 7, title: 'x', body, labels: ['ready'], comments: marked ? [mark] : [] }],
-        // a key the guard no longer reads (#1459)
-        projectConfig: { base: JSON.stringify({ deliver: { mergeRisk: 'low' } }) },
+        // default: a key the guard no longer reads (#1459)
+        projectConfig: config,
         ...(files && { files }),
       }),
     );
@@ -211,6 +273,20 @@ describe('guard CLI of a ready issue', () => {
     await expect(run({ risk: 'low', extra })).resolves.toMatchObject({
       result: 'pass',
       evidence: { ready: true, risk: 'medium' },
+    });
+  });
+
+  it('merges a workflow change with deliver.mergeProtected at the merge base, not at the head (#1728)', async () => {
+    const ci = '.github/workflows/ci.yml';
+    const on = JSON.stringify({ deliver: { mergeProtected: true } });
+    await expect(
+      run({ risk: 'medium', files: [ci, 'package.json'], config: { base: on } }),
+    ).resolves.toMatchObject({ result: 'pass', evidence: { ready: true, mergeProtected: true } });
+    await expect(
+      run({ risk: 'medium', files: [ci], config: { base: '{}', head: on } }),
+    ).resolves.toMatchObject({
+      result: 'owner',
+      reason: `workflow change (${ci}), merge it yourself`,
     });
   });
 
