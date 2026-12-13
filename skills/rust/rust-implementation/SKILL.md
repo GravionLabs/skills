@@ -25,10 +25,7 @@ metadata:
 
 ## Format
 
-- Extensions: `.rs`
-- Format: `cargo fmt -- {files}`
-- Check (read-only): `cargo fmt -- --check {files}`
-- Run after green tests, before the commit: `pwsh <implementation dir>/scripts/Format-Changed.ps1 -Language rust` (`-Check` for the check commands; not-configured, override: references/format.md of `implementation`); `<implementation dir>` is the folder of the shared skill `implementation`, not of this skill: `../implementation` from this skill's folder, `../../shared/implementation` in a checkout of the skills repository
+Run after green tests, before the commit: `pwsh <implementation dir>/scripts/Format-Changed.ps1 -Language rust` (`-Check` for the check commands; not-configured, override: references/format.md of `implementation`); `<implementation dir>` is the folder of the shared skill `implementation`, not of this skill: `../implementation` from this skill's folder, `../../shared/implementation` in a checkout of the skills repository
 
 ## Tests
 

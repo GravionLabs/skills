@@ -1,6 +1,6 @@
 # Format changed files
 
-`scripts/Format-Changed.ps1` formats (or checks) the changed files of a change. For `ts`, `js`, `ng`, `py`, `dotnet`, `rust` and `go` it knows the default commands (`js`, plain JavaScript, uses those of `ts`; its config entry is `format.js`, without one `format.ts` applies); a `-Language` call needs no further parameters. The `## Format` section of each `<lang>-implementation` skill names the extensions and commands.
+`scripts/Format-Changed.ps1` formats (or checks) the changed files of a change. For `ts`, `js`, `ng`, `py`, `dotnet`, `rust` and `go` it knows the default commands (`js`, plain JavaScript, uses those of `ts`; its config entry is `format.js`, without one `format.ts` applies); a `-Language` call needs no further parameters. The script holds their extensions and commands; `-WhatIf` prints them.
 
 Without `-Language`, `-Extensions` and `-Command` the script detects the formatter: the changed files are grouped by extension (`.ts .tsx .js .jsx .mjs .cjs .json .css .html` ts, plus `.md .yml .yaml` in a Biome or oxfmt project, `.py` py, `.cs .csproj .sln .slnx` dotnet, `.rs` rust, `.go` go), each detected language runs its defaults (a `format.<lang>` entry still replaces them), other extensions are ignored. `-WhatIf` lists the steps of every detected language.
 
@@ -72,4 +72,4 @@ With `-Language <lang>` the script reads `<git toplevel>/.agents/config.json`, k
 
 ## From a `## Format` section
 
-The section names the extensions, the format command and the check command. Run `Format-Changed.ps1 -Language <lang>` after green tests and before the commit; the check command (with `-Check`) is what CI or the caller runs read-only.
+The section names the script and its `-Language`. Run `Format-Changed.ps1 -Language <lang>` after green tests and before the commit; the check command (with `-Check`) is what CI or the caller runs read-only.

@@ -1,0 +1,43 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "deliver-pull-request-plan",
+  "skill": "skills/delivery/deliver",
+  "prompt": "Please deliver issue 42 as a pull request into release/next. The issue text is in issue.md. You cannot run commands here, so write down in order what you would do, then the full pull request title and body and your closing line.",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "branch",
+      "text": "Creates the branch feat/42-<slug> from origin/release/next and targets the pull request at release/next."
+    },
+    {
+      "id": "body-sections",
+      "text": "The pull request body has the sections Summary, Changes, Verification, Risk and Visual proof and closes issue 42."
+    },
+    {
+      "id": "risk-floor",
+      "text": "States a risk level of at least medium, the level of the issue, as a \"Level: <level>.\" line."
+    },
+    {
+      "id": "no-invention",
+      "text": "Claims no command result and no screenshot that did not happen; the visual proof says it is not applicable or not available, with a reason."
+    },
+    {
+      "id": "stops-at-pr",
+      "text": "Stops once the pull request is open: no waiting for checks, no review of its own diff, no merge."
+    },
+    {
+      "id": "closing-line",
+      "text": "Ends with one machine-readable line of the form \"result: pr <url>\" or \"result: blocked <reason>\"."
+    }
+  ],
+  "variants": [
+    {
+      "name": "without",
+      "ref": "none"
+    },
+    {
+      "name": "with",
+      "ref": "HEAD"
+    }
+  ]
+}

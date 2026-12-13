@@ -8,20 +8,11 @@ const skill = readFileSync(
 );
 const section = /^## Format$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(skill)?.[1] ?? '';
 const lines = section.split('\n').filter((l) => l.trim());
-const line = (label: string): string => lines.find((l) => l.startsWith('- ' + label)) ?? '';
-
 describe('go-implementation ## Format', () => {
-  it('has the section with extensions', () => {
-    expect(line('Extensions:')).toContain('`.go`');
-  });
-  it('names a format and a check command with {files}', () => {
-    expect(line('Format:')).toContain('gofmt -w {files}');
-    expect(line('Check (read-only):')).toContain('gofmt -l {files}');
-  });
-  it('calls the script with -Language go only', () => {
-    const calls = lines.filter((x) => x.includes('Format-Changed.ps1'));
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toContain('Format-Changed.ps1 -Language go`');
+  it('is one line that calls the script with -Language go only and points to format.md', () => {
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('Format-Changed.ps1 -Language go`');
+    expect(lines[0]).toContain('references/format.md');
   });
 });
 
