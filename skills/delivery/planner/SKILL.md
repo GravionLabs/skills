@@ -14,7 +14,7 @@ Planning only: no source edits. The planning steps below ask nothing (open decis
 - **Non-interactive** (a workflow subagent): no questions, no issue creation; return the plan with `questions[]` as data, the caller decides.
 - **Interactive** (a user session): plan, grill, approve, create (see `## Interactive`).
 - **`refine <nr>`**: see `## Refine`.
-- **`chart <nr>`** (foggy Objective or Epic): see `references/map.md`, `## Chart`.
+- **`chart <nr>`** (foggy Objective or Epic), **`work <map> [<decision>]`**: see `references/map.md`.
 - **`refine --check <nr…> --result <file>`**: read-only readiness check, see `## Check`.
 
 ## Interactive
@@ -28,7 +28,7 @@ Planning only: no source edits. The planning steps below ask nothing (open decis
 
 `refine <nr>`: no plan, no new issues except an approved split.
 
-- Read the issue and its children (`gh issue view <nr> --json title,body,labels,comments`; sub-issues as in `## Steps` 3). Explore the code it names; facts are not asked.
+- Read the issue and its children (`gh issue view <nr> --json title,body,labels,comments`; sub-issues as in `## Steps` 3). A `decision:<type>` label: change nothing, reply one line: `planner work <map> <nr>`. Explore the code it names; facts are not asked.
 - Check the list of its level in `references/ready.md` (PBI or Bug: also its `## Protected paths` script; report each error). Only collect gaps. With `governance` in `.agents/config.json`: also `references/governance.md` for the ADR and spec gaps.
 - An Objective (`refine <owner/repo#nr>`, read with `--repo`): the `## Objective` list of `references/ready.md`, children and pins of every affected repository read-only (`## Steps` 1). Gaps (repo without child, missing `Requires:` edge, missing criteria) go to `grill-me`; results go under `## Decisions` of the Objective body.
 - An Epic or Feature without children: offer the interactive plan (`## Interactive`) instead of only grilling.
@@ -61,13 +61,13 @@ Size items by session: **one item = one fresh session**.
 
 The input type decides it (`labels`, else title prefix `[Objective]`/`[Epic]`/`[Feature]`/`[PBI]`/`[Bug]`, or the legacy `Epic: `/`Feature: `). Plan titles are summaries; the caller adds the level prefix:
 
-| Input            | Plan items                                                                                                                                                                                                                                                                                                                                                    |
-| :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Objective        | Features (`<capability>`, created as `[Feature] …`) in the target repositories: each item has `repo` (`owner/repo`, same owner, from `## Affected repos`) and `requires[]` from the Objective's `Requires:` lines that concern it; `parent_repo` is the Objective's repository. Open decisions (which repo, which order) go into `questions[]` for `grill-me` |
-| Epic             | Features (`<capability>`, created as `[Feature] …`)                                                                                                                                                                                                                                                                                                           |
-| Feature          | PBIs (`feat: …`, `fix: …`, created as `[PBI] …`)                                                                                                                                                                                                                                                                                                              |
-| PBI or bug       | none when it fits one session: `items: []`, the summary says `refine <nr>`. Too big (size L or more than one session) → a split into sibling PBIs under the same Feature (`feat: …`, `fix: …`, level `pbi`)                                                                                                                                                   |
-| Description only | internal steps (level `pbi`), no issues are created                                                                                                                                                                                                                                                                                                           |
+| Input            | Plan items                                                                                                                                                                                                                                                                                                                     |
+| :--------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Objective        | Features (`<capability>`, created as `[Feature] …`) in the target repos: each item has `repo` (`owner/repo`, same owner, from `## Affected repos`) and `requires[]` from the Objective's `Requires:` lines that concern it; `parent_repo` is its repository. Open decisions (repo, order) go into `questions[]` for `grill-me` |
+| Epic             | Features (`<capability>`, created as `[Feature] …`)                                                                                                                                                                                                                                                                            |
+| Feature          | PBIs (`feat: …`, `fix: …`, created as `[PBI] …`)                                                                                                                                                                                                                                                                               |
+| PBI or bug       | none when it fits one session: `items: []`, the summary says `refine <nr>`. Too big (size L or more than one session) → a split into sibling PBIs under the same Feature (`feat: …`, `fix: …`, level `pbi`)                                                                                                                    |
+| Description only | internal steps (level `pbi`), no issues are created                                                                                                                                                                                                                                                                            |
 
 In a split, `p1` becomes the planned issue (title and body replaced) and the other items are created as sibling `[PBI]`s (`github-issue` `references/create-from-plan.md`). No plan creates `[Task]` issues; `[Task]` sub-issues of older plans are read, never re-planned.
 
