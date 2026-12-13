@@ -172,9 +172,10 @@ describe('app-token', () => {
     ['a key file of the checkout', () => ['acme/widget', '--out', out()], { relative: true }],
   ])('reports usage on %s and mints nothing', async (_name, args, change) => {
     const fetch = stubFetch();
+    // XDG_CONFIG_HOME without a config file: the machine config of whoever runs the test is not read
     const own =
       'none' in change
-        ? {}
+        ? { XDG_CONFIG_HOME: dir }
         : { ...env, ...('relative' in change ? { DELIVER_APP_KEY_FILE: 'app.pem' } : change) };
     await expect(run(args(), own)).resolves.toMatchObject({ result: { result: 'usage' } });
     expect(fetch).not.toHaveBeenCalled();
