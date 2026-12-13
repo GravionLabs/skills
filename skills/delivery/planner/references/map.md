@@ -53,3 +53,19 @@ The body sections of a map, the decision PBI, its type labels and the refer-by-n
    - Close the decision PBIs the answer made void, with a comment that names the answer.
 6. Stop after one decision per session. Exception: all open `decision:research` PBIs of the frontier may run in one session, one subagent each, each claimed first.
 7. `cleared` (no open decision, no fog): say so and name the hand-off `planner <nr>`. Never continue into planning or code in the same session.
+
+## Hand-off
+
+`planner <nr>` plans a cleared map into Features. A map is an Objective or Epic whose body has `## Destination` (no label needed); every other issue is planned as before.
+
+- Children with a `decision:<type>` label are decisions, not planned work: leave them out of the list of existing children (`SKILL.md`, `## Steps` 3). They are never re-planned and never counted as Features.
+- Check before planning: `node <skill-dir>/scripts/map.mts frontier <nr>` (with `--repo <owner/repo>` for another repository) reports `cleared`.
+- Not cleared (open decision PBIs or text under `## Not yet specified`): no plan.
+  - Interactive: stop, name the open decisions by title (only fog left: say so) and offer `planner work <nr>`.
+  - Non-interactive: return a plan (`plan-schema.md`) with `status: "fail"`, `items: []` and a summary that names the count of open decisions.
+- Cleared: plan as usual, with the map as input:
+  - `## Decisions so far`: every line is a decision already made. The linked decision PBI holds the detail; read it when an item depends on it. None of them becomes an entry of `questions[]`.
+  - `## Out of scope` bounds the plan: no item covers it.
+  - The Destination is the outcome the Features must reach together.
+  - Each Feature body names the decisions it rests on under `## Decisions`, by title with link.
+- `refine <nr>` of a map: the `## Epic` or `## Objective` list of `ready.md` applies to its Features only. An open decision PBI is reported as a gap (`not cleared`), not as a missing Feature; offer `planner work <nr>`, not a plan.

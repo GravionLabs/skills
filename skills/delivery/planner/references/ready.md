@@ -16,12 +16,14 @@ Milestone points follow [ADR 0010](https://github.com/GravionLabs/skills/blob/ma
 - No implementation details in the body.
 - Every child issue that pulls in a pin (`SOURCE.txt`, a tag in a dependency) has a `Requires: <owner>/<repo>#<feature>` or `Requires: <owner>/<repo>@<milestone> released|rc` edge, in the child or in the Objective's `## Requires` (a code dependency stays a native `blocked-by` link). A pin without an edge is a gap.
 - No milestone on the Objective.
+- A map (`## Destination`, `map.md` `## Hand-off`): decision PBIs are no Features. A map with open decisions is not ready to be planned: the gap is `not cleared`.
 
 ## Epic
 
 - Outcome: what is true when the Epic is done.
 - Scope and out of scope.
 - Features as sub-issues.
+- A map (`## Destination`, `map.md` `## Hand-off`): decision PBIs are no Features. A map with open decisions is not ready to be planned: the gap is `not cleared`.
 
 ## Feature
 
