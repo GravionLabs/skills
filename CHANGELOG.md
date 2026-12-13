@@ -5,9 +5,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## Moved: the groups vault and school
+## [6.24.1] — 2026-12-13
 
-The skills for notes vaults (`vault-*`, `school-*`) are removed here and live in [GravionLabs/nixe](https://github.com/GravionLabs/nixe). A vault moves with `/vault-setup update` of a current install, or with `npx skills add GravionLabs/nixe --skill vault-setup -y` and then `/vault-setup update`.
+### Documentation
+- **adr**: Astro Starlight or VitePress for the Pages sites (#1677) (#1698)
+
 
 ## [6.24.0] — 2026-12-12
 
