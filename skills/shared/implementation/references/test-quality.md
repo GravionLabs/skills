@@ -19,3 +19,5 @@ Adapted from `skills/engineering/tdd` in [mattpocock/skills](https://github.com/
 - Each behavior is tested at one layer, the cheapest that owns it; no other layer asserts the same contract.
 - Each expected value can be traced to a literal, an example or the spec.
 - No test reaches into private members or asserts on how the result is produced.
+
+The test counts work or guards a performance fix: read [performance-contracts.md](performance-contracts.md) first.

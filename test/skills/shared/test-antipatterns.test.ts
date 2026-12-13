@@ -54,6 +54,25 @@ describe('test anti-pattern catalog', () => {
     expect(lines.length).toBeLessThanOrEqual(100);
   });
 
+  it('the entry on counting work names a reference of implementation that exists', () => {
+    const entry = section('Low value')
+      .split('\n')
+      .find((l) => l.startsWith('- **counts work or asserts time**'));
+    const [, skill, ref] = /`([a-z-]+)` `(references\/[a-z-]+\.md)`/.exec(entry ?? '') ?? [];
+    expect([skill, ref]).toEqual(['implementation', 'references/performance-contracts.md']);
+    expect(fs.existsSync(path.join(skillDir, '..', skill, ref))).toBe(true);
+  });
+
+  it('the eval case: a performance contract that names its incident gives no finding', () => {
+    const fx = fixture('performance-contract');
+    expect(validate(fx.expected)).toBe(true);
+    expect(fx.expected.blocking).toEqual([]);
+    expect(fx.expected.notes).toEqual([]);
+    expect(fx.diff).toMatch(/^\+\+\+ b\/\S+\.performance\.test\.ts$/m);
+    expect(fx.diff).toMatch(/^\+\/\/ .*#\d+/m);
+    expect(fx.diff).toMatch(/toHaveBeenCalledTimes\(\d+\)/);
+  });
+
   it.each(['test-oracle', 'test-pinned-constant', 'test-sound'])(
     'the eval case %s expects a valid review',
     (name) => {
