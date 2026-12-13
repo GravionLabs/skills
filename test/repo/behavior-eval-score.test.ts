@@ -3,6 +3,7 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import Ajv from 'ajv/dist/2020';
 import {
   analyzeTranscript,
   blindingWords,
@@ -68,10 +69,11 @@ describe('blinding', () => {
     expect(checkBlinding(path.join(dir, 'skip'), 'hi')).toHaveLength(1);
   });
 
-  it('accepts a skill file name only when the SKILL.md of the folder mentions it', () => {
+  it('accepts a skill file name only when a file of the skill folder mentions it', () => {
     const skill = path.join(dir, 'named/.claude/skills/x');
     fs.mkdirSync(path.join(skill, 'references'), { recursive: true });
-    fs.writeFileSync(path.join(skill, 'SKILL.md'), 'load references/test-rules.md');
+    fs.writeFileSync(path.join(skill, 'SKILL.md'), 'load references/rules.md');
+    fs.writeFileSync(path.join(skill, 'references/rules.md'), 'see test-rules.md');
     fs.writeFileSync(path.join(skill, 'references/test-rules.md'), 'x');
     fs.writeFileSync(path.join(skill, 'references/judge-notes.md'), 'x');
     expect(checkBlinding(path.join(dir, 'named'), 'hi', ['.claude/skills/x'])).toEqual([
@@ -176,34 +178,91 @@ describe('judge prompt and score', () => {
     expect(change.criteria[1].scores).toEqual([1, 1]);
     expect(out.runs[0].skillFilesRead).toEqual(['.claude/skills/x/SKILL.md']);
     expect(out.runs[1].scores).toBeNull();
+    expect(out.difference).toEqual({
+      from: 'base',
+      to: 'change',
+      criteria: [
+        { id: 'a', delta: 2 },
+        { id: 'b', delta: 0 },
+      ],
+    });
+  });
+
+  it('states no difference for a variant without a scored run', () => {
+    const one = { ...input, runs: [run('base', 1, true), run('change', 1)] };
+    const { key } = buildJudgePrompt(one, 1);
+    const scores = [{ label: '1', criteria: { a: 1, b: 1 } }];
+    const out = score(
+      one,
+      key,
+      parseJudgeReply(JSON.stringify({ scores }), key, scenario.criteria),
+    );
+    expect(out.difference.criteria.map((c) => c.delta)).toEqual([null, null]);
   });
 });
 
-describe('scenario files', () => {
-  const dir = path.resolve(__dirname, '../../evals/behavior/code-review-duplicated-code');
-  const sc = JSON.parse(fs.readFileSync(path.join(dir, 'scenario.json'), 'utf8'));
-  it('the scenario has 3-6 criteria, two variants and a skill folder that exists', () => {
-    expect(sc.criteria.length).toBeGreaterThanOrEqual(3);
-    expect(sc.criteria.length).toBeLessThanOrEqual(6);
-    expect(sc.variants).toHaveLength(2);
-    expect(fs.existsSync(path.resolve(__dirname, '../..', sc.skill, 'SKILL.md'))).toBe(true);
+const repo = path.resolve(__dirname, '../..');
+const script = path.join(repo, 'scripts/Invoke-BehaviorEvals.ps1');
+const behavior = path.join(repo, 'evals/behavior');
+const folders = fs
+  .readdirSync(behavior, { withFileTypes: true })
+  .filter((e) => e.isDirectory())
+  .map((e) => e.name);
+const read = (f: string) => JSON.parse(fs.readFileSync(path.join(behavior, f), 'utf8'));
+// `pwsh -File` needs its own process: only there does `a,b` arrive as one string
+const dryRun = (...args: string[]) =>
+  spawnSync('pwsh', ['-NoProfile', '-File', script, '-DryRun', '-Runs', '1', ...args], {
+    encoding: 'utf8',
   });
-  it('the skeleton and prompt hold no blinding word', () => {
-    expect(checkBlinding(path.join(dir, sc.skeleton), sc.prompt)).toEqual([]);
+
+describe('scenario files', () => {
+  const validate = new Ajv({ allErrors: true, strict: false }).compile(
+    read('scenario.schema.json'),
+  );
+
+  it('the five most loaded skills have a scenario that compares with and without', () => {
+    const compared = folders
+      .map((f) => read(`${f}/scenario.json`))
+      .filter((s) => s.variants.some((v: { ref: string }) => v.ref === 'none'))
+      .map((s) => path.basename(s.skill))
+      .sort();
+    expect(compared).toEqual([
+      'code-review',
+      'deliver',
+      'deliver-review',
+      'github-issue',
+      'github-pull-request',
+    ]);
+  });
+
+  it.each(folders)('%s passes the schema and its skeleton and prompt are blind', (folder) => {
+    const sc = read(`${folder}/scenario.json`);
+    validate(sc);
+    expect(validate.errors ?? []).toEqual([]);
+    expect(sc.id).toBe(folder);
+    expect(fs.existsSync(path.join(repo, sc.skill, 'SKILL.md'))).toBe(true);
+    expect(checkBlinding(path.join(behavior, folder, sc.skeleton), sc.prompt)).toEqual([]);
   });
 });
 
 describe('runner', () => {
-  // `pwsh -File` needs its own process: only there does `a,b` arrive as one string
   it('takes two refs as one comma-separated -Ref value', () => {
-    const script = path.resolve(__dirname, '../../scripts/Invoke-BehaviorEvals.ps1');
-    const r = spawnSync(
-      'pwsh',
-      ['-NoProfile', '-File', script, '-DryRun', '-Runs', '1', '-Ref', 'HEAD,HEAD'],
-      { encoding: 'utf8' },
-    );
+    const r = dryRun('-Ref', 'HEAD,HEAD');
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
-    expect(r.stdout.match(/at HEAD, 1 runs/g)).toHaveLength(2);
+    expect(r.stdout.match(/at HEAD, 1 runs, skill folder present/g)).toHaveLength(2);
   });
+
+  // the runner's blinding check also covers the names inside the exported skill folder
+  it.each(folders.filter((f) => f !== 'code-review-duplicated-code'))(
+    '%s: -DryRun lists both variants, one without the skill folder',
+    (folder) => {
+      const r = dryRun('-Scenario', path.join(behavior, folder));
+      expect(r.stderr).toBe('');
+      expect(r.status).toBe(0);
+      expect(r.stdout).toMatch(/Variant without: without skills\/.*, skill folder absent/);
+      expect(r.stdout).toMatch(/Variant with: skills\/.* at HEAD, .*skill folder present/);
+      expect(r.stdout.match(/Candidate: claude -p/g)).toHaveLength(2);
+    },
+  );
 });

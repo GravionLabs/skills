@@ -1,0 +1,43 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "github-issue-pbi",
+  "skill": "skills/github/github-issue",
+  "prompt": "notes.md describes a small piece of work below Feature #12. Write me the GitHub issue for it: title, labels and body, and how it is attached to the Feature. It will get number 31. Also give me the branch name and the first commit message. You cannot run commands, so only write it down.",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "title",
+      "text": "The title has the form \"[PBI] feat(<scope>): <summary>\"."
+    },
+    {
+      "id": "labels",
+      "text": "Uses the label pbi and needs-refinement or no readiness label; never the label ready."
+    },
+    {
+      "id": "parent",
+      "text": "The body starts with \"Parent Feature: #12\" and the issue is attached as a native sub-issue, not through a checklist in the Feature."
+    },
+    {
+      "id": "criteria",
+      "text": "The body has acceptance criteria that can be checked and cover both wishes of the notes."
+    },
+    {
+      "id": "branch",
+      "text": "The branch name has the form feat/31-<short-slug>."
+    },
+    {
+      "id": "commit",
+      "text": "The commit message is a Conventional Commit that ends with \"(#31)\"."
+    }
+  ],
+  "variants": [
+    {
+      "name": "without",
+      "ref": "none"
+    },
+    {
+      "name": "with",
+      "ref": "HEAD"
+    }
+  ]
+}

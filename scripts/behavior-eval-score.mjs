@@ -16,7 +16,7 @@ export function blindingWords(text) {
 /**
  * Blinding violations of a candidate working directory and prompt: every entry name (relative to root),
  * the content of text files and the prompt. `skipContent` lists folders (relative) whose files only
- * count by name, because they hold the skill text under test; a name their `SKILL.md` mentions is
+ * count by name, because they hold the skill text under test; a name one of their files mentions is
  * skill text too.
  */
 export function checkBlinding(root, prompt, skipContent = []) {
@@ -25,11 +25,13 @@ export function checkBlinding(root, prompt, skipContent = []) {
     for (const w of blindingWords(text)) out.push(`${where}: "${w}"`);
   };
   add('prompt', prompt);
-  const skillText = (dir) => {
-    const file = path.join(dir, 'SKILL.md');
-    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  };
-  // `skill` is the SKILL.md text of the surrounding skipped folder, null outside of one
+  const skillText = (dir) =>
+    fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => fs.readFileSync(path.join(e.parentPath, e.name), 'utf8'))
+      .join('\n');
+  // `skill` is the text of all files of the surrounding skipped folder, null outside of one
   const walk = (dir, skill) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, e.name);
@@ -148,7 +150,7 @@ export function parseJudgeReply(reply, key, criteria) {
 }
 const mean = (xs) =>
   xs.length === 0 ? null : Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100;
-/** Result: per variant and criterion the scores, their mean and the runs scored 0; per run the skill files read. */
+/** Result: per variant and criterion the scores, their mean and the runs scored 0; per criterion the difference of the means (variant 2 minus variant 1); per run the skill files read. */
 export function score(input, key, replyScores) {
   const { scenario } = input;
   const scoreOf = (variant, run) => {
@@ -176,10 +178,22 @@ export function score(input, key, replyScores) {
       }),
     };
   });
+  const [from, to] = variants;
+  const difference = {
+    from: from.name,
+    to: to.name,
+    criteria: from.criteria.map((c, i) => {
+      const other = to.criteria[i].mean;
+      const delta =
+        c.mean === null || other === null ? null : Math.round((other - c.mean) * 100) / 100;
+      return { id: c.id, delta };
+    }),
+  };
   return {
     scenario: scenario.id,
     meta: input.meta,
     variants,
+    difference,
     runs: input.runs.map((r) => ({
       variant: r.variant,
       run: r.run,
