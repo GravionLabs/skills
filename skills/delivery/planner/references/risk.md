@@ -5,18 +5,18 @@ Every PBI and Bug the planner creates carries a `## Risk` section ([ADR 0020](ht
 ```markdown
 ## Risk
 
-Level: high. Adds a persisted file format in the vault: an old reader fails on it.
+Level: high. Adds a persisted file format for the run data: an old reader fails on it.
 ```
 
 ## Assess
 
 Ask what could break, and for whom. Levels as in `github-pull-request` `references/risk-and-proof.md`:
 
-| Level  | Changes                                                                                                                                                                                                    | Example                                                             |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| low    | docs, tests, an internal refactor with tests                                                                                                                                                               | Clarify the planner skill text                                      |
-| medium | a behavior change inside one module, or an additive, backward-compatible change of a public interface                                                                                                      | Add an optional field to a protocol message that old clients ignore |
-| high   | a breaking change of a public interface, a persisted format or a migration, authentication, authorization or security, deleting or overwriting user data, writing outside the repository, a protected path | Add a persisted file format in the vault: an old reader fails on it |
+| Level  | Changes                                                                                                                                                                                                    | Example                                                                 |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| low    | docs, tests, an internal refactor with tests                                                                                                                                                               | Clarify the planner skill text                                          |
+| medium | a behavior change inside one module, or an additive, backward-compatible change of a public interface                                                                                                      | Add an optional field to a protocol message that old clients ignore     |
+| high   | a breaking change of a public interface, a persisted format or a migration, authentication, authorization or security, deleting or overwriting user data, writing outside the repository, a protected path | Add a persisted file format for the run data: an old reader fails on it |
 
 - Backward-compatible: an old reader keeps working and no existing field, command or tool changes meaning. A new optional field, request, command or read-only tool that changes no existing behavior is `medium`; a change that breaks an old client is `high`.
 - Several levels meet: the highest wins.

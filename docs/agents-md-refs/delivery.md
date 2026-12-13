@@ -15,7 +15,7 @@ What each skill does and the constraints of the group. Read before changing any 
 - `roadmap`: assigns open Features to `M<nnn>` milestones after approval.
 - `skills-manage`: installs and updates skill groups, and reports the `metadata.requires` an install lacks.
 
-`skills-manage` uses `github` and `shared`; stack groups are installed per project. `vault` and `school` are outside its presets `core` and `all`. `vault`, `school` and `teacher` (no group here) are external for it: it installs only `vault-setup` from GravionLabs/nixe, unpinned, and points to `/vault-setup <profile>`.
+`skills-manage` uses `github` and `shared`; stack groups are installed per project. `vault`, `school` and `teacher` (no groups here) are external for it: it installs only `vault-setup` from GravionLabs/nixe, unpinned, and points to `/vault-setup <profile>`.
 
 ## Across skills
 

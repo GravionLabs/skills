@@ -26,7 +26,7 @@ The source is not pinned to a commit and `-Ref` does not apply: a vault follows 
 ## Presets
 
 - `core`: `shared`, `github`, `delivery`, `statusline`, no stack skills. Use `core -g` once per machine and the stack group per project.
-- `all`: every group except `skill-tooling`, `vault` and `school` (notes vaults, not code repositories); install those by name. For machines that mix stacks.
+- `all`: every group of GravionLabs/skills except `skill-tooling`. For machines that mix stacks.
 - `skill-tooling` (skill authoring and audit) is for contributors of GravionLabs/skills and never part of `all`; install it by name with `npx skills add GravionLabs/skills --skill skill-write ...`.
 
 Groups only exist at install time: `npx skills` records single skills in `skills-lock.json` and updates them one by one (`npx skills update`, `npx skills check`).
