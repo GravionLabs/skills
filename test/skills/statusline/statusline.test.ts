@@ -211,9 +211,7 @@ const cmdPath = (dir: string) => (/\s/.test(dir) ? `"${dir}"` : dir);
 /** Copies the skill scripts to <root>/<client dir>/skills/context-statusline/scripts and returns the installer path there. */
 const deploy = (root: string, clientDir: string) => {
   const dst = path.join(root, clientDir, 'skills', 'context-statusline', 'scripts');
-  fs.mkdirSync(dst, { recursive: true });
-  for (const f of ['statusline.mjs', 'context-warning.sh', 'Install-Statusline.ps1'])
-    fs.copyFileSync(path.join(DIR, f), path.join(dst, f));
+  fs.cpSync(DIR, dst, { recursive: true });
   return path.join(dst, 'Install-Statusline.ps1');
 };
 
@@ -270,10 +268,20 @@ describe.skipIf(!hasPwsh || !posix)('Install-Statusline.ps1', () => {
       fs.readdirSync(path.dirname(settings)).filter((f) => f.startsWith('settings.json.bak-'));
     const ours = (f: string) => ({ type: 'command', command: `node ${cmdPath(DIR)}/${f}` });
     const hookCmd = `bash ${cmdPath(DIR)}/context-warning.sh`;
-    const hook = (command = hookCmd) => ({
+    const offerCmd = `bash ${cmdPath(DIR)}/handoff-offer.sh`;
+    const hook = (command = hookCmd, offer = offerCmd) => ({
       // not a test timeout: the hook timeout in seconds that Claude Code reads from settings.json
       // ast-grep-ignore: no-timeout-without-reason
       UserPromptSubmit: [{ hooks: [{ type: 'command', command, timeout: 5 }] }],
+      SessionStart: [
+        {
+          hooks: [
+            // not a test timeout: the hook timeout in seconds that Claude Code reads from settings.json
+            // ast-grep-ignore: no-timeout-without-reason
+            { type: 'command', command: offer, timeout: 5 },
+          ],
+        },
+      ],
     });
     const old = (f: string) => ({
       type: 'command',
@@ -301,7 +309,10 @@ describe.skipIf(!hasPwsh || !posix)('Install-Statusline.ps1', () => {
           type: 'command',
           command: 'node ~/.claude/skills/context-statusline/scripts/statusline.mjs',
         },
-        hooks: hook('bash ~/.claude/skills/context-statusline/scripts/context-warning.sh'),
+        hooks: hook(
+          'bash ~/.claude/skills/context-statusline/scripts/context-warning.sh',
+          'bash ~/.claude/skills/context-statusline/scripts/handoff-offer.sh',
+        ),
       });
     });
 
@@ -413,6 +424,7 @@ describe.skipIf(!hasPwsh || !posix)('Install-Statusline.ps1', () => {
       expect((await install()).status).toBe(0);
       expect(read().hooks).toEqual({
         UserPromptSubmit: [foreign, hook().UserPromptSubmit[0]],
+        SessionStart: hook().SessionStart,
         Stop: stop,
       });
       expect((await install()).stdout).toContain('Up to date');
@@ -511,6 +523,9 @@ describe.skipIf(!hasPwsh || !posix)('Install-Statusline.ps1', () => {
     const entry = { type: 'command', command: `node ${cmdPath(DIR)}/statusline.mjs`, padding: 1 };
     const hooks = (bash = `bash ${cmdPath(DIR)}/context-warning.sh`) => ({
       postToolUse: [{ type: 'command', bash, timeoutSec: 5 }],
+      sessionStart: [
+        { type: 'command', bash: `bash ${cmdPath(DIR)}/handoff-offer.sh`, timeoutSec: 5 },
+      ],
     });
 
     it('installs under ~/.copilot with the feature flag, no subagent entry and no copy', async () => {
@@ -651,6 +666,7 @@ describe.skipIf(!hasPwsh || !posix)('Install-Statusline.ps1', () => {
               ],
             },
           ],
+          SessionStart: expect.any(Array),
         },
       });
       expect(read(chome).statusLine).toEqual(entry);
@@ -717,11 +733,13 @@ describe.skipIf(!hasPwsh || !posix)(
             // ast-grep-ignore: no-timeout-without-reason
             { hooks: [{ type: 'command', command: `bash "${c}"/context-warning.sh`, timeout: 5 }] },
           ],
+          SessionStart: expect.any(Array),
         },
       });
       const cop = read('.copilot');
       expect(cop.statusLine.command).toBe(`node "${a}"/statusline.mjs`);
       expect(cop.hooks.postToolUse[0].bash).toBe(`bash "${a}"/context-warning.sh`);
+      expect(cop.hooks.sessionStart[0].bash).toBe(`bash "${a}"/handoff-offer.sh`);
       expect(fs.existsSync('/y')).toBe(false);
     });
 

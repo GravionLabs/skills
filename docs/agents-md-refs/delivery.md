@@ -8,7 +8,7 @@ What each skill does and the constraints of the group. Read before changing any 
 - `deliver-review`: reviews a pull request of the loop and writes the verdict; never pushes. Its UI rules are in `references/rubric.md`, loaded only for the file patterns `SKILL.md` names (#1598).
 - `deliver-triage`: judges one attention case of an Objective run and writes one action; changes nothing on the tracker.
 - `grill-me`: interviews the user until no decision is left open.
-- `handoff`: writes the session as a handoff file for another session.
+- `handoff`: writes the session as a handoff file for another session; its `Directory:` line is read by the session-start hook of `context-statusline`.
 - `host-poimen`: maps the host verbs `start-worker` and `wait-any` to poimen.
 - `planner`: plans an issue one level down (the shared plan core is in `SKILL.md`, each mode has one reference file it loads); `refine <nr>` checks readiness; `chart <nr>` charts a foggy Objective or Epic as a decision map and `work <map> [<decision>]` resolves one decision PBI of it per session (`references/map.md`). The hand-off: `planner <nr>` plans a map into Features only when it is cleared; its decision PBIs are not planned children (`references/map.md` `## Hand-off`). With `governance.specMap` and a capability spec, behavior criteria are scenario criteria (added, changed or removed). `scripts/map.mts` reads the frontier of a decision map and records a resolution (`test/skills/delivery/planner-map.test.ts`).
 - `retro`: retrospective of runs and milestones; files lesson and PBI drafts.

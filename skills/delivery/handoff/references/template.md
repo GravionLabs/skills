@@ -4,6 +4,7 @@
 # Handoff: <title>
 
 Date: <yyyy-mm-dd> · Branch: `<branch>` · Worktree: `<path>`
+Directory: <absolute working directory of the session>
 
 ## Goal
 
@@ -36,4 +37,4 @@ One to three sentences. The focus of the next session first.
 - Commits: `<sha>`
 ```
 
-An empty section holds `none`. Keep the document under about 80 lines.
+`Directory:` is a line of its own near the top: the plain output of `pwd`, never redacted, no backticks. An empty section holds `none`. Keep the document under about 80 lines.

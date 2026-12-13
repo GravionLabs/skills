@@ -21,15 +21,16 @@
   Every other key is kept (order and values). A backup settings.json.bak-<timestamp> is written before any change.
   Idempotent. Entries of older versions (node <client home>/apm-hub/statusline/<file>.mjs) are migrated and their copies
   removed. An entry that is neither is foreign and only replaced with -Force.
-  Context warning hook: unless -NoContextWarning, the installer also registers <scripts>/context-warning.sh (npx skills
-  installs no hooks): Claude Code gets a UserPromptSubmit hook in settings.json (hooks.UserPromptSubmit), Copilot CLI a
-  postToolUse hook (hooks.postToolUse) in its settings.json. Foreign hooks are kept; our entry is found by its command.
+  Context warning hooks: unless -NoContextWarning, the installer also registers <scripts>/context-warning.sh and
+  <scripts>/handoff-offer.sh (npx skills installs no hooks): Claude Code gets hooks.UserPromptSubmit and
+  hooks.SessionStart in settings.json, Copilot CLI hooks.postToolUse and hooks.sessionStart (experimental) in its
+  settings.json. Foreign hooks are kept; our entries are found by their command.
   -Uninstall removes only our entries and the copies of older versions; the STATUS_LINE flag is left in place (it may be
   wanted by another status line). The skill files are never touched. Supports -WhatIf and -Confirm.
 .PARAMETER Client     claude (default), copilot or all.
 .PARAMETER Force      Replace a foreign statusLine entry.
-.PARAMETER Uninstall  Remove our entries (status lines and hook) and the copies of older versions.
-.PARAMETER NoContextWarning  Do not register the context warning hook.
+.PARAMETER Uninstall  Remove our entries (status lines and hooks) and the copies of older versions.
+.PARAMETER NoContextWarning  Register neither the context warning hook nor the hand-off hook.
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param([ValidateSet('claude', 'copilot', 'all')][string]$Client = 'claude', [switch]$Force, [switch]$Uninstall, [switch]$NoContextWarning)
@@ -63,13 +64,12 @@ function Get-CommandPath([string]$dir) {
   $dir
 }
 
-$script:HookRx = '^bash\s.*context-warning\.sh"?\s*$'
-
 function Get-Str($node, [string]$field) { try { $node[$field].GetValue[string]() } catch { $null } }
 
-# Registers (or removes) our hook command under hooks.<event>. Nested = Claude Code groups {hooks:[{type,command}]},
+# Registers (or removes) our hook command for <script> under hooks.<event>. Nested = Claude Code groups {hooks:[{type,command}]},
 # else flat entries {type,bash,timeoutSec} (Copilot CLI). Foreign hooks stay; ours is found by its command.
 function Set-Hook($root, [string]$hookEvent, [bool]$nested, [string]$cmd, [bool]$install) {
+  $rx = '^bash\s.*' + [regex]::Escape(($cmd -split '/')[-1].TrimEnd('"')) + '"?\s*$'
   $field = if ($nested) { 'command' } else { 'bash' }
   $hooks = $root['hooks']
   if ($null -ne $hooks -and $hooks -isnot [System.Text.Json.Nodes.JsonObject]) { throw "hooks in settings.json is not an object." }
@@ -87,14 +87,14 @@ function Set-Hook($root, [string]$hookEvent, [bool]$nested, [string]$cmd, [bool]
       if ($nested) {
         for ($j = $inner.Count - 1; $j -ge 0; $j--) {
           $c = Get-Str $inner[$j] $field
-          if (-not ($c -match $script:HookRx)) { continue }
+          if (-not ($c -match $rx)) { continue }
           if ($install) { $found = $true; if ($c -cne $cmd) { $inner[$j][$field] = $cmd } }
           else { $inner.RemoveAt($j) }
         }
         if (-not $install -and $inner.Count -eq 0 -and $item.Count -eq 1) { $arr.RemoveAt($i) }
       } else {
         $c = Get-Str $item $field
-        if (-not ($c -match $script:HookRx)) { continue }
+        if (-not ($c -match $rx)) { continue }
         if ($install) { $found = $true; if ($c -cne $cmd) { $item[$field] = $cmd } }
         else { $arr.RemoveAt($i) }
       }
@@ -121,11 +121,11 @@ function Set-Hook($root, [string]$hookEvent, [bool]$nested, [string]$cmd, [bool]
 
 function Get-Cfg([string]$name) {
   if ($name -eq 'claude') {
-    @{ Name = 'claude'; Dir = (Join-Path (Get-UserHome) '.claude'); Scripts = (Get-ScriptDir '.claude'); Padding = $false; HookEvent = 'UserPromptSubmit'; Nested = $true
+    @{ Name = 'claude'; Dir = (Join-Path (Get-UserHome) '.claude'); Scripts = (Get-ScriptDir '.claude'); Padding = $false; Hooks = [ordered]@{ 'context-warning.sh' = 'UserPromptSubmit'; 'handoff-offer.sh' = 'SessionStart' }; Nested = $true
        Keys = [ordered]@{ statusLine = 'statusline.mjs' } }
   } else {
     $dir = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path (Get-UserHome) '.copilot' }
-    @{ Name = 'copilot'; Dir = $dir; Scripts = (Get-ScriptDir '.agents'); Padding = $true; HookEvent = 'postToolUse'; Nested = $false; Keys = [ordered]@{ statusLine = 'statusline.mjs' } }
+    @{ Name = 'copilot'; Dir = $dir; Scripts = (Get-ScriptDir '.agents'); Padding = $true; Hooks = [ordered]@{ 'context-warning.sh' = 'postToolUse'; 'handoff-offer.sh' = 'sessionStart' }; Nested = $false; Keys = [ordered]@{ statusLine = 'statusline.mjs' } }
   }
 }
 
@@ -140,7 +140,7 @@ $isOurs = { param($node)
   try { $cmd = $node['command'].GetValue[string](); $cmd -match '(apm-hub/statusline|context-statusline/scripts)"?/(statusline|subagent-statusline)\.mjs"?\s*$' } catch { $false } }
 
 if (-not $Uninstall) {
-  $needed = if ($NoContextWarning) { $files } else { $files + 'context-warning.sh' }
+  $needed = if ($NoContextWarning) { $files } else { $files + @($cfg.Hooks.Keys) + 'hook-lib.sh' }
   foreach ($f in $needed) {
     if (-not (Test-Path -LiteralPath (Join-Path $cfg.Scripts $f))) {
       throw "[$($cfg.Name)] $($cfg.Scripts)/$f not found. The context-statusline skill is not installed for this client (deployed for another target only?). Install it with npx skills for $($cfg.Name) and run the installer from that copy."
@@ -196,7 +196,9 @@ if (-not $Uninstall -and $cfg.Name -eq 'copilot') {
   if (-not ($en | Where-Object { $_ -is [System.Text.Json.Nodes.JsonValue] -and $_.ToJsonString() -ceq '"STATUS_LINE"' })) { $en.Add('STATUS_LINE') }
 }
 if ($Uninstall -or -not $NoContextWarning) {
-  Set-Hook $root $cfg.HookEvent $cfg.Nested "bash $cmdPath/context-warning.sh" (-not $Uninstall)
+  foreach ($s in $cfg.Hooks.Keys) {
+    Set-Hook $root $cfg.Hooks[$s] $cfg.Nested "bash $cmdPath/$s" (-not $Uninstall)
+  }
 }
 $settingsChanged = $root.ToJsonString() -cne $before
 
@@ -205,7 +207,7 @@ if ($settingsChanged) {
   $so.WriteIndented = $true
   $so.Encoder = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
   $out = $root.ToJsonString($so) + "`n"
-  if ($PSCmdlet.ShouldProcess($settings, 'Update statusLine / context warning hook')) {
+  if ($PSCmdlet.ShouldProcess($settings, 'Update statusLine / context warning hooks')) {
     New-Item -ItemType Directory -Path $clientDir -Force | Out-Null
     if (Test-Path -LiteralPath $settings) {
       $bak = "$settings.bak-$([DateTime]::UtcNow.ToString('yyyyMMddHHmmssfff'))"
