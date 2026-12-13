@@ -148,11 +148,22 @@ describe('planner hand-off (#1401)', () => {
       .split('\n## Steps\n')[1]
       .split('\n')
       .find((l) => l.startsWith('3. '));
-    expect(step).toContain('`## Destination`: read `references/map.md` `## Hand-off`');
+    expect(has(step ?? '', ['`## Destination`: read `references/map.md` `## Hand-off`'])).toEqual(
+      [],
+    );
     expect(skill.trimEnd().split('\n').length).toBeLessThanOrEqual(100);
     expect(read(path.join(dir, 'references/help.md'))).toMatch(/only when its map is cleared/);
-    expect(read(path.join(root, 'docs/agents-md-refs/delivery.md'))).toContain(
-      '`references/map.md` `## Hand-off`',
-    );
+    const group = read(path.join(root, 'docs/agents-md-refs/delivery.md'));
+    expect(has(group, ['`references/map.md` `## Hand-off`'])).toEqual([]);
+  });
+
+  it('ready.md counts no decision PBI as a Feature and holds back an uncleared map', () => {
+    const ready = read(path.join(dir, 'references/ready.md'));
+    for (const level of ['Epic', 'Objective']) {
+      const list = ready.split(`\n## ${level}\n`)[1]?.split('\n## ')[0] ?? '';
+      expect(
+        has(list, ['decision PBIs are no Features', 'open decisions is not ready to be planned']),
+      ).toEqual([]);
+    }
   });
 });

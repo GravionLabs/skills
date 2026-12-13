@@ -86,15 +86,6 @@ describe('planner refine of an Objective (#542)', () => {
   });
 });
 
-describe('planner refine of a map (#1401)', () => {
-  it('ready.md counts no decision PBI as a Feature and holds back an uncleared map', () => {
-    for (const level of ['Epic', 'Objective']) {
-      expect(section(level)).toContain('decision PBIs are no Features');
-      expect(section(level)).toMatch(/open decisions is not ready to be planned/);
-    }
-  });
-});
-
 describe('planner ready mark (#1370)', () => {
   it('Refine sets the mark with ready-mark.mts and removes ready on a gap', () => {
     expect(refine).toMatch(/ready-mark\.mts set <nr>/);
