@@ -220,7 +220,7 @@ describe('Get-PublishState.ps1', () => {
     const ref = fs.readFileSync(path.join(skillDir, 'references/close-milestone.md'), 'utf8');
     expect(ref.indexOf('Get-PublishState.ps1')).toBeGreaterThan(0);
     expect(ref.indexOf('Get-PublishState.ps1')).toBeLessThan(ref.indexOf('-Mode close'));
-    const skill = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
+    const skill = fs.readFileSync(path.join(skillDir, 'references/finish.md'), 'utf8');
     expect(skill).toContain('Get-PublishState.ps1 -Sha <merge commit> -Wait -Rerun');
   });
 });

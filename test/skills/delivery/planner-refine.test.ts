@@ -4,7 +4,8 @@ import * as path from 'path';
 const dir = path.resolve(__dirname, '../../../skills/delivery/planner');
 const skill = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf-8');
 const ready = fs.readFileSync(path.join(dir, 'references/ready.md'), 'utf-8');
-const refine = skill.split('\n## Refine\n')[1].split('\n## ')[0];
+const refine = fs.readFileSync(path.join(dir, 'references/refine.md'), 'utf-8');
+const reading = skill.split('\n## Reading an issue\n')[1].split('\n## ')[0];
 const section = (h: string) => ready.split(`## ${h}\n`)[1].split('\n## ')[0];
 
 describe('planner refine definition of ready (#891)', () => {
@@ -24,7 +25,7 @@ describe('planner refine definition of ready (#891)', () => {
   });
 
   it('Refine offers the plan for childless Epic/Feature and a split for size L', () => {
-    expect(refine).toMatch(/Epic or Feature without children[\s\S]*## Interactive/);
+    expect(refine).toMatch(/Epic or Feature without children[\s\S]*interactive plan/);
     expect(refine).toMatch(/size L[\s\S]*split[\s\S]*after approval/);
   });
 
@@ -48,10 +49,13 @@ describe('planner refine definition of ready (#891)', () => {
     expect(refine).toMatch(/gh label create/);
   });
 
-  it('Refine gives created PBIs no milestone and asks once for new Features (#1071)', () => {
-    expect(refine).toMatch(/PBIs created in `## Interactive` step 4 get none/);
-    expect(refine).toMatch(/Features created from an Epic or Objective[\s\S]*ask once, optional/);
-    expect(refine).not.toMatch(/else the one of the Feature/);
+  it('the interactive plan gives created PBIs no milestone and asks once for new Features (#1071)', () => {
+    const interactive = fs.readFileSync(path.join(dir, 'references/interactive.md'), 'utf-8');
+    expect(interactive).toMatch(/PBIs created in step 4 get none/);
+    expect(interactive).toMatch(
+      /Features created from an Epic or Objective[\s\S]*ask once, optional/,
+    );
+    expect(interactive).not.toMatch(/else the one of the Feature/);
   });
 
   it('description triggers on "refine #N"', () => {
@@ -144,7 +148,7 @@ describe('planner refine shows one summary and sets ready on the answer (#1420)'
 
 describe('planner refine of a decision PBI (#1400)', () => {
   it('Refine changes nothing and names planner work', () => {
-    const rule = refine.split('\n').filter((line) => line.includes('`decision:<type>`'));
+    const rule = reading.split('\n').filter((line) => line.includes('`decision:<type>`'));
     expect(rule).toHaveLength(1);
     expect(
       ['change nothing', 'reply one line', '`planner work <map> <nr>`'].filter(

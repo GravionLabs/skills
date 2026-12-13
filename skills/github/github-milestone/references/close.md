@@ -1,0 +1,8 @@
+# close
+
+Release routine: tag, `create` the next milestone if missing, then `close M<nnn> [--version <x.y.z>] [--move-to M<nnn>]` (`--move-to` needs a target that already exists and is open) → without `--version` the newest release tag not yet assigned to a milestone (when every tag is assigned, pass `--version <x.y.z>`); with `--version` several milestones may carry the same version (one release can ship several milestones); that tag must exist. `closed: true` reports `closed milestone <title>` (the new `M<nnn> (x.y.z)`) and, for `moved[]`, `moved #a, #b to <M<nnn>>`. `closed: false` with `state: closed` reports `milestone <title> was already closed`. `closed: false` with `openIssues[]` closed and renamed nothing: list them and ask whether to rerun with `--move-to M<nnn>` (the target must exist and be open; create it first with `create`). `--move-to` is checked first, also without open issues: an invalid, missing, closed or same target is exit 1 and nothing changes. A failed move or close exits 1 and leaves the milestone open, nothing is rolled back; the message lists what moved so far. Rerun the same command: moved issues are no longer open there, so it continues.
+
+## Gotchas
+
+- `close` renames only `M<nnn> [<Topic>]` to `M<nnn> [<Topic>] (x.y.z)`, in the one request that closes it (open issues without `--move-to` leave the title as it is); it never edits the due date or deletes a milestone, needs the tag `v<x.y.z>`, and moves only open issues (never pull requests) and only with `--move-to` to an existing open milestone, never created implicitly. Nothing else moves issues.
+- Known gap: `close --move-to` does not check the milestone rule (an Epic, or a PBI or Bug from before ADR 0010, is moved). Follow-up in the next milestone.

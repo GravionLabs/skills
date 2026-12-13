@@ -31,7 +31,7 @@ describe('the expected risk of a PBI', () => {
     const pbi = ready.slice(ready.indexOf('## PBI'), ready.indexOf('## Bug'));
     expect(pbi).toContain('`## Risk` section');
     expect(pbi).toContain('not ready');
-    expect(read('skills/delivery/planner/SKILL.md')).toContain('Missing `## Risk`');
+    expect(read('skills/delivery/planner/references/refine.md')).toContain('Missing `## Risk`');
   });
 
   it('has github-issue write the section into created PBIs and the templates carry it', () => {

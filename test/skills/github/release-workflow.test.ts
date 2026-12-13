@@ -95,12 +95,14 @@ describe('closing docs (#382)', () => {
 
 const skillDir = path.join(root, 'skills/github/github-release');
 const skill = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf-8');
+const cutRef = fs.readFileSync(path.join(skillDir, 'references/cut.md'), 'utf-8');
+const finishRef = fs.readFileSync(path.join(skillDir, 'references/finish.md'), 'utf-8');
 
 describe('github-release skill (#358, #769)', () => {
   it('cut checks for mark-merged-issues and never adds the template silently', () => {
-    expect(skill).toContain('releaseWorkflow');
-    expect(skill).toContain('templates/release-branch.yml');
-    expect(skill).toContain('never silently');
+    expect(cutRef).toContain('releaseWorkflow');
+    expect(cutRef).toContain('templates/release-branch.yml');
+    expect(cutRef).toContain('never silently');
     expect(fs.existsSync(path.join(skillDir, 'references/closing.md'))).toBe(true);
   });
 
@@ -140,8 +142,8 @@ describe('github-release skill refuses a released branch (#252)', () => {
     if (start < 0 || end < 0) throw new Error(`marker missing: ${from} … ${to}`);
     return text.slice(start, end);
   };
-  const cut = section(skill, '## cut', '## finish');
-  const finish = section(skill, '## finish', '## Gotchas');
+  const cut = cutRef;
+  const finish = section(finishRef, '# finish', '## Gotchas');
 
   it('finish stops with "already released; cut a new release branch" for released states', () => {
     expect(skill).toContain('already released; cut a new release branch');
@@ -160,7 +162,7 @@ describe('github-release skill refuses a released branch (#252)', () => {
     expect(cut).toContain('staleLines');
     expect(cut).toContain('git push origin --delete release/<x.y>');
     expect(cut).toContain('guardrail');
-    expect(skill).not.toContain('GIT_GUARDRAILS_OFF');
+    expect(`${skill}\n${cutRef}`).not.toContain('GIT_GUARDRAILS_OFF');
   });
 
   it('the base is the default branch unless a milestone or a release branch is the target (#736)', () => {

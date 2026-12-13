@@ -3,8 +3,9 @@ import * as path from 'path';
 
 const root = path.resolve(__dirname, '../../..');
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf-8');
-const skill = read('skills/github/github-release/SKILL.md');
-const finish = skill.slice(skill.indexOf('## finish'), skill.indexOf('## Gotchas'));
+const finishRef = read('skills/github/github-release/references/finish.md');
+const skill = `${read('skills/github/github-release/SKILL.md')}\n${finishRef}`;
+const finish = finishRef.slice(0, finishRef.indexOf('## Gotchas'));
 const bump = finish.split('\n').find((l) => l.startsWith('2. Bump')) ?? '';
 const branches = read('skills/github/github-issue/references/release-branches.md');
 const contributing = read('CONTRIBUTING.md');

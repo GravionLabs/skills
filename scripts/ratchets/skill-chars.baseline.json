@@ -1,12 +1,10 @@
 {
   "skills/delivery/deliver/SKILL.md": 6262,
   "skills/delivery/host-poimen/SKILL.md": 8525,
-  "skills/delivery/planner/SKILL.md": 13154,
+  "skills/delivery/planner/SKILL.md": 8782,
   "skills/delivery/retro/SKILL.md": 7057,
   "skills/github/github-issue/SKILL.md": 6108,
-  "skills/github/github-milestone/SKILL.md": 11351,
   "skills/github/github-pull-request/SKILL.md": 8453,
-  "skills/github/github-release/SKILL.md": 12077,
   "skills/ng/ng-implementation/SKILL.md": 7224,
   "skills/shared/project-setup/SKILL.md": 6167,
   "skills/ts/setup-oxc-husky/SKILL.md": 6298
