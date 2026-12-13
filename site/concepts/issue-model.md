@@ -22,11 +22,12 @@ The skills work on one issue hierarchy with a fixed set of labels. `github-issue
 
 ## Labels
 
-| Label              | Meaning                                                           | Effect                                                                                    |
-| :----------------- | :---------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |
-| `needs-refinement` | The issue is not ready: criteria, size or blockers are missing.   | `deliver` skips it. `planner refine <nr>` checks it and removes the label when ready.     |
-| `needs-decision`   | A question is open (a comment holds it) or the PBI is a decision. | `deliver` pauses or skips it. Answer in the issue, remove the label, run `deliver` again. |
-| `interactive`      | The work needs a person in the loop, or a larger model.           | Skipped by `deliver --unattended`; delivered in an interactive session.                   |
+| Label              | Meaning                                                               | Effect                                                                                    |
+| :----------------- | :-------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |
+| `needs-refinement` | The issue is not ready: criteria, size or blockers are missing.       | `deliver` skips it. `planner refine <nr>` checks it and removes the label when ready.     |
+| `needs-decision`   | A question is open (a comment holds it) or the PBI is a decision.     | `deliver` pauses or skips it. Answer in the issue, remove the label, run `deliver` again. |
+| `interactive`      | The work needs a person in the loop, or a larger model.               | Skipped by `deliver --unattended`; delivered in an interactive session.                   |
+| `decision:<type>`  | A decision PBI of a map: `research`, `prototype`, `grilling`, `task`. | Never delivered; resolved with `planner work`.                                            |
 
 A PBI that another session claimed (assignee) is skipped too, see [delivery](../delivery.md).
 
