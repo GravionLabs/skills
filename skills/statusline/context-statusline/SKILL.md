@@ -3,6 +3,7 @@ name: context-statusline
 description: '/context-statusline: install a status line (model, context %, git branch, limits) for Claude Code or Copilot CLI, plus a context warning hook. Use for "show context usage in the status line".'
 disable-model-invocation: true
 metadata:
+  requires: handoff
   opencode/autoinvoke: 'false'
 ---
 
