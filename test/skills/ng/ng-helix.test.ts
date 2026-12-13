@@ -61,13 +61,28 @@ describe('ng-helix skill', () => {
     expect(migration).toContain('`references/style-lint.md`');
     expect(migration).not.toContain('pnpm add');
   });
-  it('loads the testing reference for tests and links ng-test and the harness issue', () => {
+  it('loads the testing reference for tests and links ng-test and the Helix testing page', () => {
     const row = skill.split('\n').find((line) => line.includes('`references/testing.md`'));
     expect(row).toContain('Tests of Helix-based components');
     const testing = read(path.join(root, 'references/testing.md'));
     expect(testing).toContain('`ng-test`');
-    expect(testing).toContain('no component test harnesses and no `testing` entry point');
-    expect(testing).toContain('https://github.com/GravionLabs/helix/issues/1226');
+    expect(testing).toContain(
+      'https://github.com/GravionLabs/helix/blob/main/docs/components/testing.md',
+    );
+  });
+  it('loads a field harness and a dialog harness from the testing entry point', () => {
+    const testing = read(path.join(root, 'references/testing.md'));
+    const headings = testing.split('\n').filter((line) => line.startsWith('## '));
+    expect(headings).toEqual(expect.arrayContaining(['## Harness or role query', '## Harnesses']));
+    const section = testing.split('## Harnesses\n')[1].split('\n## ')[0];
+    const code = [
+      "from '@gravionlabs/helix-ui/testing'",
+      'TestbedHarnessEnvironment.loader(fixture)',
+      'TestbedHarnessEnvironment.documentRootLoader(fixture)',
+      'getHarness(HxFieldHarness.with(',
+      'getHarness(HxDialogHarness.with(',
+    ];
+    for (const call of code) expect(section, call).toContain(call);
   });
   it('selects no element by a Helix class or CSS query in any example', () => {
     const testing = read(path.join(root, 'references/testing.md'));

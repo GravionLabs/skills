@@ -2,7 +2,56 @@
 
 TestBed and the test runner: the skill `ng-test`. Recipes under test: [recipes.md](recipes.md).
 
-Helix ships no component test harnesses and no `testing` entry point yet ([GravionLabs/helix#1226](https://github.com/GravionLabs/helix/issues/1226) plans them in `@gravionlabs/helix-ui/testing`). Until they ship, test through the DOM as a user does.
+From `@gravionlabs/helix-ui` 22.13.0 the entry point `@gravionlabs/helix-ui/testing` ships component test harnesses on the Angular CDK (`@angular/cdk/testing`); import it in tests only. Use a harness instead of writing a DOM helper. Filters, methods and the newest harnesses: [docs/components/testing.md](https://github.com/GravionLabs/helix/blob/main/docs/components/testing.md) of Helix.
+
+## Harness or role query
+
+Use a harness to read or drive a component that has one:
+
+- `HxFieldHarness` (label, hint, shown error, required, invalid)
+- `HxSelectHarness`, `HxSelectOptionHarness`
+- `HxSwitchHarness`, `HxCheckboxHarness`
+- `HxButtonHarness`, `HxSelectButtonHarness`, `HxToggleButtonHarness`
+- `HxDialogHarness`, `HxMessageHarness`
+- `HxListHarness`, `HxListRowHarness`
+
+Use a role query (below) for everything else, for what a harness does not expose (focus position, `aria-busy`, `aria-describedby` wiring, `alertdialog`), and on a helix-ui version before 22.13.0.
+
+## Harnesses
+
+`TestbedHarnessEnvironment.loader(fixture)` finds what is inside the component. Dialogs and other overlays live outside it: load them with `documentRootLoader(fixture)`. `NameForm` and `Opener` are the hosts of the form and dialog sections below.
+
+```ts
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { HxButtonHarness, HxDialogHarness, HxFieldHarness } from '@gravionlabs/helix-ui/testing';
+
+it('shows the error of a field after blur', async () => {
+  const fixture = TestBed.createComponent(NameForm);
+  const loader = TestbedHarnessEnvironment.loader(fixture);
+  const name = await loader.getHarness(HxFieldHarness.with({ label: 'Name' }));
+  expect(await name.getError()).toBeNull();
+
+  const input = (await name.getControl())!;
+  await input.focus();
+  await input.blur();
+
+  expect(await name.getError()).toBe('Enter a name');
+  expect(await name.isInvalid()).toBe(true);
+});
+
+it('opens the dialog with its field', async () => {
+  const fixture = TestBed.createComponent(Opener);
+  const loader = TestbedHarnessEnvironment.loader(fixture);
+  await (await loader.getHarness(HxButtonHarness.with({ text: 'Rename' }))).click();
+
+  const root = TestbedHarnessEnvironment.documentRootLoader(fixture);
+  const dialog = await root.getHarness(HxDialogHarness.with({ title: 'Rename project' }));
+  const name = await dialog.getHarness(HxFieldHarness.with({ label: 'Name' }));
+  expect(await name.isInvalid()).toBe(false);
+});
+```
+
+jsdom has no `scrollIntoView`: before `HxSelectHarness.selectOption` set `Element.prototype.scrollIntoView = () => {};`.
 
 ## Queries
 
