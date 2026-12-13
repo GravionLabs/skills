@@ -14,11 +14,12 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   appMint,
   appTokenCommand,
 } from '../../../skills/delivery/deliver/scripts/gates/app-token.mts';
+import { mintToken } from '../../../skills/delivery/deliver/scripts/app-token.mts';
 import { gateMain, readResult } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 
 const gate = path.resolve(
@@ -52,7 +53,16 @@ beforeAll(() => {
 });
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
-afterEach(() => vi.unstubAllGlobals());
+// the pauses before a repeat of the token request count in DELIVER_TICK_MS
+beforeEach(() => {
+  vi.stubEnv('DELIVER_TICK_MS', '0');
+  vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers });
@@ -162,9 +172,10 @@ describe('app-token', () => {
     ['a key file of the checkout', () => ['acme/widget', '--out', out()], { relative: true }],
   ])('reports usage on %s and mints nothing', async (_name, args, change) => {
     const fetch = stubFetch();
+    // XDG_CONFIG_HOME without a config file: the machine config of whoever runs the test is not read
     const own =
       'none' in change
-        ? {}
+        ? { XDG_CONFIG_HOME: dir }
         : { ...env, ...('relative' in change ? { DELIVER_APP_KEY_FILE: 'app.pem' } : change) };
     await expect(run(args(), own)).resolves.toMatchObject({ result: { result: 'usage' } });
     expect(fetch).not.toHaveBeenCalled();
@@ -186,6 +197,50 @@ process.stdout.write(fs.readFileSync(${JSON.stringify(key)}, 'utf8'));`,
     await expect(run(['acme/widget', '--out', file], own)).resolves.toMatchObject({
       result: { result: 'pass' },
     });
+  });
+
+  it.each([
+    ['a network error', () => Promise.reject(new TypeError('fetch failed')), 'fetch failed'],
+    ['a 5xx', async () => json(502, {}), 'HTTP 502'],
+  ])('repeats the token request after %s', async (_name, failing, reason) => {
+    const fetch = stubFetch();
+    fetch.mockImplementationOnce(failing);
+    const logs: string[] = [];
+    const settings = { appId: '4242', keyFile: key };
+    await expect(
+      mintToken(settings, 'acme/widget', undefined, (text) => logs.push(text)),
+    ).resolves.toMatchObject({ token: SECRET });
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(logs).toEqual([
+      `GitHub GET /repos/acme/widget/installation failed (${reason}): repeats in 5 s`,
+    ]);
+  });
+
+  it('gives up after three repeats and does not repeat a 4xx', async () => {
+    const settings = { appId: '4242', keyFile: key };
+    const logs: string[] = [];
+    const mint = () => mintToken(settings, 'acme/widget', undefined, (text) => logs.push(text));
+    const fetch = vi.fn<() => Promise<Response>>().mockRejectedValue(new TypeError('fetch failed'));
+    vi.stubGlobal('fetch', fetch);
+    await expect(mint()).rejects.toThrow('fetch failed');
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(logs.at(-1)).toContain('after 4 attempts');
+    const missing = stubFetch(granted, () => json(404, {}));
+    await expect(mint()).rejects.toThrow('HTTP 404');
+    expect(missing).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends the pause before a repeat on a stop request', async () => {
+    const settings = { appId: '4242', keyFile: key };
+    const fetch = vi.fn<() => Promise<Response>>().mockRejectedValue(new TypeError('fetch failed'));
+    vi.stubGlobal('fetch', fetch);
+    let checks = 0;
+    // the stop request arrives during the first pause
+    const stopped = () => ++checks > 2;
+    await expect(appMint(settings, 'acme/widget', undefined, () => {}, stopped)).rejects.toThrow(
+      'stopped during the pause before a repeat',
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('gives a token source the token, or throws the reason', async () => {

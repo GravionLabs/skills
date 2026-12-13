@@ -108,3 +108,31 @@ describe('language skills: triggers and no generic content (#784)', () => {
     expect(t).not.toContain('[TestFixture]');
   });
 });
+
+describe('language test skills: review rules (#1387)', () => {
+  const reviewRules = (l: string) =>
+    testSkill(l)
+      .split(/^## Review rules$/m)
+      .slice(1);
+
+  it.each([...langs, 'go'])(
+    '%s-test points to the bar and the catalog, then red and yellow',
+    (l) => {
+      const sections = reviewRules(l);
+      expect(sections).toHaveLength(1);
+      const lines = sections[0].trim().split('\n').filter(Boolean);
+      const pointers = [...lines[0].matchAll(/`([\w-]+)` `(references\/[\w-]+\.md)`/g)];
+      expect(pointers.map((m) => `${m[1]}/${m[2]}`)).toEqual([
+        'implementation/references/test-quality.md',
+        'code-review/references/test-antipatterns.md',
+      ]);
+      for (const [, skill, ref] of pointers) {
+        expect(fs.existsSync(path.join(packages, 'shared', skill, ref))).toBe(true);
+      }
+      const rules = lines.slice(1);
+      expect(rules.filter((r) => !/^- (🔴|🟡) /u.test(r))).toEqual([]);
+      expect(rules.some((r) => /^- 🔴 .*`[^`]+`/u.test(r))).toBe(true);
+      expect(rules.some((r) => /^- 🟡 .*`[^`]+`/u.test(r))).toBe(true);
+    },
+  );
+});

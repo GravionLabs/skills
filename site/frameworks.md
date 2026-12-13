@@ -82,7 +82,7 @@ Reviewed at commit `abeeaf9` (2026-11-19), MIT licensed. Since our first adaptat
 - New skills (#947): `github-triage` for issues filed by others, `glossary` with
   `grill-me --docs`, `handoff`, `prototype`, `wizard`, `architecture-survey`.
 - `planner chart`, a decision map for foggy Objectives and Epics
-  (#949, from `wayfinder`).
+  (#949, from `wayfinder`; [guide](guides/plan-an-issue.md#chart-a-decision-map-first)).
 
 Not taken: `ask-matt` (router), `to-questionnaire`, `wait-what`, `teach`, the `writing-*` skills,
 the three-way split `grilling` / `grill-me` / `grill-with-docs`.

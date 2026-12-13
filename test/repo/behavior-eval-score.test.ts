@@ -67,6 +67,17 @@ describe('blinding', () => {
     expect(checkBlinding(path.join(dir, 'skip'), 'hi', ['.claude/skills/x'])).toEqual([]);
     expect(checkBlinding(path.join(dir, 'skip'), 'hi')).toHaveLength(1);
   });
+
+  it('accepts a skill file name only when the SKILL.md of the folder mentions it', () => {
+    const skill = path.join(dir, 'named/.claude/skills/x');
+    fs.mkdirSync(path.join(skill, 'references'), { recursive: true });
+    fs.writeFileSync(path.join(skill, 'SKILL.md'), 'load references/test-rules.md');
+    fs.writeFileSync(path.join(skill, 'references/test-rules.md'), 'x');
+    fs.writeFileSync(path.join(skill, 'references/judge-notes.md'), 'x');
+    expect(checkBlinding(path.join(dir, 'named'), 'hi', ['.claude/skills/x'])).toEqual([
+      'name .claude/skills/x/references/judge-notes.md: "judge"',
+    ]);
+  });
 });
 
 describe('analyzeTranscript', () => {

@@ -16,12 +16,14 @@ Milestone points follow [ADR 0010](https://github.com/GravionLabs/skills/blob/ma
 - No implementation details in the body.
 - Every child issue that pulls in a pin (`SOURCE.txt`, a tag in a dependency) has a `Requires: <owner>/<repo>#<feature>` or `Requires: <owner>/<repo>@<milestone> released|rc` edge, in the child or in the Objective's `## Requires` (a code dependency stays a native `blocked-by` link). A pin without an edge is a gap.
 - No milestone on the Objective.
+- A map (`## Destination`, `map.md` `## Hand-off`): decision PBIs are no Features. A map with open decisions is not ready to be planned: the gap is `not cleared`.
 
 ## Epic
 
 - Outcome: what is true when the Epic is done.
 - Scope and out of scope.
 - Features as sub-issues.
+- A map (`## Destination`, `map.md` `## Hand-off`): decision PBIs are no Features. A map with open decisions is not ready to be planned: the gap is `not cleared`.
 
 ## Feature
 
@@ -75,6 +77,7 @@ A PBI or Bug that passes its list, has no open decision and was accepted by the 
 - Who may set it: `refine`, only after the owner's answer (`## Ready summary`), or the owner by hand. A label without a matching marker counts as not ready.
 - A check that fails (`refine`) removes `ready`, deletes nothing else and reports the gaps. `refine --check` is read-only: it reports `ready: true|false`.
 - Not marked: Objectives, Epics, Features. Readers: `next-issue` of `deliver` with `deliver.requireReady`, and `guard`.
+- One exception: the Bug of a red base that `deliver-loop.mts` filed or reused in its run starts without the mark ([ADR 0025](https://github.com/GravionLabs/skills/blob/main/docs/adr/0025-the-bug-of-a-red-base-is-delivered-without-a-ready-mark.md)); its marker `<!-- deliver-base-red -->` alone is none.
 
 ## Ready summary
 

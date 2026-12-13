@@ -24,3 +24,10 @@ A new top-level folder like `apps/<name>` that no `specMap` glob matches is a ne
 2. add the `specMap` entry `<folder>/**` → that file to `.agents/config.json`
 
 Without the entry CI never checks the new service.
+
+## Capability specs
+
+A capability spec `<specDir>/<capability>.md` describes current behavior as requirements with WHEN/THEN scenarios: layout, scenario format and rules of a change in [spec-scenarios.md](spec-scenarios.md).
+
+- A `specMap` glob may point to a service spec or a capability spec.
+- A new capability gets, in the same commit, its file from [templates/capability-spec.md](../templates/capability-spec.md) and a `specMap` entry, like `## New service` does for services.

@@ -1,7 +1,7 @@
-import { spawnSync } from 'child_process';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { PwshWorker } from '../../helpers/pwsh-worker';
 
 const SCRIPT = path.resolve(
@@ -45,8 +45,9 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
         fs.writeFileSync(
           path.join(bins[k], name),
           `#!/bin/sh\ncase "$*" in *--version*) exit ${probe};; esac\n` +
-            `{ printf '%s' ${name}; for a in "$@"; do printf '\\t%s' "$a"; done; echo; } >> "$FAKE_LOG"\n` +
-            (name === 'bad' ? 'echo broken >&2; exit 5\n' : ''),
+            `{ printf '%s' ${name}; for a in "$@"; do printf '\\t%s' "$a"; done; echo; } >> "$FAKE_LOG"\n${
+              name === 'bad' ? 'echo broken >&2; exit 5\n' : ''
+            }`,
           { mode: 0o755 },
         );
     }
@@ -150,14 +151,14 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
     expect(callLines().join('\n')).not.toContain('stylelint');
   });
 
-  // ADR 0006: .oxlintrc.json wins over a leftover biome.json; ng keeps eslint for the .html templates
+  // ADR 0006: .oxlintrc.json wins over a leftover biome.json; ng keeps eslint for the .html and inline .ts templates
   it.each([
     ['ts', ['npx --no-install oxlint --no-error-on-unmatched-pattern a.ts']],
     [
       'ng',
       [
         'npx --no-install oxlint --no-error-on-unmatched-pattern a.ts',
-        'npx --no-install eslint c.html',
+        'npx --no-install eslint a.ts c.html',
       ],
     ],
   ])('an oxc project lints %s with oxlint', async (lang, cmds) => {

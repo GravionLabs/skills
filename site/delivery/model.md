@@ -13,7 +13,7 @@ Three repositories make up the model:
 ## From an Objective to a release
 
 1. **Objective.** You write an `[Objective]`: an outcome that spans repositories, with the affected repositories, its `Requires:` lines and criteria a person checks.
-2. **Plan.** `planner` cuts it into Features in the target repositories, a Feature into PBIs. The Features can get a milestone, the roadmap of each repository ([roadmap](../guides/roadmap.md)).
+2. **Plan.** Optional first: when the way to the outcome is not clear yet, `planner chart` writes a decision map and `planner work` answers its decisions one by one ([guide](../guides/plan-an-issue.md#chart-a-decision-map-first)). `planner` then cuts it into Features in the target repositories, a Feature into PBIs. The Features can get a milestone, the roadmap of each repository ([roadmap](../guides/roadmap.md)).
 3. **Release branch.** `github-release cut` provides the rolling `release/next` and an open milestone for it.
 4. **Deliver.** One [`deliver-loop`](../guides/deliver.md#the-loop) per repository works the PBIs and Bugs: implement, review, gates, merge into `release/next`. The merge sets the milestone of the PBI. The loop removes its own worktree and branch after a merge.
 5. **Retro.** Before the release pull request, the loop runs `retro` for the milestone.

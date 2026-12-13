@@ -171,3 +171,12 @@ describe('governance schema and docs', () => {
     expect(read('skills/github/github-issue/references/decisions.md')).toContain('needs-decision');
   });
 });
+
+describe('adr pull request of a PBI (#934)', () => {
+  it('SKILL.md has a section on the pull request of a PBI', () => {
+    const heads = read('skills/shared/adr/SKILL.md')
+      .split('\n')
+      .filter((l) => l.startsWith('## '));
+    expect(heads.find((h) => h === '## Pull request of a PBI')).toBeDefined();
+  });
+});

@@ -9,6 +9,7 @@
   inserted at `<!-- roadmap:slot done -->` (no slot: before `## Later`, else at the end). New plan blocks go to `<!-- roadmap:slot plan -->`.
   Plan blocks list Features only (ADR 0010); their open PBIs and Bugs add size, `needs-decision` and blockers to the Feature row.
   `later` lists the Features without milestone and the PBIs and Bugs without an open Feature ("unplanned, ships at merge").
+  A PBI with a `decision:<type>` label is in neither; the `where` row of its parent counts it (`2 decisions open`).
   Output: the unified diff on stdout; the file is written only with -Write. Details: references/roadmap-md.md.
 .PARAMETER State
   JSON string or file path.
@@ -73,6 +74,9 @@ function Get-Why($i) {
   $w -join '; '
 }
 
+# a decision PBI of a map is a question, not work: no rollup and no `later` row, only a count on its parent's `where` row
+function Test-Decision($i) { $i.level -eq 'pbi' -and [bool](@($i.labels) -like 'decision:*') }
+
 # only Features are planned (ADR 0010): a PBI or Bug counts towards the open Feature above it, when there is one
 $byNumber = @{}
 foreach ($i in $issues) { $byNumber[[int]$i.number] = $i }
@@ -88,7 +92,7 @@ function Get-Feature($i) {
 }
 $kidsOf = @{}
 $featureOf = @{}
-foreach ($i in ($issues | Where-Object { $_.level -in 'pbi', 'bug' } | Sort-Object number)) {
+foreach ($i in ($issues | Where-Object { $_.level -in 'pbi', 'bug' -and -not (Test-Decision $_) } | Sort-Object number)) {
   $f = Get-Feature $i
   if (-not $f) { continue }
   $featureOf[[int]$i.number] = [int]$f.number
@@ -126,7 +130,10 @@ $blocks['intro'] = "Updated $Date. Last release " + $(if ($st.latestTag) { "``$(
 
 $rows = @(foreach ($i in ($issues | Where-Object { $_.level -in 'epic', 'feature' })) {
   $kids = @($issues | Where-Object { $_.parent -eq $i.number } | ForEach-Object { "#$($_.number)" })
-  , @("#$($i.number) $($i.title)", $(if ($kids) { 'open: ' + ($kids -join ', ') } else { 'no open children' }), $(if ($i.milestone) { $i.milestone } else { 'not scheduled' }))
+  $decisions = @($issues | Where-Object { $_.parent -eq $i.number -and (Test-Decision $_) }).Count
+  $state = if ($kids) { 'open: ' + ($kids -join ', ') } else { 'no open children' }
+  if ($decisions) { $state += "; $decisions decision$(if ($decisions -gt 1) { 's' }) open" }
+  , @("#$($i.number) $($i.title)", $state, $(if ($i.milestone) { $i.milestone } else { 'not scheduled' }))
 })
 $blocks['where'] = if ($rows.Count) { Get-Table @('Epic / Feature', 'State', 'Milestone') $rows } else { 'No open Epic or Feature.' }
 
@@ -136,7 +143,7 @@ $later = @(
     $why = Get-Why $f
     , @("#$($f.number)", $f.title, $(if ($why) { $why } else { 'no milestone' }))
   }
-  foreach ($i in ($issues | Where-Object { $_.level -in 'pbi', 'bug' -and -not $featureOf.ContainsKey([int]$_.number) -and -not ($_.milestone -and @($_.labels) -contains 'release-test') })) {
+  foreach ($i in ($issues | Where-Object { $_.level -in 'pbi', 'bug' -and -not (Test-Decision $_) -and -not $featureOf.ContainsKey([int]$_.number) -and -not ($_.milestone -and @($_.labels) -contains 'release-test') })) {
     , @("#$($i.number)", $i.title, ((@('unplanned, ships at merge', (Get-Why $i)) | Where-Object { $_ }) -join '; '))
   }
 )

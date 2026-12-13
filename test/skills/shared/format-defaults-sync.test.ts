@@ -1,5 +1,5 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 // The `## Format` section of every <lang>-implementation skill spells the default commands of Format-Changed.ps1;
 // this test keeps both in sync. It reads the `$defaults` table of the script as text (no pwsh): that the script really
@@ -18,7 +18,7 @@ const sectionLines = (lang: string): string[] => {
   return section.split('\n').filter((l) => l.trim());
 };
 const line = (lang: string, label: string): string =>
-  sectionLines(lang).find((l) => l.startsWith('- ' + label)) ?? '';
+  sectionLines(lang).find((l) => l.startsWith(`- ${label}`)) ?? '';
 // the backticked commands of a line, in order (only those with {files}: `biome.json[c]` is a file name)
 const commands = (text: string): string[] =>
   [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((c) => c.includes('{files}'));
@@ -52,7 +52,7 @@ const defaults = (lang: string, biome: boolean, mode: Mode): string[] =>
     stepCommands(s, mode),
   );
 
-// an oxc project (ADR 0006): the oxfmt and oxlint step lines, plus the eslint step on .html of ng
+// an oxc project (ADR 0006): the oxfmt and oxlint step lines, plus the eslint template step of ng
 const oxcLine = (tool: string) =>
   script
     .split('\n')

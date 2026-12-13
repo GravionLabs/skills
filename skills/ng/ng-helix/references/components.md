@@ -32,7 +32,7 @@ Selectors, exported classes and the inputs an app uses, from `docs/components/*.
 | `hx-field` | `label`, `hint`, `error`, `required` |
 
 - Renders label, hint, error and required marker and wires `id`, `aria-describedby`, `aria-invalid`, `aria-required`.
-- The error shows once the control is invalid and touched; without a form a set `error` shows at once. `required` marks only, it adds no validator.
+- The error shows once the control is invalid and touched, with Signal Forms the `message` of the first error when `error` is unset; without a form a set `error` shows at once. `required` marks only, it adds no validator.
 
 ## Input group: `HxInputGroup`, `HxInputGroupAddon`
 

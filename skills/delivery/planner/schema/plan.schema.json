@@ -24,9 +24,22 @@
       "then": {
         "required": ["parent_repo"],
         "properties": {
-          "level": { "const": "feature" },
           "items": { "items": { "required": ["repo"] } }
-        }
+        },
+        "anyOf": [
+          { "properties": { "level": { "const": "feature" } } },
+          {
+            "properties": {
+              "level": { "const": "pbi" },
+              "items": {
+                "items": {
+                  "required": ["labels"],
+                  "properties": { "labels": { "contains": { "pattern": "^decision:" } } }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ],

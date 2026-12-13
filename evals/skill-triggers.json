@@ -4,7 +4,8 @@
     "shouldTrigger": [
       "Plan issue #42 into PBIs with blockers and sizes",
       "Break Feature #120 down into PBIs and write the plan.json",
-      "Refine PBI #57, it has no acceptance criteria yet: check it is ready and ask me only what is missing"
+      "Refine PBI #57, it has no acceptance criteria yet: check it is ready and ask me only what is missing",
+      "Chart Epic #88 as a decision map, we do not know the way to it yet"
     ],
     "shouldNotTrigger": [
       "Implement issue #42 and open a pull request",

@@ -43,6 +43,8 @@ import {
 import { type ProfileEvent, profileValidator } from '../../helpers/agent-events-profile.ts';
 import { type HostScenario, type WorkerScript, runLead } from './deliver/fake-host.mts';
 import { create } from './deliver/tracker/fake.mts';
+import { create as github } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
+import { createFakeGh } from '../../helpers/fake-gh';
 
 const root = path.resolve(__dirname, '../../..');
 const stepScript = path.join(root, 'skills/delivery/deliver/scripts/step.mts');
@@ -2520,6 +2522,87 @@ describe('leafStep closes a worker once its report is read (#1364)', () => {
     it('delivers an unmarked leaf without the setting', async () => {
       const out = await lead(12);
       expect(out.report).toMatchObject({ outcome: 'merged' });
+    });
+
+    // #1616: the GitHub tracker over a fake gh; #900 is the Bug the run filed, #901 only carries its marker
+    describe('the Bug of a red base (#1616)', () => {
+      const HANDLER = `(call) => {
+        const a = call.args;
+        if (a[0] === 'repo') return { rest: 'o/r' };
+        const issue = (number) => ({
+          number, title: '[Bug] fix: release/next is red (ci)', state: 'open', html_url: 'https://example.test/' + number,
+          body: '<!-- deliver-base-red -->', author_association: 'OWNER', user: { login: 'owner' },
+          labels: [{ name: 'bug' }], repository_url: 'https://api.github.com/repos/o/r',
+        });
+        if (a.includes('POST')) return { rest: issue(900) };
+        const route = a[1];
+        if (route.includes('issues?labels=bug')) return { rest: [[]] };
+        if (route.endsWith('/permission')) return { rest: { permission: 'admin' } };
+        if (route.includes('/comments')) return { rest: [[]] };
+        if (route.includes('pulls?state=open')) return { rest: [[]] };
+        const [, last] = route.split('repos/o/r/issues/');
+        if (last && Number(last) > 0) return { rest: issue(Number(last)) };
+        throw new Error('unexpected ' + a.join(' '));
+      }`;
+      const pass = (): GateResult => ({
+        result: 'pass',
+        reason: '',
+        evidence: { base: 'release/next' },
+      });
+      const firstAction = async (issue: number, filed: boolean) => {
+        const gh = createFakeGh(mkdtempSync(path.join(dir, 'gh-')), HANDLER);
+        const before = process.env.PATH;
+        process.env.PATH = gh.env().PATH;
+        try {
+          const tracker = github({
+            cwd: repo,
+            repo: 'o/r',
+            base: 'release/next',
+            selection: {},
+            trustAuthors: false,
+            requireReady: true,
+          });
+          if (filed) expect(tracker.reportBaseRed([{ name: 'ci', url: 'u' }], {}).id).toBe(900);
+          const action = await leafStep({
+            now: () => Date.parse('2026-12-13T12:00:00Z'),
+            tracker,
+            trackerAt: () => tracker,
+            events: eventsDir,
+            issue,
+            run: uuid7(),
+            result: undefined,
+            cwd: repo,
+            layers: [],
+            gates: { ...GATES, mergeBase: pass, stage: pass, mergedMeanwhile: pass },
+          });
+          return { action, filed: gh.calls().find((c) => c.args.includes('POST')) };
+        } finally {
+          process.env.PATH = before;
+        }
+      };
+
+      it('starts the implementer of the Bug this run filed, and gives it a risk floor', async () => {
+        const { action, filed } = await firstAction(900, true);
+        expect(action).toMatchObject({ do: 'start-worker', role: 'implementer' });
+        const body = filed!.args.find((arg) => arg.startsWith('body='))!;
+        expect(body.includes('## Risk\n\nLevel: low.')).toBe(true);
+      });
+
+      it('refuses an issue that only carries the marker as not ready', async () => {
+        const { action } = await firstAction(901, true);
+        expect(action).toMatchObject({
+          do: 'end',
+          report: { class: 'owner-decides', reason: 'not ready' },
+        });
+      });
+
+      it('refuses the Bug in a run that did not file or reuse it', async () => {
+        const { action } = await firstAction(900, false);
+        expect(action).toMatchObject({
+          do: 'end',
+          report: { class: 'owner-decides', reason: 'not ready' },
+        });
+      });
     });
   });
 });

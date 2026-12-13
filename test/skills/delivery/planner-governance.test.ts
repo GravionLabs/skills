@@ -16,6 +16,7 @@ const refine = skill.split('\n## Refine\n')[1].split('\n## ')[0];
 
 const ADR_CRITERION = 'ADR (the next free ADR number) with Status: Proposed';
 const SPEC_CRITERION = 'spec updated or `no spec change needed: <spec>` noted';
+const SCENARIO_HEADING = '## Scenario criteria';
 
 describe('planner governance (#86)', () => {
   it('SKILL.md has one pointer to governance.md in Steps 5 and in Refine', () => {
@@ -71,5 +72,19 @@ describe('planner governance (#86)', () => {
     expect(governance).toMatch(
       /under `adrPaths`[\s\S]*without[\s\S]*ADR[\s\S]*blocking decision PBI[\s\S]*not ready/,
     );
+  });
+
+  it('scenario criteria: the section carries the criterion form with the three change words', () => {
+    const section = governance.split(`\n${SCENARIO_HEADING}\n`)[1].split('\n## ')[0];
+    const template = section.split('```markdown\n')[1].split('\n```')[0];
+    const form = template.match(
+      /^- \[ \] Scenario \(([a-z|]+)\): <requirement> \/ <scenario name> — WHEN <trigger> THEN <outcome>$/,
+    );
+    expect(form?.[1].split('|')).toEqual(['added', 'changed', 'removed']);
+  });
+
+  it('readiness refers to the scenario criteria section', () => {
+    const readiness = governance.split('\n## Readiness\n')[1];
+    expect(readiness).toContain(SCENARIO_HEADING);
   });
 });

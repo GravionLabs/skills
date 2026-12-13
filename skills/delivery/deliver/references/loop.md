@@ -47,17 +47,17 @@ One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` conf
 
 ¹ `release/next` for `--milestone` and `--feature`, else the default branch.
 
-- `review.issueNote` (default `false`) writes the review summary on the issue too.
+- `review.issueNote` (default `false`): the review summary on the issue too.
 - `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` and `noChecks` are read at the merge base.
-- `noChecks` (no CI): only then a pull request without a reported check merges ([gates](gates.md)).
-- `localFullSuite` (default `false`, read by `/deliver`): `true` runs the full suite before the pull request.
-- Unknown `deliver` keys are ignored, `DELIVER_MIN_*` is read as `DELIVER_*`, with a warning.
+- `noChecks` (no CI): only then a PR without a reported check merges ([gates](gates.md)).
+- `localFullSuite` (default `false`, read by `/deliver`): `true` runs the full suite before the PR.
+- Unknown `deliver` keys: ignored; `DELIVER_MIN_*` is read as `DELIVER_*` (warning).
 
 `machineSessions`: a lock file per slot in `$XDG_STATE_HOME/agent-events/slots`; none free: `waiting for a machine slot`. `maxLoad` is the 1-minute load; above it: `waiting for load`.
 
 ## Repair phase
 
-A run first repairs its PRs (`<type>/<nr>-…`): red, conflicting or `agent:handover`, fresh budget each. Foreign commits, `needs-decision`: listed. `--repair`: only this.
+A run first repairs its PRs (`<type>/<nr>-…`): red, conflicting or `agent:handover`, fresh budget each. Foreign commits, `needs-decision`: listed.
 
 ## Flow
 
@@ -65,11 +65,11 @@ A run first repairs its PRs (`<type>/<nr>-…`): red, conflicting or `agent:hand
 
 ```mermaid
 stateDiagram-v2
-  [*] --> implement: start, no open pull request
-  [*] --> gate: start, open pull request
-  [*] --> merged: start, merged pull request
-  implement --> gate: pull request open
-  fix --> gate: pull request pushed
+  [*] --> implement: start, no open PR
+  [*] --> gate: start, open PR
+  [*] --> merged: start, merged PR
+  implement --> gate: PR open
+  fix --> gate: PR pushed
   gate --> review: pass
   gate --> fix: red, timeout
   review --> fix: changes (fix round left)
@@ -93,11 +93,11 @@ stateDiagram-v2
 - A merge closes the issue. Several open PRs: hand over.
 - An unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push (#1569).
 
-An unmerged end has a `class`, starting its hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
+An unmerged end has a `class`, first in its hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 
 ## Risk and labels
 
-- Level: `Level:` of `## Risk` of the pull request, at least the issue's (ADR 0020). No level hands over (ADR 0022); a merge at `high` gets a comment.
+- Level: `Level:` of the PR's `## Risk`, at least the issue's (ADR 0020). No level hands over (ADR 0022); a merge at `high` gets a comment.
 - Ready issue: merged within plan (#1427); a higher level adds `risk-raised`.
 - Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, [verifier file](verifier-paths.md), 400 lines, 15 files, 40,000 characters, [no test or a late test change](test-signals.md)); `low` on `fast`: light; `high`: [second review](second-review.md).
 - Never started: a label `needs-decision`, `needs-refinement`, `interactive`, `release-test` or `decision:<type>`; it is the reason.
@@ -110,7 +110,7 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 ## Objective run
 
-`--objective <o>/<r>#<nr>`: one frontier over repositories, each in a clone. Unit: the milestone of open, not `deferred` Features; starts when its `Requires:` hold. `--dry-run`: plan. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`; `partly released` (exit 0): only `deferred` Features open.
+`--objective <o>/<r>#<nr>`: one frontier over repositories, each in a clone. Unit: the milestone of open, not `deferred` Features; starts when its `Requires:` hold. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`; `partly released` (exit 0): only `deferred` Features open.
 
 ## Retro and release
 
@@ -120,8 +120,8 @@ Milestone, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled
 
 - Handed-over PRs: polled/60 s to `handoverMinutes`.
 - Blockers: polled/60 s to `waitMinutes`.
-- Red base: rerun once, else `[Bug] fix: <base> is red` goes first; max 2 per run.
-- Rate limit: wait, max 3 in a row.
+- Red base: rerun once, else `[Bug] fix: <base> is red` goes first, no ready mark (ADR 0025); max 2 per run.
+- Rate limit: wait, max 3 in a row. HTTP 500/502–504, no answer: reads and the App token repeat 3 times, writes never.
 - Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login. [Setup](https://gravionlabs.github.io/skills/guides/machine-setup).
 - Stop: Ctrl-C or `stop` file; rerun resumes. `.worktrees/wt-<nr>` goes after a merge; Windows: `taskkill /T`.
 

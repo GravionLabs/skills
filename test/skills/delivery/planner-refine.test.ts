@@ -141,3 +141,15 @@ describe('planner refine shows one summary and sets ready on the answer (#1420)'
     expect(questions).toContain('## Ready answer');
   });
 });
+
+describe('planner refine of a decision PBI (#1400)', () => {
+  it('Refine changes nothing and names planner work', () => {
+    const rule = refine.split('\n').filter((line) => line.includes('`decision:<type>`'));
+    expect(rule).toHaveLength(1);
+    expect(
+      ['change nothing', 'reply one line', '`planner work <map> <nr>`'].filter(
+        (part) => !rule[0].includes(part),
+      ),
+    ).toEqual([]);
+  });
+});

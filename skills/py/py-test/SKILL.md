@@ -44,5 +44,13 @@ Reference files (load when needed):
 - `asyncio_mode = "auto"` is set by `py-create-project`, so `async def test_*` needs no marker; add `@pytest.mark.asyncio` only in projects without auto mode
 - Mock with `pytest-mock` (`mocker.create_autospec`); `monkeypatch` only for env vars and attributes
 - Never mock internal implementation details — test the public interface only
-- Never write tests that pass trivially without exercising logic
 - `# pragma: no cover` only for platform-specific branches, with a comment
+
+## Review rules
+
+Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
+
+- 🔴 A bare `assert result` as the only assertion
+- 🔴 `pytest.raises(Exception)` instead of the specific exception
+- 🔴 Only `mock.assert_called_with(…)` on a mock
+- 🟡 `@pytest.mark.parametrize` rows that do not differ in behavior

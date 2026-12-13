@@ -10,11 +10,11 @@ What each skill does and the constraints across skills. Read before changing a s
 - `architecture-survey`: user-invoked survey for deepening candidates; never applies the refactor.
 - `ast-grep-rules`: structural bans as ast-grep rules with a rule test each.
 - `check-prerequisites`: checks and installs the tools the skills need.
-- `code-review`: reviews a diff against acceptance criteria and each language's `## Review rules`.
+- `code-review`: reviews a diff against acceptance criteria and each language's `## Review rules`; test files of the diff also against a test anti-pattern catalog (`references/test-antipatterns.md`: cannot fail on revert is blocking, low value a note).
 - `detect-techstack`: JSON stack report with the language skills.
 - `diagnose`: bug fixes, red-capable feedback loop first.
 - `glossary`: keeps `GLOSSARY.md` with canonical terms.
-- `implementation`: rules for code changes; dispatches to `<lang>-implementation`.
+- `implementation`: rules for code changes; dispatches to `<lang>-implementation`. Bar for a new test: it fails with the change reverted and runs at the one layer that owns the behavior; a touched test below the bar is deleted, not updated (`references/test-quality.md`). Only a performance contract may count work: a `performance` test file that names the incident it guards (`references/performance-contracts.md`; `code-review` exempts it). With `governance.specMap` it keeps service specs and capability specs (requirements with WHEN/THEN scenarios) current; `scripts/Get-SpecScenarios.ps1` lists and validates those scenarios.
 - `lessons`: loads the approved project lessons of `.agents/lessons/` for a role.
 - `project-setup`: user-invoked setup of format, lint, base and editor files of a project.
 - `prototype`: throwaway code that answers one design question.
