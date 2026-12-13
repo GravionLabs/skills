@@ -4,7 +4,7 @@ GravionLabs/skills is a collection of **skills** (agentskills.io `SKILL.md` form
 
 ## Repo rules
 
-- Public docs are the pages in `site/` (see `site/README.md`). `docs/` holds internal documents only (`adr/`, `spikes/`), not published.
+- Public docs are the pages in `site/` (see `site/README.md`). `docs/` holds internal documents only (`adr/`, `spikes/`, `specs/`: capability specs), not published.
 - There is no manifest per group and no version in any file: a release is a git tag.
 
 ## Groups and skills
