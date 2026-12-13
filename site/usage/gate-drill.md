@@ -7,7 +7,7 @@ The gates of [delivery](/delivery) have unit tests over fake trackers. The gate 
 From a checkout of this repository:
 
 ```powershell
-$env:GATE_DRILL_REPO = 'GravionLabs/delivery-sandbox'
+$env:GATE_DRILL_REPO = '<owner>/<sandbox-repo>'  # a repository you own
 $env:GH_TOKEN = '<token of the sandbox>'
 node skills/delivery/deliver/scripts/gate-drill.mts
 ```
