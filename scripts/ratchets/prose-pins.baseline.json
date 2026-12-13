@@ -76,7 +76,7 @@
   "test/skills/ng/version-notes.test.ts": 20,
   "test/skills/py/format-section.test.ts": 4,
   "test/skills/rust/format-section.test.ts": 4,
-  "test/skills/rust/gate-review-rules.test.ts": 8,
+  "test/skills/rust/gate-review-rules.test.ts": 5,
   "test/skills/rust/rust-package.test.ts": 39,
   "test/skills/shared/adr.test.ts": 2,
   "test/skills/shared/agents-md.test.ts": 11,

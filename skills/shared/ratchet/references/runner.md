@@ -15,7 +15,14 @@
 
 - The last lines give `x/y ratchets passed` and the failed names.
 - `--only <name>` runs one ratchet (`foo` for `check-foo-ratchet.mts`; the full file name works too).
-- `--init`, `--prune` and `--fix` are passed to every script that runs (`--fix` keeps the comparison with the base). A script forwards them to `baseline.mts`. Not combinable. See `SKILL.md` for what each does.
+- `--init`, `--prune` and `--fix` are passed to every script that runs (`--fix` keeps the comparison with the base). A script forwards them to `baseline.mts`. Not combinable.
+
+## Flags
+
+- `--init`: write the baseline from the current violations (first setup only). It fails when the baseline file exists: lower it with `--prune`; to replace it, delete the file first (the comparison with the base branch judges the new one).
+- `--prune`: remove stale entries and lower counts. It never adds an entry or raises a count, and exits 1 when new violations exist.
+- `--fix`: like `--prune` for the gate. It lowers stale baselines, names the files it changed and exits 1 ("commit these files and run the gate again": a passing step prints nothing, so a pass would hide the uncommitted files); the second run is green. It never adds an entry or raises a count. With `CI` set it writes nothing and a stale baseline fails.
+- `--current <file>` (`baseline.mts` only): read the violations from a file instead of stdin.
 
 ## Comparison with the base branch
 

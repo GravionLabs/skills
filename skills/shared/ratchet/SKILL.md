@@ -29,9 +29,11 @@ Exit 0 when the violations equal the baseline. Exit 1 on:
 
 Exit 2 on a usage error or a missing baseline.
 
+Review rule: a diff that adds a line to a baseline file, or raises a number in it, is a blocking finding unless the issue approves it.
+
 ## Runner
 
-`node scripts/run-ratchets.mts [--dir scripts/ratchets] [--only <name>] [--init | --prune | --fix]` runs every `check-*-ratchet.mts` of the directory in parallel, one output block per script, exit 1 when any fails. `--init`, `--prune` and `--fix` are passed to the scripts. Start a script from `templates/check-example-ratchet.mts`. Details: `references/runner.md`. CI: copy `templates/ratchet.yml` to `.github/workflows/ratchet.yml` (runs the runner on `pull_request`).
+`node scripts/run-ratchets.mts [--dir scripts/ratchets] [--only <name>] [--init | --prune | --fix]` runs every `check-*-ratchet.mts` of the directory in parallel, one output block per script, exit 1 when any fails. Start a script from `templates/check-example-ratchet.mts`. What each flag does, also `--current` of `baseline.mts`: `references/runner.md`. CI: copy `templates/ratchet.yml` to `.github/workflows/ratchet.yml` (runs the runner on `pull_request`).
 
 ## Ratchets
 
@@ -40,12 +42,3 @@ Exit 2 on a usage error or a missing baseline.
 - `templates/check-ts-any-ratchet.mts`: count baseline `path` → number of `: any`, `as any`, `<any>`, `@ts-nocheck` and `@ts-ignore` per `.ts`, `.tsx`, `.mts` file; comments and strings are not scanned (the two directives count at the start of a comment).
 - `templates/check-skipped-tests-ratchet.mts`: count baseline `path` → number of `it.skip`, `test.skip`, `describe.skip`, `xit`, `xdescribe`, `it.todo`, Rust `#[ignore]`, .NET `[Fact(Skip`/`[Theory(Skip`, Python `@pytest.mark.skip` and `@unittest.skip` per `.ts`/`.js`, `.rs`, `.cs`, `.py` file.
 - `templates/check-job-timeout-ratchet.mts`: entry baseline `<workflow file>#<job id>` for every job in `.github/workflows/*.yml` without `timeout-minutes`; a job with `uses:` (reusable workflow) is exempt.
-
-## Flags
-
-- `--init`: write the baseline from the current violations (first setup only). It fails when the baseline file exists: lower it with `--prune`; to replace it, delete the file first (the comparison with the base branch judges the new one).
-- `--prune`: remove stale entries and lower counts. It never adds an entry or raises a count, and exits 1 when new violations exist.
-- `--fix`: like `--prune` for the gate. It lowers stale baselines, names the files it changed and exits 1 ("commit these files and run the gate again": a passing step prints nothing, so a pass would hide the uncommitted files); the second run is green. It never adds an entry or raises a count. With `CI` set it writes nothing and a stale baseline fails.
-- `--current <file>`: read the violations from a file instead of stdin.
-
-Review rule: a diff that adds a line to a baseline file, or raises a number in it, is a blocking finding unless the issue approves it.

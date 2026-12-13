@@ -18,7 +18,6 @@ metadata:
 
 - Naming: `snake_case` functions/variables/modules, `PascalCase` types and traits, `SCREAMING_SNAKE_CASE` constants
 - Errors: `thiserror` enums in libraries, `anyhow` at binary/app boundaries; propagate with `?`
-- No `unwrap()`/`expect()` in non-test code unless the invariant is documented
 - Prefer borrowing (`&str`, `&[T]`) in parameters; derive `Debug` on public types
 - `unsafe` only with a `// SAFETY:` comment and a minimal scope
 - File naming: `snake_case.rs`; one module per file
@@ -33,17 +32,17 @@ Load `rust-test` for runner, layout, mocking and property tests.
 
 ## Gate
 
-Run `cargo check-changed` once when the work is done (the gate of this stack; `implementation` runs it through `Invoke-Gate.ps1`): `../../shared/implementation/references/gate.md`.
+`cargo check-changed`, once when done: `../../shared/implementation/references/gate.md`.
 
 ## Review rules
 
 - 🔴 `cargo deny check` fails (when `deny.toml` exists)
 - 🔴 Lint run (`Format-Changed.ps1 -Lint -Language rust` of the shared skill `implementation`, see `## Format`; clippy) exits non-zero: error-level findings; 🟡 warning-level findings
 - 🔴 `unsafe` block without a `// SAFETY:` comment or with avoidable scope
-- 🔴 `unwrap()`/`expect()`/`panic!` outside tests without an `#[expect(..., reason)]`; blocking calls inside `async` code
+- 🔴 Blocking calls inside `async` code
 - 🔴 Hardcoded secrets; SQL built by string formatting
 - 🟡 `anyhow` in a library's public API, or stringly-typed errors instead of `thiserror`
-- 🟡 `#[allow(...)]` instead of `#[expect(..., reason = "…")]` (🔴 when it makes `-D warnings` fail); `#[expect]` without a `reason`; clippy or rustfmt not clean
+- 🟡 clippy or rustfmt not clean
 - 🟡 Needless `.clone()`, `String`/`Vec<T>` parameters where `&str`/`&[T]` suffice
 - 🟢 Missing `Debug` derive or doc comment on public items
 - Tests follow `rust-test`

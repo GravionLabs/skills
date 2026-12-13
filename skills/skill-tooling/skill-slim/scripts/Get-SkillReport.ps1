@@ -5,7 +5,7 @@
 .DESCRIPTION
   Scans every SKILL.md under skills/<group>/<name>/ (or skills/<name>/) of -Root
   and reports: size per skill, skills over the line limit or the character budget, dangling skill/file references
-  (candidates), and lines duplicated across skills.
+  (candidates), and lines duplicated across skills with the extra bytes they cost.
   References are read from SKILL.md and every references/*.md. A `references/<file>` (or scripts/, templates/,
   assets/) path is resolved in the own skill first, then in a skill named in the same sentence
   (`` `<skill>` `references/<file>` ``); `<skill>/references/<file>`, `../<skill>/...` and repo-root paths
@@ -21,7 +21,7 @@
   SKILL.md character budget (line ends count as one character). Default 6000.
 
 .PARAMETER MinDuplicateLength
-  Minimum trimmed line length counted as a duplicate. Default 60.
+  Minimum trimmed line length counted as a duplicate. Default 50.
 
 .PARAMETER FailOnDangling
   Exit 1 when danglingCandidates is not empty (after the allowlist). The JSON is printed anyway.
@@ -34,13 +34,15 @@
   comment. Default: skill-report-allowlist.txt next to this script.
 
 .OUTPUTS
-  JSON to stdout; diagnostics to stderr. Non-zero exit if -Root is invalid.
+  JSON to stdout; diagnostics to stderr. duplicatedLines: the 25 lines of two or more skills with the most
+  extraBytes (UTF-8 bytes of the line times the skills beyond the first); duplicatedExtraBytes: the sum over all
+  shared lines, also those not listed. Non-zero exit if -Root is invalid.
 #>
 param(
   [string]$Root = '.',
   [int]$LineLimit = 100,
   [int]$CharLimit = 6000,
-  [int]$MinDuplicateLength = 60,
+  [int]$MinDuplicateLength = 50,
   [switch]$FailOnDangling,
   [switch]$FailOnOverLimit,
   [string]$Allowlist = (Join-Path $PSScriptRoot 'skill-report-allowlist.txt')
@@ -151,9 +153,13 @@ if (Test-Path $Allowlist) {
 }
 $dangling = @($dangling | Where-Object { -not $allowed.ContainsKey("$($_.skill): $($_.ref)") })
 
-$duplicates = $lineMap.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 } |
-  Sort-Object { $_.Value.Count } -Descending | Select-Object -First 25 |
-  ForEach-Object { [pscustomobject]@{ skills = @($_.Value | Sort-Object); line = $_.Key } }
+$duplicates = @($lineMap.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 } | ForEach-Object {
+    [pscustomobject]@{
+      skills = @($_.Value | Sort-Object)
+      line = $_.Key
+      extraBytes = ($_.Value.Count - 1) * [System.Text.Encoding]::UTF8.GetByteCount($_.Key)
+    }
+  } | Sort-Object @{ Expression = 'extraBytes'; Descending = $true }, line)
 
 [Console]::Error.WriteLine("scanned $($skillFiles.Count) skills")
 [pscustomobject]@{
@@ -167,7 +173,8 @@ $duplicates = $lineMap.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 } |
   overBudget = @($skills | Where-Object { $_.chars -gt $CharLimit } | Sort-Object chars -Descending | Select-Object name, path, chars)
   skills = @($skills | Sort-Object path | Select-Object name, path, chars)
   danglingCandidates = @($dangling | Sort-Object skill, ref -Unique)
-  duplicatedLines = @($duplicates)
+  duplicatedExtraBytes = [int]($duplicates | Measure-Object extraBytes -Sum).Sum
+  duplicatedLines = @($duplicates | Select-Object -First 25)
 } | ConvertTo-Json -Depth 6
 $failed = $false
 if ($FailOnDangling -and $dangling.Count -gt 0) {

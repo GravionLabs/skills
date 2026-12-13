@@ -34,7 +34,7 @@ Load `py-test` for runner config, marks, naming, mocking and coverage.
 
 ## Gate
 
-Run `just check-changed` once when the work is done (the gate of this stack; `implementation` runs it through `Invoke-Gate.ps1`): `../../shared/implementation/references/gate.md`.
+`just check-changed`, once when done: `../../shared/implementation/references/gate.md`.
 
 ## Review rules
 
