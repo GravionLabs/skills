@@ -32,6 +32,10 @@ Applies to: **PBI**, **Bug**, **Feature** (no PBIs). A legacy `[Task]` sub-issue
     If it is missing, link it per `sub-issues.md`. An unlinked child looks normal in `gh issue list`,
     so this check is the only thing that catches it.
 
+## ADR first
+
+A PBI that needs an ADR before its implementation is split into an ADR PBI and an implementation PBI, the implementation PBI `blocked_by` the ADR PBI (`planner` `references/slicing.md`, "ADR first"). Never one issue with two pull requests.
+
 ## Constraints
 
 - CI does not run on PRs into a release branch: the local build, tests and `code-review` are the gate

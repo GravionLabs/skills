@@ -33,6 +33,15 @@ A change touching many call sites is never one item. Plan it as:
 2. **Migrate**: batches of call sites, each batch one item (`blocked_by` the expand item), each green on its own.
 3. **Contract**: remove the old API once the last batch landed (`blocked_by` every migrate batch).
 
+## ADR first
+
+A PBI that needs an ADR before its implementation is split into two PBIs, never one issue with two pull requests:
+
+1. an ADR PBI (`docs: ADR <topic>`), whose pull request writes the ADR and closes it (`Closes #<n>`);
+2. an implementation PBI, `blocked_by` the ADR PBI, which holds the rest of the work.
+
+The ADR pull request of a PBI never refers to it without closing it: a reference that does not close is read as delivered.
+
 ## Sizing
 
 | Size | Meaning                                                        |
