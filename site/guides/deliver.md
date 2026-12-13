@@ -78,8 +78,6 @@ An issue without scenario criteria runs the script only on the spec files its br
 
 ## Options
 
-## Options
-
 | Option                              | Meaning                                                                                                              |
 | :---------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
 | `--milestone <M>`                   | The open PBIs and Bugs in a milestone and below its Features. One of these three, exactly.                           |

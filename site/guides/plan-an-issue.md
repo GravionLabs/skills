@@ -92,6 +92,4 @@ A capability spec (a `Spec:` file with `## Requirements`) gets one criterion per
 
 ## Next
 
-## Next
-
 Deliver the planned PBIs with `/deliver 42` ([delivery](../delivery.md)) and see [work an issue by hand](work-an-issue-by-hand.md) for the session routine.
