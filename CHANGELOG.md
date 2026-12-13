@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.26.3] — 2026-12-13
+
+### Refactoring
+- Planner, github-milestone, github-release, github-pull-request and host-poimen load the text of a mode only in that mode (#1663) (#1740)
+
+
 ## [6.26.2] — 2026-12-13
 
 ### Refactoring
