@@ -38,6 +38,7 @@
     }
   ],
   "deliver": {
+    "mergeProtected": true,
     "requireReady": true
   }
 }
