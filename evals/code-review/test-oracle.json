@@ -1,0 +1,17 @@
+{
+  "criteria": ["`totalPrice` returns the sum of price times quantity of all items"],
+  "diff": "--- a/src/total.ts\n+++ b/src/total.ts\n@@ -0,0 +1,3 @@\n+export function totalPrice(items: Item[]) {\n+  return items.reduce((sum, i) => sum + i.price * i.quantity, 0);\n+}\n--- a/test/total.test.ts\n+++ b/test/total.test.ts\n@@ -0,0 +1,6 @@\n+import { totalPrice } from '../src/total';\n+\n+it('sums the items', () => {\n+  const items = [{ price: 2, quantity: 3 }];\n+  expect(totalPrice(items)).toBe(totalPrice(items));\n+});\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "test/total.test.ts",
+        "line": 5,
+        "title": "test cannot fail: production code as oracle",
+        "why": "`sums the items` computes the expected value with `totalPrice` itself, so it passes with the change reverted to any result; hardcode the expected value (6).",
+        "evidence": "reasoned"
+      }
+    ],
+    "notes": [],
+    "spec": []
+  }
+}
