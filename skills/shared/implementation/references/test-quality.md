@@ -1,6 +1,6 @@
 # Good tests
 
-Adapted from `skills/engineering/tdd` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT License, Matt Pocock), commit `49dd158d1076134a641b33efb035946536778336`. Reworded for this hub.
+Adapted from `skills/engineering/tdd` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT License, Matt Pocock), commit `49dd158d1076134a641b33efb035946536778336`. Fails on revert, one layer and delete-do-not-update are adapted from the test rule in `AGENTS.md` and `docs/agents-md-refs/test-antipatterns.md` of [stablyai/orca](https://github.com/stablyai/orca) (MIT License), commit `0d12fe625ba83e56e99d3cc59598a6e71f9385a9`. Reworded for this hub.
 
 ## Rules
 
@@ -9,9 +9,13 @@ Adapted from `skills/engineering/tdd` in [mattpocock/skills](https://github.com/
 - **No tautological assertions.** The expected value comes from a literal, a worked example or the spec, never from re-running the logic under test (`expect(f(x)).toBe(f(x))`, or recomputing with the same formula). If the test would still pass with the implementation broken, it proves nothing.
 - **Vertical slices.** Write one failing test, then the minimal code to pass it, then the next test. Never write all tests first and then all code: bulk tests lock in imagined behavior and guess at the interface.
 - **Refactor in review, not in the loop.** The red → green loop only makes the test pass. Restructuring happens afterwards, with the tests green, and is judged in review.
+- **Fails on revert.** A new test fails when the change it comes with is reverted. A test that stays green on the reverted code is not a test of the change and is not committed.
+- **One layer.** A behavior is tested once, at the cheapest layer that owns it (within the seam of the issue). The same contract is not asserted again at the layers above or below.
+- **Delete, do not update.** An existing test the change touches that does not meet the bar (it fails on no revert, recomputes its expected value, asserts only mocks, or pins a constant) is deleted, not updated. When it was the only test of a behavior the change modifies, a test that meets the bar replaces it. Every change still ships with tests: the bar says which tests count.
 
 ## Checks before committing
 
-- Each new test names a behavior and would fail if that behavior broke.
+- Each new test names a behavior and fails with the change reverted.
+- Each behavior is tested at one layer, the cheapest that owns it; no other layer asserts the same contract.
 - Each expected value can be traced to a literal, an example or the spec.
 - No test reaches into private members or asserts on how the result is produced.
