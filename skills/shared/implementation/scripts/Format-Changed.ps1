@@ -5,7 +5,7 @@
   .cs .csproj .sln .slnx: dotnet; .rs: rust; .go: go) and each detected language runs its defaults (a `format.<Language>` config entry still replaces them); other extensions are ignored.
   Precedence: `.agents/config.json` entry `format.<Language>` (legacy `.agents/format.json`; `"format": false` disables), then explicit -Extensions/-Command, then the built-in defaults of -Language
   (ts, js (same as ts), ng: prettier then eslint, or biome check when biome.json[c] is at the git toplevel; in an oxc project oxfmt instead of prettier
-  (.oxfmtrc.json[c]) and oxlint --fix instead of eslint (.oxlintrc.json), ng then eslint on .html only; py: ruff format then ruff check --fix;
+  (.oxfmtrc.json[c]) and oxlint --fix instead of eslint (.oxlintrc.json), ng then eslint on .html and .ts (inline templates); py: ruff format then ruff check --fix;
   dotnet: dotnet format; rust: cargo fmt; go: gofmt).
 .PARAMETER Language
   Key into `format` of `<repo>/.agents/config.json`; an entry there replaces -Extensions, -Command and -Requires (a configured tool that is missing is an error).
@@ -17,7 +17,7 @@
   Command line with a {files} placeholder, e.g. 'npx prettier --write {files}'. Without the placeholder the files are appended.
 .PARAMETER Lint
   Lint instead of format: reads the `lint` key of `.agents/config.json` (`false` disables; entry `lint.<Language>` with `command` (string or array) and optional `extensions`),
-  else the built-in lint defaults of -Language (ts, js (same as ts), ng: eslint, or biome lint in a Biome project, or oxlint (ng: plus eslint on .html) with .oxlintrc.json; py: ruff check; dotnet: dotnet format analyzers; rust: cargo clippy; go: golangci-lint).
+  else the built-in lint defaults of -Language (ts, js (same as ts), ng: eslint, or biome lint in a Biome project, or oxlint (ng: plus eslint on .html and .ts) with .oxlintrc.json; py: ruff check; dotnet: dotnet format analyzers; rust: cargo clippy; go: golangci-lint).
   Read-only: a command that exits non-zero fails the run with that exit code; a command without {files} runs as it is (no files appended); the success line reads `linted: <n> files`. Not combinable with -Check.
 .PARAMETER Requires
   Optional probe command; it must exit 0 (e.g. 'npx --no-install prettier --version'), otherwise the run is skipped with `skipped: <tool> not configured`.
@@ -222,7 +222,8 @@ if ($hasBiome) {
   }
 }
 # an oxc project (ADR 0006) wins over a biome.json[c] left from a migration: .oxfmtrc.json[c] replaces prettier with oxfmt (plus Markdown
-# and YAML), .oxlintrc.json replaces eslint with oxlint --fix; ng keeps eslint for the .html templates (oxlint does not parse them)
+# and YAML), .oxlintrc.json replaces eslint with oxlint --fix; ng keeps eslint for the templates, .html and inline in .ts (oxlint does not
+# check them, ADR 0019)
 if ($hasOxfmt -or $hasOxlint) {
   foreach ($lang in 'ts', 'ng') {
     $fmt = $plainDefaults[$lang][0]; $fix = $plainDefaults[$lang][1]
@@ -230,7 +231,7 @@ if ($hasOxfmt -or $hasOxlint) {
     if ($hasOxlint) { $fix = @{ Tool = 'oxlint'; Ext = $fix.Ext; Requires = 'npx --no-install oxlint --version'; Format = @('npx --no-install oxlint --fix --no-error-on-unmatched-pattern {files}'); Check = @('npx --no-install oxlint --no-error-on-unmatched-pattern {files}') } }
     $defaults[$lang] = @($fmt, $fix)
   }
-  if ($hasOxlint) { $defaults['ng'] += @{ Tool = 'eslint'; Ext = @('.html'); Requires = 'npx --no-install eslint --version'; Format = @('npx --no-install eslint --fix {files}'); Check = @('npx --no-install eslint {files}') } }
+  if ($hasOxlint) { $defaults['ng'] += @{ Tool = 'eslint'; Ext = @('.html', '.ts'); Requires = 'npx --no-install eslint --version'; Format = @('npx --no-install eslint --fix {files}'); Check = @('npx --no-install eslint {files}') } }
 }
 
 # lint defaults (read-only; rust runs on the whole crate, so its command has no {files})
@@ -250,7 +251,7 @@ if ($hasBiome) {
 if ($hasOxlint) {
   $lintDefaults['ts'] = @(@{ Tool = 'oxlint'; Ext = $exts5 + '.jsx'; Requires = 'npx --no-install oxlint --version'; Lint = @('npx --no-install oxlint --no-error-on-unmatched-pattern {files}') })
   $lintDefaults['ng'] = @(@{ Tool = 'oxlint'; Ext = $exts5; Requires = 'npx --no-install oxlint --version'; Lint = @('npx --no-install oxlint --no-error-on-unmatched-pattern {files}') },
-    @{ Tool = 'eslint'; Ext = @('.html'); Requires = 'npx --no-install eslint --version'; Lint = @('npx --no-install eslint {files}') })
+    @{ Tool = 'eslint'; Ext = @('.html', '.ts'); Requires = 'npx --no-install eslint --version'; Lint = @('npx --no-install eslint {files}') })
 }
 # stylelint.config.* (ADR 0008): lint .css/.scss too, wherever the language lints (ts, ng)
 if ($hasStylelint) {
