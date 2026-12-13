@@ -5,6 +5,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.26.1] — 2026-12-13
+
+### Documentation
+- **gate-drill**: The example sandbox is a placeholder, not a private repository (#1725) (#1726)
+
+
+### Refactoring
+- Detect-techstack loads the pwsh fallback only when pwsh is missing, and the Format sections name the script defaults once (#1661) (#1736)
+
+
 ## [6.26.0] — 2026-12-13
 
 ### Features
