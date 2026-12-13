@@ -65,6 +65,17 @@ With the retro switched on (`deliver.retro.enabled: true`; off by default) the l
 
 The loop delivers each issue with the same leaf flow in every mode, `--objective` included; `--issues <nr>` delivers one issue with a review and a merge. It starts every open pull request with a review, whatever its label. After the implementer session the loop starts `/deliver-review` in a fresh worktree at the head of the pull request, by default on the same harness with the model of the role `review`, by default picked [by the risk of the pull request](../usage/project-config.md#models). An issue with a parent Feature gets its title, Scope and Acceptance Criteria as context (`--feature-file`), and a UI change is held to the review rubric of `docs/STYLEGUIDE.md`. The verdict `approve` lets the checks and the guard of the merged commit follow, and the loop merges only the reviewed commit; a later push hands the pull request over (`pushed after the review`). On `changes` the implementer runs again with the verdict file, at most 2 fix rounds; a further `changes` sets the issue aside as `needs-decision: …` with the findings. A missing or invalid verdict, or a failed review session that left a verdict file, is retried once, then the issue is set aside (`review failed: …`); a session that fails without one is a harness failure. A merge conflict gets a fix round and a new review; a pull request with a red check is set aside without a repair session. A pull request on protected paths is handed over to you without a review session. `results.jsonl` lists the rounds (`reviews`), the agent-events one step per round.
 
+## Converge on the spec scenarios
+
+With `governance.specMap` in `.agents/config.json` ([ADRs and specs](../usage/governance.md)), the session checks the spec delta of its issue before it opens the pull request. The check covers the `Scenario (added|changed|removed):` criteria of the issue and each scenario that `Get-SpecScenarios.ps1 -Base origin/<base>` reports as added, changed or removed. For each one it checks that the spec file states the scenario, that the code implements it and that a green test of the branch exercises it. A gap becomes work of the same session: the scenario is written into the spec, the test is written or the code is fixed. Then the verify commands run again, the commit is pushed and the check repeats, at most three rounds. A fix round of an open pull request repeats it before its push.
+
+The step ends in one of two ways:
+
+- `converged`: no gap is left. The pull request gets one `converged: <spec file> — <n> scenarios, each with a test` line per spec file under `## Spec`.
+- `needs-decision`: a gap is left after the third round, a scenario criterion contradicts the spec, or a gap needs work outside the issue. The session comments the reason on the issue, adds the label `needs-decision` and opens no pull request.
+
+An issue without scenario criteria runs the script only on the spec files its branch changed; a failing script is a gap, and the pull request gets the notes without a `converged:` line. Without `governance.specMap` the step is skipped.
+
 ## Options
 
 | Option                              | Meaning                                                                                                              |
