@@ -16,7 +16,9 @@ A finding is **blocking** when it breaks an acceptance criterion or is a correct
 
 Security is part of every review: injection, unvalidated input, secrets in code or logs, broken authorization, unsafe deserialization, path traversal. A confirmed defect is blocking; a doubt goes into `notes`.
 
-A missing or weak test for changed behavior is blocking only when a criterion requires that behavior to be tested or the untested path is itself a correctness defect.
+A missing test for changed behavior is blocking only when a criterion requires that behavior to be tested or the untested path is itself a correctness defect.
+
+A test the diff adds or changes is judged by `references/test-antipatterns.md`: an entry of **Cannot fail on revert** is a broken test and blocking, an entry of **Low value** is a note.
 
 ## Result
 

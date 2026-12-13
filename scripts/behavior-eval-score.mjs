@@ -16,7 +16,8 @@ export function blindingWords(text) {
 /**
  * Blinding violations of a candidate working directory and prompt: every entry name (relative to root),
  * the content of text files and the prompt. `skipContent` lists folders (relative) whose files only
- * count by name, because they hold the skill text under test.
+ * count by name, because they hold the skill text under test; a name their `SKILL.md` mentions is
+ * skill text too.
  */
 export function checkBlinding(root, prompt, skipContent = []) {
   const out = [];
@@ -24,19 +25,25 @@ export function checkBlinding(root, prompt, skipContent = []) {
     for (const w of blindingWords(text)) out.push(`${where}: "${w}"`);
   };
   add('prompt', prompt);
-  const walk = (dir, skip) => {
+  const skillText = (dir) => {
+    const file = path.join(dir, 'SKILL.md');
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  };
+  // `skill` is the SKILL.md text of the surrounding skipped folder, null outside of one
+  const walk = (dir, skill) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, e.name);
       const rel = path.relative(root, full).split(path.sep).join('/');
-      add(`name ${rel}`, e.name);
-      if (e.isDirectory()) walk(full, skip || skipContent.includes(rel));
-      else if (!skip) {
+      if (!skill?.includes(e.name)) add(`name ${rel}`, e.name);
+      if (e.isDirectory())
+        walk(full, skill ?? (skipContent.includes(rel) ? skillText(full) : null));
+      else if (skill === null) {
         const buf = fs.readFileSync(full);
         if (!buf.includes(0)) add(`content ${rel}`, buf.toString('utf8'));
       }
     }
   };
-  walk(root, false);
+  walk(root, null);
   return out;
 }
 /** Result text, skill files read (Read tool_use inside a skills folder) and skills invoked of a stream-json transcript. */

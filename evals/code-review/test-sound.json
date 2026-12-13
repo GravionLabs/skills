@@ -1,0 +1,9 @@
+{
+  "criteria": ["`slugify` returns the title in lower case with hyphens instead of spaces"],
+  "diff": "--- a/src/slug.ts\n+++ b/src/slug.ts\n@@ -0,0 +1,3 @@\n+export function slugify(title: string) {\n+  return title.trim().toLowerCase().replace(/\\s+/g, '-');\n+}\n--- a/test/slug.test.ts\n+++ b/test/slug.test.ts\n@@ -0,0 +1,5 @@\n+import { slugify } from '../src/slug';\n+\n+it('lowers the case and hyphenates spaces', () => {\n+  expect(slugify('  Hello  World ')).toBe('hello-world');\n+});\n",
+  "expected": {
+    "blocking": [],
+    "notes": [],
+    "spec": []
+  }
+}

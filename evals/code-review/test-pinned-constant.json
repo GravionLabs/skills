@@ -1,0 +1,11 @@
+{
+  "criteria": ["A failed request is tried 3 times instead of 2"],
+  "diff": "--- a/src/retry.ts\n+++ b/src/retry.ts\n@@ -1,1 +1,1 @@\n-export const MAX_ATTEMPTS = 2;\n+export const MAX_ATTEMPTS = 3;\n--- a/test/retry.test.ts\n+++ b/test/retry.test.ts\n@@ -0,0 +1,5 @@\n+import { MAX_ATTEMPTS } from '../src/retry';\n+\n+it('allows three attempts', () => {\n+  expect(MAX_ATTEMPTS).toBe(3);\n+});\n",
+  "expected": {
+    "blocking": [],
+    "notes": [
+      "low-value test: pins constants — `allows three attempts` (test/retry.test.ts) repeats the value of `MAX_ATTEMPTS`; delete the test"
+    ],
+    "spec": []
+  }
+}

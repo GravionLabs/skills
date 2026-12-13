@@ -10,7 +10,7 @@ What each skill does and the constraints across skills. Read before changing a s
 - `architecture-survey`: user-invoked survey for deepening candidates; never applies the refactor.
 - `ast-grep-rules`: structural bans as ast-grep rules with a rule test each.
 - `check-prerequisites`: checks and installs the tools the skills need.
-- `code-review`: reviews a diff against acceptance criteria and each language's `## Review rules`.
+- `code-review`: reviews a diff against acceptance criteria and each language's `## Review rules`; test files of the diff also against a test anti-pattern catalog (`references/test-antipatterns.md`: cannot fail on revert is blocking, low value a note).
 - `detect-techstack`: JSON stack report with the language skills.
 - `diagnose`: bug fixes, red-capable feedback loop first.
 - `glossary`: keeps `GLOSSARY.md` with canonical terms.
