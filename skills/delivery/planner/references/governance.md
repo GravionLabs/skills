@@ -46,6 +46,6 @@ Every behavior the item adds, changes or removes is one acceptance criterion:
 
 ## Readiness
 
-A PBI under `adrPaths` without an `ADR (the next free ADR number) with Status: Proposed` criterion, or without a blocking decision PBI in `blocked_by`, is not ready (`references/ready.md`). In `## Refine` the missing point goes to `grill-me` like any other gap, and the decision PBI is created only after approval.
+A PBI under `adrPaths` without an `ADR (the next free ADR number) with Status: Proposed` criterion, or without a blocking decision PBI in `blocked_by`, is not ready (`references/ready.md`). In `refine` the missing point goes to `grill-me` like any other gap, and the decision PBI is created only after approval.
 
-A PBI whose `Spec:` file is a capability spec and whose behavior criteria are not in the form of `## Scenario criteria` is not ready. In `## Refine` the missing scenarios go to `grill-me` like any other gap.
+A PBI whose `Spec:` file is a capability spec and whose behavior criteria are not in the form of `## Scenario criteria` is not ready. In `refine` the missing scenarios go to `grill-me` like any other gap.

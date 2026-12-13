@@ -11,39 +11,17 @@ Planning only: no source edits. The steps below ask nothing (open decisions go i
 
 ## Modes
 
-- **Non-interactive** (a workflow subagent): no questions, no issue creation; return the plan with `questions[]` as data, the caller decides.
-- **Interactive** (a user session): plan, grill, approve, create (see `## Interactive`).
-- **`refine <nr>`**: see `## Refine`.
-- **`chart <nr>`** (foggy Objective or Epic), **`work <map> [<decision>]`**: see `references/map.md`.
-- **`refine --check <nr…> --result <file>`**: read-only readiness check, see `## Check`.
+- **Non-interactive plan** (a workflow subagent): before you plan, read [references/non-interactive.md](references/non-interactive.md).
+- **Interactive plan** (a user session): before you plan, read [references/interactive.md](references/interactive.md).
+- **`refine <nr>`**: before you start, read [references/refine.md](references/refine.md).
+- **`chart <nr>`** (foggy Objective or Epic), **`work <map> [<decision>]`**: before you start, read [references/map.md](references/map.md).
+- **`refine --check <nr…> --result <file>`**: read-only readiness check; before you start, read [references/check.md](references/check.md).
 
-## Interactive
+## Reading an issue
 
-1. Plan per `## Steps`.
-2. Load `grill-me` with the plan's `questions[]`. Re-plan only when answers change the item structure (items added, removed, split, re-blocked); otherwise fold them into the item bodies. Next round with the new `questions[]` until none is open.
-3. Show the items (id, title, size, `blocked_by`) and the answers. The user approves granularity, blockers and which items to create; also with zero questions. Create nothing before.
-4. Run the protected-path check on the plan (`references/ready.md` `## Protected paths`); on an error create nothing until fixed. Create the approved items with `github-issue` `references/create-from-plan.md` (milestone: `## Refine`); each created issue gets the answers that concern it under `## Decisions` (`<question> — <answer>`).
-
-## Refine
-
-`refine <nr>`: no plan, no new issues except an approved split.
+`refine` and `refine --check` start with this:
 
 - Read the issue and its children (`gh issue view <nr> --json title,body,labels,comments`; sub-issues as in `## Steps` 3). A `decision:<type>` label: change nothing, reply one line: `planner work <map> <nr>`. Explore the code it names; facts are not asked.
-- Check the list of its level in `references/ready.md` (PBI or Bug: also its `## Protected paths` script; report each error). Only collect gaps. With `governance` in `.agents/config.json`: also `references/governance.md` for the ADR and spec gaps.
-- An Objective (`refine <owner/repo#nr>`, read with `--repo`): the `## Objective` list of `references/ready.md`, children and pins of every affected repository read-only (`## Steps` 1). Gaps (repo without child, missing `Requires:` edge, missing criteria) go to `grill-me`; results go under `## Decisions` of the Objective body.
-- An Epic or Feature without children: offer the interactive plan (`## Interactive`) instead of only grilling.
-- A PBI of size L: propose the split into sibling PBIs (`## Output level`), created only after approval.
-- Load `grill-me` with the gaps only. Update the body with the decisions (`## Decisions`) and the sharpened criteria and notes via `gh api -X PATCH repos/{owner}/{repo}/issues/<nr> -F body=@file`.
-- Missing `## Risk` (PBI or Bug): the item is not ready; assess it per `references/risk.md` and put the level to the person with the gaps.
-- Missing `Tier:` line (PBI or Bug, `references/ready.md`): add `Tier: <tier> — <reason>` to the body, the tier from the table of `references/plan-schema.md` (size S fast, M standard, L strong, else standard). Each change is listed in the report with its item and tier; an existing line is never changed. `refine M<nnn>` does this for every open PBI and Bug of the milestone and reports the items it changed (`references/ready.md`).
-- Missing `Touches:` line (PBI, `references/ready.md`): propose `Touches: <paths>` from the code, shared registration files included (`plan-schema.md`); facts, no question to the owner. An existing line is never changed.
-- Milestone (ADR 0010): the PBIs created in `## Interactive` step 4 get none (set at merge). Features created from an Epic or Objective plan get the milestone the user names: ask once, optional, none named means none. Set it with `github-milestone assign M<nnn> #<nr> …` (a Feature of another repository: in that repository, `github-issue` `references/create-from-plan.md`), never by hand and never on an Epic or Objective (`github-issue` `references/milestones.md`).
-- Labels: open decision left → add `needs-decision` and post the question as a comment (create a missing label with `gh label create`). A gap: `ready` removed, nothing else deleted. `ready` and a hold label never stay together.
-- `ready`: only the owner's answer sets it (`references/ready.md`, `## Ready summary`). After the last body edit, show one summary of the leaves that pass (a Feature, an Epic, a milestone: every open leaf; a single PBI or Bug: that one), ask all, these or none, and run `node <skill-dir>/scripts/ready-mark.mts set <nr>` for each chosen leaf only (label `ready`, remove `needs-refinement` and `needs-decision`, one marker comment with the hash of the body, `## Ready mark`). Non-interactive: return the summary as one `questions[]` entry and set nothing.
-
-## Check
-
-`refine --check <nr…> --result <file>` (one session for the whole set): read-only. For every PBI or Bug run the Refine reading and the PBI list of `references/ready.md`; ask nothing, change no body, label or comment, add no `Tier:` line, propose no `Touches:` line but report its absence as a gap, create no issue. Write `<file>` as `{"items":[{"number":<nr>,"ready":true|false,"questions":["…"]}]}`, one item per number, `questions` empty when ready, one decision per question (facts the code answers are looked up). Large set: one subagent per PBI, merge the answers. It reports `ready: true|false` and never runs `ready-mark.mts set`. The caller sets the labels and comments.
 
 ## Depth (exploration budget)
 

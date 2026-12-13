@@ -12,17 +12,18 @@ const issueDecisions = fs.readFileSync(
 
 const steps = skill.split('## Steps\n')[1].split('\n## ')[0];
 const step5 = steps.split('\n').find((l) => l.startsWith('5. ')) ?? '';
-const refine = skill.split('\n## Refine\n')[1].split('\n## ')[0];
+const refine = fs.readFileSync(path.join(dir, 'references/refine.md'), 'utf-8');
 
 const ADR_CRITERION = 'ADR (the next free ADR number) with Status: Proposed';
 const SPEC_CRITERION = 'spec updated or `no spec change needed: <spec>` noted';
 const SCENARIO_HEADING = '## Scenario criteria';
 
 describe('planner governance (#86)', () => {
-  it('SKILL.md has one pointer to governance.md in Steps 5 and in Refine', () => {
+  it('SKILL.md in Steps 5 and refine.md have one pointer to governance.md each', () => {
     expect(step5).toMatch(/`governance`[\s\S]*references\/governance\.md/);
     expect(refine).toMatch(/`governance`[\s\S]*references\/governance\.md/);
-    expect(skill.split('references/governance.md').length - 1).toBe(2);
+    expect(skill.split('references/governance.md').length - 1).toBe(1);
+    expect(refine.split('references/governance.md').length - 1).toBe(1);
   });
 
   it('SKILL.md stays within 100 lines', () => {

@@ -82,7 +82,9 @@ describe('milestone rule (#327)', () => {
     );
     expect(offenders.map((f) => path.relative(root, f))).toEqual([]);
     expect(read('skills/github/github-issue/SKILL.md')).toContain('github-milestone assign');
-    expect(read('skills/delivery/planner/SKILL.md')).toContain('github-milestone assign');
+    expect(read('skills/delivery/planner/references/interactive.md')).toContain(
+      'github-milestone assign',
+    );
     expect(read('skills/github/github-issue/references/create-from-plan.md')).toContain(
       'github-milestone assign',
     );

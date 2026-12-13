@@ -1,0 +1,3 @@
+# assign
+
+`assign M<nnn>|none #a #b …` (`-Name`, `-Issues a,b`; `-DryRun` writes nothing) sets or clears the milestone of issues; use it instead of `gh issue edit --milestone`. Open milestone only; a missing `M<nnn>` is not created (exit 1, hint: `create` first). Milestones hold Features (`github-issue` `references/milestones.md`): a Feature is set without looking at its PBIs. Refused before the first write (exit 1, not with `none`): an Objective, an Epic, and a PBI or Bug, whose milestone is set at merge (ADR 0010). A `release-test` is set like a Feature. `--force` (`-Force`) sets a PBI or Bug anyway; use it only for repairs the user asks for. Report one line per `assigned[]` entry `#n: <previous or none> -> <milestone or none> (set|forced|unchanged)`.

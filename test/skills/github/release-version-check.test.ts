@@ -84,13 +84,14 @@ describe('Test-ReleaseVersion.ps1', () => {
 describe('github-release finish closes the milestone (docs)', () => {
   const read = (p: string) => fs.readFileSync(path.join(skillDir, p), 'utf8');
   const skill = read('SKILL.md');
+  const finish = read('references/finish.md');
   const ref = read('references/close-milestone.md');
 
   it('SKILL.md stays within 100 lines and points to the reference and the script', () => {
     expect(skill.split('\n').length).toBeLessThanOrEqual(100);
-    expect(skill).toContain('references/close-milestone.md');
-    expect(skill).toContain('Test-ReleaseVersion.ps1');
-    expect(skill).toContain('--yes');
+    expect(finish).toContain('references/close-milestone.md');
+    expect(finish).toContain('Test-ReleaseVersion.ps1');
+    expect(finish).toContain('--yes');
   });
 
   it('the reference covers version check, leftovers, create before close, report and fallback', () => {

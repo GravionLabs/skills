@@ -1,0 +1,3 @@
+# refine --check
+
+`refine --check <nr…> --result <file>` (one session for the whole set): read-only. For every PBI or Bug run `SKILL.md` `## Reading an issue` and the PBI list of `references/ready.md`; ask nothing, change no body, label or comment, add no `Tier:` line, propose no `Touches:` line but report its absence as a gap, create no issue. Write `<file>` as `{"items":[{"number":<nr>,"ready":true|false,"questions":["…"]}]}`, one item per number, `questions` empty when ready, one decision per question (facts the code answers are looked up). Large set: one subagent per PBI, merge the answers. It reports `ready: true|false` and never runs `ready-mark.mts set`. The caller sets the labels and comments.
