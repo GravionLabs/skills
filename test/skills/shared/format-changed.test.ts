@@ -178,7 +178,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
 
   // built-in defaults, one row per step shape (#56: data variants dropped for the 15 s budget): ts and ng (two steps, their own
   // extensions), go (no probe), Biome (one step, Markdown included). py runs in format-changed-detect; the py, dotnet, rust and
-  // ng Biome commands are the same table data, pinned by format-defaults-sync. -Check runs once per toolchain
+  // ng Biome commands are the same table data, not run here. -Check runs once per toolchain
   const defaults = [
     [
       'ts',
