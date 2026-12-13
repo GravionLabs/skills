@@ -33,4 +33,6 @@ Change both sides together:
 - The checklist of `retro/references/post.md` and `retro/scripts/file-drafts.mts`.
 - The Feature rule of the retro comment: `retro/scripts/post-comment.mts` and `Tracker.hasRetroFeature`.
 
+The ready gate (`deliver.requireReady`) has one exception: the Bug of a red base that `reportBaseRed` filed or reused in this run (ADR 0025); never widen it to the marker alone.
+
 Milestones (ADR 0010): PBIs and Bugs are never assigned by `planner` or `roadmap`; they count towards their Feature.

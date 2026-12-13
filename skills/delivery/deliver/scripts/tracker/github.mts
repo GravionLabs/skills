@@ -587,6 +587,9 @@ export function create({
       })),
     ...(requireReady && {
       readyReason: (ref: { repo: string; number: number }) => {
+        // the Bug of a red base that `reportBaseRed` filed or reused in this run needs no ready mark (#1616, ADR 0022
+        // amended): only the loop writes it; the marker alone is no exception
+        if (ref.repo === repo && baseBugs.has(ref.number)) return undefined;
         // the check of `ready-mark.mts verify`, read-only: the label, the marker of an author with write access, the body hash
         const issue = api<RestIssue>(`repos/${ref.repo}/issues/${ref.number}`);
         const comments = list<MarkRecord>(
@@ -1284,6 +1287,10 @@ export function create({
         '## Acceptance Criteria',
         '',
         `- [ ] the required checks of \`${base}\` are green`,
+        '',
+        '## Risk',
+        '',
+        'Level: low. The floor: the pull request states the level of its own change.',
         '',
         'Filed by the deliver loop.',
       ].join('\n');

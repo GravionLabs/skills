@@ -146,7 +146,8 @@ export interface ObjectiveReader {
   }): { repo: string; number: number; state: string; stateReason?: string }[];
   /**
    * Set only when `deliver.requireReady` is on: why the issue has no valid ready mark (`not ready`, or `not ready:
-   * changed since its acceptance`), else nothing.
+   * changed since its acceptance`), else nothing. One exception (#1616, ADR 0022 amended): the Bug of a red base that
+   * `reportBaseRed` filed or reused in this run gives nothing; an issue that only carries its marker is judged as any.
    */
   readyReason?(ref: { repo: string; number: number }): string | undefined;
 }
@@ -269,7 +270,10 @@ export interface Tracker extends ObjectiveReader {
    * the number of runs rerun. Throws when no run can be rerun.
    */
   rerunChecks(pull: Pull): number;
-  /** The open Bug about a red base (marker `<!-- deliver-base-red -->`), reused, else filed without a milestone. */
+  /**
+   * The open Bug about a red base (marker `<!-- deliver-base-red -->`, of an author with write access), reused, else
+   * filed without a milestone and with the risk floor `Level: low.`. It starts without a ready mark (`readyReason`).
+   */
   reportBaseRed(failed: BaseState['failed'], env: Record<string, string>): Item;
   /** The paths the pull request changes, a rename with both names. */
   changedFiles(pull: Pull): string[];

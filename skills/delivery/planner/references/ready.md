@@ -75,6 +75,7 @@ A PBI or Bug that passes its list, has no open decision and was accepted by the 
 - Who may set it: `refine`, only after the owner's answer (`## Ready summary`), or the owner by hand. A label without a matching marker counts as not ready.
 - A check that fails (`refine`) removes `ready`, deletes nothing else and reports the gaps. `refine --check` is read-only: it reports `ready: true|false`.
 - Not marked: Objectives, Epics, Features. Readers: `next-issue` of `deliver` with `deliver.requireReady`, and `guard`.
+- One exception: the Bug of a red base that `deliver-loop.mts` filed or reused in its run starts without the mark ([ADR 0025](https://github.com/GravionLabs/skills/blob/main/docs/adr/0025-the-bug-of-a-red-base-is-delivered-without-a-ready-mark.md)); its marker `<!-- deliver-base-red -->` alone is none.
 
 ## Ready summary
 

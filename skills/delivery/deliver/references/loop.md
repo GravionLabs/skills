@@ -47,11 +47,11 @@ One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` conf
 
 ¹ `release/next` for `--milestone` and `--feature`, else the default branch.
 
-- `review.issueNote` (default `false`) writes the review summary on the issue too.
+- `review.issueNote` (default `false`): the review summary on the issue too.
 - `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` and `noChecks` are read at the merge base.
-- `noChecks` (no CI): only then a pull request without a reported check merges ([gates](gates.md)).
-- `localFullSuite` (default `false`, read by `/deliver`): `true` runs the full suite before the pull request.
-- Unknown `deliver` keys are ignored, `DELIVER_MIN_*` is read as `DELIVER_*`, with a warning.
+- `noChecks` (no CI): only then a PR without a reported check merges ([gates](gates.md)).
+- `localFullSuite` (default `false`, read by `/deliver`): `true` runs the full suite before the PR.
+- Unknown `deliver` keys: ignored; `DELIVER_MIN_*` is read as `DELIVER_*` (warning).
 
 `machineSessions`: a lock file per slot in `$XDG_STATE_HOME/agent-events/slots`; none free: `waiting for a machine slot`. `maxLoad` is the 1-minute load; above it: `waiting for load`.
 
@@ -93,7 +93,7 @@ stateDiagram-v2
 - A merge closes the issue. Several open PRs: hand over.
 - An unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push (#1569).
 
-An unmerged end has a `class`, starting its hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
+An unmerged end has a `class`, first in its hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 
 ## Risk and labels
 
@@ -120,7 +120,7 @@ Milestone, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled
 
 - Handed-over PRs: polled/60 s to `handoverMinutes`.
 - Blockers: polled/60 s to `waitMinutes`.
-- Red base: rerun once, else `[Bug] fix: <base> is red` goes first; max 2 per run.
+- Red base: rerun once, else `[Bug] fix: <base> is red` goes first, no ready mark (ADR 0025); max 2 per run.
 - Rate limit: wait, max 3 in a row.
 - Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login. [Setup](https://gravionlabs.github.io/skills/guides/machine-setup).
 - Stop: Ctrl-C or `stop` file; rerun resumes. `.worktrees/wt-<nr>` goes after a merge; Windows: `taskkill /T`.
