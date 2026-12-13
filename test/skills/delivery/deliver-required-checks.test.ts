@@ -11,6 +11,8 @@ const RULES = [
   { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'ci' }] } },
 ];
 const RATE_LIMIT = 'gh: API rate limit exceeded for installation (HTTP 403)';
+const BAD_GATEWAY = 'gh: Bad Gateway (HTTP 502)';
+const SERVER_ERROR = 'gh: Server Error (HTTP 500)';
 const PULL = { id: 7, title: 'feat: x', url: 'u', branch: 'feat/1-x' };
 
 describe('the GitHub tracker: required checks', () => {
@@ -39,7 +41,7 @@ describe('the GitHub tracker: required checks', () => {
       }`,
     );
     process.env.PATH = `${fake.bin}${path.delimiter}${old.PATH}`;
-    // the rate-limit waits of the tracker pass at once
+    // the pauses of the tracker pass at once
     process.env.DELIVER_TICK_MS = '0';
   });
   afterEach(() => {
@@ -73,7 +75,8 @@ describe('the GitHub tracker: required checks', () => {
   });
 
   it.each([
-    ['a 5xx of the rulesets', ['gh: Bad Gateway (HTTP 502)', RULES], undefined, 'HTTP 502'],
+    // a 5xx is repeated three times before the read fails
+    ['a 5xx of the rulesets', [...Array(4).fill(BAD_GATEWAY), RULES], undefined, 'HTTP 502'],
     // the tracker waits out a rate limit three times before the read fails
     [
       'a rate limit of the rulesets',
@@ -81,7 +84,7 @@ describe('the GitHub tracker: required checks', () => {
       undefined,
       'rate limit',
     ],
-    ['a 5xx of the classic protection', [RULES], ['gh: Server Error (HTTP 500)', {}], 'HTTP 500'],
+    ['a 5xx of the classic protection', [RULES], [...Array(4).fill(SERVER_ERROR), {}], 'HTTP 500'],
   ])('throws on %s and reads again on the next call', (_name, rules, classic, error) => {
     const t = tracker(rules, classic);
     expect(() => t.requiredChecks()).toThrow(error);

@@ -62,8 +62,8 @@ export async function appToken(
 }
 
 /** `appToken` as the mint of a token source (`tokenSource`, `tokenSources`): every other word than `pass` throws. */
-export const appMint: typeof mintToken = async (settings, repo, apiUrl) => {
-  const result = await appToken(settings, repo, (own, name) => mintToken(own, name, apiUrl));
+export const appMint: typeof mintToken = async (settings, repo, apiUrl, log) => {
+  const result = await appToken(settings, repo, (own, name) => mintToken(own, name, apiUrl, log));
   if (!result.token) throw new Error(result.reason);
   return result.token;
 };

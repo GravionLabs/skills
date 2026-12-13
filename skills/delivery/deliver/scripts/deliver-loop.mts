@@ -373,12 +373,15 @@ const makeEvents = (): EventSink & { isOpen(): boolean } => {
 };
 const events = makeEvents();
 const trackerName = opt.tracker ?? config.deliver?.tracker ?? 'github';
+/** `appMint` whose repeats (#1617) go to the log of the loop. */
+const loopMint: typeof appMint = (settings, repo) =>
+  appMint(settings, repo, undefined, (text) => log(text, 'warn'));
 // #1553: the loop's own reads of issues, pull requests and milestones use the app's limit, not the owner's; a dry run
 // mints nothing
 const readToken =
   app && !opt['dry-run']
     ? readTokens(app, {
-        mint: (settings, repo) => appMint(settings, repo),
+        mint: (settings, repo) => loopMint(settings, repo),
         onError: (repo, error) =>
           log(
             `app token for the loop's reads of ${repo}: ${firstLine(error)}; reads use your login`,
@@ -506,7 +509,7 @@ const options: Omit<RepositoryOptions, 'base' | 'milestone' | 'feature' | 'issue
 };
 if (chosen.ref !== undefined) process.exit(await objectiveRun(chosen.ref));
 const tokenSource = app
-  ? makeSource(app, tracker.repo, SESSION_MINUTES * 60_000, appMint)
+  ? makeSource(app, tracker.repo, SESSION_MINUTES * 60_000, loopMint)
   : undefined;
 const runOf = async (milestone: string | undefined, selected = tracker) => {
   const start = new Date().toISOString();
@@ -587,7 +590,7 @@ async function objectiveRun(ref: string): Promise<number> {
   const mergeLocks = new MergeLocks();
   // the attention cases of every unit go to deliver-triage, each once in the run; a CI job is re-run once
   const triage = triageRun();
-  const sources = app ? tokenSources(app, SESSION_MINUTES * 60_000, appMint) : undefined;
+  const sources = app ? tokenSources(app, SESSION_MINUTES * 60_000, loopMint) : undefined;
   const reposDir = process.env.DELIVER_REPOS_DIR;
   const checkouts = cloneCheckouts({
     // the clones and the worktrees beside them stay below the git directory of the repository of the run

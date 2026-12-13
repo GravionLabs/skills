@@ -28,6 +28,9 @@ export type AppToken = { token: string; expiresAt: number };
 
 const APP_KEYS = ['appId', 'keyFile', 'keyCommand'];
 
+/** Seconds before each repeat of a read that failed for a passing reason (#1617), times `DELIVER_TICK_MS`. */
+export const REPEAT_PAUSES = [5, 15, 30];
+
 /** A mint call that GitHub answered with an error status. */
 export class MintError extends Error {
   override name = 'MintError';
@@ -125,11 +128,47 @@ async function isRateLimit(response: Response): Promise<boolean> {
   return /rate limit/i.test(await response.text().catch(() => ''));
 }
 
-/** Mints an installation token for `repo` (`owner/name`). Errors never contain the key or a token. */
+const pause = (seconds: number): Promise<void> =>
+  new Promise((done) => setTimeout(done, seconds * Number(process.env.DELIVER_TICK_MS ?? 1000)));
+
+/** The answer of `send`, repeated after no answer or HTTP 5xx; the last answer or error when the repeats are used up. */
+async function repeated(
+  what: string,
+  send: () => Promise<Response>,
+  log: (text: string) => void,
+): Promise<Response> {
+  for (let repeats = 0; ; repeats++) {
+    const seconds = REPEAT_PAUSES[repeats];
+    let reason: string;
+    try {
+      const response = await send();
+      if (response.status < 500) return response;
+      reason = `HTTP ${response.status}`;
+      if (seconds === undefined) {
+        log(`${what} failed after ${repeats + 1} attempts: ${reason}`);
+        return response;
+      }
+    } catch (error) {
+      reason = (error as Error).message;
+      if (seconds === undefined) {
+        log(`${what} failed after ${repeats + 1} attempts: ${reason}`);
+        throw error;
+      }
+    }
+    log(`${what} failed (${reason}): repeats in ${seconds} s`);
+    await pause(seconds);
+  }
+}
+
+/**
+ * Mints an installation token for `repo` (`owner/name`). A request without an answer or with HTTP 5xx is repeated
+ * (`REPEAT_PAUSES`): it creates nothing a person sees. Errors never contain the key or a token.
+ */
 export async function mintToken(
   settings: AppSettings,
   repo: string,
   apiUrl = process.env.DELIVER_APP_API_URL ?? 'https://api.github.com',
+  log: (text: string) => void = (text) => void process.stderr.write(`${text}\n`),
 ): Promise<AppToken> {
   let jwt: string;
   try {
@@ -143,17 +182,19 @@ export async function mintToken(
     );
   }
   const call = async (method: string, route: string, body?: unknown) => {
-    const response = await fetch(`${apiUrl}${route}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${jwt}`,
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
     const what = `GitHub ${method} ${route}`;
+    const send = () =>
+      fetch(`${apiUrl}${route}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${jwt}`,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    const response = await repeated(what, send, log);
     if (!response.ok)
       throw new MintError(
         `${what}: HTTP ${response.status}`,
