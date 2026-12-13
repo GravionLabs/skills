@@ -11,12 +11,12 @@ Every implementation change MUST include tests. No test = no commit. Cover three
 
 ## Good tests
 
-Test behavior through the public interface, never internals; expected values come from a literal, example or the spec, never recomputed like the code; one failing test → minimal code → next test (vertical slices); refactor after green, not inside the loop. Details: `references/test-quality.md`.
+Test behavior through the public interface, never internals; expected values come from a literal, example or the spec, never recomputed like the code; a new test fails with the change reverted; a behavior is tested at one layer, the cheapest that owns it; a touched test below this bar is deleted, not updated; one failing test → minimal code → next test (vertical slices); refactor after green, not inside the loop. Details: `references/test-quality.md`.
 
 ## Before commit
 
 - [ ] Tests for every new or modified function
-- [ ] Tests follow the good-tests rules (no internals coupling, no tautological assertions)
+- [ ] Tests follow the good-tests rules (fails with the change reverted, no internals coupling, no tautological assertions)
 - [ ] Build passes when the stack compiles and compiled sources changed; targeted tests pass (test files of the changed paths and direct neighbours, `<lang>-test` "Targeted run"; unknown mapping: the fast/unit group, never the full suite)
 - [ ] Test command: `scripts/Invoke-Tests.ps1` runs the configured one (`references/test-runner.md`); read the `test` key in `.agents/config.json` or run `detect-techstack`, never guess the tool (vitest or jest)
 - [ ] Fast checks: every `checks` entry of `.agents/config.json` (cheap static checks, `fast: true`, e.g. ratchets) runs before the targeted tests and after every fix; red: fix and rerun only the checks, no tests yet

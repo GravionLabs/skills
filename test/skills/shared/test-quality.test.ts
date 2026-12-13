@@ -1,0 +1,44 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const skillDir = path.resolve(__dirname, '../../../skills/shared/implementation');
+const read = (file: string) =>
+  fs.readFileSync(path.join(skillDir, file), 'utf-8').replace(/\r\n/g, '\n');
+const quality = read('references/test-quality.md');
+
+const bullets = (heading: string): string[] => {
+  const section = quality.split(`\n## ${heading}\n`)[1]?.split('\n## ')[0] ?? '';
+  return section.split('\n').filter((line) => line.startsWith('- '));
+};
+
+describe('implementation: good tests', () => {
+  it('has the five earlier rules and the three rules of the bar, each with a bold lead', () => {
+    const leads = bullets('Rules').map((line) => /^- \*\*(.+?)\.\*\*/.exec(line)?.[1]);
+    expect(leads).toEqual([
+      'Behavior, not internals',
+      'The seam of the issue',
+      'No tautological assertions',
+      'Vertical slices',
+      'Refactor in review, not in the loop',
+      'Fails on revert',
+      'One layer',
+      'Delete, do not update',
+    ]);
+  });
+
+  it('checks the single layer before committing, next to the three earlier checks', () => {
+    expect(bullets('Checks before committing')).toHaveLength(4);
+  });
+
+  it('names the commit of both sources', () => {
+    expect(quality.match(/\b[0-9a-f]{40}\b/g)).toEqual([
+      '49dd158d1076134a641b33efb035946536778336',
+      '0d12fe625ba83e56e99d3cc59598a6e71f9385a9',
+    ]);
+  });
+
+  it('keeps SKILL.md within 100 lines', () => {
+    expect(read('SKILL.md').trimEnd().split('\n').length).toBeLessThanOrEqual(100);
+  });
+});
