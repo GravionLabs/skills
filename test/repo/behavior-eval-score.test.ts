@@ -197,7 +197,10 @@ describe('judge prompt and score', () => {
       key,
       parseJudgeReply(JSON.stringify({ scores }), key, scenario.criteria),
     );
-    expect(out.difference.criteria.map((c) => c.delta)).toEqual([null, null]);
+    expect(out.difference.criteria.map((c: { delta: number | null }) => c.delta)).toEqual([
+      null,
+      null,
+    ]);
   });
 });
 
