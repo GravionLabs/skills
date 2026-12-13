@@ -128,14 +128,20 @@ async function isRateLimit(response: Response): Promise<boolean> {
   return /rate limit/i.test(await response.text().catch(() => ''));
 }
 
-const pause = (seconds: number): Promise<void> =>
-  new Promise((done) => setTimeout(done, seconds * Number(process.env.DELIVER_TICK_MS ?? 1000)));
+/** Waits `seconds` (times DELIVER_TICK_MS) in slices of one second; false when the stop request ended it. */
+async function pause(seconds: number, stopped: () => boolean): Promise<boolean> {
+  const tick = Number(process.env.DELIVER_TICK_MS ?? 1000);
+  for (let second = 0; second < seconds && !stopped(); second++)
+    await new Promise((done) => setTimeout(done, tick));
+  return !stopped();
+}
 
 /** The answer of `send`, repeated after no answer or HTTP 5xx; the last answer or error when the repeats are used up. */
 async function repeated(
   what: string,
   send: () => Promise<Response>,
   log: (text: string) => void,
+  stopped: () => boolean,
 ): Promise<Response> {
   for (let repeats = 0; ; repeats++) {
     const seconds = REPEAT_PAUSES[repeats];
@@ -156,19 +162,21 @@ async function repeated(
       }
     }
     log(`${what} failed (${reason}): repeats in ${seconds} s`);
-    await pause(seconds);
+    if (!(await pause(seconds, stopped)))
+      throw new Error('stopped during the pause before a repeat');
   }
 }
 
 /**
  * Mints an installation token for `repo` (`owner/name`). A request without an answer or with HTTP 5xx is repeated
- * (`REPEAT_PAUSES`): it creates nothing a person sees. Errors never contain the key or a token.
+ * (`REPEAT_PAUSES`): it creates nothing a person sees. `stopped`: a stop request ends the pause. Errors never contain the key or a token.
  */
 export async function mintToken(
   settings: AppSettings,
   repo: string,
   apiUrl = process.env.DELIVER_APP_API_URL ?? 'https://api.github.com',
   log: (text: string) => void = (text) => void process.stderr.write(`${text}\n`),
+  stopped: () => boolean = () => false,
 ): Promise<AppToken> {
   let jwt: string;
   try {
@@ -194,7 +202,7 @@ export async function mintToken(
         },
         body: body ? JSON.stringify(body) : undefined,
       });
-    const response = await repeated(what, send, log);
+    const response = await repeated(what, send, log, stopped);
     if (!response.ok)
       throw new MintError(
         `${what}: HTTP ${response.status}`,

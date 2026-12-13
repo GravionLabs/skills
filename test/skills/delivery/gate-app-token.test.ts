@@ -230,6 +230,19 @@ process.stdout.write(fs.readFileSync(${JSON.stringify(key)}, 'utf8'));`,
     expect(missing).toHaveBeenCalledTimes(1);
   });
 
+  it('ends the pause before a repeat on a stop request', async () => {
+    const settings = { appId: '4242', keyFile: key };
+    const fetch = vi.fn<() => Promise<Response>>().mockRejectedValue(new TypeError('fetch failed'));
+    vi.stubGlobal('fetch', fetch);
+    let checks = 0;
+    // the stop request arrives during the first pause
+    const stopped = () => ++checks > 2;
+    await expect(appMint(settings, 'acme/widget', undefined, () => {}, stopped)).rejects.toThrow(
+      'stopped during the pause before a repeat',
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('gives a token source the token, or throws the reason', async () => {
     const settings = { appId: '4242', keyFile: key };
     stubFetch();

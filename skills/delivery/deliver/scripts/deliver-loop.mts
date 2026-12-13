@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // deliver loop: the command line. It parses the flags, reads the project config, loads the tracker and the token
 // source and runs the repository once (run-repository.mts, which holds the loop itself), then exits with its code.
-import { mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { appSettings, readTokens, tokenSource as makeSource, tokenSources } from './app-token.mts';
@@ -375,7 +375,17 @@ const events = makeEvents();
 const trackerName = opt.tracker ?? config.deliver?.tracker ?? 'github';
 /** `appMint` whose repeats (#1617) go to the log of the loop. */
 const loopMint: typeof appMint = (settings, repo) =>
-  appMint(settings, repo, undefined, (text) => log(text, 'warn'));
+  appMint(
+    settings,
+    repo,
+    undefined,
+    (text) => log(text, 'warn'),
+    () => {
+      // the `stop` file counts here too: not every run watches it
+      if (existsSync(path.join(runDir, 'stop'))) signal.request();
+      return signal.stopped;
+    },
+  );
 // #1553: the loop's own reads of issues, pull requests and milestones use the app's limit, not the owner's; a dry run
 // mints nothing
 const readToken =
