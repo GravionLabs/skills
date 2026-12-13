@@ -84,6 +84,18 @@ describe('ng-helix skill', () => {
     ];
     for (const call of code) expect(section, call).toContain(call);
   });
+  it.each([
+    ['references/recipes.md', ['FormField', 'form', 'required', 'submit', 'validate']],
+    ['references/testing.md', ['FormField', 'form', 'required', 'submit']],
+  ])('imports the forms of %s from Signal Forms only', (file, names) => {
+    const imports = new Map(
+      [...read(path.join(root, file)).matchAll(/^import \{([^}]*)\} from '([^']+)';$/gm)].map(
+        ([, list, from]) => [from, list.split(',').map((name) => name.trim())],
+      ),
+    );
+    expect(imports.get('@angular/forms/signals')).toEqual(names);
+    expect(imports.get('@angular/forms')).toBeUndefined();
+  });
   it('selects no element by a Helix class or CSS query in any example', () => {
     const testing = read(path.join(root, 'references/testing.md'));
     const examples = [...testing.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code]) => code);

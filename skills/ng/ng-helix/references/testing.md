@@ -87,19 +87,23 @@ Overlays open and close asynchronously: use `findByRole` to wait for an element 
 
 ## Form: label, hint, error, ARIA wiring
 
-`NameForm` is the host under test:
+`NameForm` is the host under test, a Signal Form:
 
 ```ts
+import { FormField, form, required, submit } from '@angular/forms/signals';
+
 @Component({
-  imports: [ReactiveFormsModule, HxField, HxInput],
+  imports: [FormField, HxField, HxInput],
   template: `
-    <hx-field label="Name" hint="Shown in the sidebar" error="Enter a name">
-      <input hx-input [formControl]="name" />
+    <hx-field label="Name" hint="Shown in the sidebar">
+      <input hx-input [formField]="form.name" />
     </hx-field>
   `,
 })
 class NameForm {
-  readonly name = new FormControl('', { nonNullable: true, validators: Validators.required });
+  readonly form = form(signal({ name: '' }), (path) =>
+    required(path.name, { message: 'Enter a name' }),
+  );
 }
 ```
 
@@ -126,30 +130,31 @@ it('shows the error after touch and wires it to the field', async () => {
 });
 ```
 
-Here `Validators` are Angular's. Reading the elements named by `aria-describedby` is the one lookup by id: the id comes from the control, not from the test.
+The required marker and the error text come from the `required()` rule. Reading the elements named by `aria-describedby` is the one lookup by id: the id comes from the control, not from the test.
 
 ## Dialog: focus, Esc, Enter, loading
 
-`Opener` opens `RenameDialog` with `HxDialogService`. `save` stands for the service call.
+`Opener` opens `RenameDialog` with `HxDialogService`. `save` stands for the service call; it never settles, so the button stays loading.
 
 ```ts
-const save = vi.fn();
+const save = vi.fn(() => new Promise<void>(() => {}));
 
 @Component({
-  imports: [ReactiveFormsModule, HxButton, HxField, HxInput],
+  imports: [FormField, HxButton, HxField, HxInput],
   template: `
-    <form [formGroup]="form" (ngSubmit)="submit()">
-      <hx-field label="Name"><input hx-input formControlName="name" /></hx-field>
-      <button hx-button type="submit" [loading]="saving()">Save</button>
+    <form novalidate (submit)="rename($event)">
+      <hx-field label="Name"><input hx-input [formField]="form.name" /></hx-field>
+      <button hx-button type="submit" [loading]="form().submitting()">Save</button>
     </form>
   `,
 })
 class RenameDialog {
-  readonly saving = signal(false);
-  readonly form = inject(FormBuilder).nonNullable.group({ name: 'Atlas' });
-  submit(): void {
-    this.saving.set(true);
-    save(this.form.getRawValue().name);
+  readonly form = form(signal({ name: 'Atlas' }));
+  rename(event: Event): void {
+    event.preventDefault();
+    submit(this.form, async () => {
+      await save(this.form().value().name);
+    });
   }
 }
 
