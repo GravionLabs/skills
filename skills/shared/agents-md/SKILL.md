@@ -60,11 +60,3 @@ Prints `<path>: <characters> / 8000` per `AGENTS.md` (root and nested) and per r
 ## Ratchet
 
 A file over its budget may not grow while it is slimmed: copy `templates/check-agents-md-size-ratchet.mts` into the ratchet directory of the repository (skill `ratchet`, found by its runner). It keeps a count baseline of characters per over-budget `AGENTS.md` and reference file; growth fails, shrinking fails as stale until `--prune`, a file within the budget needs no entry.
-
-## References
-
-- `references/budget.md`: why characters, how to count, what to do at the limit.
-- `references/ref-files.md`: the reference-file rule.
-- `references/audit.md`: the audit of an existing file against the admission rule.
-- `templates/AGENTS.md`: the skeleton.
-- `templates/check-agents-md-size-ratchet.mts`: the size ratchet.

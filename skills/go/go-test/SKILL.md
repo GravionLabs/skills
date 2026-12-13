@@ -12,7 +12,7 @@ description: >
 
 ## Test Runner
 
-The project's test command: the `test` key of `.agents/config.json`, run by `implementation`'s `scripts/Invoke-Tests.ps1`; the list below is the default.
+Defaults below; override: `implementation`.
 
 - **Framework**: standard `testing` package; `testify` (`assert`/`require`) optional, only if already in `go.mod`
 - **Run all**: `go test ./...`

@@ -38,7 +38,7 @@ Runner, layout, naming, structure and mocking live in `dotnet-test`.
 
 ## Gate
 
-Run `just check-changed` once when the work is done (the gate of this stack; `implementation` runs it through `Invoke-Gate.ps1`): `../../shared/implementation/references/gate.md`.
+`just check-changed`, once when done: `../../shared/implementation/references/gate.md`.
 
 ## Review rules
 

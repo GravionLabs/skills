@@ -19,7 +19,6 @@ The official `angular-developer` skill (dependency `angular/skills`) covers the 
 
 ## Conventions
 
-- Standalone components only, no NgModules; do not add `standalone: true` (it is the default)
 - Forms: Signal Forms (`@angular/forms/signals`, `form()`) for new forms; Reactive Forms stay in existing code, no rewrite in passing
 - No explicit `changeDetection` (OnPush is the default); `ChangeDetectionStrategy.Eager` only with the reason in a comment
 - New singleton services with `@Service()`; existing `@Injectable({ providedIn: 'root' })` stay (`ng generate @angular/core:service` migrates on request)
@@ -60,15 +59,14 @@ Load `ng-test` for TestBed setup, signal testing, mocking and async patterns.
 
 ## Gate
 
-Run `pnpm check:changed` once when the work is done (the gate of this stack; `implementation` runs it through `Invoke-Gate.ps1`): `../../shared/implementation/references/gate.md`.
+`pnpm check:changed`, once when done: `../../shared/implementation/references/gate.md`.
 
 ## Review rules
 
 - 🔴 Lint run (`Format-Changed.ps1 -Lint -Language ng` of the shared skill `implementation`, see `## Format`; oxlint + template ESLint, or ESLint) exits non-zero: error-level findings; 🟡 warning-level findings
 - 🟡 `ChangeDetectionStrategy.Eager` or `Default` without a reason; signals for state, `computed()` for derived values
 - `effect()` only for side effects, never for state updates (use `computed` or `linkedSignal`)
-- `@if` / `@for` (with `track`) / `@switch`; `input()` / `output()`
-- `inject()`; no constructor injection in new code
+- `@if` / `@for` (with `track`) / `@switch`
 - 🟡 `withFetch()`, `@HostBinding`/`@HostListener`, `ngClass`/`ngStyle`, `CommonModule`
 - 🟡 A removed API (`ComponentFactoryResolver`, `createNgModuleRef`, `provideRoutes`)
 - 🟡 A new form built with Reactive Forms instead of Signal Forms
