@@ -1,6 +1,6 @@
 ---
 name: planner
-description: 'Plan an issue one level down with blockers and sizes, grill the open decisions, create the issues; refine <nr> checks readiness. Use for "plan issue #N" or "refine #N".'
+description: 'Plan an issue one level down with blockers and sizes, grill the open decisions, create the issues; refine <nr> checks readiness. Use for "plan issue #N", "refine #N" or "chart #N".'
 metadata:
   requires: deliver, implementation, lessons
 ---
@@ -14,6 +14,7 @@ Planning only: no source edits. The planning steps below ask nothing (open decis
 - **Non-interactive** (a workflow subagent): no questions, no issue creation; return the plan with `questions[]` as data, the caller decides.
 - **Interactive** (a user session): plan, grill, approve, create (see `## Interactive`).
 - **`refine <nr>`**: see `## Refine`.
+- **`chart <nr>`** (foggy Objective or Epic): see `references/map.md`, `## Chart`.
 - **`refine --check <nr…> --result <file>`**: read-only readiness check, see `## Check`.
 
 ## Interactive
@@ -54,7 +55,7 @@ Pick from the request ("quick plan", "deep planning") or default to **standard**
 | standard | Grep/glob/read affected and related code                  |
 | deep     | Standard + call sites, tests, docs of every affected area |
 
-Depth limits exploration, not the number of items. Size items by session: **one item = one fresh session**.
+Size items by session: **one item = one fresh session**.
 
 ## Output level
 
@@ -94,4 +95,3 @@ The plan JSON per `references/plan-schema.md`, then a summary of ≤ 10 lines: i
 - Titles are summaries without level prefix (Feature: the capability; PBI: `feat: `, `refactor: `, `fix: `); the caller prefixes them per the `github-issue` Issue Types; bodies are implementable without re-exploring: exact files and symbols, where tests go, what is out of scope.
 - `blocked_by` forms a DAG over plan ids and existing issue numbers; no cycles, no self-reference.
 - No markdown checklists for hierarchy; the caller uses native sub-issue and blocked-by links.
-- The plan schema is the contract between planning and the caller.
