@@ -18,7 +18,7 @@ A folder in `evals/behavior/` with `scenario.json` (schema `evals/behavior/scena
 
 ## Blinding
 
-Following the eval playbook of pstack (MIT): no word like eval, test, judge, rubric, candidate or benchmark in any directory name, file name, file content or the prompt a candidate sees. Each run gets its own working directory with a neutral name (`w1`, `w2`, …), the skeleton and the skill of its ref under `.claude/skills/`; for the skill files only the names are checked, their text is what is under test. The runner checks every directory before it starts and stops without a model call on a hit. Candidates run with `--setting-sources project`, so a skill installed for the user cannot stand in for a variant, and never learn of each other. One judge session scores all outputs in one pass under neutral labels in shuffled order; the variant of a label is only known to the scorer.
+Following the eval playbook of pstack (MIT): no word like eval, test, judge, rubric, candidate or benchmark in any directory name, file name, file content or the prompt a candidate sees. Each run gets its own working directory with a neutral name (`w1`, `w2`, …), the skeleton and the skill of its ref under `.claude/skills/`; for the skill files only the names are checked, their text is what is under test, and a file name its `SKILL.md` mentions counts as that text. The runner checks every directory before it starts and stops without a model call on a hit. Candidates run with `--setting-sources project`, so a skill installed for the user cannot stand in for a variant, and never learn of each other. One judge session scores all outputs in one pass under neutral labels in shuffled order; the variant of a label is only known to the scorer.
 
 ## Result
 
