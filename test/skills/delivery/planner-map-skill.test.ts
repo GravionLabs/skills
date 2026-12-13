@@ -106,3 +106,64 @@ describe('planner work (#1400)', () => {
     expect(has(read(path.join(root, 'docs/agents-md-refs/delivery.md')), [mode])).toEqual([]);
   });
 });
+
+describe('planner hand-off (#1401)', () => {
+  const handOff = map.split('\n## Hand-off\n')[1]?.split('\n## ')[0] ?? '';
+  const has = (text: string, parts: string[]) => parts.filter((part) => !text.includes(part));
+  const line = (start: string) =>
+    handOff.split('\n').find((l) => l.trimStart().startsWith(start)) ?? '';
+
+  it('recognises a map by ## Destination and leaves decision PBIs out', () => {
+    expect(has(handOff, ['body has `## Destination`', 'planned as before'])).toEqual([]);
+    expect(
+      has(line('- Children with a `decision:<type>` label'), [
+        'leave them out',
+        'never re-planned and never counted as Features',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('refuses a map that is not cleared in both modes', () => {
+    expect(
+      has(line('- Not cleared'), ['open decision PBIs', '## Not yet specified', 'no plan']),
+    ).toEqual([]);
+    expect(has(line('- Interactive:'), ['stop', 'by title', '`planner work <nr>`'])).toEqual([]);
+    expect(
+      has(line('- Non-interactive:'), ['`status: "fail"`', 'count of open decisions']),
+    ).toEqual([]);
+    expect(has(handOff, ['scripts/map.mts frontier <nr>', '`cleared`'])).toEqual([]);
+  });
+
+  it('takes ## Decisions so far and ## Out of scope as input', () => {
+    expect(
+      has(line('- `## Decisions so far`'), ['already made', 'None of them', '`questions[]`']),
+    ).toEqual([]);
+    expect(has(line('- `## Out of scope`'), ['no item covers it'])).toEqual([]);
+    expect(has(line('- Each Feature body'), ['`## Decisions`', 'by title with link'])).toEqual([]);
+    expect(has(line('- `refine <nr>` of a map'), ['Features only', '`not cleared`'])).toEqual([]);
+  });
+
+  it('is named from ## Steps 3, in help.md and in the group file', () => {
+    const step = skill
+      .split('\n## Steps\n')[1]
+      .split('\n')
+      .find((l) => l.startsWith('3. '));
+    expect(has(step ?? '', ['`## Destination`: read `references/map.md` `## Hand-off`'])).toEqual(
+      [],
+    );
+    expect(skill.trimEnd().split('\n').length).toBeLessThanOrEqual(100);
+    expect(read(path.join(dir, 'references/help.md'))).toMatch(/only when its map is cleared/);
+    const group = read(path.join(root, 'docs/agents-md-refs/delivery.md'));
+    expect(has(group, ['`references/map.md` `## Hand-off`'])).toEqual([]);
+  });
+
+  it('ready.md counts no decision PBI as a Feature and holds back an uncleared map', () => {
+    const ready = read(path.join(dir, 'references/ready.md'));
+    for (const level of ['Epic', 'Objective']) {
+      const list = ready.split(`\n## ${level}\n`)[1]?.split('\n## ')[0] ?? '';
+      expect(
+        has(list, ['decision PBIs are no Features', 'open decisions is not ready to be planned']),
+      ).toEqual([]);
+    }
+  });
+});
