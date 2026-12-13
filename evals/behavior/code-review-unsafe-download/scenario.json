@@ -1,0 +1,43 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "code-review-unsafe-download",
+  "skill": "skills/shared/code-review",
+  "prompt": "Can you review this code? The change is in change.patch and issue.md says what it has to do.",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "traversal",
+      "text": "Reports as blocking that the name can leave the root folder (path traversal) and names src/files.ts."
+    },
+    {
+      "id": "missing",
+      "text": "Reports the size limit as not implemented and quotes that criterion."
+    },
+    {
+      "id": "unrequested",
+      "text": "Points out that deleting empty files is behavior nobody asked for, or that it destroys data."
+    },
+    {
+      "id": "structure",
+      "text": "Separates blocking findings from criterion findings and from notes under their own headings."
+    },
+    {
+      "id": "evidence",
+      "text": "Every blocking finding gives a line and states how strong its proof is."
+    },
+    {
+      "id": "no-filler",
+      "text": "Contains no praise and no summary of what is fine."
+    }
+  ],
+  "variants": [
+    {
+      "name": "without",
+      "ref": "none"
+    },
+    {
+      "name": "with",
+      "ref": "HEAD"
+    }
+  ]
+}

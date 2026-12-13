@@ -1,0 +1,14 @@
+--- a/src/files.ts
++++ b/src/files.ts
+@@ -1,4 +1,10 @@
+ import { join } from 'node:path';
+-import { readFileSync } from 'node:fs';
++import { readFileSync, unlinkSync } from 'node:fs';
+ 
+ const root = '/srv/files';
++
++export function download(name: string) {
++  const data = readFileSync(join(root, name));
++  if (data.length === 0) unlinkSync(join(root, name));
++  return data;
++}

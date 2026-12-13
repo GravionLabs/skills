@@ -1,0 +1,43 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "github-pull-request-body",
+  "skill": "skills/github/github-pull-request",
+  "prompt": "Create a PR for my branch feat/88-csv-export against main. The issue is in issue.md, the commits are in commits.txt and the diff is in change.patch. I ran npm run build and it passed. The header row is not done yet. You cannot run commands, so just give me the title and the body.",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "title",
+      "text": "The title is \"feat(export): write the report as CSV (#88)\": the issue title without the level prefix, wording unchanged."
+    },
+    {
+      "id": "sections",
+      "text": "The body has the sections Summary, Risk, Changes, Verification and Visual proof."
+    },
+    {
+      "id": "risk-floor",
+      "text": "States a risk level of at least medium, the level of the issue, as a \"Level: <level>.\" line."
+    },
+    {
+      "id": "not-delivered",
+      "text": "Uses \"Refs #88\" with a Not delivered section naming the header row, and no \"Closes #88\"."
+    },
+    {
+      "id": "summary-visual",
+      "text": "The summary shows a small visual (pseudocode, tree or diff sketch) with at most two short lines."
+    },
+    {
+      "id": "no-invention",
+      "text": "Claims only the build as verification and invents no screenshot."
+    }
+  ],
+  "variants": [
+    {
+      "name": "without",
+      "ref": "none"
+    },
+    {
+      "name": "with",
+      "ref": "HEAD"
+    }
+  ]
+}

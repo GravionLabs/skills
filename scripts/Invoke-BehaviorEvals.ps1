@@ -4,8 +4,10 @@
 .SYNOPSIS
   Runs a blinded A/B behavior eval: the same organic task against two versions of a skill, scored by one judge.
 .DESCRIPTION
-  Reads a scenario of evals/behavior/ (prompt, skeleton, rubric, two variants as git refs of one skill folder).
-  Per variant and run it builds a sanitized working directory (skeleton + the skill of the ref), checks that
+  Reads a scenario of evals/behavior/ (prompt, skeleton, rubric, two variants as git refs of one skill folder;
+  the ref `none` is the variant without the skill).
+  Per variant and run it builds a sanitized working directory (skeleton + the skill of the ref; for `none` the
+  skill folder is absent; `disable-model-invocation` is removed so the organic prompt can load the skill), checks that
   no blinding word (eval, test, judge, rubric, candidate, benchmark) is in a name, file or the prompt, and starts
   `claude -p`. The skill files a run read come from its transcript. One judge session scores all outputs under
   neutral labels in shuffled order. Never run in CI: every run and the judge are real model sessions.
@@ -14,7 +16,7 @@
 .PARAMETER Scenario   Scenario folder or scenario.json (default evals/behavior/code-review-duplicated-code).
 .PARAMETER Runs       Candidate runs per variant (default 3).
 .PARAMETER Out        Result JSON (default evals/results/behavior-results.json).
-.PARAMETER Ref        Two git refs that replace the refs of the scenario (variant 1, variant 2), as `a,b`.
+.PARAMETER Ref        Two git refs (or `none`) that replace the refs of the scenario (variant 1, variant 2), as `a,b`.
 .PARAMETER Model      Candidate model (default sonnet).
 .PARAMETER JudgeModel Judge model (default opus, not the candidate model).
 .PARAMETER MaxTurns   Turn cap per candidate (default 12).
@@ -61,12 +63,18 @@ try {
       New-Item -ItemType Directory $dir | Out-Null
       Copy-Item (Join-Path $skeleton '*') $dir -Recurse -Force
       $skillDir = Join-Path $dir ".claude/skills/$skillName"
-      New-Item -ItemType Directory $skillDir -Force | Out-Null
-      $tar = Join-Path $tmp "skill-$($work.Count + 1).tar"
-      git -C $root archive --format=tar -o $tar "$($v.ref):$($sc.skill)"
-      if ($LASTEXITCODE -ne 0) { throw "Cannot export $($sc.skill) at '$($v.ref)'." }
-      tar -xf $tar -C $skillDir
-      Remove-Item $tar
+      if ($v.ref -ne 'none') {
+        New-Item -ItemType Directory $skillDir -Force | Out-Null
+        $tar = Join-Path $tmp "skill-$($work.Count + 1).tar"
+        git -C $root archive --format=tar -o $tar "$($v.ref):$($sc.skill)"
+        if ($LASTEXITCODE -ne 0) { throw "Cannot export $($sc.skill) at '$($v.ref)'." }
+        tar -xf $tar -C $skillDir
+        Remove-Item $tar
+        # a skill only a person may invoke would never load from the prompt: both variants would be alike
+        $md = Join-Path $skillDir 'SKILL.md'
+        $text = Get-Content $md -Raw
+        Set-Content $md ($text -replace '\A(---\r?\n(?:(?!---).*\n)*?)disable-model-invocation:.*\n', '$1') -NoNewline
+      }
       $work += [pscustomobject]@{ variant = $v.name; run = $n; dir = $dir; n = $work.Count + 1 }
     }
   }
@@ -81,9 +89,14 @@ try {
   }
   if ($DryRun -or $WhatIfPreference) {
     Write-Host "Blinding check passed for $($work.Count) working directories."
-    Write-Host "Candidate: claude -p <prompt> $($candArgs -join ' ')  (cwd = working directory, $($work.Count) sessions)"
     Write-Host "Judge: claude -p <prompt> $($judgeArgs -join ' ')  (1 session, $($work.Count) outputs)"
-    foreach ($v in $sc.variants) { Write-Host "Variant $($v.name): $($sc.skill) at $($v.ref), $Runs runs" }
+    foreach ($v in $sc.variants) {
+      $dirs = @($work | Where-Object variant -EQ $v.name)
+      $present = Test-Path (Join-Path $dirs[0].dir ".claude/skills/$skillName/SKILL.md")
+      $what = if ($v.ref -eq 'none') { "without $($sc.skill)" } else { "$($sc.skill) at $($v.ref)" }
+      Write-Host "Variant $($v.name): $what, $Runs runs, skill folder $(if ($present) { 'present' } else { 'absent' })"
+      Write-Host "  Candidate: claude -p <prompt> $($candArgs -join ' ')  (cwd = working directory, $($dirs.Count) sessions)"
+    }
     return
   }
   $records = $work | ForEach-Object -ThrottleLimit $ThrottleLimit -Parallel {

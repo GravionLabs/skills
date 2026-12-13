@@ -5,6 +5,7 @@
   "required": ["id", "skill", "prompt", "skeleton", "criteria", "variants"],
   "additionalProperties": false,
   "properties": {
+    "$schema": { "type": "string" },
     "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
     "skill": {
       "type": "string",
@@ -44,7 +45,10 @@
         "additionalProperties": false,
         "properties": {
           "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
-          "ref": { "type": "string", "description": "Git ref the skill folder is exported from" }
+          "ref": {
+            "type": "string",
+            "description": "Git ref the skill folder is exported from; `none` runs without the skill"
+          }
         }
       }
     }
