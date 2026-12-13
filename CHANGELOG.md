@@ -5,6 +5,40 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.25.0] — 2026-12-13
+
+### Bug Fixes
+- **deliver**: The Bug of a red base is refused as not ready and the base stays red (#1616) (#1702)
+- **deliver**: One failed GitHub call ends the run or sets an issue aside (#1617) (#1707)
+- **roadmap**: Decision PBIs of a map are not listed as unplanned work (#1402) (#1721)
+
+
+### Documentation
+- **github-issue**: A PBI that needs an ADR first is split into an ADR PBI and an implementation PBI (#934) (#1701)
+- **ng-helix**: Testing reference names the Helix component test harnesses (#1303) (#1704)
+- Capability specs, scenario criteria and the converge step on the site (#1392) (#1719)
+- **site**: Guide to charting and working a decision map (#1403) (#1724)
+- First capability specs of this repository for planner, deliver and code-review (#1393) (#1715)
+
+
+### Features
+- **ng-helix**: Signal Forms in the form recipes and tests (#1343) (#1705)
+- **implementation**: ESLint checks inline templates of changed Angular components (#1347) (#1706)
+- Code-review checks test files against a test anti-pattern catalog (#1384) (#1708)
+- **shared**: Capability spec layout and WHEN/THEN scenario format in implementation (#1388) (#1710)
+- Implementation states the bar for a new test and the delete rule for a low-value test (#1385) (#1709)
+- Convention for performance contracts, the only tests that may count work (#1386) (#1712)
+- **shared**: Get-SpecScenarios.ps1 lists and validates the scenarios of capability specs (#1389) (#1711)
+- <lang>-test skills name the bar for a new test and the language forms of the anti-patterns (#1387) (#1713)
+- **delivery**: Planner writes the criteria of spec-mapped PBIs as WHEN/THEN scenarios (#1390) (#1714)
+- **github-issue**: Conventions of a decision map and its decision PBIs (#1396) (#1716)
+- **delivery**: Deliver converges the code on the spec scenarios before the pull request (#1391) (#1718)
+- **planner**: Map script that reads the frontier and records a resolution (#1398) (#1717)
+- **planner**: Chart <nr> charts a foggy Objective or Epic as a decision map (#1399) (#1720)
+- **planner**: Work <map> resolves one decision PBI per session (#1400) (#1722)
+- **planner**: Plan a cleared map and refuse one with open decisions (#1401) (#1723)
+
+
 ## [6.24.1] — 2026-12-13
 
 ### Documentation
