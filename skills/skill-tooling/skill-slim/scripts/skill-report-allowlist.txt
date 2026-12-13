@@ -59,3 +59,5 @@ ng-helix: app-dark
 deliver: project-gate
 # docs/agents-md-refs/test-antipatterns.md is a file of the source repository stablyai/orca, named as attribution, not a file of the skill
 implementation: docs/agents-md-refs/test-antipatterns.md
+# docs/specs is the default spec folder of the target repository that Get-SpecScenarios.ps1 reads, not a folder of the skill
+implementation: docs/specs
