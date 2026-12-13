@@ -14,7 +14,7 @@ What each skill does and the constraints across skills. Read before changing a s
 - `detect-techstack`: JSON stack report with the language skills.
 - `diagnose`: bug fixes, red-capable feedback loop first.
 - `glossary`: keeps `GLOSSARY.md` with canonical terms.
-- `implementation`: rules for code changes; dispatches to `<lang>-implementation`.
+- `implementation`: rules for code changes; dispatches to `<lang>-implementation`. With `governance.specMap` it keeps service specs and capability specs (requirements with WHEN/THEN scenarios) current.
 - `lessons`: loads the approved project lessons of `.agents/lessons/` for a role.
 - `project-setup`: user-invoked setup of format, lint, base and editor files of a project.
 - `prototype`: throwaway code that answers one design question.
