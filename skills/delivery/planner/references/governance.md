@@ -27,8 +27,25 @@ An item whose files match a `governance.specMap` glob names the spec file in its
 - [ ] spec updated or `no spec change needed: <spec>` noted
 ```
 
-The wording is exact; CI and `code-review` look for `no spec change needed:`. The wording is exact; CI and `code-review` look for `no spec change needed:`.
+The wording is exact; CI and `code-review` look for `no spec change needed:`.
+
+## Scenario criteria
+
+Applies when the `Spec:` file of an item is a capability spec: it has `## Requirements`, or it does not exist yet and the item creates it (`skills/shared/implementation/references/spec-scenarios.md`). A service spec (no `## Requirements`) is unaffected.
+
+Every behavior the item adds, changes or removes is one acceptance criterion:
+
+```markdown
+- [ ] Scenario (added|changed|removed): <requirement> / <scenario name> — WHEN <trigger> THEN <outcome>
+```
+
+- `changed` and `removed`: read the spec file and use the requirement and scenario name it has today.
+- `added`: name an existing requirement or a new one.
+- Criteria that are not behavior (docs, tests for existing behavior, refactoring) stay plain bullets.
+- An item without a behavior change gets no scenario criterion; it keeps only the spec criterion above.
 
 ## Readiness
 
 A PBI under `adrPaths` without an `ADR (the next free ADR number) with Status: Proposed` criterion, or without a blocking decision PBI in `blocked_by`, is not ready (`references/ready.md`). In `## Refine` the missing point goes to `grill-me` like any other gap, and the decision PBI is created only after approval.
+
+A PBI whose `Spec:` file is a capability spec and whose behavior criteria are not in the form of `## Scenario criteria` is not ready. In `## Refine` the missing scenarios go to `grill-me` like any other gap.
