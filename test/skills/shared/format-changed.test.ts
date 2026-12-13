@@ -1,7 +1,7 @@
-import { spawnSync } from 'child_process';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { PwshWorker } from '../../helpers/pwsh-worker';
 
 const SCRIPT = path.resolve(
@@ -78,8 +78,9 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
         fs.writeFileSync(
           path.join(bins[k], name),
           `#!/bin/sh\ncase "$*" in *--version*) exit ${probe};; esac\n` +
-            `{ printf '%s' ${name}; for a in "$@"; do printf '\\t%s' "$a"; done; echo; } >> "$FAKE_LOG"\n` +
-            (name === 'bad' ? 'echo broken >&2; exit 5\n' : ''),
+            `{ printf '%s' ${name}; for a in "$@"; do printf '\\t%s' "$a"; done; echo; } >> "$FAKE_LOG"\n${
+              name === 'bad' ? 'echo broken >&2; exit 5\n' : ''
+            }`,
           { mode: 0o755 },
         );
     }
@@ -120,7 +121,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
       ['a.html', 'b.ts', 'c.json', 'g.jsx', 'h.css', 'n.md'],
     );
     repo.mdbiome = mkRepo('mdbiome', ['biome.json'], ['n.md', 'ci.yml', 'v.yaml']);
-    // an oxc project (ADR 0006) with a leftover biome.json: oxfmt and oxlint win, ng lints its .html with eslint
+    // an oxc project (ADR 0006) with a leftover biome.json: oxfmt and oxlint win, ng lints its .html and .ts with eslint
     repo.oxc = mkRepo(
       'oxc',
       ['.oxfmtrc.json', '.oxlintrc.json', 'biome.json'],
@@ -220,12 +221,12 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
       [
         'npx --no-install oxfmt --no-error-on-unmatched-pattern a.html b.ts c.json d.scss n.md',
         'npx --no-install oxlint --fix --no-error-on-unmatched-pattern b.ts',
-        'npx --no-install eslint --fix a.html',
+        'npx --no-install eslint --fix a.html b.ts',
       ],
       [
         'npx --no-install oxfmt --check --no-error-on-unmatched-pattern a.html b.ts c.json d.scss n.md',
         'npx --no-install oxlint --no-error-on-unmatched-pattern b.ts',
-        'npx --no-install eslint a.html',
+        'npx --no-install eslint a.html b.ts',
       ],
     ],
   ] as const;
@@ -596,6 +597,18 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     expect(r.stderr).toContain('fatal: bad object HEAD');
     expect(calls()).toEqual([]);
   });
+
+  it.each([[[]], [['-Check']]])(
+    '-WhatIf %j lists eslint for the .ts files of an ng oxc project (inline templates)',
+    async (mode) => {
+      const r = await go(repo.oxc, ['-Language', 'ng', ...mode, '-WhatIf']);
+      expect(r.status).toBe(0);
+      expect(JSON.parse(r.stdout)).toContainEqual(
+        expect.objectContaining({ tool: 'eslint', extensions: ['.html', '.ts'] }),
+      );
+      expect(calls()).toEqual([]);
+    },
+  );
 
   it('-WhatIf prints the resolved steps as JSON and runs nothing', async () => {
     const d = await go(repo.langs, ['-Language', 'ts', '-Check', '-WhatIf']);
