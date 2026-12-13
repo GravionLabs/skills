@@ -21,7 +21,9 @@ Planning only: no source edits. The steps below ask nothing (open decisions go i
 
 `refine` and `refine --check` start with this:
 
-- Read the issue and its children (`gh issue view <nr> --json title,body,labels,comments`; sub-issues as in `## Steps` 3). A `decision:<type>` label: change nothing, reply one line: `planner work <map> <nr>`. Explore the code it names; facts are not asked.## Depth (exploration budget)
+- Read the issue and its children (`gh issue view <nr> --json title,body,labels,comments`; sub-issues as in `## Steps` 3). A `decision:<type>` label: change nothing, reply one line: `planner work <map> <nr>`. Explore the code it names; facts are not asked.
+
+## Depth (exploration budget)
 
 Pick from the request ("quick plan", "deep planning") or default to **standard**.
 

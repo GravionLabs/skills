@@ -9,6 +9,10 @@ const reading = skill.split('\n## Reading an issue\n')[1].split('\n## ')[0];
 const section = (h: string) => ready.split(`## ${h}\n`)[1].split('\n## ')[0];
 
 describe('planner refine definition of ready (#891)', () => {
+  it('has no heading glued to the end of a line of the body (#1663)', () => {
+    expect(skill.split('\n').filter((line) => /[.:!?)]#{2,} /.test(line))).toEqual([]);
+  });
+
   it('ready.md has a list per level', () => {
     expect(section('Epic')).toMatch(/Outcome[\s\S]*out of scope[\s\S]*Features as sub-issues/i);
     expect(section('Feature')).toMatch(/Acceptance criteria[\s\S]*blocked-by[\s\S]*Milestone/);
