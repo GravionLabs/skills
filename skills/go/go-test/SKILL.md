@@ -39,9 +39,12 @@ The project's test command: the `test` key of `.agents/config.json`, run by `imp
 
 - `t.Parallel()` with `t.Setenv` panics; do not combine them
 - Never call `t.Fatal` in a spawned goroutine; collect results and assert in the test goroutine
-- Never write tests that pass trivially without exercising logic
 - Do not test unexported internals when the exported API covers the behavior
 
 ## Review rules
 
+Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
+
+- 🔴 A lone `assert.NotNil(t, got)`, or an `err != nil` check without `errors.Is`/`errors.As` as the only assertion
+- 🟡 `t.Run` table rows that do not differ in behavior
 - 🟡 A test that simulates a missing tool sets `PATH` to a directory that holds only the tools the test needs (`t.Setenv("PATH", dir)` with `dir` from `t.TempDir()`), never system paths such as `/usr/bin:/bin`: the tool may exist on the CI image and the test turns red there

@@ -46,3 +46,12 @@ public async Task Should_return_user_when_valid_id()
 
 - Always set a `[Category(...)]` so test filtering stays consistent
 - Put the test project under `test/<ProjectName>.Tests`, not alongside the source project
+
+## Review rules
+
+Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
+
+- 🔴 A lone `result.ShouldNotBeNull()`
+- 🔴 Only `Received()` checks on an NSubstitute substitute
+- 🔴 `Should.Throw<Exception>(…)` without the specific exception type
+- 🟡 Reflection or `InternalsVisibleTo` to reach private state

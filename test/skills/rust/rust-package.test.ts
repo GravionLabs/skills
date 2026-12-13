@@ -56,9 +56,11 @@ describe('rust group', () => {
     let refCount = 0;
     for (const name of skills) {
       const text = read(`skills/rust/${name}/SKILL.md`);
-      for (const m of text.matchAll(/`(references\/[\w.-]+)`/g)) {
+      // `<skill>` `references/x.md` points into that shared skill, a bare path into this one
+      for (const m of text.matchAll(/(?:`([\w-]+)` )?`(references\/[\w.-]+)`/g)) {
         refCount++;
-        expect(fs.existsSync(path.join(pkg, '.', name, m[1]))).toBe(true);
+        const dir = m[1] ? path.join(pkg, '../shared', m[1]) : path.join(pkg, name);
+        expect(fs.existsSync(path.join(dir, m[2]))).toBe(true);
       }
     }
     expect(refCount).toBeGreaterThanOrEqual(2);

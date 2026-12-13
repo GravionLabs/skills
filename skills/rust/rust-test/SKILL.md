@@ -39,6 +39,14 @@ Reference files (load when needed):
 - Tests run in parallel: no shared mutable state or fixed file paths; use `tempfile`
 - Return `Result<(), Box<dyn std::error::Error>>` from tests to use `?`; use `#[should_panic(expected = "...")]` only for panics
 - Async tests need `#[tokio::test]` (not `#[test]`)
-- Mock only trait boundaries you own; never mock internals, test the public interface
-- Never write tests that pass trivially without exercising logic
+- Mock only trait boundaries you own; never mock internals
 - `#[ignore]` needs a reason string and a run command in a comment
+
+## Review rules
+
+Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
+
+- 🔴 A lone `assert!(r.is_ok())`
+- 🔴 `#[should_panic]` without `expected`
+- 🔴 Only `mockall` `times()` expectations
+- 🟡 A test of a private `fn` (reached by `use super::*`) when the `pub` one covers it
