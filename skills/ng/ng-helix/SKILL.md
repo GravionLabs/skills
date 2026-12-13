@@ -31,6 +31,6 @@ Load the file for the task at hand. Paths are relative to this skill's directory
 - **`hxDialogFooter` works only inside `<hx-dialog>`**: a component opened by `HxDialogService` renders its actions in its own template
 - **Confirmations need a host**: without `<hx-confirm-dialog />` (or `<hx-confirm-popup />` for a `target`) in the app, nothing is shown
 - **`hx-field` holds exactly one control** (`hx-input`, `hx-checkbox`, `hx-radio`, `hx-switch`, `hx-select`); an input group is not supported inside it
-- **Reactive and template-driven errors have no text**: set `error` on the field
+- **Error text**: with Signal Forms `hx-field` shows the `message` of the first error, so give every rule one; Reactive and template-driven errors have no text, set `error` on the field
 - **Helix `Validators` are not Angular's**: their errors are keyed by `ValidatorKey`, and the field does not see `required` from them (set `required`)
 - **`hx-select` id and description**: `inputId`, `ariaLabel`, `ariaDescribedby`, not the native attributes
