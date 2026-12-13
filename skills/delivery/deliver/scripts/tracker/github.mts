@@ -1,6 +1,7 @@
 // GitHub tracker: issues, sub-issue dependencies, pull requests and checks through the gh CLI.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { REPEAT_PAUSES } from '../app-token.mts';
 import { LABEL_PREFIX, labelOf } from '../stage.mts';
 import type { Executor } from '../handover.mts';
 import { type ReviewMark, type Verdict, markBody, parseMark } from '../review.mts';
@@ -290,6 +291,36 @@ const MAX_PRIMARY_WAIT = 3600;
 export const isRateLimit = (text: string): boolean =>
   /rate limit|abuse detection|HTTP 429/i.test(text);
 
+/** The `gh` subcommands that only read. */
+const READ_COMMANDS =
+  /^(pr (view|list|checks|diff)|issue (view|list)|repo view|run (view|list)|label list|search \S+)$/;
+
+/**
+ * Whether a `gh` call of the tracker only reads, so it may be repeated (#1617): `api` without a method or field flag
+ * (`WRITE_FLAGS`), or a reading subcommand. Anything else counts as a write.
+ */
+export function isRead(args: string[]): boolean {
+  if (args[0] === 'api') return !writes(args);
+  return READ_COMMANDS.test(`${args[0]} ${args[1]}`);
+}
+
+// no answer at all, as gh (Go's net/http) words it
+const NETWORK_ERROR =
+  /error connecting to|connection (reset|refused|timed out|closed)|timeout|timed out|deadline exceeded|\bEOF\b|no such host|network is (unreachable|down)|no route to host|broken pipe|fetch failed|ECONN|ETIMEDOUT|EAI_AGAIN/i;
+
+/** Why a failed read is worth repeating: HTTP 500, 502, 503, 504 or a network error; undefined for anything else. */
+export function passingFailure(stderr: string): string | undefined {
+  const status = /HTTP (\d{3})/.exec(stderr)?.[1];
+  // an answer with a status is judged by it alone: the message of a 4xx may name a timeout
+  if (status) return /^50[0234]$/.test(status) ? `HTTP ${status}` : undefined;
+  return NETWORK_ERROR.test(stderr)
+    ? stderr
+        .split('\n')
+        .find((line) => NETWORK_ERROR.test(line))
+        ?.trim()
+    : undefined;
+}
+
 /** Seconds until the reset of an exhausted limit in the answer of `gh api rate_limit`; undefined when none is exhausted. */
 export function primaryWait(answer: string, nowSeconds: number): number | undefined {
   try {
@@ -307,6 +338,8 @@ export function primaryWait(answer: string, nowSeconds: number): number | undefi
 
 // Flags that make `gh api` write (a field turns the default method into POST).
 const WRITE_FLAGS = ['-X', '--method', '-f', '-F', '--field', '--raw-field', '--input'];
+const writes = (args: string[]): boolean =>
+  args.some((a) => WRITE_FLAGS.includes(a) || a.startsWith('--method='));
 // What an installation token of the repository answers like the owner's login: its issues, pull requests,
 // milestones and comparisons. Not sub-issues and parents (they can lie in repositories the token cannot see).
 const APP_ROUTE = /^(issues|pulls|milestones|compare)(\/|\?|$)/;
@@ -320,7 +353,7 @@ const APP_ROUTE = /^(issues|pulls|milestones|compare)(\/|\?|$)/;
 export function appReadable(args: string[], repo: string): boolean {
   const own = repo.toLowerCase();
   if (args[0] === 'api') {
-    if (args.some((a) => WRITE_FLAGS.includes(a) || a.startsWith('--method='))) return false;
+    if (writes(args)) return false;
     const route = (args[1] ?? '').replace(/^\//, '');
     const prefix = `repos/${own}/`;
     if (!route.toLowerCase().startsWith(prefix)) return false;
@@ -405,6 +438,7 @@ export function create({
         }
       }
     }
+    let repeats = 0;
     for (;;) {
       try {
         const out = run(args, env);
@@ -414,7 +448,24 @@ export function create({
       } catch (error) {
         const e = error as { stderr?: string; message?: string };
         // stderr only: the message of the error repeats the arguments (an issue title may say "rate limit")
-        if (!isRateLimit(e.stderr ?? '')) throw error;
+        if (!isRateLimit(e.stderr ?? '')) {
+          const reason = isRead(args) ? passingFailure(e.stderr ?? '') : undefined;
+          if (!reason) throw error;
+          // the first words only: a route or a search can be long
+          const call = `gh ${args.slice(0, 2).join(' ')}`;
+          const seconds = REPEAT_PAUSES[repeats];
+          if (seconds === undefined) {
+            log?.(`${call} failed after ${repeats + 1} attempts: ${reason}`);
+            throw error;
+          }
+          repeats++;
+          log?.(`${call} failed (${reason}): repeats in ${seconds} s`);
+          if (!wait(seconds)) {
+            onStop?.();
+            throw new Error('stopped during the pause before a repeat');
+          }
+          continue;
+        }
         if (waitsInARow >= RATE_LIMIT_WAITS) {
           onExhausted?.(error as Error);
           throw error;

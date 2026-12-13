@@ -35,4 +35,6 @@ Change both sides together:
 
 The ready gate (`deliver.requireReady`) has one exception: the Bug of a red base that `reportBaseRed` filed or reused in this run (ADR 0025); never widen it to the marker alone.
 
+Repeats after HTTP 5xx or a network error (#1617) are for reading `gh` calls (`isRead`, `tracker/github.mts`) and the token request only, never for a write: a repeat could act twice.
+
 Milestones (ADR 0010): PBIs and Bugs are never assigned by `planner` or `roadmap`; they count towards their Feature.

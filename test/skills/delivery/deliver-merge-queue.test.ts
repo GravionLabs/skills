@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queuedIssue } from '../../../skills/delivery/deliver/scripts/leaf-events.mts';
 import { create } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
@@ -68,9 +68,12 @@ describe('the GitHub tracker and the merge queue', () => {
       }`,
     );
     process.env.PATH = `${fake.bin}${path.delimiter}${oldPath}`;
+    // the pauses before a repeat of a failed read pass at once
+    vi.stubEnv('DELIVER_TICK_MS', '0');
   });
   afterEach(() => {
     process.env.PATH = oldPath;
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
   });
 
