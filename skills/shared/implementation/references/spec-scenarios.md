@@ -22,6 +22,16 @@ A scenario is a list, in this order:
 
 One scenario per testable behavior. Scenario names are unique within a spec file.
 
+## Script
+
+From the project root: `pwsh <skill-dir>/scripts/Get-SpecScenarios.ps1 [-Path <file or folder>...] [-Base <ref>] [-Head <ref>]`. It lists and validates the scenarios; do not parse the Markdown by eye.
+
+- Without `-Path`: every `*.md` of `governance.specDir` (default `docs/specs`); without a `governance` key `{ "governance": false }`.
+- `specs[]`: `file`, `capability` (the title), `scenarios[]` with `requirement`, `name`, `given[]`, `when`, `then[]` (the AND lines included). A spec without `## Requirements` has `scenarios: []`.
+- `errors[]`: `file`, `line`, `message`. Any error: exit 1, the JSON is still printed.
+- `-Base <ref>`: every scenario has `change` (`added`, `changed`, `unchanged`) against the same file at `<ref>`, and `removed[]` (`file`, `requirement`, `name`) lists the scenarios only the base has. A renamed file counts as removed and added.
+- `-Head <ref>`: reads the specs from `<ref>` instead of the working tree.
+
 ## Rules of a change
 
 - A behavior change adds, changes or removes the scenarios in the same commit as the code.
