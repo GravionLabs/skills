@@ -23,9 +23,9 @@ blocked-by links. Link calls and their gotchas: `sub-issues.md`.
 
 There is no `task` level: no `[Task]` issue is created.
 
-Each entry of `items[].labels` except `checked` is added with one more `--label` (`interactive`: create the label with `gh label create` when the repository lacks it). `checked` is a marker of the plan (the item passed the ready check of `planner`), never a label. A `pbi` gets `needs-refinement` too, unless its `items[].labels` hold `checked`; never `ready` (`SKILL.md`, "Issue Types").
+Each entry of `items[].labels` except `checked` is added with one more `--label` (`interactive`, `needs-decision`, `decision:<type>`: create the label with `gh label create` when the repository lacks it). `checked` is a marker of the plan (the item passed the ready check of `planner`), never a label. A `pbi` gets `needs-refinement` too, unless its `items[].labels` hold `checked` or a `decision:<type>` label; never `ready` (`SKILL.md`, "Issue Types").
 
-A `pbi` body (and a `bug` split) carries `## Current behavior`, `## Desired behavior`, `## Risk` and `## Out of scope` (templates `pbi.md`, `bug_report.md`); symbols and interfaces are named, never line numbers. A body without them is not created: add them first. `## Risk` is `Level: low|medium|high.` and a reason (`planner` `references/risk.md`); it is the floor of the pull request's `## Risk` (ADR 0020) and sets its review tier.
+An item with a `decision:<type>` label is a decision PBI (`decision-map.md`): it gets the label `needs-decision` too, its body needs `## Question` only, and the four sections below are not required. Any other `pbi` body (and a `bug` split) carries `## Current behavior`, `## Desired behavior`, `## Risk` and `## Out of scope` (templates `pbi.md`, `bug_report.md`); symbols and interfaces are named, never line numbers. A body without them is not created: add them first. `## Risk` is `Level: low|medium|high.` and a reason (`planner` `references/risk.md`); it is the floor of the pull request's `## Risk` (ADR 0020) and sets its review tier.
 
 The body is used as given; its first line is already `Parent …: #N` (none for a split of an issue without parent).
 

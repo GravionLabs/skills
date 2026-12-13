@@ -31,12 +31,14 @@ The label `interactive` marks work that needs a person while it is done: a porta
 
 Label `release-test` (together with `pbi`, usually `interactive`) marks the RC test of a milestone: one per milestone, always the last item (`references/milestones.md`).
 
-Titles are always written with the bracket prefix. Legacy titles (`Epic: …`, `Feature: …`, `[EPIC] …`) are still recognized when reading, never written. `[Task]` issues (label `task`) of older plans are read and closed together with their PBI, never created (`references/sub-issues.md`, "Legacy Task issues").
+Decision maps and their PBIs (`decision:<type>`): `references/decision-map.md`.
+
+Legacy titles (`Epic: …`, `Feature: …`, `[EPIC] …`) are still read, never written. `[Task]` issues (label `task`) of older plans are read and closed together with their PBI, never created (`references/sub-issues.md`, "Legacy Task issues").
 
 An `[Objective]` sits above the Epic; body, and `Requires:` in `references/objectives.md`; a human closes it, no skill does.
 
-Parent/child links are **native GitHub sub-issues** — see `references/sub-issues.md` for how to
-read, create, move and verify them. Markdown checklists are not used.
+Parent/child links are **native GitHub sub-issues** — read, create, move and verify
+them per `references/sub-issues.md`. Markdown checklists are not used.
 
 Readiness labels (created by `sync-labels` with a color and a description; `deliver/scripts/stage.mts`, `READINESS_LABELS`):
 
@@ -68,4 +70,4 @@ Milestones: a Feature is planned into one or none; a PBI and a Bug get theirs at
 - Never merge a PR with failing checks.
 - `gh issue close --comment` on an already closed issue drops the comment and still exits 0: comment first (`gh issue comment`), then close.
 - `.agents/config.json` has `governance`: an issue whose outcome is a decision follows `references/decisions.md`.
-- Just close a child: the native sub-issue link updates the parent's progress automatically. If a child is not linked to its parent, link it (`references/sub-issues.md`) instead of adding a checklist.
+- Just close a child: the native sub-issue link updates the parent's progress. If a child is not linked to its parent, link it (`references/sub-issues.md`) instead of adding a checklist.
