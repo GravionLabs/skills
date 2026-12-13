@@ -28,6 +28,6 @@ Loaded by step 5 of `SKILL.md` for every test file of the diff. Adapted from [th
 - **third-party behavior** — tests a library or framework, not this code. → Delete the test.
 - **cases that do not differ** — parameterized cases with the same behavior (Cartesian tables, branches in the body). → Delete the duplicate cases; one test per behavior.
 - **reaches into private state** — reads private members or uses a test-only subclass. → Assert an observable result at the public interface.
-- **counts work or asserts time** — counts internal work or asserts wall-clock time. → Assert an observable result, or delete the test.
+- **counts work or asserts time** — counts internal work or asserts wall-clock time. Exception: counting in a performance-contract file that names its incident (`implementation` `references/performance-contracts.md`) is no finding; without the incident comment, or asserting wall-clock time, it is. → Assert an observable result, or delete the test.
 - **waits on real time or network** — sleeps, real timers or real requests. → Fake the clock or the boundary.
 - **production code only for tests** — an export, wrapper or code path no caller uses. → Remove it and test through the real entry point.
