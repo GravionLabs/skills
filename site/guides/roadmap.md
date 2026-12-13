@@ -9,7 +9,7 @@
 ```
 
 1. **Read.** The open issues with size, parent, blockers and milestone come from GitHub; nothing is stored.
-2. **Propose.** A table ordered by the blocked-by graph: a blocker lands in the same or an earlier milestone than the Features it blocks. PBIs and Bugs count towards their Feature with size and blockers; one without a Feature is listed as `unplanned, ships at merge`. Size fills a release. Existing open `M<nnn>` come first; a new one is marked `(new)`.
+2. **Propose.** A table ordered by the blocked-by graph: a blocker lands in the same or an earlier milestone than the Features it blocks. PBIs and Bugs count towards their Feature with size and blockers; one without a Feature is listed as `unplanned, ships at merge`. A decision PBI of a map (`decision:<type>`) is a question, not work: it is not listed, and its Epic's row counts it (`2 decisions open`). Size fills a release. Existing open `M<nnn>` come first; a new one is marked `(new)`.
 3. **Decide.** Open points (scope per release, missing size, `needs-decision`, cycles) go to `grill-me`. Unresolved Features stay out.
 4. **Set.** After you approve the table, the milestones are set and a missing `M<nnn>` is created.
 5. **Write.** `ROADMAP.md` is shown as a diff first and written only after your approval. Generated parts sit between `roadmap:begin` and `roadmap:end` markers; your own text outside them is never changed.
