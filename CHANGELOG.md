@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.27.0] — 2026-12-13
+
+### Features
+- **context-statusline**: The context warning names /handoff, and a new session is offered the hand-off of its directory (#1666) (#1742)
+
+
 ## [6.26.3] — 2026-12-13
 
 ### Refactoring
