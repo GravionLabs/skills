@@ -159,6 +159,36 @@ describe('New-Roadmap.ps1', () => {
     expect(again.stdout).toContain('is current');
   });
 
+  it('counts decision PBIs on the Epic row and keeps them out of later and rollups', async () => {
+    reset();
+    const decision = { labels: ['pbi', 'needs-decision', 'decision:grilling'] };
+    const map = {
+      issues: [
+        issue(1, 'epic'),
+        issue(2, 'pbi', { parent: 1, ...decision }),
+        issue(3, 'pbi'),
+        issue(4, 'epic'),
+        issue(5, 'pbi', { parent: 4, ...decision }),
+        issue(6, 'pbi', { parent: 4, labels: ['pbi', 'Decision:task'] }),
+        // below a Feature it still adds no size, label or blocker
+        issue(7, 'feature', { parent: 4, milestone: 'M3 Roadmap' }),
+        issue(8, 'pbi', { parent: 7, blockedBy: [3], ...decision }),
+      ],
+      milestones: [ms(3, 'M3 Roadmap')],
+    };
+    const r = await run(map, ['-Write']);
+    expect(r.status).toBe(0);
+    const text = flat(fs.readFileSync(file(), 'utf8'));
+    expect(text).toContain('| #1 [epic] title 1 | open: #2; 1 decision open | not scheduled |');
+    expect(text).toContain(
+      '| #4 [epic] title 4 | open: #5, #6, #7; 2 decisions open | not scheduled |',
+    );
+    expect(text).toContain('| 1 | #7 | [feature] title 7 | M | | |');
+    const later = text.slice(text.indexOf('roadmap:begin later'));
+    expect(later).toContain('| #3 | [pbi] title 3 | unplanned, ships at merge |');
+    expect(later).not.toMatch(/\| #(2|5|6|8) \|/);
+  });
+
   it('rejects state that is not JSON', async () => {
     const r = await worker.run(['-State', 'not json', '-Path', 'ROADMAP.md'], { cwd: dir });
     expect(r.status).toBe(1);
