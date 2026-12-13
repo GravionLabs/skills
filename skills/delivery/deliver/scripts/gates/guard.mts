@@ -5,7 +5,8 @@
 // The risk level is read from the `## Risk` section of the pull request with the expected risk of its issue as the
 // floor (`judgeRisk`, ADR 0020); no level hands over (ADR 0022, #1459), it sets the review tier and `raised`. An
 // issue with a valid ready mark (`planner` `ready-mark.mts`, #1370) is merged within its plan (#1427): a protected
-// path its Technical Notes name passes, a workflow change never does.
+// path its Technical Notes name passes, a workflow change never does. A repository with `deliver.mergeProtected`
+// (#1728) hands neither over: the paths are not checked, the risk level still is.
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -226,6 +227,11 @@ export type GuardInput = {
   ready?: { named: Iterable<string> };
   /** The pull request states a level above its issue's (`judgeRisk`); a ready pass carries it as `raised`. */
   raised?: boolean;
+  /**
+   * `deliver.mergeProtected` at the merge base (#1728): protected paths and workflow changes pass. Changed files that
+   * cannot be read and a missing risk level still hand over.
+   */
+  mergeProtected?: boolean;
 };
 
 const NO_COMPARE: Compare = {
@@ -236,6 +242,55 @@ const NO_COMPARE: Compare = {
     throw new Error('no compare');
   },
 };
+
+/** The hand-over of a protected path or a workflow change, else `undefined` (the paths of `guardCheck`). */
+function pathsOwner(
+  files: string[],
+  compare: Compare,
+  list: string[],
+  ready: GuardInput['ready'],
+): GateResult | undefined {
+  if (ready) {
+    const workflows = files.filter(isWorkflow);
+    if (workflows.length > 0)
+      return {
+        result: 'owner',
+        reason: `workflow change (${firstThree(workflows)})${HANDS_OFF}`,
+        evidence: { workflows, ready: true },
+      };
+  }
+  let hits: Hit[];
+  try {
+    hits = judgeHits(files, compare, list);
+  } catch (error) {
+    // a protected list the matcher cannot read (an entry that is no string): unknown is not safe
+    const message = firstLine(error);
+    return {
+      result: 'owner',
+      reason: `could not read the changed files (${message})${HANDS_OFF}`,
+      evidence: { error: message },
+    };
+  }
+  if (ready) {
+    // the same name match as `check-protected.mts` of `planner`: the file as the Technical Notes write it
+    const named = new Set(ready.named);
+    const unnamed = hits.filter((hit) => !named.has(hit.file)).map((hit) => hit.text);
+    if (unnamed.length > 0)
+      return {
+        result: 'owner',
+        reason: `protected path not named in the ready issue: ${firstThree(unnamed)}${HANDS_OFF}`,
+        evidence: { hits: unnamed, ready: true },
+      };
+  } else if (hits.length > 0) {
+    const texts = hits.map((hit) => hit.text);
+    return {
+      result: 'owner',
+      reason: `changes protected paths (${firstThree(texts)})${HANDS_OFF}`,
+      evidence: { hits: texts },
+    };
+  }
+  return undefined;
+}
 
 /**
  * Whether the pull request may be merged as it is now: `pass`, else `owner` with the reason the loop hands over with.
@@ -249,6 +304,7 @@ export function guardCheck({
   merge = false,
   ready,
   raised = false,
+  mergeProtected = false,
 }: GuardInput): GateResult {
   if (files !== undefined) {
     if (!Array.isArray(files))
@@ -257,45 +313,8 @@ export function guardCheck({
         reason: `could not read the changed files (${files.error})${HANDS_OFF}`,
         evidence: { error: files.error },
       };
-    if (ready) {
-      const workflows = files.filter(isWorkflow);
-      if (workflows.length > 0)
-        return {
-          result: 'owner',
-          reason: `workflow change (${firstThree(workflows)})${HANDS_OFF}`,
-          evidence: { workflows, ready: true },
-        };
-    }
-    let hits: Hit[];
-    try {
-      hits = judgeHits(files, compare, list);
-    } catch (error) {
-      // a protected list the matcher cannot read (an entry that is no string): unknown is not safe
-      const message = firstLine(error);
-      return {
-        result: 'owner',
-        reason: `could not read the changed files (${message})${HANDS_OFF}`,
-        evidence: { error: message },
-      };
-    }
-    if (ready) {
-      // the same name match as `check-protected.mts` of `planner`: the file as the Technical Notes write it
-      const named = new Set(ready.named);
-      const unnamed = hits.filter((hit) => !named.has(hit.file)).map((hit) => hit.text);
-      if (unnamed.length > 0)
-        return {
-          result: 'owner',
-          reason: `protected path not named in the ready issue: ${firstThree(unnamed)}${HANDS_OFF}`,
-          evidence: { hits: unnamed, ready: true },
-        };
-    } else if (hits.length > 0) {
-      const texts = hits.map((hit) => hit.text);
-      return {
-        result: 'owner',
-        reason: `changes protected paths (${firstThree(texts)})${HANDS_OFF}`,
-        evidence: { hits: texts },
-      };
-    }
+    const owner = mergeProtected ? undefined : pathsOwner(files, compare, list, ready);
+    if (owner) return owner;
   }
   // no level hands over (ADR 0022, #1459), only an unknown one: the body breaks the contract
   if (merge && risk === undefined)
@@ -304,13 +323,20 @@ export function guardCheck({
       reason: `${NO_RISK}${HANDS_OFF}`,
       evidence: { risk: null, ...(ready && { ready: true }) },
     };
+  const merged = mergeProtected && { mergeProtected: true };
   if (ready)
     return {
       result: 'pass',
       reason: raised ? `ready issue, risk ${risk} raised above the issue` : 'ready issue',
-      evidence: { ready: true, ...(risk && { risk }), ...(raised && { raised: true }) },
+      evidence: { ready: true, ...(risk && { risk }), ...(raised && { raised: true }), ...merged },
     };
-  return { result: 'pass', reason: 'no protected path', evidence: {} };
+  return mergeProtected
+    ? {
+        result: 'pass',
+        reason: 'paths not checked (deliver.mergeProtected)',
+        evidence: { mergeProtected: true },
+      }
+    : { result: 'pass', reason: 'no protected path', evidence: {} };
 }
 
 // Tests only: the length of one second of waiting, as in the loop.
@@ -520,6 +546,7 @@ export async function guardCli(args: string[]): Promise<GateResult> {
     risk,
     ready,
     raised,
+    mergeProtected: config.deliver?.mergeProtected === true,
     // before a session only the paths count (the risk is judged at the merge)
     merge: !values['paths-only'],
   });
