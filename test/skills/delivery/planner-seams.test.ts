@@ -38,3 +38,12 @@ describe('planner test seams (#956)', () => {
     );
   });
 });
+
+describe('planner ADR first slicing (#934)', () => {
+  it('slicing.md has an ADR first section', () => {
+    const heads = read(`${dir}/slicing.md`)
+      .split('\n')
+      .filter((l) => l.startsWith('## '));
+    expect(heads.find((h) => h === '## ADR first')).toBeDefined();
+  });
+});
