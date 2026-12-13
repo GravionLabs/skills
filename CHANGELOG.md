@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.26.0] — 2026-12-13
+
+### Features
+- **deliver**: Deliver.mergeProtected lets the loop merge protected paths and workflow changes (#1728) (#1730)
+
+
 ## [6.25.0] — 2026-12-13
 
 ### Bug Fixes
