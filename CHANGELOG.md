@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.26.2] — 2026-12-13
+
+### Refactoring
+- Skills drop text the lint template enforces, repeated catalogs and text copied across skills (#1662) (#1738)
+
+
 ## [6.26.1] — 2026-12-13
 
 ### Documentation
