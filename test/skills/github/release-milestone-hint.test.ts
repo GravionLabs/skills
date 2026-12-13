@@ -4,12 +4,12 @@ import * as path from 'path';
 const skillDir = path.resolve(__dirname, '../../../skills/github/github-release');
 const read = (p: string) => fs.readFileSync(p, 'utf8');
 
-const skill = read(path.join(skillDir, 'SKILL.md'));
+const skill = read(path.join(skillDir, 'references/finish.md'));
 const help = read(path.join(skillDir, 'references/help.md'));
 const guide = read(path.resolve(__dirname, '../../../site/guides/release.md'));
 
 const docs: [string, string][] = [
-  ['SKILL.md', skill],
+  ['references/finish.md', skill],
   ['references/help.md', help],
   ['site/guides/release.md', guide],
 ];
@@ -29,7 +29,7 @@ describe('github-release milestone hint after the release tag', () => {
     expect(text).toMatch(/create.{0,10} the next `x\.y\.z`/);
   });
 
-  it('SKILL.md takes the version from the tag and picks the branch from a read-only milestone list', () => {
+  it('references/finish.md takes the version from the tag and picks the branch from a read-only milestone list', () => {
     expect(skill).toContain('pwsh ../github-milestone/scripts/Get-Milestones.ps1 -Mode list');
     expect(skill).toMatch(/version comes from the tag/);
     expect(skill).toMatch(/open `x\.y\.z` milestone with `tagged: true`/);
@@ -44,11 +44,13 @@ describe('github-release milestone hint after the release tag', () => {
 });
 
 describe('release routine creates the next milestone before close --move-to', () => {
-  const ms = read(path.resolve(__dirname, '../../../skills/github/github-milestone/SKILL.md'));
+  const ms = read(
+    path.resolve(__dirname, '../../../skills/github/github-milestone/references/close.md'),
+  );
   const texts: [string, string][] = [
     ['site/guides/release.md', guide],
-    ['github-release SKILL.md', skill],
-    ['github-milestone SKILL.md', ms],
+    ['github-release finish.md', skill],
+    ['github-milestone close.md', ms],
   ];
 
   const segments = (text: string) => text.split('\n').flatMap((line) => line.split(/(?<=[.;])\s+/));
@@ -77,7 +79,7 @@ describe('release routine creates the next milestone before close --move-to', ()
 
   it.each([
     ['site/guides/release.md', guide],
-    ['github-release SKILL.md', skill],
+    ['github-release finish.md', skill],
   ])('%s legacy hint creates before close', (_name, text) => {
     expect(text).toMatch(
       /`create` the next `x\.y\.z` milestone first, then `\/github-milestone close/,

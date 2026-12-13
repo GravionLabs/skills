@@ -43,7 +43,7 @@ describe('GravionLabs/ci is followed on the major tag v1 (#114)', () => {
     'skills/ts/ts-create-project/SKILL.md',
     'skills/py/py-create-project/SKILL.md',
     'skills/dotnet/dotnet-create-solution/SKILL.md',
-    'skills/github/github-release/SKILL.md',
+    'skills/github/github-release/references/cut.md',
     'skills/shared/implementation/SKILL.md',
   ])('%s states the major-tag rule', (rel) => {
     const text = fs.readFileSync(path.join(root, rel), 'utf-8');

@@ -101,7 +101,7 @@ describe('planner work (#1400)', () => {
   it('is a mode of SKILL.md, in help.md and in the group file', () => {
     const mode = '`work <map> [<decision>]`';
     const modes = skill.split('\n## Modes\n')[1].split('\n## ')[0];
-    expect(has(modes, [mode, '`references/map.md`'])).toEqual([]);
+    expect(has(modes, [mode, '(references/map.md)'])).toEqual([]);
     expect(has(read(path.join(dir, 'references/help.md')), [`/planner work <map>`])).toEqual([]);
     expect(has(read(path.join(root, 'docs/agents-md-refs/delivery.md')), [mode])).toEqual([]);
   });

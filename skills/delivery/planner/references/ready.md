@@ -40,9 +40,9 @@ Milestone points follow [ADR 0010](https://github.com/GravionLabs/skills/blob/ma
 - Files and symbols named, never line numbers (the body must stay valid while the code moves).
 - Where the tests go: a `Tests: <seam>` line naming the public interface.
 - `## Out of scope`.
-- Size S or M (size L: split, see `## Refine` in `SKILL.md`).
+- Size S or M (size L: split, see `refine.md`).
 - A `## Risk` section with `Level: low|medium|high.` and a reason (`risk.md`); without it the item is not ready, and `refine --check` reports it as a question.
-- A `Tier: <tier> — <reason>` line (`refine` adds a missing one, `SKILL.md` `## Refine`).
+- A `Tier: <tier> — <reason>` line (`refine` adds a missing one).
 - A `Touches: <path>, <dir>/, …` line (`plan-schema.md`), shared registration files included. A missing line is a gap: `refine` proposes it from the code (the files of the change and how the last comparable change was made), asks the owner nothing; `refine --check` reports it.
 - `## Protected paths` passes.
 

@@ -230,8 +230,10 @@ describe('Get-ReleaseState.ps1', () => {
   });
 });
 
-describe('github-release SKILL.md finish step 4', () => {
-  const skill = fs.readFileSync(path.join(root, 'skills/github/github-release/SKILL.md'), 'utf8');
+describe('github-release references/finish.md step 4', () => {
+  const read = (file: string) =>
+    fs.readFileSync(path.join(root, 'skills/github/github-release', file), 'utf8');
+  const skill = read('SKILL.md') + read('references/finish.md');
   const step4 = skill.split('\n').find((l) => l.startsWith('4. Report the PR URL')) ?? '';
 
   it('names the merge command and the fast-forward path', () => {

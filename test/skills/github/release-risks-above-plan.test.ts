@@ -42,7 +42,9 @@ describe('github-release: Risks above plan (#1428)', () => {
 
   it('is wired into the skill, the release body and the help', () => {
     const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
-    expect(read('skills/github/github-release/SKILL.md')).toContain('Get-RaisedRisks.ps1');
+    expect(read('skills/github/github-release/references/finish.md')).toContain(
+      'Get-RaisedRisks.ps1',
+    );
     expect(read('skills/github/github-pull-request/references/release-mode.md')).toContain(
       '## Risks above plan',
     );

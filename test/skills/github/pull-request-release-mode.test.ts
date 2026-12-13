@@ -5,7 +5,7 @@ const read = (p: string) => fs.readFileSync(path.resolve(__dirname, '../../..', 
 const prDir = 'skills/github/github-pull-request';
 const prSkill = read(`${prDir}/SKILL.md`);
 const prAll = `${prSkill}\n${read(`${prDir}/references/release-mode.md`)}`;
-const releaseSkill = read('skills/github/github-release/SKILL.md');
+const releaseSkill = read('skills/github/github-release/references/finish.md');
 const step8 = releaseSkill.slice(
   releaseSkill.indexOf('\n3. `releasePr` set'),
   releaseSkill.indexOf('\n4. Report'),

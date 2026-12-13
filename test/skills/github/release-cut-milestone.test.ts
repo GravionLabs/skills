@@ -141,14 +141,17 @@ describe('New-ReleaseNext.ps1 (cut flow)', () => {
   });
 });
 
-describe('github-release cut (SKILL.md)', () => {
-  const text = () => fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8');
+describe('github-release open milestone (cut and finish)', () => {
+  const text = (file: string) => fs.readFileSync(path.join(skill, file), 'utf8');
 
   it('ensures the milestone on cut and after the fast-forward of finish', () => {
-    const [cut, finish] = text().split('## cut')[1].split('## finish');
-    expect(cut).toContain('pwsh scripts/New-ReleaseNext.ps1');
-    expect(cut).toContain('created M<nnn> for release/next');
-    expect(cut).toContain('--no-release-test');
-    expect(finish).toContain('pwsh scripts/New-ReleaseNext.ps1');
+    // The body owns the rule, both mode files point at it.
+    const [, rule] = text('SKILL.md').split(/\n## Open milestone\n|\n## Gotchas\n/);
+    expect(rule).toContain('pwsh scripts/New-ReleaseNext.ps1');
+    expect(rule).toContain('created M<nnn> for release/next');
+    expect(rule).toContain('--no-release-test');
+    const [cut, finish] = ['references/cut.md', 'references/finish.md'].map(text);
+    expect(cut).toContain('## Open milestone');
+    expect(finish).toContain('## Open milestone');
   });
 });
