@@ -43,7 +43,7 @@
   "test/skills/github/milestone-rule.test.ts": 31,
   "test/skills/github/milestones-release-test-rule.test.ts": 3,
   "test/skills/github/objectives-requires-invalid.test.ts": 2,
-  "test/skills/github/pages.test.ts": 2,
+  "test/skills/github/pages.test.ts": 1,
   "test/skills/github/project-needs-template.test.ts": 4,
   "test/skills/github/pull-request-agents-md-additions.test.ts": 2,
   "test/skills/github/pull-request-head.test.ts": 7,
