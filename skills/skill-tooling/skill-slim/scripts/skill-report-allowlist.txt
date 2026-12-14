@@ -63,3 +63,6 @@ implementation: docs/agents-md-refs/test-antipatterns.md
 implementation: docs/specs
 # scripts/ratchets/baselines/ is where the ratchet templates write in the target repository, not a folder of the skill
 deliver: scripts/ratchets/baselines/
+# site/src/ is the site the script scaffolds in the target repository (templates/site/src/ in the skill), not a path of the skill
+github-pages: site/src/content/docs/spec.mdx
+github-pages: site/src/lib/

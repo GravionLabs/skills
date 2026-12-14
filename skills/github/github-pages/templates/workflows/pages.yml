@@ -1,4 +1,4 @@
-# Builds site/ with VitePress and deploys it to GitHub Pages (reusable workflow of GravionLabs/ci).
+# Builds site/ (Astro Starlight) and deploys it to GitHub Pages (reusable workflow of GravionLabs/ci).
 # Only site/ is published; docs/ (ADRs, internal specs) never is.
 name: Pages
 
@@ -16,7 +16,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: GravionLabs/ci/.github/workflows/vitepress-pages.yml@v1
+    uses: GravionLabs/ci/.github/workflows/pages.yml@v1
     with:
       site-path: site
       package-manager: __PACKAGE_MANAGER__

@@ -1,0 +1,7 @@
+# site/ installs on its own, with its own lockfile.
+allowBuilds:
+  esbuild: true
+  sharp: true
+# The theme is our own package: it may be installed on the day of its release.
+minimumReleaseAgeExclude:
+  - '@gravionlabs/helix-starlight'
