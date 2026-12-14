@@ -521,7 +521,11 @@ export async function guardCli(args: string[]): Promise<GateResult> {
   if (!values['paths-only']) {
     try {
       const issueBody = nr ? (tracker.issue({ repo: tracker.repo, number: nr })?.body ?? '') : '';
-      ({ level: risk, raised } = judgeRisk(tracker.pullBody(pull), issueBody));
+      ({ level: risk, raised } = judgeRisk(
+        tracker.pullBody(pull),
+        issueBody,
+        Array.isArray(files) ? files : undefined,
+      ));
     } catch (error) {
       return owner(`could not read the risk of the pull request (${firstLine(error)})`, { head });
     }

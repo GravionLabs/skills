@@ -1,6 +1,7 @@
 // The risk level of a pull request is read from its `## Risk` section (#1319).
 import { describe, expect, it } from 'vitest';
 import {
+  changedFilesOr,
   issueOfBranch,
   judgeRisk,
   riskOfBody,
@@ -100,4 +101,53 @@ describe('issueOfBranch', () => {
       expect(issueOfBranch(branch)).toBeUndefined();
     },
   );
+});
+
+describe('judgeRisk: workflow, composite action and CODEOWNERS changes are high (#1757)', () => {
+  it.each([
+    '.github/workflows/ci.yml',
+    '.github/actions/setup/action.yml',
+    '.github/CODEOWNERS',
+    'CODEOWNERS',
+    'docs/CODEOWNERS',
+    '.GitHub/Workflows/CI.yml',
+  ])('makes a stated low level high for %s', (file) => {
+    expect(judgeRisk(pr('low'), pbi('low'), ['src/a.ts', file])).toEqual({
+      level: 'high',
+      expected: 'low',
+      raised: false,
+      highRisk: [file],
+    });
+  });
+
+  it('counts the old name of a rename', () => {
+    expect(judgeRisk(pr('medium'), '', ['ci.yml', '.github/workflows/ci.yml']).level).toBe('high');
+  });
+
+  it.each([
+    ['no such file', ['src/a.ts', '.github/dependabot.yml', 'docs/workflows/a.md']],
+    ['no files', []],
+    ['unread files', undefined],
+  ])('keeps the stated level for %s', (_name, files) => {
+    expect(judgeRisk(pr('low'), pbi('low'), files)).toEqual({
+      level: 'low',
+      expected: 'low',
+      raised: false,
+    });
+  });
+
+  it('gives no level without one in the pull request: a person merges', () => {
+    expect(judgeRisk('', pbi('low'), ['.github/workflows/ci.yml']).level).toBeUndefined();
+  });
+});
+
+describe('changedFilesOr', () => {
+  it('returns the files, or none when the read fails', () => {
+    expect(changedFilesOr(() => ['a'])).toEqual(['a']);
+    expect(
+      changedFilesOr(() => {
+        throw new Error('HTTP 500');
+      }),
+    ).toBeUndefined();
+  });
 });
