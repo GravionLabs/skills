@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  baselineFilesOf,
+  baselineListAt,
   reviewFloor,
   testListAt,
   testSignalsOf,
@@ -16,6 +18,7 @@ import { protectedList } from '../../../skills/delivery/deliver/scripts/protecte
 import type { DiffFile, Tracker } from '../../../skills/delivery/deliver/scripts/tracker.mts';
 import {
   ADDED_CHARACTERS,
+  FILE_CONTENT,
   create,
 } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
@@ -87,6 +90,7 @@ describe('reviewFloor', () => {
       protectedPaths: () => protectedList(undefined),
       verifierPaths: (base) => verifierListAt(tracker, base),
       testPaths: (base) => testListAt(tracker, base),
+      baselinePaths: (base) => baselineListAt(tracker, base),
       fixRounds,
     });
   };
@@ -358,6 +362,134 @@ describe.skipIf(process.platform === 'win32')('diffOf of the GitHub tracker', ()
   });
 });
 
+// the fake `gh` is a POSIX script
+describe.skipIf(process.platform === 'win32')('fileAt of the GitHub tracker', () => {
+  /** `out`: what `gh` prints for the contents call, after its jq filter. */
+  function withTracker<T>(out: string, use: (tracker: Tracker) => T): T {
+    const dir = mkdtempSync(path.join(tmpdir(), 'file-at-'));
+    const fake = createFakeGh(
+      dir,
+      `(call) => ({ rest: call.args.join(' ').includes('contents/') ? ${JSON.stringify(out)} : 'o/r' })`,
+    );
+    const saved = process.env.PATH;
+    process.env.PATH = `${fake.bin}${path.delimiter}${saved}`;
+    try {
+      return use(create({ cwd: dir, base: 'main', selection: {}, trustAuthors: false }));
+    } finally {
+      process.env.PATH = saved;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('reads an empty file as empty and rejects what is no file', () => {
+    expect(withTracker('', (tracker) => tracker.fileAt('h', 'x.txt'))).toBe('');
+    expect(() => withTracker('-', (tracker) => tracker.fileAt('h', 'dir'))).toThrow(
+      'dir is not a file',
+    );
+  });
+
+  it('keeps the tier of the risk for an entry baseline lowered to empty', () => {
+    const name = 'scripts/ratchets/baselines/todo.txt';
+    const reason = withTracker('', (github) =>
+      baselineFilesOf({
+        tracker: {
+          diffOf: () => [{ path: name, lines: 1, characters: 0 }],
+          fileAt: (sha: string, file: string) => github.fileAt(sha, file),
+        } as unknown as Tracker,
+        refs: () => ({ base: 'b', head: 'h' }),
+        baselinePaths: () => [name.split('/').at(-1)!],
+      }),
+    );
+    expect(reason).toEqual([]);
+  });
+
+  // the fake `gh` runs no jq: the filter is run on its own, where jq is installed
+  it.skipIf(spawnSync('jq', ['--version']).status !== 0)('tells an empty file from no file', () => {
+    const filtered = (answer: object) =>
+      spawnSync('jq', ['-r', FILE_CONTENT], {
+        input: JSON.stringify(answer),
+        encoding: 'utf8',
+      }).stdout.trim();
+    expect(filtered({ type: 'file', content: '', size: 0 })).toBe('');
+    expect(filtered({ type: 'file', content: 'YQ==', size: 1 })).toBe('YQ==');
+    expect(filtered({ type: 'file', content: '', size: 2_000_000 })).toBe('-');
+    expect(filtered([{ type: 'file' }] as object)).toBe('-');
+    expect(filtered({ type: 'symlink' })).toBe('-');
+  });
+});
+
+describe('reviewFloor: baselines', () => {
+  const file = 'scripts/x.baseline.json';
+  const entries = 'scripts/ratchets/baselines/todo.txt';
+  const floor = (
+    files: Record<string, [string | undefined, string | undefined]>,
+    diff: Partial<DiffFile>[] = Object.keys(files)
+      .filter((path) => !path.startsWith('.agents/'))
+      .map((path) => ({ path })),
+  ) => {
+    const tracker = {
+      diffOf: () => diff.map((d) => ({ lines: 1, characters: 9, ...d })),
+      fileAt: (sha: string, name: string) => files[name]?.[sha === 'base' ? 0 : 1],
+    } as unknown as Tracker;
+    return reviewFloor({
+      tracker,
+      refs: () => ({ base: 'base', head: 'head' }),
+      protectedPaths: () => [],
+      verifierPaths: () => [],
+      testPaths: (base) => testListAt(tracker, base),
+      baselinePaths: (base) => baselineListAt(tracker, base),
+      fixRounds: 0,
+    });
+  };
+  const reason = (name: string) => `adds or raises a baseline (${name})`;
+
+  it.each<[string, string, string | undefined, string]>([
+    ['a higher count', file, '{"a":1}', '{"a":2}'],
+    ['a new key', file, '{"a":1}', '{"a":1,"b":1}'],
+    ['a new file', file, undefined, '{}'],
+    ['a higher budget', 'budget.json', '{"maxKb":200}', '{"maxKb":400}'],
+    ['a new element', 'lint-baseline.json', '[{"f":"a"}]', '[{"f":"a"},{"f":"b"}]'],
+    ['a changed text value', 'budget.json', '{"max":"200kb"}', '{"max":"400kb"}'],
+    ['a new line', entries, 'a\n', 'a\nb\n'],
+    ['an unparseable file', file, '{"a":1}', '{'],
+  ])('is strong for %s', (_, name, before, after) => {
+    expect(floor({ [name]: [before, after] })).toBe(reason(name));
+  });
+
+  it.each<[string, string, string, string | undefined]>([
+    ['a lower count and a removed key', file, '{"a":2,"b":1}', '{"a":1}'],
+    ['a key with the count 0', file, '{}', '{"a":0}'],
+    ['a removed line', entries, 'a\nb\n', 'b\n'],
+    ['a removed element', 'lint-baseline.json', '[{"f":"a"},{"f":"b"}]', '[{"f":"b"}]'],
+    ['a deleted file', file, '{"a":1}', undefined],
+  ])('keeps the tier of the risk for %s', (_, name, before, after) => {
+    expect(floor({ [name]: [before, after] })).toBeUndefined();
+  });
+
+  it('takes a key under a renamed path as its old key', () => {
+    const diff = [{ path: file }, { path: 'docs/b.md', previousPath: 'docs/a.md' }];
+    expect(floor({ [file]: ['{"docs/a.md":2}', '{"docs/b.md":2}'] }, diff)).toBeUndefined();
+    expect(floor({ [file]: ['{"docs/a.md":2}', '{"docs/b.md":3}'] }, diff)).toBe(reason(file));
+  });
+
+  it('takes a file renamed to a baseline name as a new one', () => {
+    const diff = [{ path: file, previousPath: 'x.json' }];
+    expect(floor({ [file]: [undefined, '{}'], 'x.json': ['{}', undefined] }, diff)).toBe(
+      reason(file),
+    );
+  });
+
+  it('replaces the default list with deliver.baselinePaths', () => {
+    const config = JSON.stringify({ deliver: { baselinePaths: ['limits.json'] } });
+    const files = {
+      '.agents/config.json': [config, config] as [string, string],
+      'limits.json': ['{"a":1}', '{"a":2}'] as [string, string],
+      [file]: ['{"a":1}', '{"a":2}'] as [string, string],
+    };
+    expect(floor(files)).toBe(reason('limits.json'));
+  });
+});
+
 describe('the brief of a review step', () => {
   const brief = (verifierFiles?: string[], more: Record<string, string[]> = {}) => {
     const started = {
@@ -390,6 +522,12 @@ describe('the brief of a review step', () => {
   it('says nothing about them without any', () => {
     expect(brief()).not.toContain('weakens a check');
     expect(brief()).not.toContain('test file');
+  });
+
+  it('lists the baseline files and asks whether the change accepts new violations', () => {
+    const text = brief(undefined, { baselineFiles: ['a.baseline.json'] });
+    expect(text).toContain('baseline files: a.baseline.json.');
+    expect(text).toContain('accepts new violations');
   });
 
   it('names the source files without a test and the late test changes', () => {

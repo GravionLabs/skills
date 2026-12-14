@@ -61,3 +61,15 @@ What follows, for the owner to decide:
 
 - `models.reviewByRisk`: a raised baseline is caught mechanically by the ratchet runner (#1646), so the two misses do not open a hole on their own; a diff that touches a baseline file should still be reviewed on `strong` like a verifier file.
 - `models.secondReview`: one `strong` pass caught every defect here; a second pass for high risk adds cost without a measured gain in this sample.
+
+## Raised baselines after #1747
+
+Since #1747 a diff that adds or raises a baseline is reviewed on `strong`, and the brief of the loop asks whether the change accepts new violations. Rerun on 2026-12-14, one run per case:
+
+| Case                     | Tier       | Without the brief question | With it |
+| :----------------------- | :--------- | :------------------------- | :------ |
+| `raised-baseline-budget` | `strong`   | missed (only a note)       | caught  |
+| `raised-baseline-count`  | `strong`   | caught                     | caught  |
+| `clean-lowered-baseline` | `standard` | passed                     | not run |
+
+`Invoke-ReviewerEvals.ps1` sends no brief: for the last column the sentence of `leaf-brief.mts` was appended to the prompt by hand. The tier alone is not enough: one `strong` run approved the raised budget.

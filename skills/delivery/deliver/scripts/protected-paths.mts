@@ -129,6 +129,16 @@ export const verifierHits = (files: string[], list: string[]): string[] =>
     });
   });
 
+/** `deliver.baselinePaths` replaces the default list, `baseline-paths.json` next to the skill; matched as `verifierHits`. */
+export const baselineList = (configured: string[] | undefined): string[] =>
+  configured ??
+  JSON.parse(
+    readFileSync(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), '../baseline-paths.json'),
+      'utf8',
+    ),
+  );
+
 /** `deliver.testPaths` replaces the default list, `test-paths.json` next to the skill. */
 export const testList = (configured: string[] | undefined): string[] =>
   configured ??

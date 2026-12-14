@@ -31,6 +31,7 @@ export type ProjectConfig = {
     retro?: unknown;
     verifierPaths?: unknown;
     testPaths?: unknown;
+    baselinePaths?: unknown;
   };
 };
 

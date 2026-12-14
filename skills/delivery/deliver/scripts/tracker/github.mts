@@ -241,6 +241,13 @@ export function openPullsOf(records: PullRecord[], repo: string, id: number): Pu
 export const ADDED_CHARACTERS =
   '(if .patch then ([.patch | split("\\n")[] | select(startswith("+")) | length - 1] | add // 0) else null end)';
 
+/**
+ * jq over a contents answer: the base64 of a file, empty for an empty one, else `-` (no base64): a directory, a link,
+ * or a file too large for the API to return.
+ */
+export const FILE_CONTENT =
+  'if type == "object" and .type == "file" and (.content != "" or .size == 0) then .content else "-" end';
+
 /** The default branch takes merge commits (its ruleset allows only those, and the Conventional Commits stay visible); every other base takes squash. */
 export function mergeMethodFor(base: string, defaultBranch: string): 'merge' | 'squash' {
   return base === defaultBranch ? 'merge' : 'squash';
@@ -1448,9 +1455,9 @@ export function create({
           'api',
           `repos/${repo}/contents/${file.split('/').map(encodeURIComponent).join('/')}?ref=${sha}`,
           '--jq',
-          'if type == "object" and .type == "file" then .content else "" end',
+          FILE_CONTENT,
         );
-        if (!out) throw new Error(`${file} is not a file`);
+        if (out === '-') throw new Error(`${file} is not a file`);
         return Buffer.from(out, 'base64').toString('utf8');
       } catch (error) {
         // only a missing file is an answer; the status is on stderr
