@@ -12,6 +12,8 @@ import { type LeafState, type StepAt, itemOf } from './leaf-state.mts';
 import { type HarnessName, secondReview } from './resolve-model.mts';
 import {
   type TestSignals,
+  baselineFilesOf,
+  baselineListAt,
   protectedListAt,
   reviewFloor,
   testListAt,
@@ -96,7 +98,13 @@ function reviewModel(
   pull: Pull,
   head: string,
   body: string,
-): { picked: Body; risk: string; verifierFiles: string[]; signals: TestSignals } {
+): {
+  picked: Body;
+  risk: string;
+  verifierFiles: string[];
+  baselineFiles: string[];
+  signals: TestSignals;
+} {
   const { config, input } = s;
   const harness = config.deliver?.harness ?? 'claude';
   const settings = reviewSettings({
@@ -132,6 +140,7 @@ function reviewModel(
         protectedPaths: (base) => protectedListAt(at, base),
         verifierPaths: (base) => verifierListAt(at, base),
         testPaths,
+        baselinePaths: (base) => baselineListAt(at, base),
         fixRounds,
       }),
   });
@@ -145,6 +154,16 @@ function reviewModel(
   } catch {
     // unreadable: the floor applies, no file is named
   }
+  let baselineFiles: string[] = [];
+  try {
+    baselineFiles = baselineFilesOf({
+      tracker: at,
+      refs,
+      baselinePaths: (base) => baselineListAt(at, base),
+    });
+  } catch {
+    // unreadable: the floor applies, no file is named
+  }
   let signals: TestSignals = { untested: [], lateTests: [] };
   try {
     signals = testSignalsOf({ tracker: at, refs, testPaths, fixRounds });
@@ -154,6 +173,7 @@ function reviewModel(
   return {
     risk,
     verifierFiles,
+    baselineFiles,
     signals,
     picked: {
       model,
@@ -187,7 +207,13 @@ export function prepareReview(
   const before = previousVerdictFile(all, issue, repo);
   const previousFile = before && before !== verdictFile && existsSync(before) ? before : undefined;
   const body = s.tracker.issue({ repo, number: issue })?.body ?? '';
-  const { picked, risk, verifierFiles, signals } = reviewModel(s, w.at, pull, head, body);
+  const { picked, risk, verifierFiles, baselineFiles, signals } = reviewModel(
+    s,
+    w.at,
+    pull,
+    head,
+    body,
+  );
   // a high-risk round has a second reviewer on another model family (`models.secondReview`), else it says so (#1586)
   const second = risk === 'high' ? secondReview(s.input.layers) : undefined;
   const secondNote =
@@ -225,6 +251,7 @@ export function prepareReview(
         verdictFile,
         ...(previousFile && { previousFile }),
         ...(verifierFiles.length > 0 && { verifierFiles }),
+        ...(baselineFiles.length > 0 && { baselineFiles }),
         ...(signals.untested.length > 0 && { untestedFiles: signals.untested }),
         ...(signals.lateTests.length > 0 && { lateTestFiles: signals.lateTests }),
         ...(!failed && feature.file && { featureFile: feature.file }),

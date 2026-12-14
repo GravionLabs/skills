@@ -9,6 +9,7 @@ export const CONFIG_KEYS = [
   'protectedPaths',
   'verifierPaths',
   'testPaths',
+  'baselinePaths',
   'noChecks',
   'handoverMinutes',
   'waitMinutes',

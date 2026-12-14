@@ -110,6 +110,11 @@ export function startAction(issue: number, started: RunEvent, config: ProjectCon
             `The diff touches files that decide whether a change passes: ${d.verifierFiles.map(String).join(', ')}. Check whether the change weakens a check (a relaxed rule, a lowered threshold, a skipped test, a wider allowlist); a weakened check without a reason in the issue is a finding.`,
           ]
         : []),
+      ...(Array.isArray(d.baselineFiles) && d.baselineFiles.length > 0
+        ? [
+            `The diff adds or raises baseline files: ${d.baselineFiles.map(String).join(', ')}. Check whether the change accepts new violations (a new entry, a higher count or budget); one the issue does not ask for is a finding.`,
+          ]
+        : []),
       ...(Array.isArray(d.untestedFiles) && d.untestedFiles.length > 0
         ? [
             `The diff changes source files and no test file: ${d.untestedFiles.map(String).join(', ')}. Check whether a test covers the behavior that changed; changed behavior without one is a finding.`,
