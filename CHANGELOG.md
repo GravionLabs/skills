@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.29.0] — 2026-12-14
+
+### Features
+- **github-pages**: Scaffold a Starlight site with helix-starlight (#1696) (#1755)
+
+
 ## [6.28.0] — 2026-12-14
 
 ### Features
