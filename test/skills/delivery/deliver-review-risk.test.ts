@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  baselineFilesOf,
   baselineListAt,
   reviewFloor,
   testListAt,
@@ -17,6 +18,7 @@ import { protectedList } from '../../../skills/delivery/deliver/scripts/protecte
 import type { DiffFile, Tracker } from '../../../skills/delivery/deliver/scripts/tracker.mts';
 import {
   ADDED_CHARACTERS,
+  FILE_CONTENT,
   create,
 } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
 import { createFakeGh } from '../../helpers/fake-gh';
@@ -357,6 +359,62 @@ describe.skipIf(process.platform === 'win32')('diffOf of the GitHub tracker', ()
 
   it('throws for a file without its line counts', () => {
     expect(() => diffOf([{ ...file, additions: null }])).toThrow('incomplete diff');
+  });
+});
+
+// the fake `gh` is a POSIX script
+describe.skipIf(process.platform === 'win32')('fileAt of the GitHub tracker', () => {
+  /** `out`: what `gh` prints for the contents call, after its jq filter. */
+  function withTracker<T>(out: string, use: (tracker: Tracker) => T): T {
+    const dir = mkdtempSync(path.join(tmpdir(), 'file-at-'));
+    const fake = createFakeGh(
+      dir,
+      `(call) => ({ rest: call.args.join(' ').includes('contents/') ? ${JSON.stringify(out)} : 'o/r' })`,
+    );
+    const saved = process.env.PATH;
+    process.env.PATH = `${fake.bin}${path.delimiter}${saved}`;
+    try {
+      return use(create({ cwd: dir, base: 'main', selection: {}, trustAuthors: false }));
+    } finally {
+      process.env.PATH = saved;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('reads an empty file as empty and rejects what is no file', () => {
+    expect(withTracker('', (tracker) => tracker.fileAt('h', 'x.txt'))).toBe('');
+    expect(() => withTracker('-', (tracker) => tracker.fileAt('h', 'dir'))).toThrow(
+      'dir is not a file',
+    );
+  });
+
+  it('keeps the tier of the risk for an entry baseline lowered to empty', () => {
+    const name = 'scripts/ratchets/baselines/todo.txt';
+    const reason = withTracker('', (github) =>
+      baselineFilesOf({
+        tracker: {
+          diffOf: () => [{ path: name, lines: 1, characters: 0 }],
+          fileAt: (sha: string, file: string) => github.fileAt(sha, file),
+        } as unknown as Tracker,
+        refs: () => ({ base: 'b', head: 'h' }),
+        baselinePaths: () => [name.split('/').at(-1)!],
+      }),
+    );
+    expect(reason).toEqual([]);
+  });
+
+  // the fake `gh` runs no jq: the filter is run on its own, where jq is installed
+  it.skipIf(spawnSync('jq', ['--version']).status !== 0)('tells an empty file from no file', () => {
+    const filtered = (answer: object) =>
+      spawnSync('jq', ['-r', FILE_CONTENT], {
+        input: JSON.stringify(answer),
+        encoding: 'utf8',
+      }).stdout.trim();
+    expect(filtered({ type: 'file', content: '', size: 0 })).toBe('');
+    expect(filtered({ type: 'file', content: 'YQ==', size: 1 })).toBe('YQ==');
+    expect(filtered({ type: 'file', content: '', size: 2_000_000 })).toBe('-');
+    expect(filtered([{ type: 'file' }] as object)).toBe('-');
+    expect(filtered({ type: 'symlink' })).toBe('-');
   });
 });
 
