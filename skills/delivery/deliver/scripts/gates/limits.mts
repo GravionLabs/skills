@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { eventsDirectory } from '../event-dir.mts';
 import { type GateResult, gateMain, UsageError } from './result.mts';
 
-/** Fix rounds per issue and run (review findings); the next one hands the issue over. Rounds 3 and 4 run a tier up. */
+/** Fix rounds per issue and run (review findings); the next one hands the issue over. Rounds 3 and 4 run a tier up (ADR 0027). */
 export const FIX_ROUNDS = 4;
 /** Rounds that only repeat a red check without a review finding (a flake), per issue and run; apart from the fix rounds. */
 export const RED_ROUNDS = 2;
