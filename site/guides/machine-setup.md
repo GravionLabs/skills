@@ -8,7 +8,7 @@ Without an app every worker session uses the owner's login and shares its 5 000 
 
 1. Open _Settings → Developer settings → **GitHub Apps**_ and create a new app. Not _OAuth Apps_: a client ID `Iv23…` is a GitHub App, `Ov23…` an OAuth App. An OAuth App has a client secret and no private key; delete one created by mistake.
 2. Switch the webhook off.
-3. Repository permissions: _Contents_, _Pull requests_ and _Issues_, each read and write. Nothing else.
+3. Repository permissions: _Contents_, _Pull requests_, _Issues_ and _Workflows_, each read and write. Nothing else. _Workflows_ lets a session push a change under `.github/workflows/`. An installation that does not grant it yet (a permission added later must be accepted on the installation) still works: the loop mints the token without it, logs that, and hands a workflow change over to you.
 4. _Where can this GitHub App be installed?_ **Only on this account.**
 5. On the app's _General_ page, generate a private key. Store it outside any checkout with mode `0600`, for example `~/.config/gravionlabs/deliver-app.pem`.
 6. _Install App_ on the organization: all repositories or the ones the loop works on. An app that is created but not installed makes the mint answer 404 on `/repos/<owner>/<repo>/installation`.

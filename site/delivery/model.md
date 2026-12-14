@@ -112,7 +112,7 @@ The loop writes one label, `agent:handover`, on an issue that waits for a person
 - **Hand-over:** the pull request is ready but yours to merge (protected paths, no risk level, a push after the review). The loop waits for your merge and goes on with independent issues.
 - **Set-aside:** the issue cannot continue in this run (an open question, failed review or checks, a session timeout). The reason is written on the issue.
 
-The GitHub App of the loop has no `workflows` permission, so GitHub refuses a push that changes `.github/workflows/`. The session still does the work. The commit stays local, and the hand-over comment names the missing permission, the branch, the commit and the push command. Check the diff before you push (a pushed branch can run its workflows), then start the loop again: it continues the branch and opens the pull request.
+The token of the loop asks for the `workflows` permission, so a session pushes a change under `.github/workflows/`. When the installation of the GitHub App does not grant it yet, the loop mints the token without it and GitHub refuses that push. The session still does the work. The commit stays local, and the hand-over comment names the missing permission, how to grant it, the branch, the commit and the push command. Check the diff before you push (a pushed branch can run its workflows), then start the loop again: it continues the branch and opens the pull request.
 
 ## Ready is the acceptance
 

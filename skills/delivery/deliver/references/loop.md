@@ -92,7 +92,7 @@ stateDiagram-v2
 - `changes`: fix round with `--review-file`; max 4 per issue and run (conflict or queue removal: 3 `update`; red check alone: 2 `red`; [ADR 0027]), rounds 3–4 a tier up, a fifth sets aside as `needs-decision`.
 - No worker result: one retry; `blocked` hands over its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; a fourth in a row ends the run (exit 5).
 - A merge closes the issue. Several open PRs: hand over.
-- Unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push (#1569).
+- Unpushed workflow commit (token lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push (#1569).
 
 An unmerged end has a `class`, first in its comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 
