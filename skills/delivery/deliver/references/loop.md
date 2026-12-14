@@ -84,33 +84,35 @@ stateDiagram-v2
   ended --> [*]: class
 ```
 
-- Gate ([`project-gate`](gates.md)): red or `timeout`: a fix round with its output.
-- Start: only the tracker decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`, from round 2 `--previous` (rubric blocks only where named or changed); none if the guard hands over.
-- `approve`: only the reviewed commit merges; a later push hands over. Red check: one rerun, then a fix round.
-- Base with a `merge_queue` rule: the reviewed commit is queued, one pull request at a time, up to `--merge-minutes` (above the queue's 20). Removed for a failed check or conflict: an `update` round; otherwise set aside (`owner-decides`). A new run waits for the entry.
-- `changes`: fix round with `--review-file`; at most 4 per issue and run (a conflict or queue removal: 3 `update` rounds; a red check alone: 2 `red`), rounds 3 and 4 a tier up, a fifth sets aside as `needs-decision`.
-- No worker result: one retry; `blocked` hands over with its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; a fourth in a row ends the run (exit 5).
+- Gate ([`project-gate`](gates.md)) red or `timeout`: fix round with its output.
+- Start: only the tracker decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`, from round 2 `--previous` (rubric blocks only if named or changed); none if the guard hands over.
+- `approve`: only the reviewed commit merges; later pushes hand over. Red check: one rerun, then a fix round.
+- `merge_queue` base: the reviewed commit is queued, one PR at a time, up to `--merge-minutes` (above the queue's 20). Removed for red check or conflict: an `update` round; otherwise set aside (`owner-decides`). New runs wait for the entry.
+- `changes`: fix round with `--review-file`; max 4 per issue and run (conflict or queue removal: 3 `update`; red check alone: 2 `red`; [ADR 0027]), rounds 3–4 a tier up, a fifth sets aside as `needs-decision`.
+- No worker result: one retry; `blocked` hands over its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; a fourth in a row ends the run (exit 5).
 - A merge closes the issue. Several open PRs: hand over.
-- An unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push (#1569).
+- Unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push (#1569).
 
-An unmerged end has a `class`, first in its hand-over comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
+An unmerged end has a `class`, first in its comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 
 ## Risk and labels
 
-- Level: `Level:` of the PR's `## Risk`, at least the issue's (ADR 0020). No level hands over (ADR 0022); a merge at `high` gets a comment.
+- Level: `Level:` of the PR's `## Risk`, at least the issue's (ADR 0020). No level hands over (ADR 0022); `high` merges are commented.
 - Ready issue: merged within plan (#1427); a higher level adds `risk-raised`.
-- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, [verifier file](verifier-paths.md), 400 lines, 15 files, 40,000 characters, [no test or a late test change](test-signals.md)); `low` on `fast`: light; `high`: [second review](second-review.md).
-- Never started: a label `needs-decision`, `needs-refinement`, `interactive`, `release-test` or `decision:<type>`; it is the reason.
+- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, [verifier file](verifier-paths.md), 400 lines, 15 files, 40,000 chars, [no test or a late test change](test-signals.md)); `low` on `fast`: light ([ADR 0027]); `high`: [second review](second-review.md).
+- Never started: label `needs-decision`, `needs-refinement`, `interactive`, `release-test` or `decision:<type>`; it is the reason.
 - Only the loop writes `agent:handover` (ADR 0017). No mark authorizes a merge (ADR 0013).
-- One comment per marker, on the first line (`<!-- deliver-handover: … -->`).
+- One comment per marker, first line (`<!-- deliver-handover: … -->`).
+
+[ADR 0027]: https://github.com/GravionLabs/skills/blob/main/docs/adr/0027-fix-round-cap-and-fast-tier.md
 
 ## Models
 
-Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.<tier>`. Roles: orchestrator, triage, planner, implement, review, retro, release. `scripts/resolve-model.mts <role> [--tier] [--risk] [--harness] [--json]` prints it. `results.jsonl`: `model`, `tier`, `effort`, `risk`, `reviews`, `phases`.
+Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.<tier>`. Roles: orchestrator, triage, planner, implement, review, retro, release. Print: `scripts/resolve-model.mts <role> [--tier] [--risk] [--harness] [--json]`. `results.jsonl`: `model`, `tier`, `effort`, `risk`, `reviews`, `phases`.
 
 ## Objective run
 
-`--objective <o>/<r>#<nr>`: one frontier over repositories, each in a clone. Unit: the milestone of open, not `deferred` Features; starts when its `Requires:` hold. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`; `partly released` (exit 0): only `deferred` Features open.
+`--objective <o>/<r>#<nr>`: one frontier over repositories, each in a clone. Unit: the milestone of open, not `deferred` Features; starts once its `Requires:` hold. Folder `<events dir>/deliver/<run>/<owner>/<repo>/`; `partly released` (exit 0): only `deferred` Features open.
 
 ## Retro and release
 
@@ -121,9 +123,9 @@ Milestone, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled
 - Handed-over PRs: polled/60 s to `handoverMinutes`.
 - Blockers: polled/60 s to `waitMinutes`.
 - Red base: rerun once, else `[Bug] fix: <base> is red` goes first, no ready mark (ADR 0025); max 2 per run.
-- Rate limit: wait, max 3 in a row. HTTP 500/502–504, no answer: reads and the App token repeat 3 times, writes never.
-- Token: `DELIVER_SESSION_TOKEN` or the App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login. [Setup](https://gravionlabs.github.io/skills/guides/machine-setup).
-- Stop: Ctrl-C or `stop` file; rerun resumes. `.worktrees/wt-<nr>` goes after a merge; Windows: `taskkill /T`.
+- Rate limit: wait, max 3 in a row. HTTP 500/502–504, no answer: reads and App token repeat 3 times, writes never.
+- Token: `DELIVER_SESSION_TOKEN` or App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login. [Setup](https://gravionlabs.github.io/skills/guides/machine-setup).
+- Stop: Ctrl-C or `stop` file; rerun resumes. `.worktrees/wt-<nr>` goes after merge; Windows: `taskkill /T`.
 
 | Exit | Meaning                        |
 | :--- | :----------------------------- |

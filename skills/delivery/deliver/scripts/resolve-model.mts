@@ -16,7 +16,7 @@ export const ROLE_TIERS = [...TIERS, 'tier'] as const;
 
 /** The risk levels of a pull request (`## Risk`), weakest first. */
 export const RISK_LEVELS = ['low', 'medium', 'high'];
-/** The review tier per risk level when the role `review` is `risk` (`models.reviewByRisk`). */
+/** The review tier per risk level when the role `review` is `risk` (`models.reviewByRisk`, ADR 0027). */
 export const DEFAULT_REVIEW_BY_RISK: Record<string, Tier> = {
   low: 'fast',
   medium: 'standard',
