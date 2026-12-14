@@ -35,6 +35,8 @@ if (Test-Path $siteDir) {
   $base = (Resolve-Path (Join-Path $templates 'site')).Path
   foreach ($f in Get-ChildItem -Recurse -File -Force $base) {
     $rel = [IO.Path]::GetRelativePath($base, $f.FullName)
+    # Only pnpm reads its settings file.
+    if ($rel -eq 'pnpm-workspace.yaml' -and $PackageManager -ne 'pnpm') { continue }
     Copy-Template $f.FullName (Join-Path $siteDir $rel) ("site/$rel" -replace '\\', '/')
   }
 }

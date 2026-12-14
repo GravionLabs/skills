@@ -26,7 +26,7 @@ describe('github-pages skill', () => {
     expectSkillHelp(skillDir);
     const text = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
     expect(text.split('\n').length).toBeLessThanOrEqual(101);
-    for (const term of ['site/', 'docs/', '<!--@include: ../../SPEC.md-->', 'never published']) {
+    for (const term of ['site/', 'docs/', 'references/starlight.md', 'never published']) {
       expect(text).toContain(term);
     }
   });
@@ -35,25 +35,20 @@ describe('github-pages skill', () => {
     const raw = fs.readFileSync(path.join(skillDir, 'templates/workflows/pages.yml'), 'utf8');
     const wf = parse(raw);
     const job = wf.jobs.pages;
-    expect(job.uses).toBe('GravionLabs/ci/.github/workflows/vitepress-pages.yml@v1');
+    expect(job.uses).toBe('GravionLabs/ci/.github/workflows/pages.yml@v1');
     expect(Object.keys(job.with)).toEqual(
       expect.arrayContaining(['site-path', 'package-manager', 'pre-build', 'deploy']),
     );
   });
 
-  it('has site templates: package.json scripts, config base and dead links', () => {
+  it('has a Starlight site template with a pinned theme and a test script', () => {
     const t = path.join(skillDir, 'templates/site');
     const pkg = JSON.parse(fs.readFileSync(path.join(t, 'package.json'), 'utf8'));
     expect(Object.keys(pkg.scripts)).toEqual(expect.arrayContaining(['dev', 'build', 'test']));
-    expect(Object.keys(pkg.devDependencies)).toEqual(
-      expect.arrayContaining(['vitepress', 'vitest']),
+    expect(Object.keys(pkg.dependencies)).toEqual(
+      expect.arrayContaining(['astro', '@astrojs/starlight', 'starlight-links-validator']),
     );
-    const cfg = fs.readFileSync(path.join(t, '.vitepress/config.mts'), 'utf8');
-    expect(cfg).toContain("process.env['SITE_BASE'] ?? '/'");
-    expect(cfg).toContain('ignoreDeadLinks: false');
-    for (const f of ['index.md', '.vitepress/theme/index.ts', 'tests/config.spec.ts']) {
-      expect(fs.existsSync(path.join(t, f))).toBe(true);
-    }
+    expect(pkg.dependencies['@gravionlabs/helix-starlight']).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });
 
@@ -90,6 +85,9 @@ describe('Initialize-GithubPages.ps1', () => {
     const { r, writes } = await run(dir, ['-DryRun', '-Repo', 'o/r']);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('pages source: workflow (would set)');
+    for (const file of ['astro.config.mjs', 'src/content/docs/index.md', 'tests/config.spec.ts']) {
+      expect(r.stdout).toContain(`site/${file}: would create`);
+    }
     expect(fs.existsSync(path.join(dir, 'site'))).toBe(false);
     expect(writes).toEqual([]);
   });
@@ -103,9 +101,16 @@ describe('Initialize-GithubPages.ps1', () => {
       ['api', '-X', 'POST', 'repos/o/r/pages'],
     ]);
     expect(writes[0].args).toContain('build_type=workflow');
-    expect(fs.existsSync(path.join(dir, 'site/.vitepress/config.mts'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, 'site/astro.config.mjs'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, 'site/pnpm-workspace.yaml'))).toBe(false);
     const wf = fs.readFileSync(path.join(dir, '.github/workflows/pages.yml'), 'utf8');
     expect(parse(wf).jobs.pages.with['package-manager']).toBe('npm');
+  });
+
+  it('gives a pnpm site its settings file', async () => {
+    const dir = repoDir();
+    await run(dir, ['-PackageManager', 'pnpm', '-Repo', 'o/r']);
+    expect(fs.existsSync(path.join(dir, 'site/pnpm-workspace.yaml'))).toBe(true);
   });
 
   it('existing Pages: unchanged when workflow, PUT otherwise; existing files are skipped', async () => {
