@@ -61,3 +61,5 @@ deliver: project-gate
 implementation: docs/agents-md-refs/test-antipatterns.md
 # docs/specs is the default spec folder of the target repository that Get-SpecScenarios.ps1 reads, not a folder of the skill
 implementation: docs/specs
+# scripts/ratchets/baselines/ is where the ratchet templates write in the target repository, not a folder of the skill
+deliver: scripts/ratchets/baselines/

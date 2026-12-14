@@ -12,38 +12,39 @@ For one issue: `--issues <nr>`. Gates: [gates.md](gates.md). Host verbs: [host-v
 
 One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` config key. `machineSessions`, `maxLoad`, `workerEnv` also come from the [machine config](machine-config.md) `$XDG_CONFIG_HOME/gravionlabs/deliver.json`.
 
-| Flag                         | Key               | Default           | Meaning                             |
-| :--------------------------- | :---------------- | :---------------- | :---------------------------------- |
-| `--milestone <M>`            |                   |                   | PBIs, Bugs; `next`: in order        |
-| `--feature <nr>`             |                   |                   | PBIs, Bugs below the Feature        |
-| `--issues <nr,…>`            |                   |                   | those issues                        |
-| `--objective [<o>/<r>#<nr>]` |                   |                   | Objective; bare: `objective-next`   |
-| `--base`                     | `base`            | `release/next`¹   | base branch                         |
-| `--tracker`                  | `tracker`         | `github`          | `scripts/tracker/<name>.mts`        |
-| `--harness`                  | `harness`         | `claude`          | `claude` or `copilot`               |
-| `--max`                      |                   | 0 (no cap)        | most issues of the run              |
-| `--parallel`                 | `parallel`        | 2                 | sessions per repository and base    |
-| `--max-sessions`             | `maxSessions`     | 3                 | cap across an Objective             |
-| `--machine-sessions`         | `machineSessions` | 4                 | slots of all loops; 0: off          |
-| `--max-load`                 | `maxLoad`         | 1.5               | load per core for a start; 0: off   |
-| `--model`, `--review-model`  |                   |                   | refused (exit 64): set `models`     |
-| `--review-harness`           | `review`          | implementer's     | `{model,harness,effort}`            |
-| `--session-minutes`          |                   | 90                | session (app token: < 60)           |
-| `--merge-minutes`            |                   | 30                | wait: checks, merge queue           |
-| `--handover-minutes`         | `handoverMinutes` | 120               | hand-overs; 0: exit 3 at once       |
-| `--wait-minutes`             | `waitMinutes`     | 120               | blockers; 0: exit 2 at once         |
-| `--dry-run`                  |                   |                   | print the order only                |
-| `--repair`                   |                   |                   | only the repair phase               |
-| `--clean`                    |                   |                   | remove old worktrees                |
-| `--ignore-blockers`          |                   |                   | ignore `blocked-by` and `Requires:` |
-| `--allow-no-required-checks` | `noChecks`        |                   | base without required checks        |
-| `--trust-authors`            |                   |                   | any author's issues                 |
-| `--no-retro`                 | `retro`           | off               | `{ enabled, model }`                |
-|                              | `requireReady`    | `false`           | only a valid ready mark starts      |
-|                              | `protectedPaths`  | see below         | a hit is handed over                |
-|                              | `verifierPaths`   | verifier-paths.md | a hit: `strong` review              |
-|                              | `testPaths`       | test-paths.json   | test-signals.md                     |
-|                              | `workerEnv`       |                   | worker env; no `DELIVER_*`          |
+| Flag                         | Key               | Default           | Meaning                         |
+| :--------------------------- | :---------------- | :---------------- | :------------------------------ |
+| `--milestone <M>`            |                   |                   | PBIs, Bugs; `next`: in order    |
+| `--feature <nr>`             |                   |                   | PBIs, Bugs below the Feature    |
+| `--issues <nr,…>`            |                   |                   | those issues                    |
+| `--objective [<o>/<r>#<nr>]` |                   |                   | bare: `objective-next`          |
+| `--base`                     | `base`            | `release/next`¹   | base branch                     |
+| `--tracker`                  | `tracker`         | `github`          | `scripts/tracker/<name>.mts`    |
+| `--harness`                  | `harness`         | `claude`          | `claude` or `copilot`           |
+| `--max`                      |                   | 0 (no cap)        | most issues of the run          |
+| `--parallel`                 | `parallel`        | 2                 | sessions per repo and base      |
+| `--max-sessions`             | `maxSessions`     | 3                 | cap across an Objective         |
+| `--machine-sessions`         | `machineSessions` | 4                 | slots of all loops; 0: off      |
+| `--max-load`                 | `maxLoad`         | 1.5               | per-core load to start; 0: off  |
+| `--model`, `--review-model`  |                   |                   | refused (exit 64): set `models` |
+| `--review-harness`           | `review`          | implementer's     | `{model,harness,effort}`        |
+| `--session-minutes`          |                   | 90                | session (app token: < 60)       |
+| `--merge-minutes`            |                   | 30                | wait: checks, merge queue       |
+| `--handover-minutes`         | `handoverMinutes` | 120               | hand-overs; 0: exit 3 at once   |
+| `--wait-minutes`             | `waitMinutes`     | 120               | blockers; 0: exit 2 at once     |
+| `--dry-run`                  |                   |                   | print the order only            |
+| `--repair`                   |                   |                   | only the repair phase           |
+| `--clean`                    |                   |                   | remove old worktrees            |
+| `--ignore-blockers`          |                   |                   | skip `blocked-by`, `Requires:`  |
+| `--allow-no-required-checks` | `noChecks`        |                   | base without required checks    |
+| `--trust-authors`            |                   |                   | any author's issues             |
+| `--no-retro`                 | `retro`           | off               | `{ enabled, model }`            |
+|                              | `requireReady`    | `false`           | only a valid ready mark starts  |
+|                              | `protectedPaths`  | see below         | a hit is handed over            |
+|                              | `verifierPaths`   | verifier-paths.md | a hit: `strong` review          |
+|                              | `baselinePaths`   | verifier-paths.md | raised: `strong` review         |
+|                              | `testPaths`       | test-paths.json   | test-signals.md                 |
+|                              | `workerEnv`       |                   | worker env; no `DELIVER_*`      |
 
 ¹ `release/next` for `--milestone` and `--feature`, else the default branch.
 
@@ -99,7 +100,7 @@ An unmerged end has a `class`, first in its comment: `owner-merges`, `owner-deci
 
 - Level: `Level:` of the PR's `## Risk`, at least the issue's (ADR 0020). No level hands over (ADR 0022); `high` merges are commented.
 - Ready issue: merged within plan (#1427); a higher level adds `risk-raised`.
-- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, [verifier file](verifier-paths.md), 400 lines, 15 files, 40,000 chars, [no test or a late test change](test-signals.md)); `low` on `fast`: light ([ADR 0027]); `high`: [second review](second-review.md).
+- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, [verifier file, raised baseline](verifier-paths.md), 400 lines, 15 files, 40,000 chars, [no test or a late test change](test-signals.md)); `low` on `fast`: light ([ADR 0027]); `high`: [second review](second-review.md).
 - Never started: label `needs-decision`, `needs-refinement`, `interactive`, `release-test` or `decision:<type>`; it is the reason.
 - Only the loop writes `agent:handover` (ADR 0017). No mark authorizes a merge (ADR 0013).
 - One comment per marker, first line (`<!-- deliver-handover: … -->`).
