@@ -1,24 +1,25 @@
 ---
-layout: home
+template: splash
 title: GravionLabs skills
-editLink: false
-hero:
+editUrl: false
+vpHero:
   name: GravionLabs skills
   text: Agent skills for issue-driven delivery
   tagline: Skills in the agentskills.io format, installed with npx skills, that load unchanged on Claude Code, OpenCode and GitHub Copilot.
+hero:
   actions:
-    - theme: brand
-      text: Get started
+    - text: Get started
       link: /quick-start
-    - theme: alt
-      text: Read the overview
+      variant: primary
+    - text: Read the overview
       link: /overview
-    - theme: alt
-      text: Browse the skills
+      variant: minimal
+    - text: Browse the skills
       link: /skill-list
-    - theme: alt
-      text: View on GitHub
+      variant: minimal
+    - text: View on GitHub
       link: https://github.com/GravionLabs/skills
+      variant: minimal
 features:
   - title: One skill, three clients
     details: Each SKILL.md follows the agentskills.io format and works on Claude Code, OpenCode and Copilot without changes.

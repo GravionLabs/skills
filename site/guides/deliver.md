@@ -2,13 +2,14 @@
 
 `/deliver <nr>` takes one open PBI or Bug and delivers it as a pull request into the base branch (`release/next` for a milestone, else the default branch). The `deliver-loop` runs it for a whole milestone or a list of issues: a fresh agent session per issue, each in its own worktree, and it merges the pull request once every required check passed. The reference is in [delivery](../delivery.md), the whole path from an Objective to a release in the [delivery model](../delivery/model.md); coming from the PowerShell loop: [migrating](migrate-powershell-loop.md).
 
-::: tip Prerequisites
-- `gh auth status` works and you can push to the repository.
-- Node 24 or newer: the loop is TypeScript that Node runs directly (type stripping, no build); an older Node fails on the `.mts` file.
-- A GitHub ruleset on the base branch with required checks. The loop refuses a base without them.
-- The agent CLI of the harness (`claude`, or `copilot`) is installed and signed in.
-- `git`, `gh` and the verify commands of your `AGENTS.md` are allowed for the agent, otherwise an unattended session stops at a prompt.
-:::
+> [!TIP]
+> **Prerequisites**
+>
+> - `gh auth status` works and you can push to the repository.
+> - Node 24 or newer: the loop is TypeScript that Node runs directly (type stripping, no build); an older Node fails on the `.mts` file.
+> - A GitHub ruleset on the base branch with required checks. The loop refuses a base without them.
+> - The agent CLI of the harness (`claude`, or `copilot`) is installed and signed in.
+> - `git`, `gh` and the verify commands of your `AGENTS.md` are allowed for the agent, otherwise an unattended session stops at a prompt.
 
 ## One issue
 

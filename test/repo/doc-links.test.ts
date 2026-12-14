@@ -10,7 +10,7 @@ const GENERATED = new Set(['site/skill-list.md']);
 function markdownFiles(dir: string): string[] {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
     const file = `${dir}/${entry.name}`;
-    if (['node_modules', '.vitepress'].includes(entry.name)) return [];
+    if (['node_modules', 'dist', '.astro'].includes(entry.name)) return [];
     if (entry.isDirectory()) return markdownFiles(file);
     return entry.name.endsWith('.md') ? [file] : [];
   });
@@ -30,7 +30,7 @@ function prose(text: string): string[] {
   });
 }
 
-/** The anchor VitePress gives a heading (`slugify` of @mdit-vue/shared). */
+/** The anchor the site gives a heading: the VitePress one (`site/src/lib/anchors.mts`). */
 function slugify(heading: string): string {
   return heading
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')

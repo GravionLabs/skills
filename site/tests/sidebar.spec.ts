@@ -1,12 +1,12 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { generatedPages, sidebar } from '../.vitepress/sidebar';
+import { generatedPages, sidebar } from '../src/lib/sidebar.mts';
 
 const site = resolve(import.meta.dirname, '..');
 
-/** Not pages: the `srcExclude` of the config, plus the VitePress folder. */
-const notPages = new Set(['/README.md', '/tests', '/node_modules', '/.vitepress']);
+/** Not pages: the negations of `PAGE_PATTERN`, and Astro's own folders. */
+const notPages = new Set(['/README.md', '/tests', '/node_modules', '/dist', '/.astro']);
 
 /** Every markdown page below site/ as a site link (`/concepts/skills`). */
 function pagesOnDisk(dir = site, prefix = ''): string[] {
@@ -28,7 +28,7 @@ const homePage = '/index';
 
 describe('the sidebar of the docs site', () => {
   it('has the groups in the order Start here, Guides, Configuration, Concepts, Reference, Contributing', () => {
-    expect(sidebar.map((g) => g.text)).toEqual([
+    expect(sidebar.map((g) => g.label)).toEqual([
       'Start here',
       'Guides',
       'Configuration',
@@ -39,7 +39,7 @@ describe('the sidebar of the docs site', () => {
   });
 
   it('puts the quick start in Start here right after the overview', () => {
-    const start = sidebar.find((g) => g.text === 'Start here');
+    const start = sidebar.find((g) => g.label === 'Start here');
     const links = start?.items.map((i) => i.link) ?? [];
     expect(links.indexOf('/quick-start')).toBe(links.indexOf('/overview') + 1);
   });
@@ -67,7 +67,7 @@ describe('the sidebar of the docs site', () => {
   });
 
   it('lists the generated pages and the troubleshooting page in the Reference group', () => {
-    const reference = sidebar.find((g) => g.text === 'Reference');
+    const reference = sidebar.find((g) => g.label === 'Reference');
     expect(reference?.items.map((i) => i.link)).toEqual([
       ...generatedPages,
       '/reference/troubleshooting',
