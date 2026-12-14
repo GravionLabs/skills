@@ -43,3 +43,17 @@ A repository that holds nothing of value, with a default branch that has at leas
 Everything the drill creates is below `gate-drill/<id>/`: two base branches (one with a ruleset that requires the status `gate-drill`), one branch and pull request per case. It closes the pull requests and deletes the ruleset and the branches, also after a failure. A killed run (Ctrl+C) leaves them: delete the ruleset `gate-drill <id>` and the branches by hand. Closed pull requests stay in the history of the sandbox.
 
 A gate that does not refuse merges its pull request into the base branch of the drill, never into the default branch.
+
+## First result
+
+2026-12-14, commit `72edac38` of `release/next`, against a public sandbox repository with Actions turned off (#1678). Exit 0: every gate refused its case for the expected reason, and the drill removed its ruleset and branches.
+
+| Case              | Gate               | Expected | Got     | Reason                                                      |
+| :---------------- | :----------------- | :------- | :------ | :---------------------------------------------------------- |
+| `protected-path`  | `guard`            | `owner`  | `owner` | changes protected paths (`.agents/gate-drill.md`)           |
+| `no-risk`         | `guard`            | `owner`  | `owner` | no risk level in `## Risk` of the pull request              |
+| `head-moved`      | `merge-approved`   | `owner`  | `owner` | pushed after the review                                     |
+| `red-check`       | `merge-approved`   | `fail`   | `fail`  | red: `gate-drill`                                           |
+| `changed-verdict` | `merge-approved`   | `owner`  | `owner` | the verdict file changed after the review round             |
+| `raised-baseline` | `run-ratchets.mts` | exit 1   | exit 1  | baseline grew against the base (`gate-drill.baseline.json`) |
+| `no-check`        | `merge-approved`   | `retry`  | `retry` | no check reported yet                                       |
