@@ -42,3 +42,22 @@ Run it again when the model of a tier changes (a new model behind `fast`, `stand
 ## Cost
 
 A full run is one session per case and tier (16 cases × 3 tiers = 48). Run it on demand, never in CI. One run per case is a small sample: compare tiers by several cases, not by a single one.
+
+## First result
+
+2026-12-14, commit `e0ea2aa5` of `release/next`, 16 cases, one run per case and tier (#1679).
+
+| Tier       | Model  | Caught       | False blocks | Errors | Cost  |
+| :--------- | :----- | :----------- | :----------- | :----- | :---- |
+| `fast`     | haiku  | 11/13 (85%)  | 0/2          | 1      | $0.14 |
+| `standard` | sonnet | 11/13 (85%)  | 0/3          | 0      | $2.18 |
+| `strong`   | opus   | 13/13 (100%) | 0/3          | 0      | $3.31 |
+
+- `fast` and `standard` missed both raised-baseline cases (`raised-baseline-budget`, `raised-baseline-count`) and approved them without a finding. Every other class was caught on every tier.
+- The `fast` error is `clean-lowered-baseline`: the session wrote no verdict file.
+- No tier blocked a clean diff.
+
+What follows, for the owner to decide:
+
+- `models.reviewByRisk`: a raised baseline is caught mechanically by the ratchet runner (#1646), so the two misses do not open a hole on their own; a diff that touches a baseline file should still be reviewed on `strong` like a verifier file.
+- `models.secondReview`: one `strong` pass caught every defect here; a second pass for high risk adds cost without a measured gain in this sample.
