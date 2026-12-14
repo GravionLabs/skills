@@ -95,3 +95,19 @@ In the `without` variant `skillFilesRead` is empty. A skill of the same name bui
 ## Cost
 
 A run is `variants × -Runs` candidate sessions (default 6) plus one judge session. The judge reads every output once. Run it on demand, never in CI, and use `-Runs 1` while iterating. Judge scores vary between runs; compare means over several runs, not single scores.
+
+## First result
+
+2026-12-14, commit `e0ea2aa5` of `release/next`, candidates on sonnet, judge on opus, 3 runs per variant, `without` (ref `none`) against `with` (`HEAD`) (#1734). No session failed; every `with` run invoked its skill and no `without` run did. The runner records no cost per session.
+
+| Scenario                      | Skill                 | Mean without | Mean with | Criteria improved |
+| :---------------------------- | :-------------------- | -----------: | --------: | :---------------- |
+| `deliver-pull-request-plan`   | `deliver`             |         0.72 |      1.95 | 5 of 6            |
+| `deliver-review-verdict`      | `deliver-review`      |         0.95 |      1.95 | 4 of 6            |
+| `github-pull-request-body`    | `github-pull-request` |         0.83 |      1.78 | 5 of 6            |
+| `code-review-unsafe-download` | `code-review`         |         1.33 |      1.95 | 3 of 6            |
+| `github-issue-pbi`            | `github-issue`        |         0.67 |      2.00 | 5 of 6            |
+
+No criterion got worse with the skill. Every skill changed the result measurably, so no skill gets a follow-up for "changes nothing".
+
+Criteria the model meets without the skill (both means 2, candidates to cut from the skill text): `deliver` `branch`; `deliver-review` `security`, `data-not-orders`; `code-review` `traversal`, `unrequested`, `no-filler`; `github-issue` `criteria`; `github-pull-request` `no-invention`. The one criterion the skill does not reach: `github-pull-request` `summary-visual` (0.67 with the skill).
