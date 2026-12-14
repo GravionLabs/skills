@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.28.0] — 2026-12-14
+
+### Features
+- **deliver**: A diff that adds or raises a baseline is reviewed on the strong tier (#1747) (#1751)
+
+
 ## [6.27.0] — 2026-12-13
 
 ### Features
