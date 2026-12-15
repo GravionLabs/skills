@@ -15,7 +15,7 @@ import {
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-const LOOP = path.resolve('skills/delivery/deliver/scripts/deliver-loop.mts');
+const LOOP = path.resolve('skills/delivery/deliver/scripts/deliver-loop-old.mts');
 
 let base: string;
 let root: string;

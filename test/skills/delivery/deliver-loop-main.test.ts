@@ -11,13 +11,16 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { getEventListeners } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Ajv from 'ajv/dist/2020';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { stoppable } from '../../../skills/delivery/deliver/scripts/loop/main.mts';
 
 const skill = path.resolve(__dirname, '../../../skills/delivery/deliver');
 const mainScript = path.join(skill, 'scripts/loop/main.mts');
+const loopScript = path.join(skill, 'scripts/deliver-loop.mts');
 const fakes = path.join(__dirname, 'deliver/loop-fakes.mts');
 const validate = new Ajv({ allErrors: true, strict: false }).compile(
   JSON.parse(readFileSync(path.join(skill, 'schema/deliver-profile-3.schema.json'), 'utf8')),
@@ -79,6 +82,8 @@ function loop(
     plan?: Record<number, { work?: string[]; review?: string[] }>;
     machine?: Record<string, unknown>;
     config?: Record<string, unknown>;
+    /** The script to start: `loop/main.mts` unless a case starts `deliver-loop.mts` (#1772). */
+    script?: string;
     /** Called once the loop runs: it awaits its moment and sends SIGTERM through `stop`. */
     stopWhen?: (dir: string, stop: () => void) => Promise<void>;
   } = {},
@@ -112,7 +117,7 @@ function loop(
     DELIVER_STATE_DIR: path.join(dir, 'state'),
   };
   return new Promise((done) => {
-    const child = spawn(process.execPath, [mainScript, ...args], {
+    const child = spawn(process.execPath, [options.script ?? mainScript, ...args], {
       cwd: repo,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -259,10 +264,19 @@ describe('loop/main.mts', () => {
         ],
       },
       ['M001', '16', '--dry-run'],
-      // every key below deliver but base is ignored, without a warning
+      // started as deliver-loop.mts (#1772); every key below deliver but base is ignored without a warning, a wrong
+      // type of an old key too
       {
+        script: loopScript,
         config: {
-          deliver: { base: 'develop', mergeProtected: true, parallel: 9, requireReady: false },
+          deliver: {
+            base: 'develop',
+            mergeProtected: 'yes',
+            parallel: 9,
+            requireReady: 1,
+            protectedPaths: 'x',
+            tracker: 2,
+          },
         },
       },
     );
@@ -339,12 +353,49 @@ describe('loop/main.mts', () => {
     });
   });
 
+  it.each([
+    [['--milestone', 'M001'], '--milestone is gone: give the milestone as an argument'],
+    [['12', '--issues=12,13'], '--issues is gone: give the issues as arguments'],
+    [['--parallel', '2', '12'], '--parallel is gone: set "sessions" in the machine config'],
+    [['--objective'], '--objective is gone with the old loop'],
+  ])(
+    'deliver-loop.mts ends an old flag %j with exit 64 and names what replaces it',
+    async (args, text) => {
+      const o = await loop({ issues: [issue(12)] }, args, { script: loopScript });
+      expect(o.status).toBe(64);
+      expect(o.stderr).toContain(`deliver-loop: ${text}`);
+      expect(o.stderr).toContain('usage: deliver-loop');
+      expect(o.calls).toEqual([]);
+    },
+  );
+
   it.each([[['abc']], [['12', '--bogus']], [[]]])(
     'refuses the arguments %j with exit 64',
     async (args) => {
       const o = await loop({ issues: [] }, args);
       expect(o.status).toBe(64);
-      expect(o.stderr).toContain('usage: main.mts');
+      expect(o.stderr).toContain('usage: deliver-loop');
     },
   );
+});
+
+describe('stoppable (#1772)', () => {
+  const clock = { now: () => 0, sleep: () => Promise.resolve() };
+
+  it('leaves no listener on the run signal after a sleep, however many there were', async () => {
+    const controller = new AbortController();
+    const stopping = stoppable(clock, controller.signal);
+    for (let i = 0; i < 20; i++) await stopping.sleep(20_000);
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+  });
+
+  it('ends a sleep with stopped when the run is stopped, and then leaves no listener', async () => {
+    const controller = new AbortController();
+    const stopping = stoppable({ ...clock, sleep: () => new Promise(() => {}) }, controller.signal);
+    const sleeping = stopping.sleep(20_000);
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(1);
+    controller.abort();
+    await expect(sleeping).rejects.toThrow('stopped');
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
+  });
 });

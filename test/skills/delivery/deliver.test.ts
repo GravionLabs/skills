@@ -1,4 +1,4 @@
-// deliver: the loop (deliver-loop.mts) against a fake tracker and a fake harness in a real git repository, and
+// deliver: the old loop (deliver-loop-old.mts) against a fake tracker and a fake harness in a real git repository, and
 // the check verdict of the GitHub tracker. The loop is started as its own process, as a user starts it.
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
@@ -1911,13 +1911,13 @@ describe('deliver loop reference (#1217)', () => {
   const read = (file: string) =>
     readFileSync(path.join(skill, file), 'utf8').replaceAll('\r\n', '\n');
   const text = read('SKILL.md');
-  const loop = read('references/loop.md');
+  const loop = read('references/loop-old.md');
 
   it('keeps SKILL.md small and points to the reference to start the loop', () => {
     expect(text.length).toBeLessThanOrEqual(6300);
     expect(text).not.toContain('\n## Loop\n');
     expect(text).toMatch(/start or change the loop .*\]\(references\/loop\.md\)/);
-    expect(loop).toContain('node <skill-dir>/scripts/deliver-loop.mts --milestone M<nnn>');
+    expect(loop).toContain('node <skill-dir>/scripts/deliver-loop-old.mts --milestone M<nnn>');
     expect(loop).toContain('`--issues <nr>`');
   });
 

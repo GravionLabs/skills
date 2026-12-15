@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The command line of the new loop (#1771, ADR 0029):
 //
-//   node scripts/loop/main.mts <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]
+//   deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]
 //
+// `scripts/deliver-loop.mts` starts it (#1772); it runs as `node scripts/loop/main.mts` too.
 // It selects the issues (`select.mts`), starts every one that may start with `deliverIssue` (`issue.mts`) and reports
 // what it does as agent-events (profile `deliver@3`). The one limit is `sessions` of the machine config (default 4),
 // shared by all loops of the machine: a slot is held while a session runs, never while an issue waits for its checks
@@ -21,7 +22,7 @@ import { eventsDirectory, pruneRuns, runOrigin } from '../event-dir.mts';
 import { type Emit, openEvents, uuid7 } from '../events.mts';
 import { readMachineConfig } from '../machine-config.mts';
 import { MachineSlots, slotsDirectory } from '../machine-slots.mts';
-import { readProjectConfig } from '../project-config.mts';
+import { readConfiguredBase } from '../project-config.mts';
 import { type ConfigLayer, readLayers, resolveModel, type Tier } from '../resolve-model.mts';
 import { repositoryRuns, repositorySlug } from '../state-dir.mts';
 import { createGitHub, type IssueGitHub } from './github.mts';
@@ -48,7 +49,7 @@ import { runSession } from './session.mts';
 import { type IssueWorktrees, issueWorktrees } from './worktree.mts';
 
 export const USAGE =
-  'usage: main.mts <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]';
+  'usage: deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]';
 export const EXIT = { done: 0, failed: 1, needsYou: 2, usage: 64, stopped: 130 } as const;
 /** How often `--watch` reads the selection again. */
 export const WATCH_MS = 60_000;
@@ -142,16 +143,25 @@ function modelOf(layers: ConfigLayer[], role: 'implement' | 'review', tier: Tier
   return { model, ...(effort && { effort }) };
 }
 
-/** A clock whose sleep ends with an error when the run is stopped: a stopped issue does nothing more. */
-function stoppable(clock: Clock, signal: AbortSignal): Clock {
+/**
+ * A clock whose sleep ends with an error when the run is stopped: a stopped issue does nothing more. Each sleep removes
+ * its listener from `signal` when it ends, so a long wait adds none (#1772).
+ */
+export function stoppable(clock: Clock, signal: AbortSignal): Clock {
   return {
     now: () => clock.now(),
     async sleep(ms) {
       if (signal.aborted) throw new Error('stopped');
-      await Promise.race([
-        clock.sleep(ms),
-        new Promise<void>((done) => signal.addEventListener('abort', () => done(), { once: true })),
-      ]);
+      let onAbort = () => {};
+      const aborted = new Promise<void>((done) => {
+        onAbort = () => done();
+        signal.addEventListener('abort', onAbort, { once: true });
+      });
+      try {
+        await Promise.race([clock.sleep(ms), aborted]);
+      } finally {
+        signal.removeEventListener('abort', onAbort);
+      }
       if (signal.aborted) throw new Error('stopped');
     },
   };
@@ -497,7 +507,7 @@ export async function main(
     root = gitRoot(process.cwd());
     if (!root) return fail('the loop runs in a checkout of the repository');
     // only `deliver.base` and `models` are read; every other key below `deliver` is ignored
-    configuredBase = readProjectConfig(root).deliver?.base;
+    configuredBase = readConfiguredBase(root);
     layers = readLayers(root);
     for (const role of ['implement', 'review'] as const) resolveModel({ role, layers });
     sessions = machineSessions(readMachineConfig());
