@@ -1,6 +1,6 @@
 # ADR 0009: Role sessions and label state in deliver-loop
 
-- Status: Proposed
+- Status: Proposed; the cap of two fix rounds, the review model of the implementer's harness, and the rule that no review runs on a pull request the guard hands over superseded in part by [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md). The role sessions stay
 - Date: 2026-11-26
 - Issues: #1012, #1013, #1014
 - Superseded in part by: [ADR 0017](0017-one-stage-label-two-limits-and-four-classes-of-ends.md): `Label state`

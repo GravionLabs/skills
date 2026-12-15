@@ -1,6 +1,6 @@
 # ADR 0018: The risk level is read from the pull request
 
-- Status: Accepted
+- Status: Superseded by [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md)
 - Date: 2026-12-01
 - Issues: #1308, #1319
 - Supersedes: [ADR 0013](0013-a-resume-never-merges-on-a-review-mark-workers-share-the-executors-login.md) in part: `Marks only raise the risk level`

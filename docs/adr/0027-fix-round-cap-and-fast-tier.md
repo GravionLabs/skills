@@ -1,6 +1,6 @@
 # ADR 0027: The fix-round cap stays four and the fast tier stays low risk only
 
-- Status: Accepted
+- Status: Superseded by [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md)
 - Date: 2026-12-13
 - Issues: #1665
 

@@ -1,6 +1,6 @@
 # ADR 0026: A repository may let the loop merge protected paths and workflow changes
 
-- Status: Accepted
+- Status: Superseded by [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md)
 - Date: 2026-12-13
 - Issues: #1727, #1728
 - Amends: [ADR 0022](0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md): a protected path the ready issue does not name, and a workflow change, no longer always go to the owner.

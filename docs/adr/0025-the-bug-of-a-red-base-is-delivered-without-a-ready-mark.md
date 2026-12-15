@@ -1,6 +1,6 @@
 # ADR 0025: The Bug of a red base is delivered without a ready mark
 
-- Status: Proposed
+- Status: Superseded by [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md)
 - Date: 2026-12-13
 - Issues: #1616
 - Amends: [ADR 0022](0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md): the one issue that is delivered without the owner's ready answer.
