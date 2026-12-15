@@ -49,6 +49,21 @@ export function exceptedManifest(
   return MANIFESTS.find((name) => name === path.posix.basename(lower));
 }
 
+/**
+ * The paths whose change is always risk `high` (#1757): workflows, composite actions and `CODEOWNERS`, from
+ * `high-risk-paths.json` next to the skill. A fixed list: no project config shortens it.
+ */
+export const HIGH_RISK_PATHS: readonly string[] = JSON.parse(
+  readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), '../high-risk-paths.json'),
+    'utf8',
+  ),
+);
+
+/** The changed files that make a pull request risk `high`; matched as protected paths (`protectedHits`). */
+export const highRiskHits = (files: readonly string[]): string[] =>
+  protectedHits([...files], [...HIGH_RISK_PATHS]);
+
 /** The workflow directory: a change under it is its own PBI and is always merged by a person. */
 export const WORKFLOWS = '.github/workflows/';
 

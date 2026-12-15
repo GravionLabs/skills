@@ -30,7 +30,7 @@ import {
   type StepResult,
   WORKER_STEP,
 } from './leaf-types.mts';
-import { judgeRisk } from './review.mts';
+import { changedFilesOr, judgeRisk } from './review.mts';
 import type { Item, Pull, Tracker } from './tracker.mts';
 
 export type Emit = (type: string, body?: Body, tone?: string) => void;
@@ -303,9 +303,11 @@ export function statedRisk(s: LeafState, number = s.prNumber): string | undefine
   if (!number) return undefined;
   try {
     const body = s.tracker.issue({ repo: s.repo, number: s.issue })?.body ?? '';
+    const pull = { id: Number(number), title: '', url: '', branch: '' };
     return judgeRisk(
-      s.tracker.pullBody({ id: Number(number), title: '', url: '', branch: '' }),
+      s.tracker.pullBody(pull),
       body,
+      changedFilesOr(() => s.tracker.changedFiles(pull)),
     ).level;
   } catch {
     return undefined;

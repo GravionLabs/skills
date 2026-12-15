@@ -1,29 +1,67 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createMarkdownRenderer, type UserConfig } from 'vitepress';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { generatedPages, sidebar } from '../.vitepress/sidebar';
+import { PAGE_PATTERN, pageId, routeOf, titleOf } from '../src/lib/pages.mts';
+import { generatedPages, sidebar } from '../src/lib/sidebar.mts';
 
-const repoRoot = resolve(import.meta.dirname, '../..');
+// Starlight and its plugins ship TypeScript sources that only Astro can load: stand-ins keep the
+// options the config passes to them.
+vi.mock('@astrojs/starlight', () => ({
+  default: (options: object) => ({ name: 'starlight', options }),
+}));
+vi.mock('starlight-links-validator', () => ({
+  default: (options: object) => ({ name: 'starlight-links-validator', options }),
+}));
+vi.mock('@gravionlabs/helix-starlight', () => ({
+  default: (options: object) => ({ name: 'helix-starlight', options }),
+}));
+
+const site = resolve(import.meta.dirname, '..');
 const GH = 'https://github.com/GravionLabs/skills';
 
+interface Plugin {
+  name: string;
+  options: {
+    logo?: string;
+    nav?: { text: string; link: string }[];
+    footer?: string;
+    exclude?: string[];
+    errorOnLocalLinks?: boolean;
+  };
+}
+interface Config {
+  base: string;
+  build: { format: string };
+  trailingSlash: string;
+  integrations: {
+    name: string;
+    options: {
+      favicon: string;
+      editLink: { baseUrl: string };
+      social: { href: string }[];
+      sidebar: unknown;
+      plugins: Plugin[];
+    };
+  }[];
+}
+
 /** The site config, imported fresh so that SITE_BASE is read again. */
-async function loadConfig(): Promise<UserConfig> {
+async function loadConfig(): Promise<Config> {
   vi.resetModules();
-  return (await import('../.vitepress/config')).default as UserConfig;
+  return (await import('../astro.config.mjs')).default as unknown as Config;
+}
+
+/** The options of Starlight in that config. */
+async function loadStarlight() {
+  const found = (await loadConfig()).integrations.find((i) => i.name === 'starlight');
+  return found!.options;
 }
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('the VitePress config', () => {
-  it('renders the site folder in place, without its README, tests and packages', async () => {
-    const config = await loadConfig();
-    expect(config.srcDir).toBe('.');
-    expect(config.srcExclude).toEqual(['README.md', 'tests/**', 'node_modules/**']);
-  });
-
+describe('the Astro config', () => {
   it('uses / as base when SITE_BASE is not set', async () => {
     vi.stubEnv('SITE_BASE', undefined);
     expect((await loadConfig()).base).toBe('/');
@@ -34,115 +72,79 @@ describe('the VitePress config', () => {
     expect((await loadConfig()).base).toBe('/skills/');
   });
 
-  it('sets the favicon with the SITE_BASE prefix and the logo', async () => {
-    vi.stubEnv('SITE_BASE', '/skills/');
+  it('publishes a page at its address without extension or trailing slash', async () => {
     const config = await loadConfig();
-    expect(config.head).toEqual([
-      ['link', { rel: 'icon', type: 'image/svg+xml', href: '/skills/icon.svg' }],
-    ]);
-    expect(config.themeConfig?.logo).toBe('/icon.svg');
-    expect(existsSync(resolve(repoRoot, 'site/public/icon.svg'))).toBe(true);
+    expect(config.build.format).toBe('preserve');
+    expect(config.trailingSlash).toBe('never');
   });
 
-  it('sets the favicon at the root when SITE_BASE is not set', async () => {
-    vi.stubEnv('SITE_BASE', undefined);
-    const [[, attrs]] = (await loadConfig()).head as [string, Record<string, string>][];
-    expect(attrs.href).toBe('/icon.svg');
+  it('registers Mermaid before Starlight', async () => {
+    const names = (await loadConfig()).integrations.map((i) => i.name);
+    expect(names).toEqual(['astro-mermaid', 'starlight']);
   });
 
-  it('exempts localhost addresses from the dead-link check', async () => {
-    const ignore = (await loadConfig()).ignoreDeadLinks;
-    expect(ignore).toHaveLength(1);
-    const [localhost] = ignore as RegExp[];
-    expect(localhost.test('http://localhost:5173/')).toBe(true);
-    expect(localhost.test('https://localhost')).toBe(true);
-    expect(localhost.test('https://example.com/localhost')).toBe(false);
-    expect(localhost.test('./usage/missing')).toBe(false);
+  it('has the favicon, logo, edit link, GitHub link, MIT footer and sidebar', async () => {
+    const options = await loadStarlight();
+    const [theme] = options.plugins;
+    expect(options.favicon).toBe('/icon.svg');
+    expect(theme!.options.logo).toBe('./public/icon.svg');
+    expect(existsSync(resolve(site, 'public/icon.svg'))).toBe(true);
+    expect(options.editLink.baseUrl).toBe(`${GH}/edit/main/site/`);
+    expect(options.social.map((s) => s.href)).toEqual([GH]);
+    expect(theme!.options.footer).toMatch(/MIT/);
+    expect(options.sidebar).toEqual(sidebar);
   });
 
-  it('has local search, the edit link, the GitHub link, the MIT footer and the sidebar', async () => {
-    const theme = (await loadConfig()).themeConfig!;
-    expect(theme.search).toEqual({ provider: 'local' });
-    expect(theme.editLink?.pattern).toBe(`${GH}/edit/main/site/:path`);
-    expect(theme.socialLinks).toEqual([{ icon: 'github', link: GH }]);
-    expect(theme.footer?.message).toMatch(/MIT/);
-    expect(theme.sidebar).toEqual(
-      expect.arrayContaining([expect.objectContaining({ text: 'Start here' })]),
+  it('fails the build on dead links, except local addresses and the home page', async () => {
+    vi.stubEnv('SITE_BASE', '/skills/');
+    const validator = (await loadStarlight()).plugins.find(
+      (p) => p.name === 'starlight-links-validator',
     );
+    expect(validator?.options).toEqual({ exclude: ['/skills/'], errorOnLocalLinks: false });
   });
 });
 
 describe('the navigation', () => {
   it('links only to pages that exist or are generated by CI, and all are in the sidebar', async () => {
-    const nav = (await loadConfig()).themeConfig!.nav as { text: string; link: string }[];
+    const nav = (await loadStarlight()).plugins[0]!.options.nav!;
     expect(nav.length).toBeGreaterThan(0);
     const listed = sidebar.flatMap((g) => g.items.map((i) => i.link));
     for (const { link } of nav.filter((n) => n.link.startsWith('/'))) {
       expect(listed).toContain(link);
-      expect(generatedPages.includes(link) || existsSync(resolve(repoRoot, `site${link}.md`))).toBe(
-        true,
-      );
+      expect(generatedPages.includes(link) || existsSync(resolve(site, `.${link}.md`))).toBe(true);
     }
+  });
+});
+
+describe('the pages', () => {
+  it('are the markdown files of site/, without its README, tests, packages and output', () => {
+    expect(PAGE_PATTERN).toEqual([
+      '**/*.md',
+      '!README.md',
+      '!node_modules/**',
+      '!tests/**',
+      '!dist/**',
+    ]);
+  });
+
+  it('keep their file path as address', () => {
+    expect(pageId('usage/statusline.md')).toBe('usage/statusline');
+    expect(routeOf('usage/statusline.md')).toBe('/usage/statusline');
+    expect(routeOf('index.md')).toBe('/');
+  });
+
+  it('are titled by their first heading, without Markdown markup', () => {
+    expect(titleOf('intro\n# Project `config` of [x](y.md)\n## Next')).toBe('Project config of x');
+    expect(titleOf('## only a section')).toBeUndefined();
   });
 });
 
 describe('the home page', () => {
   it('is a landing page with a hero and features and has no edit link', () => {
-    const index = readFileSync(resolve(repoRoot, 'site/index.md'), 'utf8');
-    expect(index).toMatch(/^---\nlayout: home\n/);
-    expect(index).toMatch(/^hero:$/m);
+    const index = readFileSync(resolve(site, 'index.md'), 'utf8');
+    expect(index).toMatch(/^---\ntemplate: splash\n/);
+    expect(index).toMatch(/^vpHero:$/m);
     expect(index).toMatch(/^features:$/m);
-    expect(index).toMatch(/^editLink: false$/m);
-  });
-
-  it('gets README links rewritten against the files of the repository', async () => {
-    const config = await loadConfig();
-    // VitePress keeps the first renderer it creates: every test passes the full markdown options.
-    const md = await createMarkdownRenderer(resolve(repoRoot, 'site'), config.markdown, '/');
-    const html = md.render(
-      '[o](site/overview.md) [f](site/usage/statusline.md#x) [a](AGENTS.md) [p](skills/delivery/planner) [w](https://agentskills.io) [d](docs/adr/0001-agent-progress-events.md)',
-      { relativePath: 'index.md', path: resolve(repoRoot, 'site/index.md'), cleanUrls: true },
-    );
-    expect(html).toContain('href="./overview"');
-    expect(html).toContain('href="./usage/statusline#x"');
-    expect(html).toContain(`href="${GH}/blob/main/AGENTS.md"`);
-    expect(html).toContain(`href="${GH}/tree/main/skills/delivery/planner"`);
-    expect(html).toContain('href="https://agentskills.io"');
-    expect(html).toContain(`href="${GH}/blob/main/docs/adr/0001-agent-progress-events.md"`);
-  });
-
-  it('collects no links for the pages generated by CI, so they cannot fail the dead-link check', async () => {
-    const config = await loadConfig();
-    const md = await createMarkdownRenderer(resolve(repoRoot, 'site'), config.markdown, '/');
-    const source = '[gone](../packages/delivery/.apm/skills/queue/SKILL.md) [other](./overview.md)';
-    const generated: { relativePath: string; links?: string[] } = { relativePath: 'skill-list.md' };
-    md.render(source, generated);
-    expect(generated.links ?? []).toEqual([]);
-    const page: { relativePath: string; links?: string[] } = { relativePath: 'overview.md' };
-    md.render(source, page);
-    expect(page.links).toHaveLength(2);
-  });
-
-  it('shows placeholders such as <issue> as text, not as HTML elements', async () => {
-    const config = await loadConfig();
-    expect(config.markdown?.html).toBe(false);
-    const md = await createMarkdownRenderer(resolve(repoRoot, 'site'), config.markdown, '/');
-    const html = md.render('run full <issue> for <name>', { relativePath: 'index.md' });
-    expect(html).toContain('full &lt;issue&gt; for &lt;name&gt;');
-    expect(html).not.toContain('<issue>');
-  });
-});
-
-describe('HTML comments', () => {
-  it('are not shown as text, but stay in code', async () => {
-    const config = await loadConfig();
-    const md = await createMarkdownRenderer(resolve(repoRoot, 'site'), config.markdown, '/');
-    const html = md.render(
-      '<!-- AUTO:start version -->\nWelcome 👋\n<!-- AUTO:end version -->\n\n`<!-- keep -->`',
-      { relativePath: 'overview.md' },
-    );
-    expect(html).toContain('Welcome');
-    expect(html).not.toContain('AUTO:');
-    expect(html).toContain('&lt;!-- keep --&gt;');
+    expect(index).toMatch(/^editUrl: false$/m);
   });
 });

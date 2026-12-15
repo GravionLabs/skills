@@ -2,11 +2,12 @@
 
 From a milestone to a release on `main`: plan Features into it, cut `release/next`, deliver the work, let a person merge the release PR and check the publish. Where this sits in the whole path: [delivery model](../delivery/model.md).
 
-::: tip Prerequisites
-- `gh auth status` works, a clean `git status`, run from the repository root.
-- The ruleset on `release/next` below. It is the hard gate: `deliver-loop` refuses a base without required checks.
-- "Automatically delete head branches" off ([why](#keep-release-next-after-the-merge)).
-:::
+> [!TIP]
+> **Prerequisites**
+>
+> - `gh auth status` works, a clean `git status`, run from the repository root.
+> - The ruleset on `release/next` below. It is the hard gate: `deliver-loop` refuses a base without required checks.
+> - "Automatically delete head branches" off ([why](#keep-release-next-after-the-merge)).
 
 ## The path
 

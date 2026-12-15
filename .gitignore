@@ -48,6 +48,6 @@ test-results/
 site/skill-list.md
 evals/results/
 
-# VitePress site
-site/.vitepress/cache/
-site/.vitepress/dist/
+# Astro site
+site/.astro/
+site/dist/

@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Executor } from './handover.mts';
 import { HARNESSES, type Harness } from './harness.mts';
+import { highRiskHits } from './protected-paths.mts';
 import { RISK_LEVELS } from './resolve-model.mts';
 import type { Item, Tracker } from './tracker.mts';
 
@@ -177,6 +178,8 @@ export type RiskJudgment = {
   expected?: string;
   /** The pull request states a level above the expected level of its issue (#1427: recorded at the merge). */
   raised: boolean;
+  /** The changed files that make the level `high` whatever the bodies state (`highRiskHits`, #1757). */
+  highRisk?: string[];
 };
 
 const higher = (a: string | undefined, b: string | undefined): string | undefined =>
@@ -185,19 +188,31 @@ const higher = (a: string | undefined, b: string | undefined): string | undefine
 /**
  * The risk of a pull request with the expected risk of its issue as the floor: the higher of the two counts (#1459:
  * a lower level of the pull request is never taken). Without a level in the pull request there is none (a person
- * merges), and without one in the issue the pull request counts alone.
+ * merges), and without one in the issue the pull request counts alone. A stated level is `high` when `files` (the
+ * changed files, old names of renames too) hold a workflow, a composite action or `CODEOWNERS` (#1757).
  */
-export function judgeRisk(prBody: string, issueBody = ''): RiskJudgment {
+export function judgeRisk(prBody: string, issueBody = '', files?: readonly string[]): RiskJudgment {
   const stated = riskOfBody(prBody);
   const expected = riskOfBody(issueBody);
   const rank = (level: string | undefined) => RISK_LEVELS.indexOf(level ?? '');
   if (stated === undefined) return { ...(expected && { expected }), raised: false };
   const raised = expected !== undefined && rank(stated) > rank(expected);
+  const highRisk = highRiskHits(files ?? []);
   return {
-    level: higher(stated, expected),
+    level: highRisk.length > 0 ? 'high' : higher(stated, expected),
     ...(expected && { expected }),
     raised,
+    ...(highRisk.length > 0 && { highRisk }),
   };
+}
+
+/** The changed files of a pull request for `judgeRisk` (old names of renames too); unreadable is none. */
+export function changedFilesOr(read: () => string[]): string[] | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
 }
 
 /** The number of the issue a branch `<type>/<nr>-<slug>` is for. */

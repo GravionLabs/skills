@@ -8,6 +8,14 @@ Files that decide whether a change passes. Default: `verifier-paths.json` of the
 - The executor posts one comment with the marker `<!-- deliver:verifier-files -->` (`commentOnce`), also after a fix round or a resume.
 - An invalid list fails closed: `strong`.
 
+## Workflow and code-owner files
+
+A workflow runs with the repository's secrets and `GITHUB_TOKEN`. Fixed list: `high-risk-paths.json` of the skill (`.github/workflows/`, `.github/actions/`, `CODEOWNERS`); no project config shortens it (#1757).
+
+- A diff that adds, changes, deletes or renames such a file (also the old name of a rename) is risk `high` whatever `## Risk` states (`judgeRisk` with the changed files): the review runs on `strong`, a configured [second review](second-review.md) runs, and the merge is commented as a high-risk merge. A pull request without a level still goes to the owner.
+- `reviewFloor` names the files too, whatever `deliver.protectedPaths` says.
+- On GitHub a loop repository also carries `.github/CODEOWNERS` with the owner on `/.github/workflows/`, `/.github/actions/` and `/.github/CODEOWNERS`, and "Require review from Code Owners" on `main` (site guide `deliver.md`, "Workflow changes").
+
 ## Baseline files
 
 #1646 fails a grown ratchet baseline, but passes a new baseline file and judges no hand-written budget or count. Default list: `baseline-paths.json` of the skill (`*.baseline.json`, `*.baseline.txt`, `*-baseline.json`, `budget.json`, `scripts/ratchets/baselines/`).
