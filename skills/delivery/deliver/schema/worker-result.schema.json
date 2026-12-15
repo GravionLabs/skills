@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/GravionLabs/skills/main/skills/delivery/deliver/schema/worker-result.schema.json",
+  "title": "result of /deliver --json",
+  "description": "The last message of a /deliver session started with --json: pr (the pull request is open and pushed, text holds its URL), question (an unclear criterion or undescribed work; the caller labels and comments) or blocked (text holds the reason). Parser: scripts/loop/results.mts parseWorkerResult.",
+  "type": "object",
+  "required": ["result", "text"],
+  "additionalProperties": false,
+  "properties": {
+    "result": { "enum": ["pr", "question", "blocked"] },
+    "text": { "type": "string", "pattern": "\\S" }
+  }
+}
