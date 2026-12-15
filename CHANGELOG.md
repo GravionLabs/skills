@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.34.0] — 2026-12-15
+
+### Features
+- **deliver**: Command line, selection and events of the new loop (#1771) (#1783)
+
+
 ## [6.33.0] — 2026-12-15
 
 ### Features
