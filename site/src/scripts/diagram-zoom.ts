@@ -96,10 +96,20 @@ function openViewer(doc: Document, source: SVGSVGElement): void {
     },
     { passive: false },
   );
-  let drag: { px: number; py: number; x: number; y: number; moved: boolean } | null = null;
+  let drag: {
+    px: number;
+    py: number;
+    x: number;
+    y: number;
+    moved: boolean;
+    onDiagram: boolean;
+  } | null = null;
   viewer.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('.diagram-viewer__toolbar')) return;
-    drag = { px: e.clientX, py: e.clientY, x, y, moved: false };
+    const target = e.target as Element;
+    if (target.closest('.diagram-viewer__toolbar')) return;
+    // The capture below retargets pointerup to the viewer, so note the pressed element here.
+    const onDiagram = target.closest('svg') !== null;
+    drag = { px: e.clientX, py: e.clientY, x, y, moved: false, onDiagram };
     viewer.setPointerCapture(e.pointerId);
     viewer.classList.add('diagram-viewer--dragging');
   });
@@ -112,12 +122,12 @@ function openViewer(doc: Document, source: SVGSVGElement): void {
     y = drag.y + dy;
     apply();
   });
-  viewer.addEventListener('pointerup', (e) => {
-    const moved = drag?.moved ?? false;
+  viewer.addEventListener('pointerup', () => {
+    // A click on the backdrop (not on the diagram or the toolbar, not a drag) closes the viewer.
+    const backdrop = drag !== null && !drag.moved && !drag.onDiagram;
     drag = null;
     viewer.classList.remove('diagram-viewer--dragging');
-    // A click on the backdrop (not on the diagram, not a drag) closes the viewer.
-    if (!moved && !(e.target as Element).closest('svg')) close();
+    if (backdrop) close();
   });
 
   doc.addEventListener('keydown', onKey);
