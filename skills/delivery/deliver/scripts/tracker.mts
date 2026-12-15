@@ -93,6 +93,10 @@ export type TrackerContext = {
   selection: Selection;
   /** Deliver items of any author. Default: only authors with write access, whose text nobody else can change. */
   trustAuthors: boolean;
+  /** `--ignore-blockers`: open `blocked-by` links and unmet `Requires:` lines are warned about, not waited for. */
+  ignoreBlockers?: boolean;
+  /** The warnings of skipped waits already logged, shared by the trackers of a run. Default: one set per tracker. */
+  skippedWaits?: Set<string>;
   /** The write permissions read in this run, shared by its trackers (`writeAccess`). Default: one per tracker. */
   permissions?: Map<string, boolean>;
   /** `deliver.requireReady`: only leaves with a verified ready mark can start (`readyReason`). Default: no. */
@@ -137,6 +141,15 @@ export interface ObjectiveReader {
   /** Open and closed milestones. */
   milestones(repo: string): { title: string; closed: boolean }[];
   hasTag(repo: string, tag: string): boolean;
+  /**
+   * The merge commits of the merged pull requests of the repository that closed the issue or name it `(#<nr>)` in
+   * their title.
+   */
+  mergeCommits(ref: { repo: string; number: number }): string[];
+  /** The tag of the highest `v<x.y.z>` without a pre-release suffix; `undefined` without one. */
+  latestReleaseTag(repo: string): string | undefined;
+  /** Whether the history of the tag holds the commit. */
+  tagContains(repo: string, tag: string, sha: string): boolean;
   /** The open issues with the label `objective` in the repositories of the owner that the token can read. */
   openObjectives(owner: string): TrackedIssue[];
   /** The native `blocked-by` links of the issue, of any repository, with their state. */

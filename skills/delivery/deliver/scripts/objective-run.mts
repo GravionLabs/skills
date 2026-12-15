@@ -37,6 +37,8 @@ export type Unit = {
 export type ObjectiveRunContext = {
   ref: string;
   reader: ObjectiveReader;
+  /** `--ignore-blockers`: a unit starts despite an unmet `Requires:` line, with a warning. */
+  ignoreBlockers?: boolean;
   checkouts: Checkouts;
   /** Works the unit in the checkout `root`: `runRepository` with the shared slots and merge locks. */
   runUnit: (unit: Unit, root: string) => Promise<RepositoryResult>;
@@ -213,13 +215,21 @@ export async function runObjective(context: ObjectiveRunContext): Promise<Object
   let waiting: string[] = [];
   const shown = new Map<string, string>();
 
+  const skipped = new Set<string>();
   /** Why the unit cannot start now: its requirements that do not hold. A failed read is a reason too. */
   const waitsOf = (unit: Unit): string[] => {
     try {
-      return unit.requires.flatMap((req) => {
+      const reasons = unit.requires.flatMap((req) => {
         const state = requirementState(req, reader);
         return state.state === 'waiting' ? [state.reason] : [];
       });
+      if (!context.ignoreBlockers) return reasons;
+      for (const reason of reasons) {
+        const warning = `warning: ${unitName(unit)} ${reason}, run anyway`;
+        if (!skipped.has(warning)) log(warning, 'warn');
+        skipped.add(warning);
+      }
+      return [];
     } catch (error) {
       return [`requirements not read: ${firstLine(error)}`];
     }

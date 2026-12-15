@@ -274,6 +274,40 @@ const tracked = (issue: RestIssue): TrackedIssue => ({
   ...(issue.milestone && { milestone: issue.milestone.title }),
 });
 
+const MERGE_COMMITS_QUERY =
+  'query($owner:String!,$name:String!,$number:Int!,$search:String!){repository(owner:$owner,name:$name){issue(number:$number){closedByPullRequestsReferences(includeClosedPrs:true,first:50){nodes{merged mergeCommit{oid} repository{nameWithOwner}}}}}search(query:$search,type:ISSUE,first:100){nodes{... on PullRequest{title mergeCommit{oid}}}}}';
+
+type MergedNode = {
+  merged?: boolean;
+  title?: string;
+  mergeCommit?: { oid: string } | null;
+  repository?: { nameWithOwner: string };
+};
+
+/** The merge commits of the answer of `MERGE_COMMITS_QUERY`: closing pull requests of the repository, then named ones. */
+function mergeCommitsOf(
+  answer: {
+    data: {
+      repository: { issue: { closedByPullRequestsReferences: { nodes: MergedNode[] } } | null };
+      search: { nodes: MergedNode[] };
+    };
+  },
+  ref: { repo: string; number: number },
+): string[] {
+  const closing = (answer.data.repository.issue?.closedByPullRequestsReferences.nodes ?? []).filter(
+    (p) => p.merged && p.repository?.nameWithOwner.toLowerCase() === ref.repo.toLowerCase(),
+  );
+  const named = answer.data.search.nodes.filter((p) => p.title?.includes(`(#${ref.number})`));
+  return [...new Set([...closing, ...named].flatMap((p) => p.mergeCommit?.oid ?? []))];
+}
+
+/** The highest `v<x.y.z>` of the tags; a pre-release or a moving major tag (`v1`) is none. */
+function newestRelease(tags: string[]): string | undefined {
+  return tags
+    .filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag))
+    .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0];
+}
+
 /** A job that releases or publishes, by its name (as `github-release` finds the failed release run). */
 const PUBLISH_JOB = /release|publish/i;
 /** How many runs of the default branch are searched for one with a publish job. */
@@ -396,6 +430,8 @@ export function create({
   base,
   selection,
   trustAuthors,
+  ignoreBlockers,
+  skippedWaits = new Set<string>(),
   requireReady,
   stopFile,
   onStop,
@@ -601,6 +637,9 @@ export function create({
       throw error;
     }
   };
+  // only answers that cannot change: found merge commits, and whether a tag holds a commit
+  const mergeCache = new Map<string, string[]>();
+  const containsCache = new Map<string, boolean>();
   const reader: ObjectiveReader = {
     issue(ref) {
       const issue = found<RestIssue>(`repos/${ref.repo}/issues/${ref.number}`);
@@ -627,6 +666,49 @@ export function create({
         (m) => ({ title: m.title, closed: m.state === 'closed' }),
       ),
     hasTag: (name, tag) => !!found(`repos/${name}/git/ref/tags/${encodeURIComponent(tag)}`),
+    mergeCommits(ref) {
+      const key = `${ref.repo}#${ref.number}`;
+      const known = mergeCache.get(key);
+      if (known) return known;
+      const commits = mergeCommitsOf(
+        JSON.parse(
+          gh(
+            'api',
+            'graphql',
+            '-f',
+            `query=${MERGE_COMMITS_QUERY}`,
+            '-f',
+            `owner=${ref.repo.split('/')[0]}`,
+            '-f',
+            `name=${ref.repo.split('/')[1]}`,
+            '-F',
+            `number=${ref.number}`,
+            '-f',
+            // GitHub's search drops `#` and brackets: the titles are filtered again
+            `search=repo:${ref.repo} is:pr is:merged in:title ${ref.number}`,
+          ),
+        ),
+        ref,
+      );
+      // none yet: asked again, the pull request may merge during the run
+      if (commits.length > 0) mergeCache.set(key, commits);
+      return commits;
+    },
+    // not cached: a waiting run has to see a new release
+    latestReleaseTag: (name) =>
+      newestRelease(list<{ name: string }>(`repos/${name}/tags?per_page=100`).map((t) => t.name)),
+    tagContains(name, tag, sha) {
+      const key = `${name} ${tag} ${sha}`;
+      let contains = containsCache.get(key);
+      if (contains === undefined) {
+        const compare = found<{ status: string }>(
+          `repos/${name}/compare/${encodeURIComponent(tag)}...${sha}?per_page=1`,
+        );
+        contains = compare?.status === 'behind' || compare?.status === 'identical';
+        containsCache.set(key, contains);
+      }
+      return contains;
+    },
     openObjectives: (owner) => {
       const q = encodeURIComponent(`user:${owner} label:objective state:open is:issue`);
       const pages = JSON.parse(
@@ -1026,13 +1108,17 @@ export function create({
         if (!allowed)
           return `author has no write access (${association.toLowerCase()}), --trust-authors delivers it`;
       }
-      return (
-        blockReason(
-          { repo: own, number: item.id },
-          reader.blockers({ repo: own, number: item.id }),
-          reader,
-        ) ?? reader.readyReason?.({ repo: own, number: item.id })
-      );
+      const ref = { repo: own, number: item.id };
+      const blocked = blockReason(ref, reader.blockers(ref), reader);
+      if (!ignoreBlockers) return blocked ?? reader.readyReason?.(ref);
+      // without links `blockReason` names the `Requires:` line that a link hides
+      for (const reason of blocked ? [blocked, blockReason(ref, [], reader)] : []) {
+        const warning = reason && `warning: ${own}#${item.id} ${reason}, run anyway`;
+        if (!warning || skippedWaits.has(warning)) continue;
+        skippedWaits.add(warning);
+        log?.(warning);
+      }
+      return reader.readyReason?.(ref);
     },
 
     needsDecision(item: Item): boolean {

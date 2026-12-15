@@ -404,6 +404,8 @@ const trackerContext = {
   readToken,
   permissions: new Map<string, boolean>(),
   trustAuthors: opt['trust-authors'],
+  ignoreBlockers: opt['ignore-blockers'],
+  skippedWaits: new Set<string>(),
   requireReady: config.deliver?.requireReady === true,
   stopFile: path.join(runDir, 'stop'),
   onStop: signal.request,
@@ -667,6 +669,7 @@ async function objectiveRun(ref: string): Promise<number> {
     const result = await runObjective({
       ref,
       reader: tracker,
+      ignoreBlockers: opt['ignore-blockers'],
       checkouts,
       runUnit,
       pollSeconds: OBJECTIVE_POLL_SECONDS,
