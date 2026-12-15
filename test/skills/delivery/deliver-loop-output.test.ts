@@ -94,6 +94,27 @@ describe('stripControl', () => {
       ).text,
     ).toBe('#4 work-1: pr https://x/pull/5');
   });
+
+  it('a status line and the summary lose the sequences of a worker question; the log file too', () => {
+    const lines: string[] = [];
+    const file = path.join(dir, 'question.log');
+    const out = createConsole({
+      print: (line) => lines.push(line),
+      colour: true,
+      logFile: file,
+      now: () => new Date(2026, 11, 15, 9, 5, 7),
+    });
+    const question = 'which base?\x1b]0;pwned\x07\x1b[2J\x1b[H yes';
+    out.log(`#4 needs you: ${question}`, 'warn');
+    out.say(`needs you: #4 ${question}`);
+    expect(lines).toEqual([
+      '\x1b[33m09:05:07 #4 needs you: which base? yes\x1b[0m',
+      'needs you: #4 which base? yes',
+    ]);
+    expect(readFileSync(file, 'utf8')).toBe(
+      '09:05:07 #4 needs you: which base? yes\nneeds you: #4 which base? yes\n',
+    );
+  });
 });
 
 describe('waitLine', () => {

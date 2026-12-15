@@ -66,7 +66,9 @@ export function createConsole(input: {
   now?: () => Date;
 }): Console {
   const { print, colour, logFile, width = 80, now = () => new Date() } = input;
-  const say = (text: string, tone?: Tone) => {
+  // Every line is stripped before its colour: a worker's question, a blocked reason or the summary carry session text.
+  const say = (raw: string, tone?: Tone) => {
+    const text = stripControl(raw);
     print(paint(text, tone, colour));
     if (!logFile) return;
     try {
@@ -78,8 +80,7 @@ export function createConsole(input: {
   return {
     say,
     log: (text, tone) => say(`${timeOf(now())} ${text}`, tone),
-    session: (nr, line) =>
-      say(`  #${nr} ${stripControl(line.text)}`, line.tool ? 'dim' : undefined),
+    session: (nr, line) => say(`  #${nr} ${line.text}`, line.tool ? 'dim' : undefined),
     progress: (x, y) => say(progressLine(x, y, width), 'info'),
   };
 }
