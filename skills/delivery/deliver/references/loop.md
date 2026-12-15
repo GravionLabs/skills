@@ -58,7 +58,7 @@ One selection, else exit 64 (not `--clean`). Flags win over `deliver` config key
 
 ## Repair phase
 
-A run first repairs red, conflicting, `agent:handover` PRs (`<type>/<nr>-…`), fresh budget each. Foreign commits, `needs-decision`: listed.
+A run first repairs red, conflicting, `agent:handover` PRs (`<type>/<nr>-…`), new budget each. Foreign commits, `needs-decision`: listed.
 
 ## Flow
 
@@ -121,7 +121,7 @@ No open issue in the milestone: `/retro --milestone <M> --post` (`deliver.retro.
 
 ## Waiting and ends
 
-- Polled/60 s: handed-over PRs to `handoverMinutes`, blockers to `waitMinutes`.
+- Handed-over PRs: polled/60 s to `handoverMinutes`. Blockers: to `waitMinutes`.
 - Red base: one rerun, else `[Bug] fix: <base> is red` goes first, no ready mark (ADR 0025); max 2 per run.
 - Rate limit: wait, max 3×. HTTP 500/502–504, no answer: reads and App token repeat 3 times, writes never.
 - Token: `DELIVER_SESSION_TOKEN` or App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login. App: Contents, Pull requests, Issues, Workflows read and write; 422: mints again without Workflows (logged). [Setup](https://gravionlabs.github.io/skills/guides/machine-setup).
