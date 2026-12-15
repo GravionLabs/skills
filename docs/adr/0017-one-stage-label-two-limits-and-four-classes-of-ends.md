@@ -1,6 +1,6 @@
 # ADR 0017: One stage label, two limits and four classes of ends
 
-- Status: Accepted
+- Status: Superseded by [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md)
 - Date: 2026-12-01
 - Issues: #1308, #1318
 - Supersedes: [ADR 0009](0009-deliver-loop-runs-role-sessions-and-keeps-the-stage-in-labels.md) in part: `Label state`

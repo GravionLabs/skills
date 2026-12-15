@@ -1,6 +1,6 @@
 # ADR 0023: `deliver-loop` is the one executor, `deliver-lead` is removed
 
-- Status: Accepted
+- Status: Accepted; the Objective run of the loop and the rule that no loop part retires (gates, leaf driver) superseded in part by [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md). `deliver-loop` stays the one executor
 - Date: 2026-12-04
 - Issues: #1454 (Feature #1453), #1285
 - Supersedes: [ADR 0012](0012-delivery-runs-as-host-neutral-workflow-skills-next-to-the-loop-with-gates-in-scripts.md) in part: "Executor 2", the workflow skill `deliver-lead` on a host, and the rule "Small and flat leads". The gate scripts, the dependency direction, the state in labels, the merge target and the retro of ADR 0012 stand.

@@ -1,6 +1,6 @@
 # ADR 0020: A PBI carries an expected risk that is the floor of its pull request
 
-- Status: Proposed
+- Status: Superseded by [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md)
 - Date: 2026-12-02
 - Issues: #1366 (Feature #1362, decision D2)
 - Amends: [ADR 0018](0018-the-risk-level-is-read-from-the-pull-request.md): the level is read from the pull request and from its issue

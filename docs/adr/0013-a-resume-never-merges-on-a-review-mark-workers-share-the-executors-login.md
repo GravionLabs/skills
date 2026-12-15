@@ -1,6 +1,6 @@
 # ADR 0013: A resume never merges on a review mark, because workers share the executor's login
 
-- Status: Accepted
+- Status: Accepted; the round record of a verdict in the agent-events and the risk level of the marks superseded in part by [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md). The threat model and the rule that no mark on GitHub authorizes a merge stay
 - Date: 2026-11-28
 - Issues: #1222
 - Superseded in part by: [ADR 0018](0018-the-risk-level-is-read-from-the-pull-request.md): `Marks only raise the risk level`

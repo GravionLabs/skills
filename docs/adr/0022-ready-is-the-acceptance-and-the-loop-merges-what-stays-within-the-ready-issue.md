@@ -1,6 +1,6 @@
 # ADR 0022: Ready is the acceptance, and the loop merges what stays within the ready issue
 
-- Status: Accepted
+- Status: Accepted; the risk level as review tier, the listing of risks above plan, and the protected-path and workflow rules of the merge superseded in part by [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md). The rule that `ready` is the acceptance stays
 - Date: 2026-12-04
 - Issues: #1426 (Feature #1418)
 - Amended by: [ADR 0025](0025-the-bug-of-a-red-base-is-delivered-without-a-ready-mark.md) (the Bug of a red base that the loop filed starts without a ready mark)
