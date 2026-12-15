@@ -38,6 +38,8 @@ export type PullState = {
   state: 'open' | 'closed' | 'merged';
   head: string;
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
+  /** The last change of the pull request: when its head commit was committed (ms). */
+  changedAt: number;
 };
 
 /** The newest run of one check name (a check run or a commit status). */
@@ -56,7 +58,7 @@ export type IssueGitHub = {
   issue(nr: number): Promise<IssueText>;
   /** The parent Feature of the issue; undefined without one. */
   parent(nr: number): Promise<IssueText | undefined>;
-  /** The pull requests of the issue into `base`, open ones and those closed since the issue was last opened. */
+  /** The pull requests of the issue into `base`: the open ones and those closed since the issue was last opened. */
   pulls(nr: number, base: string): Promise<PullOfIssue[]>;
   pull(number: number): Promise<PullState>;
   /** The newest run of every check of `commit`. */
@@ -320,14 +322,25 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
           '--repo',
           repo,
           '--json',
-          'state,headRefOid,mergeable',
+          'state,headRefOid,mergeable,commits',
         ),
-      ) as { state: string; headRefOid: string; mergeable: string };
+      ) as {
+        state: string;
+        headRefOid: string;
+        mergeable: string;
+        commits: { oid: string; committedDate: string }[];
+      };
       const mergeable = ['MERGEABLE', 'CONFLICTING'].includes(view.mergeable)
         ? (view.mergeable as PullState['mergeable'])
         : 'UNKNOWN';
       const state = view.state === 'MERGED' ? 'merged' : view.state === 'OPEN' ? 'open' : 'closed';
-      return { state, head: view.headRefOid, mergeable };
+      const head = view.commits.find((c) => c.oid === view.headRefOid) ?? view.commits.at(-1);
+      return {
+        state,
+        head: view.headRefOid,
+        mergeable,
+        changedAt: Date.parse(head?.committedDate ?? ''),
+      };
     },
 
     async checks(commit) {

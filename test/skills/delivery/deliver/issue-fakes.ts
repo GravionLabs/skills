@@ -33,7 +33,7 @@ export const fail = (name = 'ci'): CheckState => ({
   job: 7,
 });
 
-type Pull = PullOfIssue & { mergeable: PullState['mergeable'] };
+type Pull = PullOfIssue & { mergeable: PullState['mergeable']; changedAt: number };
 
 /** Thrown by a fake to end the function in the middle, like a crash. */
 export class Crash extends Error {}
@@ -64,6 +64,8 @@ export class FakeGitHub implements IssueGitHub {
   pullComments: { number: number; body: string }[] = [];
   closedIssue = false;
   commits = 0x100;
+  /** The clock of the world: a push records the time of its commit. */
+  now: () => number = () => 0;
   /** Called before every call: a test ends the function there. */
   onCall: (name: string) => void = () => {};
 
@@ -81,6 +83,7 @@ export class FakeGitHub implements IssueGitHub {
     const open = this.open();
     if (open) {
       open.head = head;
+      open.changedAt = this.now();
       return open;
     }
     const number = 100 + this.prs.length;
@@ -92,6 +95,7 @@ export class FakeGitHub implements IssueGitHub {
       head,
       closes: true,
       mergeable: 'MERGEABLE',
+      changedAt: this.now(),
     };
     this.prs.push(pull);
     return pull;
@@ -107,12 +111,12 @@ export class FakeGitHub implements IssueGitHub {
   }
   async pulls() {
     this.call('pulls');
-    return this.prs.map(({ mergeable: _, ...p }) => ({ ...p }));
+    return this.prs.map(({ mergeable: _, changedAt: __, ...p }) => ({ ...p }));
   }
   async pull(number: number): Promise<PullState> {
     this.call('pull');
     const p = this.prs.find((x) => x.number === number)!;
-    return { state: p.state, head: p.head, mergeable: p.mergeable };
+    return { state: p.state, head: p.head, mergeable: p.mergeable, changedAt: p.changedAt };
   }
   async checks(commit: string) {
     this.call('checks');
@@ -243,6 +247,7 @@ export function world(runDir: string) {
   const gh = new FakeGitHub();
   const sessions = new FakeSessions(gh);
   const clock = new FakeClock();
+  gh.now = clock.now;
   const worktrees = new FakeWorktrees();
   const input: DeliverIssueInput = {
     issue: NR,

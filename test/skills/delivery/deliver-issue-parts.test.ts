@@ -78,6 +78,63 @@ describe('ghCaller', () => {
   });
 });
 
+describe('createGitHub: the pull requests of the issue', () => {
+  const pr = (number: number, state: string, closedAt: string | null, ref = `feat/12-x`) => ({
+    number,
+    html_url: `u/${number}`,
+    state,
+    merged_at: null,
+    closed_at: closedAt,
+    body: 'Closes #12',
+    head: { ref, sha: 'a'.repeat(40), repo: { full_name: 'o/r' } },
+  });
+
+  it('lists the open ones and those closed since the issue was last opened, not another issue or a fork', async () => {
+    const fork = {
+      ...pr(5, 'open', null),
+      head: { ref: 'feat/12-x', sha: 'b', repo: { full_name: 'x/r' } },
+    };
+    const { gh } = fakeGh([
+      JSON.stringify([[pr(9, 'open', null), pr(8, 'open', null, 'feat/120-y'), fork]]),
+      JSON.stringify({
+        number: 12,
+        title: 't',
+        body: '',
+        state: 'open',
+        labels: [],
+        created_at: '2026-12-01T00:00:00Z',
+      }),
+      JSON.stringify([[{ event: 'reopened', created_at: '2026-12-10T00:00:00Z' }]]),
+      JSON.stringify([
+        pr(7, 'closed', '2026-12-11T00:00:00Z'),
+        pr(6, 'closed', '2026-12-05T00:00:00Z'),
+      ]),
+    ]);
+    const pulls = await createGitHub({ repo: 'o/r', gh }).pulls(12, 'main');
+    expect(pulls.map((p) => `${p.number}:${p.state}`)).toEqual(['7:closed', '9:open']);
+  });
+
+  it('reads the last change of a pull request from its head commit', async () => {
+    const { gh } = fakeGh([
+      JSON.stringify({
+        state: 'OPEN',
+        headRefOid: 'b',
+        mergeable: 'UNKNOWN',
+        commits: [
+          { oid: 'a', committedDate: '2026-12-15T07:00:00Z' },
+          { oid: 'b', committedDate: '2026-12-15T08:00:00Z' },
+        ],
+      }),
+    ]);
+    expect(await createGitHub({ repo: 'o/r', gh }).pull(9)).toEqual({
+      state: 'open',
+      head: 'b',
+      mergeable: 'UNKNOWN',
+      changedAt: Date.parse('2026-12-15T08:00:00Z'),
+    });
+  });
+});
+
 describe('newestChecks', () => {
   const run = (id: number, name: string, status: string, conclusion: string | null) => ({
     id,

@@ -256,14 +256,20 @@ describe('deliverIssue: checks and merge', () => {
     expect(sessions.of('worker')).toHaveLength(0);
   });
 
-  it('needs you after 60 minutes without a merge, the worktree kept', async () => {
-    const { gh, worktrees, clock, input } = fresh();
+  it('needs you 60 minutes after the last change of the pull request, not after the approval', async () => {
+    const { gh, sessions, worktrees, clock, input } = fresh();
     gh.push();
+    const changed = clock.now();
     gh.checksOf.set(gh.prs[0]!.head, [{ name: 'ci', state: 'pending', url: 'u' }]);
-    const start = clock.now();
+    // the review takes 40 minutes: 20 are left for the merge
+    sessions.reviews.push((g) => {
+      clock.at += 40 * 60_000;
+      return FakeSessions.approve(g);
+    });
     const end = await deliverIssue(input);
     expect((end as { reason: string }).reason).toMatch(/no merge of #100 within 60 minutes/);
-    expect(clock.now() - start).toBeGreaterThanOrEqual(MERGE_LIMIT_MS);
+    expect(clock.now() - changed).toBeGreaterThanOrEqual(MERGE_LIMIT_MS);
+    expect(clock.now() - changed).toBeLessThan(MERGE_LIMIT_MS + 60_000);
     expect(worktrees.removed).toBe(0);
     expect(gh.issueText.labels).toContain('agent:handover');
   });
@@ -290,7 +296,10 @@ describe('deliverIssue: ends without a session', () => {
     expect(sessions.calls).toHaveLength(0);
   });
 
-  it('needs you for a pull request a person closed', async () => {
+  it.each([
+    ['during the run', false],
+    ['before a restart', true],
+  ])('needs you for a pull request a person closed %s, no worker', async (_when, restart) => {
     const { gh, sessions, input } = fresh();
     sessions.reviews.push((g) => {
       const verdict = FakeSessions.changes(g);
@@ -298,8 +307,16 @@ describe('deliverIssue: ends without a session', () => {
       return verdict;
     });
     sessions.workers.push(FakeSessions.pr, FakeSessions.none);
+    if (restart) {
+      sessions.onCall = (kind) => {
+        if (kind === 'worker' && sessions.of('worker').length === 1) throw new Crash('restart');
+      };
+      await expect(deliverIssue(input)).rejects.toThrow(Crash);
+    }
+    const workers = sessions.of('worker').length;
     const end = await deliverIssue(input);
     expect((end as { reason: string }).reason).toMatch(/#100 was closed without a merge/);
+    if (restart) expect(sessions.of('worker')).toHaveLength(workers);
   });
 
   it('needs you for a worktree with unsaved work, naming it', async () => {

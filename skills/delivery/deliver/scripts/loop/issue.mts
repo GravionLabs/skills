@@ -1,9 +1,10 @@
 // One issue from ready to merged, or to its owner, in one function (#1770, ADR 0029). `deliverIssue` reads the state
 // from GitHub at every turn and keeps in memory only what this process did: the worker sessions it started, the verdict
 // before, and an approval bound to the commit its own review saw. Nothing read from GitHub counts as an approval, so a
-// restart reviews again.
+// restart reviews again. Everything else, a closed pull request included, is read from GitHub: a restart ends the same.
 //
 //   no open pull request            -> worker (the first implementation, or the previous one ended without one)
+//   none open, the newest closed     -> needs you: a person closed it since the issue was last opened
 //   open, head without an approval  -> review on the strong tier: changes -> worker with the verdict; approve -> merging
 //   merging: head moved             -> review again
 //            conflict               -> worker with the conflict
@@ -75,7 +76,7 @@ const realClock: Clock = {
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
 };
 
-type Approval = { commit: string; at: number };
+type Approval = { commit: string };
 
 /** What the run of one issue holds in memory. */
 type Run = DeliverIssueInput & {
@@ -90,8 +91,6 @@ type Run = DeliverIssueInput & {
   reviews: number;
   previous?: string;
   approval?: Approval;
-  /** The pull request this run saw open. */
-  seen?: number;
   /** The head the checks were first read green at, and when. */
   green?: { commit: string; at: number };
 };
@@ -143,7 +142,7 @@ const issueDocument = (issue: IssueText) => `# #${issue.number} ${issue.title}\n
 /** One turn: reads the pull requests of the issue and does the one thing their state asks for. */
 async function step(run: Run): Promise<IssueEnd | undefined> {
   const pulls = await run.github.pulls(run.issue, run.base);
-  const merged = pulls.find((p) => p.state === 'merged' && (p.closes || p.number === run.seen));
+  const merged = pulls.find((p) => p.state === 'merged' && p.closes);
   if (merged) return finish(run, merged.number, false);
   const open = pulls.filter((p) => p.state === 'open');
   if (open.length > 1)
@@ -151,12 +150,15 @@ async function step(run: Run): Promise<IssueEnd | undefined> {
       run,
       `more than one open pull request: ${open.map((p) => `#${p.number}`).join(', ')}`,
     );
-  const seen = run.seen === undefined ? undefined : pulls.find((p) => p.number === run.seen);
-  if (seen?.state === 'closed')
-    return needsYou(run, `pull request #${seen.number} was closed without a merge`);
+  // `pulls` holds only pull requests closed since the issue was last opened: an older attempt holds nothing back
+  const newest = pulls.at(-1);
+  if (open.length === 0 && newest?.state === 'closed')
+    return needsYou(
+      run,
+      `pull request #${newest.number} was closed without a merge; to deliver the issue again, close and reopen it`,
+    );
   const pull = open[0];
   if (!pull) return worker(run, undefined, undefined);
-  run.seen = pull.number;
   if (run.approval?.commit !== pull.head) {
     run.approval = undefined;
     run.green = undefined;
@@ -243,7 +245,7 @@ async function review(run: Run, pull: PullOfIssue): Promise<IssueEnd | undefined
   await run.github.comment(pull.number, verdict.comment);
   if (verdict.verdict === 'changes') return worker(run, pull, JSON.stringify(verdict, null, 2));
   // the approval is bound to the commit the review saw, and lives in this process only
-  run.approval = { commit: verdict.head, at: run.clock.now() };
+  run.approval = { commit: verdict.head };
   return undefined;
 }
 
@@ -279,13 +281,14 @@ async function merging(
   approval: Approval,
 ): Promise<IssueEnd | undefined> {
   const { github, clock } = run;
-  if (clock.now() - approval.at >= MERGE_LIMIT_MS)
+  const state = await github.pull(pull.number);
+  if (state.state !== 'open' || state.head !== approval.commit) return undefined;
+  // counted from the last change of the pull request, as GitHub records it: a restart counts the same
+  if (!(clock.now() - state.changedAt < MERGE_LIMIT_MS))
     return needsYou(
       run,
       `no merge of #${pull.number} within ${MERGE_LIMIT_MS / 60_000} minutes after its last change`,
     );
-  const state = await github.pull(pull.number);
-  if (state.state !== 'open' || state.head !== approval.commit) return undefined;
   if (state.mergeable === 'CONFLICTING')
     return worker(
       run,
