@@ -5,6 +5,7 @@ import { HANDS_OFF, guardCheck } from './gates/guard.mts';
 import { projectConfigAt } from './project-config.mts';
 import {
   baselineList,
+  highRiskHits,
   protectedList,
   sourceFiles,
   testHits,
@@ -226,7 +227,7 @@ export function baselineFilesOf(input: {
 
 /**
  * Why the review of the commit `head` runs `strong` whatever the risk level says, else nothing: the diff against the
- * merge base changes a verifier file or adds or raises a baseline (both named), changes a protected path (as the guard judges it), is larger than `REVIEW_FLOOR`, changes source files and no test file, changes a test
+ * merge base changes a workflow, composite action or CODEOWNERS, changes a verifier file or adds or raises a baseline (all named), changes a protected path (as the guard judges it), is larger than `REVIEW_FLOOR`, changes source files and no test file, changes a test
  * file in a late fix round (`testSignalsOf`), or cannot be read, as a file without diff text (binary, too large).
  */
 export function reviewFloor(input: {
@@ -252,7 +253,22 @@ export function reviewFloor(input: {
       refs: () => ({ base, head }),
     });
     const baselines = baselineFilesOf({ ...input, refs: () => ({ base, head }) });
+    // whatever `deliver.protectedPaths` says: a workflow, composite action or CODEOWNERS (#1757)
+    const highRisk = named(
+      highRiskHits([
+        ...new Set(
+          tracker
+            .diffOf(base, head)
+            .flatMap(({ path, previousPath }) =>
+              previousPath === undefined ? [path] : [path, previousPath],
+            ),
+        ),
+      ]),
+    );
     const reasons = [
+      ...(highRisk.length > 0
+        ? [`changes workflow or code-owner files (${highRisk.join(', ')})`]
+        : []),
       ...(verifier.length > 0 ? [`changes verifier files (${verifier.join(', ')})`] : []),
       ...(baselines.length > 0 ? [`adds or raises a baseline (${baselines.join(', ')})`] : []),
     ];

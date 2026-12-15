@@ -10,8 +10,8 @@
     "**/node_modules",
     "**/coverage",
     "test/fixtures/agent-events/directory",
-    "site/.vitepress/cache",
-    "site/.vitepress/dist",
+    "site/.astro",
+    "site/dist",
     ".worktrees",
     ".work",
     // templates and assets are copied into other projects as they are

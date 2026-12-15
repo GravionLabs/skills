@@ -1,4 +1,4 @@
-.vp-doc .mermaid {
+.sl-markdown-content pre.mermaid {
   cursor: zoom-in;
   overflow-x: auto;
 }
@@ -8,7 +8,7 @@
   inset: 0;
   z-index: 1000;
   overflow: hidden;
-  background: color-mix(in srgb, var(--vp-c-bg) 96%, transparent);
+  background: color-mix(in srgb, var(--sl-color-bg) 96%, transparent);
   cursor: grab;
   touch-action: none;
 }
@@ -42,14 +42,14 @@
   min-width: 40px;
   height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--vp-c-divider);
+  border: 1px solid var(--sl-color-hairline);
   border-radius: 8px;
-  background: var(--vp-c-bg-soft);
-  color: var(--vp-c-text-1);
+  background: var(--sl-color-bg-nav);
+  color: var(--sl-color-text);
   font-size: 16px;
   cursor: pointer;
 }
 
 .diagram-viewer__toolbar button:hover {
-  border-color: var(--vp-c-brand-1);
+  border-color: var(--sl-color-text-accent);
 }

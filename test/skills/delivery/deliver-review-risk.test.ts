@@ -60,6 +60,23 @@ describe('deliver loop: the review model by risk', () => {
     expect(await run(603, { risks: { 603: 'low' }, diff })).toEqual([['opus', 'strong', 'floor']]);
   });
 
+  it('records a stated low risk on a workflow change as high (#1757)', async () => {
+    const title = '[PBI] feat: risk 605';
+    const out = await loop(
+      {
+        items: [{ id: 605, title }],
+        repositories: {
+          'fake/repo': { issues: [{ number: 605, title, labels: ['pbi'], body: '' }] },
+        },
+        shared: true,
+        risks: { 605: 'low' },
+        files: ['.github/workflows/ci.yml', 'test/a.test.ts'],
+      },
+      { args: ['--base', 'release/next'] },
+    );
+    expect(out.results[0]!.risk).toBe('high');
+  });
+
   it('reviews again with opus after a fix round that raises the risk to high', async () => {
     expect(
       await run(604, {
@@ -139,8 +156,8 @@ describe('reviewFloor', () => {
     ['16 files', many(16, 0), 'changes more than 15 files'],
     [
       'a protected path',
-      [{ path: '.github/workflows/ci.yml', lines: 1, characters: 20 }],
-      'changes protected paths (.github/workflows/ci.yml)',
+      [{ path: '.github/dependabot.yml', lines: 1, characters: 20 }],
+      'changes protected paths (.github/dependabot.yml)',
     ],
     [
       'a rename out of a protected path',
@@ -150,6 +167,48 @@ describe('reviewFloor', () => {
     ['an unreadable diff', 'throw', 'the diff cannot be read (HTTP 500)'],
   ])('applies for %s', (_, diff, reason) => {
     expect(floor(diff)).toBe(reason);
+  });
+
+  describe('workflow and code-owner files (#1757)', () => {
+    const touch = (...paths: string[]) => paths.map((path) => ({ path, lines: 1, characters: 20 }));
+    it.each([
+      '.github/workflows/ci.yml',
+      '.github/actions/setup/action.yml',
+      '.github/CODEOWNERS',
+      'CODEOWNERS',
+      'docs/CODEOWNERS',
+    ])('names %s', (file) => {
+      expect(floor(touch(file))).toBe(`changes workflow or code-owner files (${file})`);
+    });
+    it('names them even when the protected list leaves .github/ out', () => {
+      const tracker = {
+        diffOf: () => touch('.github/workflows/ci.yml'),
+        fileAt: () => undefined,
+      } as unknown as Tracker;
+      expect(
+        reviewFloor({
+          tracker,
+          refs: () => ({ base: 'base', head: 'head' }),
+          protectedPaths: () => [],
+          verifierPaths: () => [],
+          testPaths: () => [],
+          baselinePaths: () => [],
+          fixRounds: 0,
+        }),
+      ).toBe('changes workflow or code-owner files (.github/workflows/ci.yml)');
+    });
+    it('names the old name of a rename out of the workflow directory', () => {
+      expect(
+        floor([
+          { path: 'old/ci.yml', previousPath: '.github/workflows/ci.yml', lines: 0, characters: 0 },
+        ]),
+      ).toBe('changes workflow or code-owner files (.github/workflows/ci.yml)');
+    });
+    it('leaves other files under .github/ to the protected list', () => {
+      expect(floor(touch('.github/workflows-notes.md'))).toBe(
+        'changes protected paths (.github/workflows-notes.md)',
+      );
+    });
   });
 
   describe('verifier files', () => {

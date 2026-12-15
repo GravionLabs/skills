@@ -7,10 +7,10 @@ const text = fs.readFileSync(file, 'utf-8');
 const wf = parse(text);
 
 describe('pages.yml workflow guard (#494)', () => {
-  it('calls the reusable VitePress workflow of GravionLabs/ci at @v1', () => {
+  it('calls the reusable Pages workflow of GravionLabs/ci at @v1', () => {
     expect(Object.keys(wf.jobs)).toEqual(['pages']);
     const job = wf.jobs.pages;
-    expect(job.uses).toBe('GravionLabs/ci/.github/workflows/vitepress-pages.yml@v1');
+    expect(job.uses).toBe('GravionLabs/ci/.github/workflows/pages.yml@v1');
     expect(job.with).toEqual({
       'site-path': 'site',
       'package-manager': 'pnpm',

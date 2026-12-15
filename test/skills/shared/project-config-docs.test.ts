@@ -21,7 +21,7 @@ describe('site/usage/project-config.md', () => {
   });
   it('is linked from README and the site sidebar', () => {
     expect(read('README.md')).toContain('site/usage/project-config.md');
-    expect(read('site/.vitepress/sidebar.ts')).toContain('/usage/project-config');
+    expect(read('site/src/lib/sidebar.mts')).toContain('/usage/project-config');
   });
   it('is mentioned by the implementation skill and stays within 100 lines', () => {
     const s = read('skills/shared/implementation/SKILL.md');
