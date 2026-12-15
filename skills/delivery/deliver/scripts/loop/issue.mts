@@ -1,0 +1,373 @@
+// One issue from ready to merged, or to its owner, in one function (#1770, ADR 0029). `deliverIssue` reads the state
+// from GitHub at every turn and keeps in memory only what this process did: the worker sessions it started, the verdict
+// before, and an approval bound to the commit its own review saw. Nothing read from GitHub counts as an approval, so a
+// restart reviews again. Everything else, a closed pull request included, is read from GitHub: a restart ends the same.
+//
+//   no open pull request            -> worker (the first implementation, or the previous one ended without one)
+//   none open, the newest closed     -> needs you: a person closed it since the issue was last opened
+//   open, head without an approval  -> review on the strong tier: changes -> worker with the verdict; approve -> merging
+//   merging: head moved             -> review again
+//            conflict               -> worker with the conflict
+//            a check red            -> red on the tip of the base too: needs you; else worker with its log tail
+//            green in two reads 60 s apart -> merge exactly the approved commit
+//   merged pull request of the open issue -> close the issue
+//
+// Ends: `merged`, or `needs you` (the label `agent:handover` and one comment of today with the reason).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { GUARD_BRIEF, SCRATCH_BRIEF } from '../leaf-brief.mts';
+import type { Tier } from '../resolve-model.mts';
+import { issueTier } from '../session-models.mts';
+import { SKILL_DIR, skillBrief } from '../skill-path.mts';
+import { mergeMethodFor } from '../tracker/github.mts';
+import type { CheckState, IssueGitHub, IssueText, PullOfIssue } from './github.mts';
+import {
+  type ReviewVerdict,
+  type WorkerResult,
+  parseReviewVerdict,
+  parseWorkerResult,
+} from './results.mts';
+import { type SessionInput, type SessionResult, runSession } from './session.mts';
+import type { IssueWorktrees } from './worktree.mts';
+
+/** Worker sessions of one issue, whatever started them. Reviews are not counted. */
+export const BUDGET = 5;
+/** Sessions up to this one run on the tier of the issue, the later ones on `strong`. */
+export const ISSUE_TIER_SESSIONS = 3;
+/** Checks are green only when two reads this far apart found them green: they register one after the other. */
+export const GREEN_SPAN_MS = 60_000;
+/** Needs you when no merge happened this long after the last change of the pull request. */
+export const MERGE_LIMIT_MS = 60 * 60_000;
+/** The pause between two reads while checks run or a merge is refused. */
+export const POLL_MS = 20_000;
+
+export const HANDOVER_LABEL = 'agent:handover';
+export const READY_LABEL = 'ready';
+/** The first line of the comment of a needs you of `day` (`YYYY-MM-DD`): a repeat on that day edits it. */
+export const handoverMarker = (day: string) => `<!-- deliver-handover: ${day} -->`;
+
+export type Clock = { now(): number; sleep(ms: number): Promise<void> };
+export type Model = { model: string; effort?: string };
+export type RunSession = <T>(input: SessionInput<T>) => Promise<SessionResult<T>>;
+
+export type DeliverIssueInput = {
+  issue: number;
+  base: string;
+  github: IssueGitHub;
+  worktrees: IssueWorktrees;
+  /** The model of a role at a tier: every session gets one (the harness default is never used). */
+  model(role: 'implement' | 'review', tier: Tier): Model;
+  /** The files of the sessions (issue, Feature, causes, verdicts, logs) go below this folder. */
+  runDir: string;
+  /** The environment of a session: the token of the GitHub App, never the way to mint one. */
+  sessionEnv?(): Promise<NodeJS.ProcessEnv>;
+  session?: RunSession;
+  clock?: Clock;
+  signal?: AbortSignal;
+  log?(text: string): void;
+  /** The `deliver` skill folder whose skills the sessions follow. */
+  skillDir?: string;
+};
+
+export type IssueEnd = { end: 'merged'; pull: number } | { end: 'needs you'; reason: string };
+
+const realClock: Clock = {
+  now: Date.now,
+  sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+};
+
+type Approval = { commit: string };
+
+/** What the run of one issue holds in memory. */
+type Run = DeliverIssueInput & {
+  clock: Clock;
+  session: RunSession;
+  dir: string;
+  issueFile: string;
+  featureFile?: string;
+  tier: Tier;
+  /** Worker sessions started so far. */
+  workers: number;
+  reviews: number;
+  previous?: string;
+  approval?: Approval;
+  /** The head the checks were first read green at, and when. */
+  green?: { commit: string; at: number };
+};
+
+/** Delivers one issue: a worker, the review, the merge, until it is merged or needs a person. */
+export async function deliverIssue(input: DeliverIssueInput): Promise<IssueEnd> {
+  const run = await begin(input);
+  if ('end' in run) return run;
+  for (;;) {
+    const turn = await step(run);
+    if (turn) return turn;
+  }
+}
+
+/** Reads the issue once, writes it (and its Feature) as files and removes `agent:handover`. */
+async function begin(input: DeliverIssueInput): Promise<Run | IssueEnd> {
+  const { github, issue: nr } = input;
+  const dir = path.join(input.runDir, `issue-${nr}`);
+  mkdirSync(dir, { recursive: true });
+  const issue = await github.issue(nr);
+  const issueFile = path.join(dir, 'issue.md');
+  writeFileSync(issueFile, issueDocument(issue));
+  const feature = await github.parent(nr);
+  const featureFile = feature ? path.join(dir, 'feature.md') : undefined;
+  if (featureFile && feature) writeFileSync(featureFile, issueDocument(feature));
+  const run: Run = {
+    ...input,
+    clock: input.clock ?? realClock,
+    session: input.session ?? runSession,
+    dir,
+    issueFile,
+    featureFile,
+    tier: issueTier(issue.body).tier ?? 'standard',
+    workers: 0,
+    reviews: 0,
+  };
+  if (issue.state === 'closed') {
+    const merged = (await github.pulls(nr, input.base)).find((p) => p.state === 'merged');
+    return merged
+      ? { end: 'merged', pull: merged.number }
+      : needsYou(run, 'the issue is closed without a merged pull request');
+  }
+  await github.removeLabel(nr, HANDOVER_LABEL);
+  return run;
+}
+
+const issueDocument = (issue: IssueText) => `# #${issue.number} ${issue.title}\n\n${issue.body}\n`;
+
+/** One turn: reads the pull requests of the issue and does the one thing their state asks for. */
+async function step(run: Run): Promise<IssueEnd | undefined> {
+  const pulls = await run.github.pulls(run.issue, run.base);
+  const merged = pulls.find((p) => p.state === 'merged' && p.closes);
+  if (merged) return finish(run, merged.number, false);
+  const open = pulls.filter((p) => p.state === 'open');
+  if (open.length > 1)
+    return needsYou(
+      run,
+      `more than one open pull request: ${open.map((p) => `#${p.number}`).join(', ')}`,
+    );
+  // `pulls` holds only pull requests closed since the issue was last opened: an older attempt holds nothing back
+  const newest = pulls.at(-1);
+  if (open.length === 0 && newest?.state === 'closed')
+    return needsYou(
+      run,
+      `pull request #${newest.number} was closed without a merge; to deliver the issue again, close and reopen it`,
+    );
+  const pull = open[0];
+  if (!pull) return worker(run, undefined, undefined);
+  if (run.approval?.commit !== pull.head) {
+    run.approval = undefined;
+    run.green = undefined;
+    return review(run, pull);
+  }
+  return merging(run, pull, run.approval);
+}
+
+/** Starts a worker session, with the cause (a verdict, a red check, a conflict) as its review file. */
+async function worker(
+  run: Run,
+  open: PullOfIssue | undefined,
+  cause: string | undefined,
+): Promise<IssueEnd | undefined> {
+  if (run.workers >= BUDGET)
+    return needsYou(
+      run,
+      `the budget of ${BUDGET} worker sessions is used${cause ? `; the last cause: ${firstLine(cause)}` : ''}`,
+    );
+  run.workers++;
+  const n = run.workers;
+  const tier: Tier = n <= ISSUE_TIER_SESSIONS ? run.tier : 'strong';
+  const placed = open
+    ? await run.worktrees.place(run.issue, open.branch, open.head)
+    : await run.worktrees.place(run.issue, run.base);
+  if ('needsYou' in placed) return needsYou(run, placed.needsYou);
+  let reviewFile: string | undefined;
+  if (cause !== undefined) {
+    reviewFile = path.join(run.dir, `cause-${n}.md`);
+    writeFileSync(reviewFile, cause);
+  }
+  const command = [
+    `/deliver ${run.issue} --base ${run.base} --issue-file ${run.issueFile}`,
+    reviewFile && `--review-file ${reviewFile}`,
+    '--json',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const { model, effort } = run.model('implement', tier);
+  run.log?.(`#${run.issue}: worker session ${n} of ${BUDGET} (${tier}, ${model})`);
+  const result = await run.session<WorkerResult>({
+    prompt: brief(run, 'deliver', command, ['implementation', 'lessons']),
+    model,
+    ...(effort && { effort }),
+    cwd: placed.dir,
+    env: await run.sessionEnv?.(),
+    schema: path.join(run.skillDir ?? SKILL_DIR, 'schema', 'worker-result.schema.json'),
+    parse: parseWorkerResult,
+    logFile: path.join(run.dir, `worker-${n}.log`),
+    signal: run.signal,
+  });
+  if (!result.ok) {
+    if (result.cause === 'stopped') throw new Error(`#${run.issue}: stopped`);
+    run.log?.(
+      `#${run.issue}: worker session ${n} ended without a result: ${result.cause} ${result.detail}`,
+    );
+    return undefined;
+  }
+  if (result.value.result === 'question')
+    return needsYou(run, `the worker asks: ${result.value.text}`, true);
+  if (result.value.result === 'blocked')
+    return needsYou(run, `the worker is blocked: ${result.value.text}`);
+  return undefined;
+}
+
+/** Reviews the head of the pull request on the strong tier; a review without a valid verdict is repeated once. */
+async function review(run: Run, pull: PullOfIssue): Promise<IssueEnd | undefined> {
+  const placed = await run.worktrees.place(run.issue, pull.branch, pull.head);
+  if ('needsYou' in placed) return needsYou(run, placed.needsYou);
+  let verdict: ReviewVerdict | undefined;
+  let detail = '';
+  for (let attempt = 0; attempt < 2 && !verdict; attempt++) {
+    const result = await reviewSession(run, pull, placed.dir);
+    if (result.ok && result.value.head === pull.head) verdict = result.value;
+    else if (result.ok) detail = `the review names ${result.value.head}, not the head ${pull.head}`;
+    else if (result.cause === 'stopped') throw new Error(`#${run.issue}: stopped`);
+    else detail = `${result.cause}: ${result.detail}`;
+  }
+  if (!verdict)
+    return needsYou(run, `the review of ${pull.head} gave no valid verdict twice (${detail})`);
+  const file = path.join(run.dir, `verdict-${run.reviews}.json`);
+  writeFileSync(file, `${JSON.stringify(verdict, null, 2)}\n`);
+  run.previous = file;
+  await run.github.comment(pull.number, verdict.comment);
+  if (verdict.verdict === 'changes') return worker(run, pull, JSON.stringify(verdict, null, 2));
+  // the approval is bound to the commit the review saw, and lives in this process only
+  run.approval = { commit: verdict.head };
+  return undefined;
+}
+
+async function reviewSession(run: Run, pull: PullOfIssue, cwd: string) {
+  run.reviews++;
+  const command = [
+    `/deliver-review ${run.issue} --base ${run.base} --pr ${pull.url} --issue-file ${run.issueFile}`,
+    run.featureFile && `--feature-file ${run.featureFile}`,
+    run.previous && `--previous ${run.previous}`,
+    '--json',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const { model, effort } = run.model('review', 'strong');
+  run.log?.(`#${run.issue}: review ${run.reviews} of ${pull.head.slice(0, 7)} (strong, ${model})`);
+  return run.session<ReviewVerdict>({
+    prompt: brief(run, 'deliver-review', command, ['code-review', 'implementation', 'lessons']),
+    model,
+    ...(effort && { effort }),
+    cwd,
+    env: await run.sessionEnv?.(),
+    schema: path.join(run.skillDir ?? SKILL_DIR, 'schema', 'review-verdict.schema.json'),
+    parse: parseReviewVerdict,
+    logFile: path.join(run.dir, `review-${run.reviews}.log`),
+    signal: run.signal,
+  });
+}
+
+/** The approved head: a conflict or a red check starts a worker, green checks merge exactly the approved commit. */
+async function merging(
+  run: Run,
+  pull: PullOfIssue,
+  approval: Approval,
+): Promise<IssueEnd | undefined> {
+  const { github, clock } = run;
+  const state = await github.pull(pull.number);
+  if (state.state !== 'open' || state.head !== approval.commit) return undefined;
+  // counted from the last change of the pull request, as GitHub records it: a restart counts the same
+  if (!(clock.now() - state.changedAt < MERGE_LIMIT_MS))
+    return needsYou(
+      run,
+      `no merge of #${pull.number} within ${MERGE_LIMIT_MS / 60_000} minutes after its last change`,
+    );
+  if (state.mergeable === 'CONFLICTING')
+    return worker(
+      run,
+      pull,
+      `# Conflict\n\nThe branch ${pull.branch} of #${pull.number} conflicts with ${run.base}: merge origin/${run.base} into it.\n`,
+    );
+  const checks = await github.checks(approval.commit);
+  const red = checks.filter((c) => c.state === 'fail');
+  if (red.length > 0) return redChecks(run, pull, red);
+  const now = clock.now();
+  const green = checks.length > 0 && checks.every((c) => c.state === 'pass');
+  if (!green) run.green = undefined;
+  else if (run.green?.commit !== approval.commit) run.green = { commit: approval.commit, at: now };
+  else if (now - run.green.at >= GREEN_SPAN_MS) {
+    if (state.mergeable === 'MERGEABLE') {
+      const method = mergeMethodFor(run.base, await github.defaultBranch());
+      const answer = await github.merge(pull.number, approval.commit, method);
+      if (answer.ok) return finish(run, pull.number, true);
+      run.log?.(`#${run.issue}: merge of #${pull.number} refused, tried again: ${answer.reason}`);
+    }
+  }
+  await clock.sleep(POLL_MS);
+  return undefined;
+}
+
+/** A check red on the tip of the base too needs a person; otherwise a worker gets the log tail. */
+async function redChecks(
+  run: Run,
+  pull: PullOfIssue,
+  red: CheckState[],
+): Promise<IssueEnd | undefined> {
+  const { github } = run;
+  const base = await github.checks(await github.tip(run.base));
+  const onBase = red.filter((c) => base.some((b) => b.name === c.name && b.state === 'fail'));
+  if (onBase.length > 0)
+    return needsYou(
+      run,
+      `red on ${run.base} too: ${onBase.map((c) => `${c.name} (${c.url})`).join(', ')}`,
+    );
+  const logs = await Promise.all(
+    red.map(
+      async (c) => `## ${c.name}\n\n${c.url}\n\n\`\`\`text\n${await github.log(c)}\n\`\`\`\n`,
+    ),
+  );
+  return worker(run, pull, `# Red checks\n\n${logs.join('\n')}`);
+}
+
+/** After the merge (or a merged pull request found): closes the issue, removes the label and the worktree. */
+async function finish(run: Run, pull: number, mergedNow: boolean): Promise<IssueEnd> {
+  run.log?.(`#${run.issue}: ${mergedNow ? 'merged' : 'found merged'} #${pull}`);
+  try {
+    // an error here starts no session: the next start sees the merged pull request and closes the issue
+    await run.github.closeIssue(run.issue);
+    await run.github.removeLabel(run.issue, HANDOVER_LABEL);
+    const kept = await run.worktrees.remove(run.issue);
+    if (kept) run.log?.(`#${run.issue}: worktree kept: ${kept}`);
+  } catch (error) {
+    run.log?.(`#${run.issue}: after the merge: ${(error as Error).message}`);
+  }
+  return { end: 'merged', pull };
+}
+
+/** The label and one comment of today with the reason; safe to repeat. A question also removes `ready`. */
+async function needsYou(run: Run, reason: string, question = false): Promise<IssueEnd> {
+  const marker = handoverMarker(new Date(run.clock.now()).toISOString().slice(0, 10));
+  run.log?.(`#${run.issue}: needs you: ${reason}`);
+  await run.github.addLabel(run.issue, HANDOVER_LABEL);
+  await run.github.upsertComment(run.issue, marker, `${marker}\n**Needs you.** ${reason}\n`);
+  if (question) await run.github.removeLabel(run.issue, READY_LABEL);
+  return { end: 'needs you', reason };
+}
+
+const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
+
+/** The prompt of a session: the skill file of this installation, the worktree guard and the scratch rule. */
+function brief(run: Run, skill: string, command: string, uses: string[]): string {
+  return [
+    ...skillBrief(skill, command, uses, run.skillDir ?? SKILL_DIR),
+    GUARD_BRIEF,
+    SCRATCH_BRIEF,
+  ].join('\n\n');
+}
