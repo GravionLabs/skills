@@ -24,6 +24,21 @@ const record = (line: string): Record | undefined => {
   }
 };
 
+/**
+ * The schema as `--json-schema` takes it: Claude Code refuses a `$schema` of draft 2020-12 ("no schema with key or
+ * ref"), and every session then exits with 1 at once (#1772); the keyword only names the draft, so it is left out.
+ */
+export function claudeSchema(schema: string): string {
+  try {
+    const value = JSON.parse(schema) as unknown;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return schema;
+    const { $schema: _draft, ...rest } = value as { $schema?: unknown };
+    return JSON.stringify(rest);
+  } catch {
+    return schema;
+  }
+}
+
 export const claude: Harness = {
   name: 'claude',
   command: ({ prompt, model, effort, schema, deny = [] }) => [
@@ -32,7 +47,7 @@ export const claude: Harness = {
     prompt,
     ...(model ? ['--model', model] : []),
     ...(effort ? ['--effort', effort] : []),
-    ...(schema ? ['--json-schema', schema] : []),
+    ...(schema ? ['--json-schema', claudeSchema(schema)] : []),
     '--permission-mode',
     'auto',
     '--output-format',

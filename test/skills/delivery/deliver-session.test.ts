@@ -209,6 +209,20 @@ describe.each(FIXTURES)(
 );
 
 describe('the claude harness', () => {
+  it('passes the schemas of the loop without their $schema, which claude refuses (#1772)', () => {
+    for (const file of ['worker-result.schema.json', 'review-verdict.schema.json']) {
+      const text = readFileSync(path.join(LOOP, '..', '..', 'schema', file), 'utf8');
+      const argv = claude.command({ prompt: 'p', schema: text });
+      const passed = JSON.parse(argv[argv.indexOf('--json-schema') + 1]!) as Record<
+        string,
+        unknown
+      >;
+      const { $schema, ...rest } = JSON.parse(text) as Record<string, unknown>;
+      expect($schema).toBe('https://json-schema.org/draft/2020-12/schema');
+      expect(passed).toEqual(rest);
+    }
+  });
+
   it('builds the command line of today with the schema and the denied commands', () => {
     const argv = claude.command({
       prompt: '/deliver 1; rm -rf /',
