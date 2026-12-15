@@ -48,7 +48,16 @@ export const handoverMarker = (day: string) => `<!-- deliver-handover: ${day} --
 
 export type Clock = { now(): number; sleep(ms: number): Promise<void> };
 export type Model = { model: string; effort?: string };
-export type RunSession = <T>(input: SessionInput<T>) => Promise<SessionResult<T>>;
+/** Why a worker session starts: the first one, a review that asks for changes, a red check, a conflict, or a worker before it that ended without a pull request. */
+export type WorkCause = 'new' | 'review' | 'check' | 'conflict' | 'no-result';
+/** What a session is to the issue: its `n`-th worker (with its cause) or its `n`-th review. A reporter reads it. */
+export type SessionStep =
+  | { kind: 'work'; issue: number; n: number; cause: WorkCause; tier: Tier }
+  | { kind: 'review'; issue: number; n: number; tier: Tier };
+export type RunSession = <T>(
+  input: SessionInput<T>,
+  step: SessionStep,
+) => Promise<SessionResult<T>>;
 
 export type DeliverIssueInput = {
   issue: number;
@@ -158,7 +167,7 @@ async function step(run: Run): Promise<IssueEnd | undefined> {
       `pull request #${newest.number} was closed without a merge; to deliver the issue again, close and reopen it`,
     );
   const pull = open[0];
-  if (!pull) return worker(run, undefined, undefined);
+  if (!pull) return worker(run, undefined, undefined, run.workers === 0 ? 'new' : 'no-result');
   if (run.approval?.commit !== pull.head) {
     run.approval = undefined;
     run.green = undefined;
@@ -172,6 +181,7 @@ async function worker(
   run: Run,
   open: PullOfIssue | undefined,
   cause: string | undefined,
+  why: WorkCause,
 ): Promise<IssueEnd | undefined> {
   if (run.workers >= BUDGET)
     return needsYou(
@@ -199,17 +209,20 @@ async function worker(
     .join(' ');
   const { model, effort } = run.model('implement', tier);
   run.log?.(`#${run.issue}: worker session ${n} of ${BUDGET} (${tier}, ${model})`);
-  const result = await run.session<WorkerResult>({
-    prompt: brief(run, 'deliver', command, ['implementation', 'lessons']),
-    model,
-    ...(effort && { effort }),
-    cwd: placed.dir,
-    env: await run.sessionEnv?.(),
-    schema: path.join(run.skillDir ?? SKILL_DIR, 'schema', 'worker-result.schema.json'),
-    parse: parseWorkerResult,
-    logFile: path.join(run.dir, `worker-${n}.log`),
-    signal: run.signal,
-  });
+  const result = await run.session<WorkerResult>(
+    {
+      prompt: brief(run, 'deliver', command, ['implementation', 'lessons']),
+      model,
+      ...(effort && { effort }),
+      cwd: placed.dir,
+      env: await run.sessionEnv?.(),
+      schema: path.join(run.skillDir ?? SKILL_DIR, 'schema', 'worker-result.schema.json'),
+      parse: parseWorkerResult,
+      logFile: path.join(run.dir, `worker-${n}.log`),
+      signal: run.signal,
+    },
+    { kind: 'work', issue: run.issue, n, cause: why, tier },
+  );
   if (!result.ok) {
     if (result.cause === 'stopped') throw new Error(`#${run.issue}: stopped`);
     run.log?.(
@@ -243,7 +256,8 @@ async function review(run: Run, pull: PullOfIssue): Promise<IssueEnd | undefined
   writeFileSync(file, `${JSON.stringify(verdict, null, 2)}\n`);
   run.previous = file;
   await run.github.comment(pull.number, verdict.comment);
-  if (verdict.verdict === 'changes') return worker(run, pull, JSON.stringify(verdict, null, 2));
+  if (verdict.verdict === 'changes')
+    return worker(run, pull, JSON.stringify(verdict, null, 2), 'review');
   // the approval is bound to the commit the review saw, and lives in this process only
   run.approval = { commit: verdict.head };
   return undefined;
@@ -261,17 +275,20 @@ async function reviewSession(run: Run, pull: PullOfIssue, cwd: string) {
     .join(' ');
   const { model, effort } = run.model('review', 'strong');
   run.log?.(`#${run.issue}: review ${run.reviews} of ${pull.head.slice(0, 7)} (strong, ${model})`);
-  return run.session<ReviewVerdict>({
-    prompt: brief(run, 'deliver-review', command, ['code-review', 'implementation', 'lessons']),
-    model,
-    ...(effort && { effort }),
-    cwd,
-    env: await run.sessionEnv?.(),
-    schema: path.join(run.skillDir ?? SKILL_DIR, 'schema', 'review-verdict.schema.json'),
-    parse: parseReviewVerdict,
-    logFile: path.join(run.dir, `review-${run.reviews}.log`),
-    signal: run.signal,
-  });
+  return run.session<ReviewVerdict>(
+    {
+      prompt: brief(run, 'deliver-review', command, ['code-review', 'implementation', 'lessons']),
+      model,
+      ...(effort && { effort }),
+      cwd,
+      env: await run.sessionEnv?.(),
+      schema: path.join(run.skillDir ?? SKILL_DIR, 'schema', 'review-verdict.schema.json'),
+      parse: parseReviewVerdict,
+      logFile: path.join(run.dir, `review-${run.reviews}.log`),
+      signal: run.signal,
+    },
+    { kind: 'review', issue: run.issue, n: run.reviews, tier: 'strong' },
+  );
 }
 
 /** The approved head: a conflict or a red check starts a worker, green checks merge exactly the approved commit. */
@@ -294,6 +311,7 @@ async function merging(
       run,
       pull,
       `# Conflict\n\nThe branch ${pull.branch} of #${pull.number} conflicts with ${run.base}: merge origin/${run.base} into it.\n`,
+      'conflict',
     );
   const checks = await github.checks(approval.commit);
   const red = checks.filter((c) => c.state === 'fail');
@@ -333,7 +351,7 @@ async function redChecks(
       async (c) => `## ${c.name}\n\n${c.url}\n\n\`\`\`text\n${await github.log(c)}\n\`\`\`\n`,
     ),
   );
-  return worker(run, pull, `# Red checks\n\n${logs.join('\n')}`);
+  return worker(run, pull, `# Red checks\n\n${logs.join('\n')}`, 'check');
 }
 
 /** After the merge (or a merged pull request found): closes the issue, removes the label and the worktree. */
