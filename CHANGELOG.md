@@ -5,6 +5,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.30.0] — 2026-12-15
+
+### Features
+- **deliver**: Classify workflow changes as high risk and guard them with CODEOWNERS (#1757) (#1760)
+- **site**: Build the skills site with Astro Starlight and helix-starlight (#1697) (#1759)
+
+
 ## [6.29.0] — 2026-12-14
 
 ### Features
