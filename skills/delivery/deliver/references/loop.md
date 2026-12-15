@@ -49,7 +49,7 @@ One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` conf
 ¹ `release/next` for `--milestone` and `--feature`, else the default branch.
 
 - `review.issueNote` (default `false`): the review summary on the issue too.
-- `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest that changes only dependencies is no hit (rules in `protected-paths.mts`). `protectedPaths` and `noChecks` are read at the merge base.
+- `protectedPaths` default: `.github/`, `.claude/`, the config directory, package manifests; a manifest with only dependency changes is no hit (`protected-paths.mts`). `protectedPaths` and `noChecks` are read at the merge base.
 - `noChecks` (no CI): only then a PR without a reported check merges ([gates](gates.md)).
 - `localFullSuite` (default `false`, read by `/deliver`): `true` runs the full suite before the PR.
 - Unknown `deliver` keys: ignored; `DELIVER_MIN_*` is read as `DELIVER_*` (warning).
@@ -92,16 +92,16 @@ stateDiagram-v2
 - `changes`: fix round with `--review-file`; max 4 per issue and run (conflict or queue removal: 3 `update`; red check alone: 2 `red`; [ADR 0027]), rounds 3–4 a tier up, a fifth sets aside as `needs-decision`.
 - No worker result: one retry; `blocked` hands over its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; a fourth in a row ends the run (exit 5).
 - A merge closes the issue. Several open PRs: hand over.
-- Unpushed workflow commit (App lacks `workflows`): `workflow-push` (`owner-decides`) with branch, commit, push (#1569).
+- Unpushed workflow commit: `workflow-push` (`owner-decides`), branch, commit, push (#1569).
 
 An unmerged end has a `class`, first in its comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 
 ## Risk and labels
 
-- Level: `Level:` of the PR's `## Risk`, at least the issue's (ADR 0020). No level hands over (ADR 0022); `high` merges are commented.
+- Level: `Level:` of the PR's `## Risk`, at least the issue's (ADR 0020); `high` if the diff has `.github/workflows/`, `.github/actions/` or `CODEOWNERS` (#1757). No level hands over (ADR 0022); `high` merges are commented.
 - Ready issue: merged within plan (#1427); a higher level adds `risk-raised`.
 - Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, [verifier file, raised baseline](verifier-paths.md), 400 lines, 15 files, 40,000 chars, [no test or a late test change](test-signals.md)); `low` on `fast`: light ([ADR 0027]); `high`: [second review](second-review.md).
-- Never started: label `needs-decision`, `needs-refinement`, `interactive`, `release-test` or `decision:<type>`; it is the reason.
+- Never started (the reason): `needs-decision`, `needs-refinement`, `interactive`, `release-test`, `decision:<type>`.
 - Only the loop writes `agent:handover` (ADR 0017). No mark authorizes a merge (ADR 0013).
 - One comment per marker, first line (`<!-- deliver-handover: … -->`).
 
@@ -109,7 +109,7 @@ An unmerged end has a `class`, first in its comment: `owner-merges`, `owner-deci
 
 ## Models
 
-Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.<tier>`. Roles: orchestrator, triage, planner, implement, review, retro, release. Print: `scripts/resolve-model.mts <role> [--tier] [--risk] [--harness] [--json]`. `results.jsonl`: `model`, `tier`, `effort`, `risk`, `reviews`, `phases`.
+Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.<tier>`. Roles: orchestrator, triage, planner, implement, review, retro, release. Print: `scripts/resolve-model.mts <role> --json`. `results.jsonl`: `model`, `tier`, `effort`, `risk`, `reviews`, `phases`.
 
 ## Objective run
 

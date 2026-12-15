@@ -1,0 +1,4 @@
+# Changes to CI and to this file need the owner's review (#1757): a workflow runs with the repository's secrets.
+/.github/workflows/ @GravionLabs
+/.github/actions/ @GravionLabs
+/.github/CODEOWNERS @GravionLabs

@@ -20,7 +20,7 @@ import {
   titleOf,
 } from './repository-common.mts';
 import type { Tier } from './resolve-model.mts';
-import { judgeRisk } from './review.mts';
+import { changedFilesOr, judgeRisk } from './review.mts';
 import type { Pick } from './session-models.mts';
 import { type StageEvent, stageAfter } from './stage.mts';
 import type { StopSignal } from './stop-signal.mts';
@@ -250,7 +250,11 @@ export class RepositoryRun {
   readRisk(id: number, pull: Pull, issueBody: string): string | undefined {
     let level: string | undefined;
     try {
-      level = judgeRisk(this.tracker.pullBody(pull), issueBody).level;
+      level = judgeRisk(
+        this.tracker.pullBody(pull),
+        issueBody,
+        changedFilesOr(() => this.tracker.changedFiles(pull)),
+      ).level;
     } catch (error) {
       this.log(`#${id} risk level unreadable: ${firstLine(error)}`, 'warn');
     }

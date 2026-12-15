@@ -23,6 +23,7 @@ import {
 } from './review-floor.mts';
 import {
   type Verdict,
+  changedFilesOr,
   judgeRisk,
   mergeVerdicts,
   parseVerdict,
@@ -112,15 +113,24 @@ function reviewModel(
     config: config.deliver?.review,
     implementer: { harnessName: harness },
   });
+  let compared: ReturnType<Tracker['compareRefs']> | undefined;
+  const refs = () => (compared ??= at.compareRefs(pull, head));
   let stated: string | undefined;
   try {
-    stated = judgeRisk(at.pullBody(pull), body).level;
+    // a workflow, composite action or CODEOWNERS in the diff makes it high (#1757)
+    const files = changedFilesOr(() => {
+      const { base, head: reviewed } = refs();
+      return at
+        .diffOf(base, reviewed)
+        .flatMap(({ path, previousPath }) =>
+          previousPath === undefined ? [path] : [path, previousPath],
+        );
+    });
+    stated = judgeRisk(at.pullBody(pull), body, files).level;
   } catch {
     // unreadable is unknown
   }
   const risk = stated ?? 'high';
-  let compared: ReturnType<Tracker['compareRefs']> | undefined;
-  const refs = () => (compared ??= at.compareRefs(pull, head));
   const testPaths = (base: string) => testListAt(at, base);
   const fixRounds = countOf(s.all, s.issue, 'fix', s.repo);
   const reviewHarness = input.reviewHarness ?? (harness as HarnessName);
@@ -325,6 +335,7 @@ function recordMark(s: LeafState, { at, cd }: StepAt, head: string, review: Verd
     const risk = judgeRisk(
       at.pullBody(pull),
       s.tracker.issue({ repo: s.repo, number: s.issue })?.body ?? '',
+      changedFilesOr(() => at.changedFiles(pull)),
     ).level;
     at.recordVerdict(pull, review, head, risk, leafExecutor(s.issue));
   } catch {
