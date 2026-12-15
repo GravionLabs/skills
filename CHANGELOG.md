@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.30.2] — 2026-12-15
+
+### Documentation
+- ADR for the new deliver loop, three states and one budget (#1767) (#1775)
+
+
 ## [6.30.1] — 2026-12-15
 
 ### Bug Fixes
