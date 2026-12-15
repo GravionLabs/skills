@@ -7,11 +7,11 @@ const root = path.resolve(__dirname, '../../..');
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
 
 describe('the expected risk of a PBI', () => {
-  it('has an ADR that amends ADR 0018 and is proposed', () => {
+  it('has an ADR that amends ADR 0018 and is superseded by ADR 0029', () => {
     const adr = read(
       'docs/adr/0020-a-pbi-carries-an-expected-risk-that-is-the-floor-of-its-pull-request.md',
     );
-    expect(adr).toContain('- Status: Proposed');
+    expect(adr).toContain('- Status: Superseded by [ADR 0029]');
     expect(adr).toContain('- Amends: [ADR 0018]');
     for (const term of ['floor', 'Lowered:', 'Merge: lead', 'review tier']) {
       expect(adr).toContain(term);
