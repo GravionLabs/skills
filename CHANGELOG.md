@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.32.0] — 2026-12-15
+
+### Features
+- **deliver**: One module runs an agent session, behind one harness seam (#1769) (#1779)
+
+
 ## [6.31.0] — 2026-12-15
 
 ### Features
