@@ -167,9 +167,14 @@ export function stoppable(clock: Clock, signal: AbortSignal): Clock {
   };
 }
 
-const realClock: Clock = {
+/**
+ * The clock of a real run. Its timer keeps the process alive: while every issue waits for its checks and no session
+ * runs, it is the only thing that does, and an unref'd one let the run end silently with exit 0 (#1772). A stop ends
+ * the process through `process.exit`, so a pending timer holds nothing up.
+ */
+export const realClock: Clock = {
   now: Date.now,
-  sleep: (ms) => new Promise((done) => setTimeout(done, ms).unref()),
+  sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
 };
 
 /** Every session of the run: it waits for a machine slot, holds it while it runs and reports its step. */

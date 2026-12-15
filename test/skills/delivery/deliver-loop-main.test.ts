@@ -14,6 +14,7 @@ import {
 import { getEventListeners } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import Ajv from 'ajv/dist/2020';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { stoppable } from '../../../skills/delivery/deliver/scripts/loop/main.mts';
@@ -377,6 +378,23 @@ describe('loop/main.mts', () => {
       expect(o.stderr).toContain('usage: deliver-loop');
     },
   );
+});
+
+describe('realClock (#1772)', () => {
+  it('keeps the process alive while it sleeps, as when every issue waits for its checks', () => {
+    // a process of its own: only an empty event loop shows the difference
+    const out = execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `const { realClock } = await import(${JSON.stringify(pathToFileURL(mainScript).href)});
+         realClock.sleep(200).then(() => console.log('woke'));`,
+      ],
+      { encoding: 'utf8' },
+    );
+    expect(out.trim()).toBe('woke');
+  });
 });
 
 describe('stoppable (#1772)', () => {
