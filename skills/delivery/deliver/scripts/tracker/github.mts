@@ -274,7 +274,7 @@ const tracked = (issue: RestIssue): TrackedIssue => ({
   ...(issue.milestone && { milestone: issue.milestone.title }),
 });
 
-const MERGE_COMMITS_QUERY =
+export const MERGE_COMMITS_QUERY =
   'query($owner:String!,$name:String!,$number:Int!,$search:String!){repository(owner:$owner,name:$name){issue(number:$number){closedByPullRequestsReferences(includeClosedPrs:true,first:50){nodes{merged mergeCommit{oid} repository{nameWithOwner}}}}}search(query:$search,type:ISSUE,first:100){nodes{... on PullRequest{title mergeCommit{oid}}}}}';
 
 type MergedNode = {
@@ -285,7 +285,7 @@ type MergedNode = {
 };
 
 /** The merge commits of the answer of `MERGE_COMMITS_QUERY`: closing pull requests of the repository, then named ones. */
-function mergeCommitsOf(
+export function mergeCommitsOf(
   answer: {
     data: {
       repository: { issue: { closedByPullRequestsReferences: { nodes: MergedNode[] } } | null };
@@ -302,7 +302,7 @@ function mergeCommitsOf(
 }
 
 /** The highest `v<x.y.z>` of the tags; a pre-release or a moving major tag (`v1`) is none. */
-function newestRelease(tags: string[]): string | undefined {
+export function newestRelease(tags: string[]): string | undefined {
   return tags
     .filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag))
     .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0];
