@@ -17,6 +17,7 @@ Traps and decisions of the loop (`skills/delivery/deliver/scripts/`). Flags, set
 - Authors need `write` or `admin` (`write-access.mts`), for the ready mark too (#1570); the retro scripts keep the author association.
 - The tracker contract is `tracker.mts`; the loop knows nothing else about GitHub. A tracker change needs the fake tracker of the tests.
 - The agent CLI command line is built in `harness.mts`, never read from a repository.
+- `scripts/loop/session.mts` (`runSession`, #1769) starts a session and checks its result; only `scripts/loop/harness/` names a harness (`deliver-session.test.ts`). Nothing calls it yet.
 - Models, tiers and effort: roles and defaults are in `resolve-model.mts`, `config.schema.json`, `references/loop.md` and `site/usage/project-config.md`; change all.
 - `references/orchestration.md` role names are checked against the resolver (`orchestration.test.ts`).
 - Events: a new field goes under `deliver` and into `schema/deliver-profile.schema.json`; a new reason of the loop gets its code in `reasonCode` (`events.mts`).
