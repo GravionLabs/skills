@@ -228,9 +228,15 @@ async function run<T>(input: SessionInput<T>): Promise<SessionResult<T>> {
     if (group !== undefined) await endGroup(group, input.killGraceMs ?? KILL_GRACE_MS);
     group = undefined;
     // the lines the session printed before its end are read before the result is checked
-    let cap: NodeJS.Timeout | undefined;
-    await Promise.race([drained, new Promise((done) => (cap = setTimeout(done, 2000)))]);
-    clearTimeout(cap);
+    const cap = { clear: () => {} };
+    await Promise.race([
+      drained,
+      new Promise<void>((done) => {
+        const timer = setTimeout(done, 2000);
+        cap.clear = () => clearTimeout(timer);
+      }),
+    ]);
+    cap.clear();
     lines.close();
     return result(end, final, (content) => input.parse(content), timeoutMs, sessionId);
   } finally {

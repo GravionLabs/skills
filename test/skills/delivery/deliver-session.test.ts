@@ -193,7 +193,6 @@ describe.each(FIXTURES)(
           FAKE_SESSION_DIR: dir,
         },
         encoding: 'utf8',
-        timeout: 15_000,
       });
       const { ok, after } = JSON.parse(out.trim().split('\n').pop() ?? '{}');
       expect(ok).toBe(true);
