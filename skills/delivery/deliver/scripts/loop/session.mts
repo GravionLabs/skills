@@ -191,13 +191,20 @@ async function run<T>(input: SessionInput<T>): Promise<SessionResult<T>> {
     const drained = new Promise<void>((done) => lines.once('close', done));
     const end = await new Promise<End>((resolve) => {
       const timers: NodeJS.Timeout[] = [];
+      let finished = false;
+      // a timer never keeps the caller alive, and none is set once the session ended
+      const later = (ms: number, value: End) => {
+        if (!finished) timers.push(setTimeout(() => finish(value), ms).unref());
+      };
       const onAbort = () => finish({ kind: 'stopped' });
       const finish = (value: End) => {
+        if (finished) return;
+        finished = true;
         timers.forEach(clearTimeout);
         input.signal?.removeEventListener('abort', onAbort);
         resolve(value);
       };
-      timers.push(setTimeout(() => finish({ kind: 'timeout' }), timeoutMs));
+      later(timeoutMs, { kind: 'timeout' });
       input.signal?.addEventListener('abort', onAbort, { once: true });
       child.once('error', (error) => finish({ kind: 'error', message: error.message }));
       child.once('exit', (code, signal) => finish({ kind: 'exit', code, signal }));
@@ -214,14 +221,16 @@ async function run<T>(input: SessionInput<T>): Promise<SessionResult<T>> {
         }
         if (read.final && !final) {
           final = read.final;
-          timers.push(setTimeout(() => finish({ kind: 'linger' }), input.lingerMs ?? LINGER_MS));
+          later(input.lingerMs ?? LINGER_MS, { kind: 'linger' });
         }
       });
     });
     if (group !== undefined) await endGroup(group, input.killGraceMs ?? KILL_GRACE_MS);
     group = undefined;
     // the lines the session printed before its end are read before the result is checked
-    await Promise.race([drained, delay(2000)]);
+    let cap: NodeJS.Timeout | undefined;
+    await Promise.race([drained, new Promise((done) => (cap = setTimeout(done, 2000)))]);
+    clearTimeout(cap);
     lines.close();
     return result(end, final, (content) => input.parse(content), timeoutMs, sessionId);
   } finally {
