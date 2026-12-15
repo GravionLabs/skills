@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.31.0] — 2026-12-15
+
+### Features
+- **deliver**: Deliver and deliver-review return their result as JSON by a schema (#1768) (#1777)
+
+
 ## [6.30.2] — 2026-12-15
 
 ### Documentation
