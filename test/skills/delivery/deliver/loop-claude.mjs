@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// The `claude` of the process tests of `scripts/loop/main.mts` (#1771): plays the worker (`/deliver <nr>`) and the
+// reviewer (`/deliver-review <nr>`) of the session as `$FAKE_DIR/plan.json` says, per issue:
+// `{ "<nr>": { "work": ["pr" | "none" | "question" | "hang", …], "review": ["approve" | "changes", …] } }`
+// (default `pr` and `approve`; the last entry repeats). A worker `pr` pushes through `$FAKE_DIR/pushes/`; a reviewer
+// reads the head from `$FAKE_DIR/pulls.json`. Each session appends its span to `$FAKE_DIR/sessions.jsonl`.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const dir = process.env.FAKE_DIR;
+const prompt = process.argv[process.argv.indexOf('-p') + 1] ?? '';
+const match = /\/(deliver(?:-review)?) (\d+)/.exec(prompt);
+const kind = match?.[1] === 'deliver-review' ? 'review' : 'work';
+const issue = Number(match?.[2]);
+const plan = existsSync(path.join(dir, 'plan.json'))
+  ? (JSON.parse(readFileSync(path.join(dir, 'plan.json'), 'utf8'))[issue] ?? {})
+  : {};
+const counter = path.join(dir, `count-${issue}-${kind}`);
+const n = (existsSync(counter) ? Number(readFileSync(counter, 'utf8')) : 0) + 1;
+writeFileSync(counter, String(n));
+const steps = plan[kind] ?? [kind === 'work' ? 'pr' : 'approve'];
+const step = steps[Math.min(n, steps.length) - 1];
+const start = Date.now();
+const out = (record) => console.log(JSON.stringify(record));
+const done = (structured) => {
+  appendFileSync(
+    path.join(dir, 'sessions.jsonl'),
+    `${JSON.stringify({ issue, kind, n, step, start, end: Date.now(), pid: process.pid })}\n`,
+  );
+  if (structured)
+    out({ type: 'result', is_error: false, result: 'done', structured_output: structured });
+};
+
+out({ type: 'system', subtype: 'init', session_id: `s-${issue}-${kind}-${n}` });
+appendFileSync(path.join(dir, 'pids'), `${process.pid}\n`);
+if (step === 'hang') {
+  writeFileSync(path.join(dir, 'hanging'), String(process.pid));
+  setInterval(() => {}, 1000);
+} else {
+  // a session takes a moment: sessions at once would overlap
+  await new Promise((wait) => setTimeout(wait, 100));
+  if (kind === 'work') {
+    if (step === 'pr') {
+      mkdirSync(path.join(dir, 'pushes'), { recursive: true });
+      writeFileSync(
+        path.join(dir, 'pushes', `${issue}-${n}-${process.pid}.json`),
+        JSON.stringify({ issue }),
+      );
+      done({ result: 'pr', text: 'https://github.test/pull' });
+    } else if (step === 'question') done({ result: 'question', text: 'which colour?' });
+    else done(undefined);
+  } else {
+    const pulls = JSON.parse(readFileSync(path.join(dir, 'pulls.json'), 'utf8'));
+    const head = pulls.find((p) => p.issue === issue && p.state === 'open')?.head ?? '0'.repeat(40);
+    done(
+      step === 'changes'
+        ? {
+            verdict: 'changes',
+            findings: [{ file: 'a.ts', summary: 'wrong', source: 'PBI' }],
+            unmet: [],
+            head,
+            comment: 'changes',
+          }
+        : { verdict: 'approve', findings: [], unmet: [], head, comment: 'approved' },
+    );
+  }
+}

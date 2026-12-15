@@ -1,0 +1,350 @@
+// `scripts/loop/main.mts` as a process (#1771): the fake world of `deliver/loop-fakes.mts` (DELIVER_LOOP_FAKES) and
+// the fake `claude` of `deliver/loop-claude.mjs` on PATH.
+import { execFileSync, spawn } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import Ajv from 'ajv/dist/2020';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+const skill = path.resolve(__dirname, '../../../skills/delivery/deliver');
+const mainScript = path.join(skill, 'scripts/loop/main.mts');
+const fakes = path.join(__dirname, 'deliver/loop-fakes.mts');
+const validate = new Ajv({ allErrors: true, strict: false }).compile(
+  JSON.parse(readFileSync(path.join(skill, 'schema/deliver-profile-3.schema.json'), 'utf8')),
+);
+
+type Event = Record<string, unknown> & {
+  type: string;
+  task?: string;
+  step?: { name: string };
+  deliver?: Record<string, unknown>;
+};
+type Outcome = {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+  dir: string;
+  events: Event[];
+  calls: Record<string, unknown>[];
+  sessions: { issue: number; kind: string; n: number; start: number; end: number }[];
+};
+
+let root: string;
+let bin: string;
+let count = 0;
+
+beforeAll(() => {
+  root = mkdtempSync(path.join(tmpdir(), 'loop-main-'));
+  bin = path.join(root, 'bin');
+  mkdirSync(bin);
+  const claude = path.join(bin, 'claude');
+  writeFileSync(
+    claude,
+    `#!/bin/sh\nexec "${process.execPath}" "${path.join(__dirname, 'deliver/loop-claude.mjs')}" "$@"\n`,
+  );
+  chmodSync(claude, 0o755);
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const jsonl = <T>(file: string): T[] =>
+  existsSync(file)
+    ? readFileSync(file, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as T)
+    : [];
+
+const issue = (number: number, extra: Record<string, unknown> = {}) => ({
+  number,
+  title: `[PBI] feat(x): thing ${number}`,
+  labels: ['pbi', 'ready'],
+  ready: true,
+  ...extra,
+});
+
+function loop(
+  world: Record<string, unknown>,
+  args: string[],
+  options: {
+    plan?: Record<number, { work?: string[]; review?: string[] }>;
+    machine?: Record<string, unknown>;
+    config?: Record<string, unknown>;
+    /** Called once the loop runs: it awaits its moment and sends SIGTERM through `stop`. */
+    stopWhen?: (dir: string, stop: () => void) => Promise<void>;
+  } = {},
+): Promise<Outcome> {
+  const dir = path.join(root, `case-${++count}`);
+  const repo = path.join(dir, 'repo');
+  mkdirSync(repo, { recursive: true });
+  execFileSync('git', ['init', '-q', repo]);
+  execFileSync('git', ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/o/r.git']);
+  if (options.config) {
+    mkdirSync(path.join(repo, '.agents'));
+    writeFileSync(path.join(repo, '.agents/config.json'), JSON.stringify(options.config));
+  }
+  writeFileSync(path.join(dir, 'world.json'), JSON.stringify(world));
+  writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(options.plan ?? {}));
+  if (options.machine) {
+    mkdirSync(path.join(dir, 'config/gravionlabs'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'config/gravionlabs/deliver.json'),
+      JSON.stringify(options.machine),
+    );
+  }
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+    FAKE_DIR: dir,
+    DELIVER_LOOP_FAKES: fakes,
+    HOME: dir,
+    XDG_CONFIG_HOME: path.join(dir, 'config'),
+    AGENT_EVENTS_DIR: path.join(dir, 'events'),
+    DELIVER_STATE_DIR: path.join(dir, 'state'),
+  };
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [mainScript, ...args], {
+      cwd: repo,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => (stdout += chunk));
+    void options.stopWhen?.(dir, () => child.kill('SIGTERM'));
+    child.stderr.on('data', (chunk) => (stderr += chunk));
+    child.on('close', (status) => {
+      const events = existsSync(path.join(dir, 'events'))
+        ? readdirSync(path.join(dir, 'events'))
+            .filter((f) => f.endsWith('.jsonl'))
+            .flatMap((f) => jsonl<Event>(path.join(dir, 'events', f)))
+        : [];
+      done({
+        status,
+        stdout,
+        stderr,
+        dir,
+        events,
+        calls: jsonl(path.join(dir, 'calls.jsonl')),
+        sessions: jsonl(path.join(dir, 'sessions.jsonl')),
+      });
+    });
+  });
+}
+
+const lastLines = (stdout: string, n: number) => stdout.trimEnd().split('\n').slice(-n);
+const steps = (o: Outcome, type: string, task: string) =>
+  o.events.filter((e) => e.type === type && e.task === task).map((e) => e.step?.name);
+
+describe('loop/main.mts', () => {
+  it('delivers a blocked issue after its blocker merged, reports each step and validates every event', async () => {
+    const o = await loop(
+      {
+        branches: ['release/next'],
+        issues: [issue(12), issue(13, { blockers: [{ repo: 'o/r', number: 12 }] })],
+      },
+      ['12', '13'],
+      { plan: { 12: { review: ['changes', 'approve'] } } },
+    );
+    expect(o.stderr).toBe('');
+    expect(o.status).toBe(0);
+    expect(lastLines(o.stdout, 5)).toEqual([
+      'merged: 2',
+      '  #12 pull request #100',
+      '  #13 pull request #101',
+      'needs you: none',
+      'waiting: none',
+    ]);
+    // #13 starts only after #12 merged and closed
+    const merges = o.calls.filter((c) => c.call === 'merge');
+    expect(merges.map((m) => m.number)).toEqual([100, 101]);
+    const first13 = o.sessions.find((s) => s.issue === 13)!;
+    expect(first13.start).toBeGreaterThanOrEqual(merges[0]!.at as number);
+    expect(merges.every((m) => m.method === 'squash')).toBe(true);
+    expect(steps(o, 'step.started', 'issue-12')).toEqual([
+      'work-1',
+      'review-1',
+      'work-2',
+      'review-2',
+      'merge',
+    ]);
+    const causes = o.events
+      .filter(
+        (e) =>
+          e.type === 'step.started' && e.task === 'issue-12' && e.step?.name.startsWith('work'),
+      )
+      .map((e) => e.deliver?.cause);
+    expect(causes).toEqual(['new', 'review']);
+    const verdicts = o.events
+      .filter(
+        (e) =>
+          e.type === 'step.finished' && e.task === 'issue-12' && e.step?.name.startsWith('review'),
+      )
+      .map((e) => e.deliver?.verdict);
+    expect(verdicts).toEqual(['changes', 'approve']);
+    expect(o.events.filter((e) => e.type === 'deliver.worker')).toHaveLength(6);
+    expect(o.events.filter((e) => e.type === 'deliver.session')).toHaveLength(6);
+    const ends = o.events.filter((e) => e.type === 'task.finished').map((e) => e.deliver);
+    expect(ends).toEqual([
+      { end: 'merged', pull: 100 },
+      { end: 'merged', pull: 101 },
+    ]);
+    expect(o.events[0]).toMatchObject({ type: 'run.started', profiles: ['deliver@3'] });
+    expect(o.events.at(-1)).toMatchObject({ type: 'run.finished', outcome: 'succeeded' });
+    const invalid = o.events.filter((e) => !validate(e));
+    expect(invalid).toEqual([]);
+  });
+
+  it('holds sessions to the machine slots of the old name machineSessions and merges one at a time', async () => {
+    const o = await loop(
+      { branches: [], defaultBranch: 'main', mergeMs: 150, issues: [issue(12), issue(13)] },
+      ['12', '13'],
+      { machine: { machineSessions: 1 } },
+    );
+    expect(o.status).toBe(0);
+    const spans = [...o.sessions].sort((a, b) => a.start - b.start);
+    for (let i = 1; i < spans.length; i++)
+      expect(spans[i]!.start).toBeGreaterThanOrEqual(spans[i - 1]!.end);
+    const merges = o.calls
+      .filter((c) => c.call === 'merge-start' || c.call === 'merge')
+      .map((c) => c.call);
+    expect(merges).toEqual(['merge-start', 'merge', 'merge-start', 'merge']);
+    // into the default branch: merge commits
+    expect(o.calls.filter((c) => c.call === 'merge').every((c) => c.method === 'merge')).toBe(true);
+  });
+
+  it('runs sessions at once up to sessions of the machine config, and still merges one at a time', async () => {
+    const o = await loop(
+      { branches: [], mergeMs: 300, issues: [issue(12), issue(13)] },
+      ['12', '13'],
+      { machine: { sessions: 2 } },
+    );
+    expect(o.status).toBe(0);
+    const [a, b] = o.sessions.filter((s) => s.kind === 'work');
+    expect(Math.max(a!.start, b!.start)).toBeLessThan(Math.min(a!.end, b!.end));
+    const merges = o.calls
+      .filter((c) => c.call === 'merge-start' || c.call === 'merge')
+      .map((c) => c.call);
+    expect(merges).toEqual(['merge-start', 'merge', 'merge-start', 'merge']);
+  });
+
+  it('--dry-run prints start or the reason of each issue of a milestone and its Features, and starts nothing', async () => {
+    const o = await loop(
+      {
+        milestones: [{ number: 1, title: 'M001 Topic' }],
+        others: [{ repo: 'x/up', number: 9, title: 'upstream', state: 'open' }],
+        issues: [
+          issue(12, { milestone: 'M001' }),
+          issue(13, { milestone: 'M001', ready: 'changed' }),
+          issue(14, { milestone: 'M001', labels: ['pbi', 'ready', 'interactive'] }),
+          {
+            number: 3,
+            title: '[Feature] f',
+            labels: ['feature'],
+            milestone: 'M001',
+            body: 'Requires: o/r#7',
+          },
+          issue(15, { parent: 3 }),
+          issue(16, { blockers: [{ repo: 'x/up', number: 9 }] }),
+          { number: 7, title: '[Feature] upstream', labels: ['feature'] },
+        ],
+      },
+      ['M001', '16', '--dry-run'],
+      // every key below deliver but base is ignored, without a warning
+      {
+        config: {
+          deliver: { base: 'develop', mergeProtected: true, parallel: 9, requireReady: false },
+        },
+      },
+    );
+    expect(o.stderr).toBe('');
+    expect(o.status).toBe(0);
+    expect(o.stdout.trimEnd().split('\n')).toEqual([
+      'base: develop',
+      '#12 start  [PBI] feat(x): thing 12',
+      '#13 waits: not ready: changed since its acceptance  [PBI] feat(x): thing 13',
+      '#14 waits: label interactive  [PBI] feat(x): thing 14',
+      '#15 waits: upstream o/r#7 not released  [PBI] feat(x): thing 15',
+      '#16 waits: blocked by x/up#9  [PBI] feat(x): thing 16',
+    ]);
+    expect(o.sessions).toEqual([]);
+    expect(o.events).toEqual([]);
+  });
+
+  it('ends with exit 2: a question needs the owner and is not started again, a waiting issue names its blocker', async () => {
+    const o = await loop({ issues: [issue(12), issue(13, { ready: undefined })] }, ['12', '13'], {
+      plan: { 12: { work: ['question'] } },
+    });
+    expect(o.status).toBe(2);
+    expect(lastLines(o.stdout, 5)).toEqual([
+      'merged: none',
+      'needs you: 1',
+      '  #12 the worker asks: which colour?',
+      'waiting: 1',
+      '  #13 not ready',
+    ]);
+    expect(o.sessions.filter((s) => s.issue === 12)).toHaveLength(1);
+    expect(o.calls).toContainEqual(
+      expect.objectContaining({ call: 'addLabel', issue: 12, label: 'agent:handover' }),
+    );
+    expect(o.events.find((e) => e.type === 'attention')).toMatchObject({
+      reason: 'deliver.needs-you',
+      needsYou: true,
+    });
+    expect(o.events.find((e) => e.type === 'task.finished')?.deliver).toEqual({
+      end: 'needs you',
+      reason: 'the worker asks: which colour?',
+    });
+  });
+
+  it('ends the run with exit 1 after three sessions in a row without a result', async () => {
+    const o = await loop({ issues: [issue(12)] }, ['12'], { plan: { 12: { work: ['none'] } } });
+    expect(o.status).toBe(1);
+    expect(o.stdout).toContain('failed: 3 sessions in a row ended without a result');
+    expect(o.sessions).toHaveLength(3);
+    const causes = o.events
+      .filter((e) => e.type === 'step.started' && e.step?.name.startsWith('work'))
+      .map((e) => e.deliver?.cause);
+    expect(causes).toEqual(['new', 'no-result', 'no-result']);
+    expect(o.events.at(-1)).toMatchObject({ type: 'run.finished', outcome: 'failed' });
+  });
+
+  it('stops on SIGTERM with exit 130 and leaves no session and no slot lock behind', async () => {
+    const o = await loop({ issues: [issue(12)] }, ['12'], {
+      plan: { 12: { work: ['hang'] } },
+      stopWhen: async (dir, stop) => {
+        // timeout: the loop starts the session after its first reads, well within the test's own 30 s
+        await vi.waitFor(() => expect(existsSync(path.join(dir, 'hanging'))).toBe(true), {
+          timeout: 10_000,
+        });
+        stop();
+      },
+    });
+    expect(o.status).toBe(130);
+    const pid = Number(readFileSync(path.join(o.dir, 'hanging'), 'utf8'));
+    expect(() => process.kill(pid, 0)).toThrow();
+    const slots = path.join(o.dir, 'events/slots');
+    expect(existsSync(slots) ? readdirSync(slots) : []).toEqual([]);
+    expect(o.events.find((e) => e.type === 'task.finished')).toMatchObject({
+      outcome: 'cancelled',
+    });
+  });
+
+  it.each([[['abc']], [['12', '--bogus']], [[]]])(
+    'refuses the arguments %j with exit 64',
+    async (args) => {
+      const o = await loop({ issues: [] }, args);
+      expect(o.status).toBe(64);
+      expect(o.stderr).toContain('usage: main.mts');
+    },
+  );
+});

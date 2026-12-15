@@ -1,5 +1,5 @@
 // The machine config `$XDG_CONFIG_HOME/gravionlabs/deliver.json`: what depends on the machine, not on the repository
-// (`machineSessions`, `maxLoad`, `workerEnv`, `app`). A missing file is no error; an unreadable one is wrong input, exit 64.
+// (`sessions`, read as its old name `machineSessions` too, `maxLoad`, `workerEnv`, `app`). A missing file is no error; an unreadable one is wrong input, exit 64.
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,8 @@ import { UsageError } from './gates/result.mts';
 export type MachineConfig = {
   /** The file the values come from, named in errors and in the run log. */
   file: string;
+  /** The sessions at once of all loops of the machine (the new loop, #1771); `machineSessions` is its old name. */
+  sessions?: unknown;
   machineSessions?: unknown;
   maxLoad?: unknown;
   workerEnv?: unknown;
@@ -17,7 +19,7 @@ export type MachineConfig = {
 export type Source = 'flag' | 'machine config' | 'repository config' | 'default';
 export type Resolved = { value: unknown; source: Source };
 
-const KEYS = ['machineSessions', 'maxLoad', 'workerEnv', 'app'];
+const KEYS = ['sessions', 'machineSessions', 'maxLoad', 'workerEnv', 'app'];
 
 /** `$XDG_CONFIG_HOME/gravionlabs/deliver.json`, `~/.config/…` without it, `%APPDATA%\…` on Windows. */
 export function machineConfigPath(

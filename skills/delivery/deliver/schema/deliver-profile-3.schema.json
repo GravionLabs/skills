@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/GravionLabs/skills/main/skills/delivery/deliver/schema/deliver-profile-3.schema.json",
+  "title": "deliver profile v3 (deliver@3) of agent-events",
+  "description": "Applied in addition to the agent-events core schema (GravionLabs/agent-events, schema/v0/core.schema.json) to every line of a run that declares deliver@3. Owner: the skill deliver; writer: scripts/loop/main.mts, the new loop (#1771, ADR 0029); deliver@2 (deliver-profile.schema.json) stays the profile of deliver-loop.mts. Core types: run.started, run.finished, task.started and task.finished (one task issue-<nr> per issue), step.started and step.finished (steps work-<n>, review-<n> and merge), attention (deliver.needs-you) and progress. Profile types: deliver.worker (the loop started a session for a step: repo, issue, role implementer or reviewer, step, handle, name) and deliver.session (the agent session of a worker, once its id is known: handle, session with harness, id and cwd). The step.started of work-<n> carries deliver.cause (new, review, check, conflict, no-result), tier and model; the step.finished of review-<n> carries deliver.verdict when the review gave one; task.finished carries deliver.end (merged with pull, or needs you with reason). Events are a report: the loop reads none. Tone: deliver.worker and deliver.session neutral.",
+  "type": "object",
+  "required": ["type"],
+  "properties": {
+    "type": {
+      "if": { "pattern": "^deliver\\." },
+      "then": { "enum": ["deliver.worker", "deliver.session"] }
+    },
+    "reason": { "type": "string", "pattern": "^deliver\\.[a-z0-9.-]+$" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "run.started" } } },
+      "then": {
+        "required": ["profiles"],
+        "properties": { "profiles": { "contains": { "const": "deliver@3" } } }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "attention" } } },
+      "then": { "required": ["reason"] }
+    },
+    {
+      "if": { "properties": { "type": { "const": "deliver.worker" } } },
+      "then": {
+        "required": ["deliver"],
+        "properties": { "tone": { "const": "neutral" }, "deliver": { "$ref": "#/$defs/worker" } }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "deliver.session" } } },
+      "then": {
+        "required": ["deliver"],
+        "properties": {
+          "tone": { "const": "neutral" },
+          "deliver": { "$ref": "#/$defs/workerSession" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": { "const": "step.started" },
+          "step": { "properties": { "name": { "pattern": "^work-[1-9][0-9]*$" } } }
+        }
+      },
+      "then": {
+        "required": ["deliver"],
+        "properties": {
+          "deliver": {
+            "required": ["cause"],
+            "properties": { "cause": { "$ref": "#/$defs/cause" } }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "step.finished" } } },
+      "then": {
+        "properties": {
+          "deliver": { "properties": { "verdict": { "enum": ["approve", "changes"] } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "task.finished" } }, "required": ["deliver"] },
+      "then": { "properties": { "deliver": { "$ref": "#/$defs/end" } } }
+    }
+  ],
+  "$defs": {
+    "repo": { "type": "string", "pattern": "^[^/\\s]+/[^/\\s]+$" },
+    "issue": { "type": "integer", "minimum": 1 },
+    "cause": { "enum": ["new", "review", "check", "conflict", "no-result"] },
+    "worker": {
+      "type": "object",
+      "required": ["repo", "issue", "role", "step", "handle"],
+      "properties": {
+        "repo": { "$ref": "#/$defs/repo" },
+        "issue": { "$ref": "#/$defs/issue" },
+        "role": { "enum": ["implementer", "reviewer"] },
+        "step": { "type": "string", "pattern": "^(work|review)-[1-9][0-9]*$" },
+        "handle": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "workerSession": {
+      "type": "object",
+      "required": ["handle", "session"],
+      "properties": {
+        "handle": { "type": "string", "minLength": 1 },
+        "session": {
+          "type": "object",
+          "required": ["harness", "id", "cwd"],
+          "properties": {
+            "harness": { "type": "string", "minLength": 1 },
+            "id": { "type": "string", "minLength": 1 },
+            "cwd": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "end": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["end", "pull"],
+          "properties": {
+            "end": { "const": "merged" },
+            "pull": { "type": "integer", "minimum": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["end", "reason"],
+          "properties": {
+            "end": { "const": "needs you" },
+            "reason": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    }
+  }
+}
