@@ -1,6 +1,6 @@
 # Old loop
 
-Until #1774; `deliver-loop` runs the [new loop](loop.md). Start:
+Until #1774; the command deliver-loop (`scripts/deliver-loop.mts`) runs the [new loop](loop.md). Start:
 
 ```powershell
 node <skill-dir>/scripts/deliver-loop-old.mts --milestone M<nnn>

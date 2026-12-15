@@ -1,6 +1,6 @@
 # Loop
 
-`deliver-loop` (the launcher of `skills-manage`, or `node <skill-dir>/scripts/deliver-loop.mts`) delivers ready issues from `ready` to merged, one worktree and one agent session at a time per issue ([ADR 0029](https://github.com/GravionLabs/skills/blob/main/docs/adr/0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md)). The code is `scripts/loop/`; `main.mts` is the command line.
+The command deliver-loop (the launcher of `skills-manage`, or `node <skill-dir>/scripts/deliver-loop.mts`) delivers ready issues from `ready` to merged, one worktree and one agent session at a time per issue ([ADR 0029](https://github.com/GravionLabs/skills/blob/main/docs/adr/0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md)). The code is `scripts/loop/`; `main.mts` is the command line.
 
 ## Command line
 
