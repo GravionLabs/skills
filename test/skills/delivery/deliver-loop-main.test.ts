@@ -170,6 +170,26 @@ describe('loop/main.mts', () => {
       'needs you: none',
       'waiting: none',
     ]);
+    // the console (#1772): no colour without a terminal, status lines with the time, the progress bar, the live lines
+    // of each session and its result
+    expect(o.stdout).not.toContain('\x1b[');
+    const status = o.stdout
+      .split('\n')
+      .flatMap((line) => /^\d\d:\d\d:\d\d (#12 .*)$/.exec(line)?.[1] ?? []);
+    expect(status).toEqual(
+      expect.arrayContaining([
+        '#12 start: [PBI] feat(x): thing 12 (2 open)',
+        '#12 work-1: pr https://github.test/pull',
+        '#12 review-1: changes (1 findings, 0 unmet)',
+        '#12 review-2: approve',
+        expect.stringMatching(/^#12 merged: \S+/),
+      ]),
+    );
+    expect(o.stdout).toContain('#13 waits for #12: blocked by #12');
+    expect(o.stdout).toMatch(/^\[█+░*\] 1 of 2$/m);
+    expect(o.stdout).toMatch(/^\[█+\] 2 of 2$/m);
+    expect(o.stdout).toContain('  #12 work of #12\n');
+    expect(o.stdout).toContain('  #12 · Bash npm test\n');
     // #13 starts only after #12 merged and closed
     const merges = o.calls.filter((c) => c.call === 'merge');
     expect(merges.map((m) => m.number)).toEqual([100, 101]);
