@@ -78,7 +78,8 @@ export function createConsole(input: {
   return {
     say,
     log: (text, tone) => say(`${timeOf(now())} ${text}`, tone),
-    session: (nr, line) => say(`  #${nr} ${stripControl(line.text)}`, line.tool ? 'dim' : undefined),
+    session: (nr, line) =>
+      say(`  #${nr} ${stripControl(line.text)}`, line.tool ? 'dim' : undefined),
     progress: (x, y) => say(progressLine(x, y, width), 'info'),
   };
 }
@@ -91,7 +92,10 @@ export function resultLine(
   const head = `#${step.issue} ${step.kind}-${step.n}`;
   if (!result.ok)
     return {
-      text: `${head} ended without a result: ${result.cause}: ${stripControl(result.detail)}`.slice(0, 300),
+      text: `${head} ended without a result: ${result.cause}: ${stripControl(result.detail)}`.slice(
+        0,
+        300,
+      ),
       tone: result.cause === 'stopped' ? 'dim' : 'bad',
     };
   if (step.kind === 'review') {
