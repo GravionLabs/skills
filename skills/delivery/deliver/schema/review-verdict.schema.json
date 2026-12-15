@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/GravionLabs/skills/main/skills/delivery/deliver/schema/review-verdict.schema.json",
+  "title": "result of /deliver-review --json",
+  "description": "The last message of a /deliver-review session started with --json. approve has empty findings and unmet, changes has at least one entry in one of them. Every finding blocks; notes go into comment. Parser: scripts/loop/results.mts parseReviewVerdict.",
+  "type": "object",
+  "required": ["verdict", "findings", "unmet", "head", "comment"],
+  "additionalProperties": false,
+  "properties": {
+    "verdict": { "enum": ["approve", "changes"] },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "summary", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "file": { "type": "string", "pattern": "\\S" },
+          "summary": { "type": "string", "pattern": "\\S" },
+          "source": { "enum": ["PBI", "Feature", "rubric"] }
+        }
+      }
+    },
+    "unmet": { "type": "array", "items": { "type": "string", "pattern": "\\S" } },
+    "head": { "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
+    "comment": { "type": "string", "pattern": "\\S" }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "verdict": { "const": "approve" },
+        "findings": { "maxItems": 0 },
+        "unmet": { "maxItems": 0 }
+      }
+    },
+    {
+      "properties": { "verdict": { "const": "changes" } },
+      "anyOf": [
+        { "properties": { "findings": { "minItems": 1 } } },
+        { "properties": { "unmet": { "minItems": 1 } } }
+      ]
+    }
+  ]
+}
