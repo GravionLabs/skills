@@ -25,15 +25,25 @@ export function* inPickOrder<T extends Item>(
 export function nextIssue({
   tracker,
   ref,
+  ignoreBlockers,
+  log,
 }: {
   tracker: Pick<Tracker, 'repo' | 'leaves' | 'waitReason'>;
   ref: string;
+  /** `--ignore-blockers`: a `held` leaf is warned about and not held. */
+  ignoreBlockers?: boolean;
+  log?: (text: string) => void;
 }): GateResult {
   const leaves = tracker.leaves(ref);
   if (!leaves)
     throw new UsageError(`${ref} is no Feature, Epic, Objective or milestone of ${tracker.repo}`);
   const waiting: Record<string, unknown>[] = [];
-  const reasonOf = (leaf: (typeof leaves)[number]) => leaf.held ?? tracker.waitReason(leaf);
+  const reasonOf = (leaf: (typeof leaves)[number]) => {
+    if (!leaf.held) return tracker.waitReason(leaf);
+    if (!ignoreBlockers) return leaf.held;
+    log?.(`warning: ${leaf.repo ?? tracker.repo}#${leaf.id} ${leaf.held}, run anyway`);
+    return tracker.waitReason(leaf);
+  };
   for (const { item, reason } of inPickOrder(leaves, reasonOf)) {
     const found = { repo: item.repo ?? tracker.repo, number: item.id, title: item.title };
     if (reason) {
@@ -82,6 +92,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
         repo: { type: 'string' },
         tracker: { type: 'string' },
         'trust-authors': { type: 'boolean', default: false },
+        'ignore-blockers': { type: 'boolean', default: false },
       },
     });
     const [ref, ...rest] = positionals;
@@ -89,6 +100,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       throw new UsageError('give exactly one issue number or milestone title');
     const cwd = process.cwd();
     const deliver = configuredDeliver(cwd);
+    const skippedWaits = new Set<string>();
+    const log = (text: string): void => console.error(text);
     const tracker = await loadTracker(values.tracker ?? deliver.tracker ?? 'github', {
       cwd,
       repo: values.repo,
@@ -96,9 +109,20 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       base: 'release/next',
       selection: {},
       trustAuthors: values['trust-authors'],
+      ignoreBlockers: values['ignore-blockers'],
+      skippedWaits,
       requireReady: deliver.requireReady === true,
-      log: (text) => console.error(text),
+      log,
     });
-    return nextIssue({ tracker, ref });
+    return nextIssue({
+      tracker,
+      ref,
+      ignoreBlockers: values['ignore-blockers'],
+      // a `Requires:` line of the Feature is also warned about by the tracker
+      log: (text) => {
+        if (!skippedWaits.has(text)) log(text);
+        skippedWaits.add(text);
+      },
+    });
   });
 }

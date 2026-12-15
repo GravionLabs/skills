@@ -29,7 +29,7 @@ One of two forms:
 
 `Requires: <owner>/<repo>#<feature>`
 
-- `#<feature>`: the Feature is closed and the release that shipped its last PBI is tagged.
+- `#<feature>`: the Feature is closed and the release that shipped its last PBI is tagged. That is the tag of the version in the milestone title of the last PBI or Bug, or else the newest `v<x.y.z>` tag (no pre-release) when it contains a merge commit of a merged pull request that closed it or names it `(#<nr>)`.
 - `released`: the milestone is closed (`github-milestone close`).
 - `rc` (the normal case): the `release-test` issue of the milestone carries the marker `<!-- release-test-rc -->`.
 - Code dependencies between issues stay native `blocked-by` links, never `Requires`. Into another repository, `deliver` waits for the blocker to close as completed, nothing more; only a `Requires:` line waits for a release.

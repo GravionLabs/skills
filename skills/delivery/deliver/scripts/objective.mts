@@ -95,39 +95,59 @@ export function milestoneKey(title: string): string | undefined {
   return /^M(\d+(?:\.\d+)*)(?!\S)/i.exec(title)?.[1]?.split('.').map(Number).join('.');
 }
 
-/** The milestone of a merged PBI is the release that shipped it (ADR 0010); it is released when its tag exists. */
-function shipped(issue: TrackedIssue, reader: ObjectiveReader): boolean {
+/** Whether a release holds the work; `cause` says why none does, unset when its milestone or Feature already does. */
+type Release = { released: boolean; cause?: string };
+
+/**
+ * The milestone of a merged PBI is the release that shipped it (ADR 0010); it is released when its tag exists.
+ * Otherwise (no milestone, or one without a tagged version) it is released when the newest release tag of its
+ * repository contains a merge commit of one of its merged pull requests (#1754).
+ */
+function shipped(issue: TrackedIssue, reader: ObjectiveReader): Release {
   const version = VERSION.exec(issue.milestone ?? '')?.[1]?.replace(/^v/, '');
-  return !!version && [`v${version}`, version].some((tag) => reader.hasTag(issue.repo, tag));
+  if (version && [`v${version}`, version].some((tag) => reader.hasTag(issue.repo, tag)))
+    return { released: true };
+  const commits = reader.mergeCommits({ repo: issue.repo, number: issue.number });
+  const [first] = commits;
+  // a version without a tag already names the awaited release
+  if (!first)
+    return { released: false, ...(!version && { cause: 'no merged pull request found' }) };
+  const tag = reader.latestReleaseTag(issue.repo);
+  if (tag && commits.some((sha) => reader.tagContains(issue.repo, tag, sha)))
+    return { released: true };
+  return { released: false, cause: `no release tag contains ${first.slice(0, 7)}` };
 }
 
 /** Closed as completed: an issue closed as not planned or as a duplicate shipped nothing. */
 const completed = (issue: TrackedIssue): boolean =>
   issue.state === 'closed' && !['not_planned', 'duplicate'].includes(issue.stateReason ?? '');
 
-/** The Feature is closed and the release that shipped its last PBI or Bug is tagged. */
-function featureReleased(ref: IssueRef, reader: ObjectiveReader): boolean {
+/** The Feature is closed and a release holds its last PBI or Bug. */
+function featureReleased(ref: IssueRef, reader: ObjectiveReader): Release {
   const feature = reader.issue(ref);
-  if (!feature || !completed(feature)) return false;
+  if (!feature || !completed(feature)) return { released: false };
   const last = reader
     .subIssues(ref)
     .filter((i) => completed(i) && (isKind(i, 'pbi') || isKind(i, 'bug')))
     .sort((a, b) => Date.parse(a.closedAt ?? '') - Date.parse(b.closedAt ?? ''))
     .pop();
-  return !!last && shipped(last, reader);
+  return last ? shipped(last, reader) : { released: false };
 }
 
 /** Whether a `Requires:` line holds. `rc` counts as `released`. */
 export function requirementState(req: Requirement, reader: ObjectiveReader): RequirementState {
-  const met =
+  const release: Release =
     'feature' in req
       ? featureReleased({ repo: req.repo, number: req.feature }, reader)
-      : reader
-          .milestones(req.repo)
-          .some((m) => m.closed && milestoneKey(m.title) === milestoneKey(req.milestone));
-  if (met) return { state: 'met' };
+      : {
+          released: reader
+            .milestones(req.repo)
+            .some((m) => m.closed && milestoneKey(m.title) === milestoneKey(req.milestone)),
+        };
+  if (release.released) return { state: 'met' };
   const target = 'feature' in req ? `#${req.feature}` : `@${req.milestone}`;
-  return { state: 'waiting', reason: `upstream ${req.repo}${target} not released` };
+  const cause = release.cause ? ` (${release.cause})` : '';
+  return { state: 'waiting', reason: `upstream ${req.repo}${target} not released${cause}` };
 }
 
 const same = (a: IssueRef, b: IssueRef): boolean =>
