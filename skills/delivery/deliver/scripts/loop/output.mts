@@ -25,6 +25,14 @@ export function colourOn(stream: { isTTY?: boolean }, env: NodeJS.ProcessEnv): b
 export const paint = (text: string, tone: Tone | undefined, on: boolean): string =>
   on && tone ? `\x1b[${CODES[tone]}m${text}\x1b[0m` : text;
 
+// CSI (`ESC [ … final`), OSC (`ESC ] … BEL` or `ESC \\`), DCS/SOS/PM/APC strings, other two-byte escapes, their C1
+// forms, and every other control character but tab and newline.
+const CONTROL =
+  /\x1b\[[0-?]*[ -/]*[@-~]|\x9b[0-?]*[ -/]*[@-~]|(?:\x1b[\]PX^_]|[\x90\x98\x9d\x9e\x9f])[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)?|\x1b[ -/]*[0-~]?|[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+
+/** Text of a session without escape sequences and control characters: it cannot move the cursor or retitle the terminal. */
+export const stripControl = (text: string): string => text.replace(CONTROL, '');
+
 /** `HH:MM:SS` of the local clock. */
 export const timeOf = (date: Date): string => date.toTimeString().slice(0, 8);
 
@@ -70,7 +78,7 @@ export function createConsole(input: {
   return {
     say,
     log: (text, tone) => say(`${timeOf(now())} ${text}`, tone),
-    session: (nr, line) => say(`  #${nr} ${line.text}`, line.tool ? 'dim' : undefined),
+    session: (nr, line) => say(`  #${nr} ${stripControl(line.text)}`, line.tool ? 'dim' : undefined),
     progress: (x, y) => say(progressLine(x, y, width), 'info'),
   };
 }
@@ -83,7 +91,7 @@ export function resultLine(
   const head = `#${step.issue} ${step.kind}-${step.n}`;
   if (!result.ok)
     return {
-      text: `${head} ended without a result: ${result.cause}: ${result.detail}`.slice(0, 300),
+      text: `${head} ended without a result: ${result.cause}: ${stripControl(result.detail)}`.slice(0, 300),
       tone: result.cause === 'stopped' ? 'dim' : 'bad',
     };
   if (step.kind === 'review') {
@@ -97,7 +105,7 @@ export function resultLine(
   }
   const { result: end, text } = result.value as WorkerResult;
   return {
-    text: `${head}: ${end} ${text.split('\n')[0] ?? ''}`.slice(0, 300),
+    text: `${head}: ${end} ${stripControl(text.split('\n')[0] ?? '')}`.slice(0, 300),
     tone: end === 'pr' ? 'ok' : 'warn',
   };
 }

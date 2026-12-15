@@ -8,6 +8,7 @@ import {
   colourOn,
   createConsole,
   resultLine,
+  stripControl,
   waitLine,
 } from '../../../skills/delivery/deliver/scripts/loop/output.mts';
 
@@ -62,6 +63,36 @@ describe('createConsole', () => {
     expect(lines[2]).toBe('\x1b[2m  #12 · Bash npm test\x1b[0m');
     expect(lines[3]).toBe('  #12 all green');
     expect(readFileSync(path.join(dir, 'colour.log'), 'utf8')).not.toContain(ESC);
+  });
+});
+
+describe('stripControl', () => {
+  it.each([
+    ['colour', 'a \x1b[31mred\x1b[0m b', 'a red b'],
+    ['cursor move and clear', '\x1b[2J\x1b[1;1Hx\x1b[K', 'x'],
+    ['window title, BEL', '\x1b]0;owned\x07title', 'title'],
+    ['hyperlink, ST', '\x1b]8;;https://e.test\x1b\\link\x1b]8;;\x1b\\', 'link'],
+    ['DCS', '\x1bPq#0\x1b\\done', 'done'],
+    ['C1 CSI', '\x9b31mred', 'red'],
+    ['two-byte escape', '\x1bcreset', 'reset'],
+    ['carriage return, backspace, bell', 'a\rb\bc\x07', 'abc'],
+    ['tab and plain text stay', 'a\tb ü #12', 'a\tb ü #12'],
+  ])('%s', (_, text, plain) => {
+    expect(stripControl(text)).toBe(plain);
+  });
+
+  it('a session line and a worker result lose the sequences of the session; the loop keeps its own colour', () => {
+    const lines: string[] = [];
+    const out = createConsole({ print: (line) => lines.push(line), colour: true });
+    out.session(4, { text: '· Bash echo \x1b]0;pwned\x07\x1b[2Jhi', tool: true });
+    out.session(4, { text: '\x1b[31mtext\x1b[0m' });
+    expect(lines).toEqual(['\x1b[2m  #4 · Bash echo hi\x1b[0m', '  #4 text']);
+    expect(
+      resultLine(
+        { kind: 'work', issue: 4, n: 1 },
+        { ok: true, value: { result: 'pr', text: '\x1b]0;x\x07https://x/pull/5' } },
+      ).text,
+    ).toBe('#4 work-1: pr https://x/pull/5');
   });
 });
 
