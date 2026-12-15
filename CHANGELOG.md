@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.33.0] — 2026-12-15
+
+### Features
+- **deliver**: One issue goes from ready to merged in one function (#1770) (#1781)
+
+
 ## [6.32.0] — 2026-12-15
 
 ### Features
