@@ -3,6 +3,7 @@ name: deliver-review
 description: 'Review the pull request of one delivered issue in its own session and write a verdict file. Use for "/deliver-review 12 --pr <url>".'
 disable-model-invocation: true
 metadata:
+  requires: deliver
   opencode/autoinvoke: 'false'
 ---
 
