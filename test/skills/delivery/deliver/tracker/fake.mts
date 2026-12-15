@@ -65,6 +65,10 @@ export type Scenario = {
       issues?: FakeIssue[];
       milestones?: { title: string; closed: boolean }[];
       tags?: string[];
+      /** Commits of each tag, by tag name. */
+      tagCommits?: Record<string, string[]>;
+      /** The merge commits of the merged pull requests of an issue, by issue number. */
+      merges?: Record<number, string[]>;
       /** The token cannot read the children and links of its issues: those reads throw. */
       unreadable?: boolean;
     }
@@ -172,7 +176,15 @@ export type Scenario = {
   shared?: boolean;
 };
 
-export function create({ selection, repo: named, base, requireReady }: TrackerContext): Tracker {
+export function create({
+  selection,
+  repo: named,
+  base,
+  requireReady,
+  ignoreBlockers,
+  skippedWaits = new Set<string>(),
+  log,
+}: TrackerContext): Tracker {
   const dir = String(process.env.FAKE_DIR);
   // a unit of an Objective run names its repository: its items come from `repositories`
   // FAKE_REPO: the repository of the checkout, for a loop test whose Objective lives in a repository of its own
@@ -329,6 +341,12 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
           ),
       })),
     hasTag: (repo, tag) => repository(repo)?.tags?.includes(tag) ?? false,
+    mergeCommits: (ref) => repository(ref.repo)?.merges?.[ref.number] ?? [],
+    latestReleaseTag: (repo) =>
+      (repository(repo)?.tags ?? [])
+        .filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag))
+        .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0],
+    tagContains: (repo, tag, sha) => repository(repo)?.tagCommits?.[tag]?.includes(sha) ?? false,
     blockers(ref) {
       const issue = repository(ref.repo)?.issues?.find((i) => i.number === ref.number);
       return (issue?.blockedBy ?? []).map((value) => {
@@ -408,6 +426,15 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
     }));
   };
 
+  /** As the GitHub tracker: with `--ignore-blockers` a wait is warned about once and skipped. */
+  const skip = (number: number, reason: string | undefined): string | undefined => {
+    if (!ignoreBlockers || !reason) return reason;
+    const warning = `warning: ${repo}#${number} ${reason}, run anyway`;
+    if (!skippedWaits.has(warning)) log?.(warning);
+    skippedWaits.add(warning);
+    return undefined;
+  };
+
   return {
     name: 'fake',
     repo,
@@ -446,7 +473,7 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
         const blocked = { repo: item.repo ?? repo, number: item.id };
         return (
           held ??
-          blockReason(blocked, reader.blockers(blocked), reader) ??
+          skip(item.id, blockReason(blocked, reader.blockers(blocked), reader)) ??
           reader.readyReason?.(blocked)
         );
       }
@@ -463,10 +490,11 @@ export function create({ selection, repo: named, base, requireReady }: TrackerCo
           !closed.has(id) &&
           !(outside && !scenario.items.some((i) => i.id === id)),
       );
-      if (open.length > 0) return `blocked by ${open.map((id) => `#${id}`).join(', ')}`;
+      if (open.length > 0)
+        return skip(item.id, `blocked by ${open.map((id) => `#${id}`).join(', ')}`);
       for (const value of blockers.filter((b) => typeof b === 'string')) {
         const state = blockerState(parseObjective(value), reader);
-        if (state.state === 'waiting') return state.reason;
+        if (state.state === 'waiting') return skip(item.id, state.reason);
       }
       return undefined;
     },

@@ -59,7 +59,7 @@ export type UnpushedWorkflows = { branch: string; commit: string };
 
 /**
  * The newest branch `<type>/<issue>-<slug>` of a checkout (only `branch`, when given) with a commit on no remote that
- * changes a workflow: the App of the loop has no `workflows` permission, so GitHub refuses that push (#1569). The
+ * changes a workflow: GitHub refused that push, as the token of the loop had no `workflows` permission (#1569, #1758). The
  * name ends up in a command a person runs, so a name with other characters is never returned. Unreadable: nothing.
  */
 export function unpushedWorkflows(

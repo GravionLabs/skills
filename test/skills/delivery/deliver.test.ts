@@ -1375,7 +1375,7 @@ describe('deliver loop', () => {
       return file;
     };
 
-    it('mints a repository-limited token without workflow or administration permission and hands it to the session', async () => {
+    it('mints a repository-limited token with workflows but without administration permission and hands it to the session', async () => {
       const out = await loop(
         { items: [{ id: 201, title: '[PBI] feat: app' }] },
         {
@@ -1399,7 +1399,7 @@ describe('deliver loop', () => {
       expect(requests.every((r) => r.jwtValid)).toBe(true);
       const body = requests[1]?.body as { repositories: string[]; permissions: object };
       expect(body.permissions).toEqual(APP_PERMISSIONS);
-      expect(Object.keys(body.permissions)).not.toContain('workflows');
+      expect(body.permissions).toMatchObject({ workflows: 'write' });
       expect(Object.keys(body.permissions)).not.toContain('administration');
       expect(body.repositories).toHaveLength(1);
       // the merge is the tracker's call in the loop process, which has no token of its own

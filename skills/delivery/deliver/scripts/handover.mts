@@ -12,7 +12,8 @@ export const workflowPushReason = (
   root: string,
   { branch, commit }: { branch: string; commit: string },
 ): string =>
-  `${WORKFLOW_PUSH}: the GitHub App of the loop has no workflows permission (branch ${branch}, commit ${commit}); ` +
+  `${WORKFLOW_PUSH}: the token of the loop has no workflows permission (branch ${branch}, commit ${commit}; ` +
+  'grant the GitHub App "Workflows: read and write" and accept it on the installation); ' +
   `${PUSH_WITH}git -C '${root.replaceAll("'", `'\\''`)}' push origin ${commit}:refs/heads/${branch}`;
 
 /** The reason of the loop as one word of the marker; the first match wins. */

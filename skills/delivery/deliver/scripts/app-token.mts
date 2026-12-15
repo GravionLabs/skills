@@ -8,8 +8,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { adoptLegacyEnv } from './legacy.mts';
 
-/** Contents, pull requests and issues. No `workflows`, no `administration`. */
-export const APP_PERMISSIONS = { contents: 'write', pull_requests: 'write', issues: 'write' };
+/**
+ * `APP_PERMISSIONS` without `workflows`: asked for when an installation does not grant `workflows` yet (#1758). A
+ * workflow commit of such a token is refused at the push and ends in the `workflow-push` hand-over.
+ */
+export const APP_PERMISSIONS_WITHOUT_WORKFLOWS = {
+  contents: 'write',
+  pull_requests: 'write',
+  issues: 'write',
+};
+/** Contents, pull requests, issues and workflows (a session pushes `.github/workflows/` changes). No `administration`. */
+export const APP_PERMISSIONS = { ...APP_PERMISSIONS_WITHOUT_WORKFLOWS, workflows: 'write' };
 
 /**
  * `commandDir`: the working directory of the key command, default the one of the process. `from`: where the settings
@@ -217,10 +226,23 @@ export async function mintToken(
     }
   };
   const installation = await call('GET', `/repos/${repo}/installation`);
-  const created = await call('POST', `/app/installations/${installation.id}/access_tokens`, {
-    repositories: [repo.split('/')[1]],
-    permissions: APP_PERMISSIONS,
-  });
+  const route = `/app/installations/${installation.id}/access_tokens`;
+  const ask = (permissions: Record<string, string>) =>
+    call('POST', route, { repositories: [repo.split('/')[1]], permissions });
+  let created: Record<string, unknown>;
+  try {
+    created = await ask(APP_PERMISSIONS);
+  } catch (error) {
+    // GitHub answers 422 when the installation does not grant a permission asked for: the App or its installation
+    // lacks `workflows` (not granted, or the new permission not accepted yet). The loop works on without it (#1758).
+    // Another 422 (a repository the installation cannot reach) fails again without `workflows` and is thrown.
+    if (!(error instanceof MintError) || error.status !== 422) throw error;
+    created = await ask(APP_PERMISSIONS_WITHOUT_WORKFLOWS);
+    log(
+      `${repo}: the installation of the GitHub App does not grant workflows: the token has no workflows permission, ` +
+        'a workflow change is handed over',
+    );
+  }
   return { token: String(created.token), expiresAt: Date.parse(String(created.expires_at)) };
 }
 

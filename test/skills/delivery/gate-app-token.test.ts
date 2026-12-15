@@ -19,7 +19,11 @@ import {
   appMint,
   appTokenCommand,
 } from '../../../skills/delivery/deliver/scripts/gates/app-token.mts';
-import { mintToken } from '../../../skills/delivery/deliver/scripts/app-token.mts';
+import {
+  APP_PERMISSIONS,
+  APP_PERMISSIONS_WITHOUT_WORKFLOWS,
+  mintToken,
+} from '../../../skills/delivery/deliver/scripts/app-token.mts';
 import { gateMain, readResult } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 
 const gate = path.resolve(
@@ -228,6 +232,56 @@ process.stdout.write(fs.readFileSync(${JSON.stringify(key)}, 'utf8'));`,
     const missing = stubFetch(granted, () => json(404, {}));
     await expect(mint()).rejects.toThrow('HTTP 404');
     expect(missing).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for workflows and, on a 422 of an installation without it, mints once more without workflows (#1758)', async () => {
+    const settings = { appId: '4242', keyFile: key };
+    const bodies: unknown[] = [];
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async (url, init) => {
+        if (url.endsWith('/installation')) return json(200, { id: 5 });
+        const body = JSON.parse(init?.body as string) as { permissions: Record<string, string> };
+        bodies.push(body.permissions);
+        return 'workflows' in body.permissions ? json(422, {}) : granted();
+      },
+    );
+    vi.stubGlobal('fetch', fetch);
+    const logs: string[] = [];
+    await expect(
+      mintToken(settings, 'acme/widget', undefined, (text) => logs.push(text)),
+    ).resolves.toMatchObject({ token: SECRET });
+    expect(bodies).toEqual([APP_PERMISSIONS, APP_PERMISSIONS_WITHOUT_WORKFLOWS]);
+    expect(APP_PERMISSIONS).toMatchObject({ workflows: 'write' });
+    expect(APP_PERMISSIONS_WITHOUT_WORKFLOWS).not.toHaveProperty('workflows');
+    expect(logs).toEqual([
+      expect.stringMatching(/^acme\/widget: .* does not grant workflows: .* handed over$/),
+    ]);
+  });
+
+  it('asks only once with workflows when the installation grants it', async () => {
+    const fetch = stubFetch();
+    const logs: string[] = [];
+    await mintToken({ appId: '4242', keyFile: key }, 'acme/widget', undefined, (text) =>
+      logs.push(text),
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(logs).toEqual([]);
+  });
+
+  it.each([401, 403, 404])('does not fall back on a %i of the token request', async (status) => {
+    const fetch = stubFetch(() => json(status, {}));
+    await expect(mintToken({ appId: '4242', keyFile: key }, 'acme/widget')).rejects.toThrow(
+      `HTTP ${status}`,
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws a 422 that also comes without workflows', async () => {
+    const fetch = stubFetch(() => json(422, {}));
+    await expect(mintToken({ appId: '4242', keyFile: key }, 'acme/widget')).rejects.toThrow(
+      'HTTP 422',
+    );
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it('ends the pause before a repeat on a stop request', async () => {
