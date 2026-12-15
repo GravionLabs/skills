@@ -59,7 +59,7 @@ describe('apm-hub leftovers (#163)', () => {
     const files = walk(path.join(root, 'site')).filter(
       (f) =>
         /\.(md|json|ts|mts|js|mjs|vue|css)$/.test(f) &&
-        !/[\\/](dist|cache)[\\/]/.test(f) &&
+        !/[\\/](dist|\.astro)[\\/]/.test(f) &&
         (!f.endsWith('.md') ||
           f.startsWith(concepts) ||
           f === path.join(root, 'site', 'README.md')),
@@ -73,7 +73,7 @@ describe('apm-hub leftovers (#163)', () => {
 
   it('the site package names the GravionLabs skills documentation site', () => {
     expect(JSON.parse(read('site/package.json')).description).toBe(
-      'The GravionLabs skills documentation site (VitePress).',
+      'The GravionLabs skills documentation site (Astro Starlight).',
     );
   });
 

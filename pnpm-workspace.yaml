@@ -2,32 +2,16 @@ packages:
   - '.'
   - site
 
-# The pages of the documentation site are the markdown files of `site/`; VitePress
-# compiles them to code that imports `vue`: it must be found from the repository root. The dev server
-# pre-bundles its dependencies from there too (`optimizeDeps.include` of VitePress and the Mermaid
-# plugin); without them CommonJS packages such as `dayjs` reach the browser unbundled and the page stays blank.
-publicHoistPattern:
-  - vue
-  - vitepress
-  - mermaid
-  - dayjs
-  - cytoscape
-  - cytoscape-cose-bilkent
-  - '@braintree/sanitize-url'
-
-overrides:
-  # VitePress 1 asks for Vite 5, which gets no security fixes: Vite 6 is what @vitejs/plugin-vue 5 still supports (#1292).
-  'vite@^5': ^6.4.6
-
 allowBuilds:
   '@ast-grep/cli': true
   esbuild: true
   puppeteer: true
+  sharp: true
 
 # 7 days, in minutes: a younger release reaches neither the lockfile nor an install (GravionLabs/ci#239).
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   # Renovate security update: vitest@4.1.11
   - vitest@4.1.11
-  # Renovate security update: vite@6.4.6
-  - vite@6.4.6
+  # The shared theme of the Pages sites is our own package (#1697).
+  - '@gravionlabs/helix-starlight@23.6.2'

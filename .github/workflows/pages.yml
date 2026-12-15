@@ -1,6 +1,6 @@
 name: Pages
 
-# The documentation site (site/, VitePress) on GitHub Pages, built and deployed by the reusable workflow of
+# The documentation site (site/, Astro Starlight) on GitHub Pages, built and deployed by the reusable workflow of
 # GravionLabs/ci. Pull requests that touch the site build it as a dry run (tests, dead links); a push to main
 # deploys (Settings -> Pages -> Source must be "GitHub Actions"). To build without publishing set `deploy: false`.
 # The generated skill list (site/skill-list.md, gitignored) is built by the pre-build step and never committed.
@@ -28,7 +28,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    uses: GravionLabs/ci/.github/workflows/vitepress-pages.yml@v1
+    uses: GravionLabs/ci/.github/workflows/pages.yml@v1
     with:
       site-path: site
       package-manager: pnpm

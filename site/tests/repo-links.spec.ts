@@ -1,6 +1,12 @@
-import { createMarkdownRenderer } from 'vitepress';
 import { describe, expect, it } from 'vitest';
-import { type RepoFiles, isSitePage, repoLink, repoLinksPlugin } from '../.vitepress/repo-links';
+import {
+  type MarkdownNode,
+  type RepoFiles,
+  isSitePage,
+  remarkRepoLinks,
+  repoLink,
+  siteLink,
+} from '../src/lib/repo-links.mts';
 
 /** A repository with these files and folders (a path ending in `/` is a folder). */
 const files = (...paths: string[]): RepoFiles => ({
@@ -37,7 +43,7 @@ describe('isSitePage', () => {
   it('is nothing else: not the README, tests or packages of site/, not docs/', () => {
     expect(isSitePage('site/README.md')).toBe(false);
     expect(isSitePage('site/tests/fixture.md')).toBe(false);
-    expect(isSitePage('site/node_modules/vitepress/README.md')).toBe(false);
+    expect(isSitePage('site/node_modules/astro/README.md')).toBe(false);
     expect(isSitePage('docs/adr/0001-agent-progress-events.md')).toBe(false);
     expect(isSitePage('docs/spikes/deliver.md')).toBe(false);
     expect(isSitePage('README.md')).toBe(false);
@@ -123,117 +129,92 @@ describe('repoLink from a page in site/', () => {
   });
 });
 
-describe('repoLink from the README embedded as the home page', () => {
-  const link = (href: string) => repoLink(href, 'index.md', repo);
+describe('siteLink', () => {
+  const link = (href: string, page = 'concepts/agent-frontmatter.md', base = '/skills/') =>
+    siteLink(href, page, repo, base);
 
-  it('resolves docs/... links as site pages', () => {
-    expect(link('site/usage/install.md')).toBe('usage/install.md');
-    expect(link('./site/usage/install.md#a')).toBe('usage/install.md#a');
+  it('turns a link to a page into its route below the base', () => {
+    expect(link('../usage/install.md#a')).toBe('/skills/usage/install#a');
+    expect(link('agent-frontmatter.md?x=1')).toBe('/skills/concepts/agent-frontmatter?x=1');
+    expect(link('site/usage/install.md', 'index.md')).toBe('site/usage/install.md');
+    expect(link('usage/install.md', 'index.md', '/')).toBe('/usage/install');
   });
-  it('sends other repository paths to GitHub', () => {
-    expect(link('AGENTS.md')).toBe(`${GH}/blob/main/AGENTS.md`);
-    expect(link('CONTRIBUTING.md')).toBe(`${GH}/blob/main/CONTRIBUTING.md`);
-    expect(link('packages/shared')).toBe(`${GH}/tree/main/packages/shared`);
-    expect(link('scripts/check-manifests.mjs')).toBe(`${GH}/blob/main/scripts/check-manifests.mjs`);
+
+  it('puts the base in front of a root link, once', () => {
+    expect(link('/skill-list')).toBe('/skills/skill-list');
+    expect(link('/skills/skill-list')).toBe('/skills/skill-list');
+    expect(link('/skill-list', 'index.md', '/')).toBe('/skill-list');
+    expect(link('//example.org/x')).toBe('//example.org/x');
   });
-  it('leaves missing site pages alone', () => {
-    expect(link('site/missing.md')).toBe('site/missing.md');
-  });
-  it('leaves a generated page alone while it is absent', () => {
-    expect(link('site/agent-list.md')).toBe('site/agent-list.md');
-  });
-  it('sends the ADRs and spikes of docs/ to GitHub', () => {
-    expect(link('docs/adr/0001-agent-progress-events.md')).toBe(
-      `${GH}/blob/main/docs/adr/0001-agent-progress-events.md`,
-    );
-    expect(link('docs/spikes/deliver.md')).toBe(`${GH}/blob/main/docs/spikes/deliver.md`);
-  });
-  it('sends a site directory to GitHub as a tree, since the site has no page for it', () => {
-    expect(link('site/usage/')).toBe(`${GH}/tree/main/site/usage`);
-    expect(link('site/usage')).toBe(`${GH}/tree/main/site/usage`);
-  });
-  it('keeps query strings and anchors', () => {
-    expect(link('site/usage/install.md?x=1')).toBe('usage/install.md?x=1');
-    expect(link('AGENTS.md?plain=1#a')).toBe(`${GH}/blob/main/AGENTS.md?plain=1#a`);
-  });
-  it('treats README.md like index.md', () => {
-    expect(repoLink('site/usage/install.md', 'README.md', repo)).toBe('usage/install.md');
-    expect(repoLink('AGENTS.md', 'README.md', repo)).toBe(`${GH}/blob/main/AGENTS.md`);
-  });
-  it('does not go above the repository root', () => {
-    expect(link('..')).toBe('..');
-    expect(link('../AGENTS.md')).toBe('../AGENTS.md');
-  });
-  it('sends the root to GitHub', () => {
-    expect(link('./')).toBe(`${GH}/tree/main`);
+
+  it('keeps the links of repoLink and those that lead nowhere', () => {
+    expect(link('../../AGENTS.md')).toBe(`${GH}/blob/main/AGENTS.md`);
+    expect(link('#top')).toBe('#top');
+    expect(link('https://example.org/x.md')).toBe('https://example.org/x.md');
+    expect(link('nowhere.md')).toBe('nowhere.md');
   });
 });
 
-describe('the markdown-it plugin', () => {
-  it('rewrites links in text, lists and tables, and not images', async () => {
-    const md = await createMarkdownRenderer(
-      '/docs',
-      { config: (m) => repoLinksPlugin(m as never, repo) },
-      '/',
-    );
-    const html = md.render(
-      [
-        '[pkg](../../packages/shared) and [page](../usage/install.md)',
-        '',
-        '- [file](../../AGENTS.md)',
-        '',
-        '| a |',
-        '| - |',
-        '| [x](../../README.md) |',
-        '',
-        '![shot](../images/x.png)',
-      ].join('\n'),
-      {
-        relativePath: 'concepts/agent-frontmatter.md',
-        path: 'concepts/agent-frontmatter.md',
-        cleanUrls: true,
-      },
-    );
-    expect(html).toContain(`href="${GH}/tree/main/packages/shared"`);
-    expect(html).toContain('href="./../usage/install"');
-    expect(html).toContain(`href="${GH}/blob/main/AGENTS.md"`);
-    expect(html).toContain(`href="${GH}/blob/main/README.md"`);
-    expect(html).toMatch(/src="[^"]*images\/x\.png"/);
-    expect(html).not.toContain('skills/blob/main/docs/images');
-  });
-
-  const render = async (src: string, env: Record<string, unknown>) => {
-    const md = await createMarkdownRenderer(
-      '/docs',
-      { config: (m) => repoLinksPlugin(m as never, repo) },
-      '/',
-    );
-    return md.render(src, { cleanUrls: true, ...env });
+describe('remarkRepoLinks', () => {
+  const plugin = remarkRepoLinks({ repoRoot: '/repo', base: '/skills/', files: repo });
+  const run = (tree: MarkdownNode, path = '/repo/site/concepts/agent-frontmatter.md') => {
+    plugin(tree, { path });
+    return tree;
   };
 
-  it('does nothing without a page path', async () => {
-    const html = await render('[a](AGENTS.md)', {});
-    expect(html).toContain('href="./AGENTS"');
-    expect(html).not.toContain(GH);
-  });
-
-  it('rewrites links nested in emphasis and headings', async () => {
-    const html = await render(
-      '# See [a](AGENTS.md)\n\n**bold [b](packages/shared)** _[c](site/usage/install.md)_',
-      {
-        relativePath: 'index.md',
-      },
-    );
-    expect(html).toContain(`href="${GH}/blob/main/AGENTS.md"`);
-    expect(html).toContain(`href="${GH}/tree/main/packages/shared"`);
-    expect(html).toContain('href="./usage/install"');
-  });
-
-  it('treats index.md as the README at the repository root', async () => {
-    const html = await render('[a](site/usage/install.md) [b](CONTRIBUTING.md)', {
-      relativePath: 'index.md',
+  it('rewrites nested links and reference targets, and not images', () => {
+    const tree = run({
+      type: 'root',
+      children: [
+        { type: 'paragraph', children: [{ type: 'link', url: '../usage/install.md' }] },
+        { type: 'definition', url: '../../AGENTS.md' },
+        { type: 'image', url: '../images/x.png' },
+      ],
     });
-    expect(html).toContain('href="./usage/install"');
-    expect(html).toContain(`href="${GH}/blob/main/CONTRIBUTING.md"`);
+    expect(tree.children?.[0]?.children?.[0]?.url).toBe('/skills/usage/install');
+    expect(tree.children?.[1]?.url).toBe(`${GH}/blob/main/AGENTS.md`);
+    expect(tree.children?.[2]?.url).toBe('../images/x.png');
+  });
+
+  it('drops the first title heading, which Starlight renders itself', () => {
+    const tree = run({
+      type: 'root',
+      children: [
+        { type: 'heading', depth: 1 },
+        { type: 'heading', depth: 2 },
+      ],
+    });
+    expect(tree.children?.map((n) => n.depth)).toEqual([2]);
+  });
+
+  it('shows placeholders such as <issue> as text and keeps comments', () => {
+    const tree = run({
+      type: 'root',
+      children: [
+        { type: 'paragraph', children: [{ type: 'html', value: '<issue>' }] },
+        { type: 'html', value: '<name>' },
+        { type: 'html', value: '<!-- AUTO:start version -->' },
+      ],
+    });
+    expect(tree.children?.[0]?.children).toEqual([{ type: 'text', value: '<issue>' }]);
+    expect(tree.children?.[1]).toEqual({
+      type: 'paragraph',
+      children: [{ type: 'text', value: '<name>' }],
+    });
+    expect(tree.children?.[2]?.type).toBe('html');
+  });
+
+  it('gives the link check the address of the page and the hero links with the base', () => {
+    const frontmatter: Record<string, unknown> = { hero: { actions: [{ link: '/overview' }] } };
+    plugin({ type: 'root' }, { path: '/repo/site/index.md', data: { astro: { frontmatter } } });
+    expect(frontmatter).toEqual({
+      slug: '/',
+      hero: { actions: [{ link: '/skills/overview' }] },
+    });
+  });
+
+  it('leaves a file outside site/ alone', () => {
+    const tree = run({ type: 'root', children: [{ type: 'heading', depth: 1 }] }, '/repo/x.md');
+    expect(tree.children).toHaveLength(1);
   });
 });

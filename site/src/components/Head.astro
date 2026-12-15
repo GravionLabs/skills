@@ -1,0 +1,10 @@
+---
+// Starlight's head, plus the diagram zoom on every page.
+import Default from '@astrojs/starlight/components/Head.astro';
+---
+
+<Default><slot /></Default>
+<script>
+  import { enableDiagramZoom } from '../scripts/diagram-zoom';
+  enableDiagramZoom(document);
+</script>
