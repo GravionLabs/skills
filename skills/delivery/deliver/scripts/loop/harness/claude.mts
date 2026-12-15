@@ -40,7 +40,7 @@ export function claudeSchema(schema: string): string {
       anyOf: _any,
       allOf: _all,
       ...rest
-    } = value as Record<string, unknown>;
+    } = value as { [key: string]: unknown };
     return JSON.stringify(rest);
   } catch {
     return schema;
