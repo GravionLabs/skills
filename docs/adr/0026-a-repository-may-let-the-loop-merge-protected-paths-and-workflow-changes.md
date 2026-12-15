@@ -4,6 +4,7 @@
 - Date: 2026-12-13
 - Issues: #1727, #1728
 - Amends: [ADR 0022](0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md): a protected path the ready issue does not name, and a workflow change, no longer always go to the owner.
+- Amended by: [ADR 0028](0028-the-deliver-app-gets-the-workflows-permission.md) (Proposed): the deliver App gets `workflows` write
 
 ## Context
 

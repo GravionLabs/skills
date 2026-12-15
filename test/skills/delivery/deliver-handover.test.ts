@@ -7,6 +7,7 @@ import {
   handoverNote,
   leafExecutor,
   reasonKind,
+  workflowPushReason,
 } from '../../../skills/delivery/deliver/scripts/handover.mts';
 import { type Verdict, markBody } from '../../../skills/delivery/deliver/scripts/review.mts';
 import { create } from '../../../skills/delivery/deliver/scripts/tracker/github.mts';
@@ -28,6 +29,16 @@ describe('handoverNote', () => {
     ['something else', 'other'],
   ])('names %s %s', (reason, kind) => {
     expect(reasonKind(reason)).toBe(kind);
+  });
+
+  it('names a workflow push without the permission, how to grant it and the push command (#1758)', () => {
+    const reason = workflowPushReason('/r', { branch: 'ci/7-x', commit: 'abc' });
+    expect(reasonKind(reason)).toBe('workflow-push');
+    expect(reason).toContain('the token of the loop has no workflows permission');
+    expect(reason).toContain('"Workflows: read and write" and accept it on the installation');
+    expect(handoverNote({ reason, planned: false, head: 'abc', urls: [] }).body).toContain(
+      "push it with `git -C '/r' push origin abc:refs/heads/ci/7-x`",
+    );
   });
 
   it('keeps text of an agent inside one code span', () => {

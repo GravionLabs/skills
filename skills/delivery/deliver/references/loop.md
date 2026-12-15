@@ -6,11 +6,11 @@ Start:
 node <skill-dir>/scripts/deliver-loop.mts --milestone M<nnn>
 ```
 
-For one issue: `--issues <nr>`. Gates: [gates.md](gates.md). Host verbs: [host-verbs.md](../../host-poimen/references/host-verbs.md). Orchestrators: [orchestration.md](orchestration.md).
+One issue: `--issues <nr>`. Gates: [gates.md](gates.md). Host verbs: [host-verbs.md](../../host-poimen/references/host-verbs.md). Orchestrators: [orchestration.md](orchestration.md).
 
 ## Flags and settings
 
-One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` config key. `machineSessions`, `maxLoad`, `workerEnv` also come from the [machine config](machine-config.md) `$XDG_CONFIG_HOME/gravionlabs/deliver.json`.
+One selection, else exit 64 (not `--clean`). Flags win over `deliver` config keys. `machineSessions`, `maxLoad`, `workerEnv` also from the [machine config](machine-config.md) `$XDG_CONFIG_HOME/gravionlabs/deliver.json`.
 
 | Flag                         | Key               | Default           | Meaning                         |
 | :--------------------------- | :---------------- | :---------------- | :------------------------------ |
@@ -54,15 +54,15 @@ One selection, else exit 64 (not `--clean`). A flag wins over the `deliver` conf
 - `localFullSuite` (default `false`, read by `/deliver`): `true` runs the full suite before the PR.
 - Unknown `deliver` keys: ignored; `DELIVER_MIN_*` is read as `DELIVER_*` (warning).
 
-`machineSessions`: a lock file per slot in `$XDG_STATE_HOME/agent-events/slots`; none free: `waiting for a machine slot`. `maxLoad` is the 1-minute load; above it: `waiting for load`.
+`machineSessions`: one lock file per slot in `$XDG_STATE_HOME/agent-events/slots`; none free: `waiting for a machine slot`. `maxLoad` (1-minute load) exceeded: `waiting for load`.
 
 ## Repair phase
 
-A run first repairs its PRs (`<type>/<nr>-…`): red, conflicting or `agent:handover`, fresh budget each. Foreign commits, `needs-decision`: listed.
+A run first repairs red, conflicting, `agent:handover` PRs (`<type>/<nr>-…`), new budget each. Foreign commits, `needs-decision`: listed.
 
 ## Flow
 
-`leafStep` (`scripts/leaf.mts`, [leaf driver](orchestration.md#leaf-driver)) delivers each issue. Each call returns `start-worker`, `wait-any` or `end`. By hand: `step.mts leaf <nr> --run <run>`. `--report`: `report.md` (flow, cost).
+`leafStep` (`scripts/leaf.mts`, [leaf driver](orchestration.md#leaf-driver)) delivers each issue. Calls return `start-worker`, `wait-any` or `end`. By hand: `step.mts leaf <nr> --run <run>`. `--report`: `report.md` (flow, cost).
 
 ```mermaid
 stateDiagram-v2
@@ -85,25 +85,25 @@ stateDiagram-v2
   ended --> [*]: class
 ```
 
-- Gate ([`project-gate`](gates.md)) red or `timeout`: fix round with its output.
-- Start: only the tracker decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`, from round 2 `--previous` (rubric blocks only if named or changed); none if the guard hands over.
-- `approve`: only the reviewed commit merges; later pushes hand over. Red check: one rerun, then a fix round.
-- `merge_queue` base: the reviewed commit is queued, one PR at a time, up to `--merge-minutes` (above the queue's 20). Removed for red check or conflict: an `update` round; otherwise set aside (`owner-decides`). New runs wait for the entry.
-- `changes`: fix round with `--review-file`; max 4 per issue and run (conflict or queue removal: 3 `update`; red check alone: 2 `red`; [ADR 0027]), rounds 3–4 a tier up, a fifth sets aside as `needs-decision`.
-- No worker result: one retry; `blocked` hands over its question. A harness failure (exit ≠ 0) waits 5, 15, 60 min; a fourth in a row ends the run (exit 5).
-- A merge closes the issue. Several open PRs: hand over.
+- Gate ([`project-gate`](gates.md)) red or `timeout`: fix round with the output.
+- Start: the tracker decides (ADR 0016). Review: fresh worktree at the head, `--no-comment`, round 2+ `--previous` (rubric blocks only if named or changed); none on a guard handover.
+- `approve`: merges only the reviewed commit; later pushes hand over. Red check: one rerun, then fix.
+- `merge_queue` base: queues the reviewed commit, one PR at a time, up to `--merge-minutes` (over the queue's 20). Removed (red check, conflict): an `update` round; else set aside (`owner-decides`). New runs wait for it.
+- `changes`: fix round with `--review-file`; max 4 per issue and run (conflict or queue removal: 3 `update`; red check alone: 2 `red`; [ADR 0027]), rounds 3–4 a tier up, a fifth is `needs-decision`.
+- No worker result: one retry; `blocked`: its question is handed over. Harness failure (exit ≠ 0) waits 5, 15, 60 min; the fourth in a row ends the run (exit 5).
+- Merge closes the issue. Several open PRs: hand over.
 - Unpushed workflow commit: `workflow-push` (`owner-decides`), branch, commit, push (#1569).
 
-An unmerged end has a `class`, first in its comment: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
+An unmerged end's comment starts with its `class`: `owner-merges`, `owner-decides`, `failed`, `refused` (no comment).
 
 ## Risk and labels
 
-- Level: `Level:` of the PR's `## Risk`, at least the issue's (ADR 0020); `high` if the diff has `.github/workflows/`, `.github/actions/` or `CODEOWNERS` (#1757). No level hands over (ADR 0022); `high` merges are commented.
-- Ready issue: merged within plan (#1427); a higher level adds `risk-raised`.
-- Review tier: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, [verifier file, raised baseline](verifier-paths.md), 400 lines, 15 files, 40,000 chars, [no test or a late test change](test-signals.md)); `low` on `fast`: light ([ADR 0027]); `high`: [second review](second-review.md).
+- Level: `Level:` of the PR's `## Risk`, at least the issue's (ADR 0020); `high` if the diff has `.github/workflows/`, `.github/actions/` or `CODEOWNERS` (#1757). No level: hand over (ADR 0022); `high` merges get a comment.
+- Ready issue: merged within plan (#1427); higher level adds `risk-raised`.
+- Review: role `review`; `risk` uses `models.reviewByRisk`; `strong` over the floor (protected path, [verifier file, raised baseline](verifier-paths.md), 400 lines, 15 files, 40,000 chars, [no test or a late test change](test-signals.md)); `low` on `fast`: light ([ADR 0027]); `high`: [second review](second-review.md).
 - Never started (the reason): `needs-decision`, `needs-refinement`, `interactive`, `release-test`, `decision:<type>`.
-- Only the loop writes `agent:handover` (ADR 0017). No mark authorizes a merge (ADR 0013).
-- One comment per marker, first line (`<!-- deliver-handover: … -->`).
+- Only the loop writes `agent:handover` (ADR 0017); no mark authorizes a merge (ADR 0013).
+- One comment per first-line marker (`<!-- deliver-handover: … -->`).
 
 [ADR 0027]: https://github.com/GravionLabs/skills/blob/main/docs/adr/0027-fix-round-cap-and-fast-tier.md
 
@@ -117,16 +117,15 @@ Key `models`: `tiers.<harness>.<fast|standard|strong>`, `roles.<role>`, `effort.
 
 ## Retro and release
 
-Milestone, nothing open: `/retro --milestone <M> --post` (`deliver.retro.enabled`; `deliver.retro.model`; `--no-retro`; once per release), then the release pull request to the default branch (never merged), with `Retro: <url>`.
+No open issue in the milestone: `/retro --milestone <M> --post` (`deliver.retro.enabled`; `deliver.retro.model`; `--no-retro`; once per release), then the never-merged release pull request to the default branch, with `Retro: <url>`.
 
 ## Waiting and ends
 
-- Handed-over PRs: polled/60 s to `handoverMinutes`.
-- Blockers: polled/60 s to `waitMinutes`.
-- Red base: rerun once, else `[Bug] fix: <base> is red` goes first, no ready mark (ADR 0025); max 2 per run.
-- Rate limit: wait, max 3 in a row. HTTP 500/502–504, no answer: reads and App token repeat 3 times, writes never.
-- Token: `DELIVER_SESSION_TOKEN` or App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login. [Setup](https://gravionlabs.github.io/skills/guides/machine-setup).
-- Stop: Ctrl-C or `stop` file; rerun resumes. `.worktrees/wt-<nr>` goes after merge; Windows: `taskkill /T`.
+- Handed-over PRs: polled/60 s to `handoverMinutes`. Blockers: to `waitMinutes`.
+- Red base: one rerun, else `[Bug] fix: <base> is red` goes first, no ready mark (ADR 0025); max 2 per run.
+- Rate limit: wait, max 3×. HTTP 500/502–504, no answer: reads and App token repeat 3 times, writes never.
+- Token: `DELIVER_SESSION_TOKEN` or App (`DELIVER_APP_ID`, `DELIVER_APP_KEY_FILE` or `DELIVER_APP_KEY_COMMAND`); the merge uses your login. App: Contents, Pull requests, Issues, Workflows read and write; 422: mints again without Workflows (logged). [Setup](https://gravionlabs.github.io/skills/guides/machine-setup).
+- Stop: Ctrl-C or `stop` file; rerun resumes. Merge removes `.worktrees/wt-<nr>`; Windows: `taskkill /T`.
 
 | Exit | Meaning                        |
 | :--- | :----------------------------- |
