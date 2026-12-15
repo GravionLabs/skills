@@ -25,14 +25,22 @@ const record = (line: string): Record | undefined => {
 };
 
 /**
- * The schema as `--json-schema` takes it: Claude Code refuses a `$schema` of draft 2020-12 ("no schema with key or
- * ref"), and every session then exits with 1 at once (#1772); the keyword only names the draft, so it is left out.
+ * The schema as `--json-schema` takes it (#1772). Claude Code refuses a `$schema` of draft 2020-12 ("no schema with
+ * key or ref"), and the API a top-level `oneOf`, `anyOf` or `allOf` ("input_schema does not support oneOf, allOf, or
+ * anyOf at the top level"): either ends every session with exit 1 at once. Both are left out; the parsers of
+ * `results.mts` check the rules of the combinators.
  */
 export function claudeSchema(schema: string): string {
   try {
     const value = JSON.parse(schema) as unknown;
     if (!value || typeof value !== 'object' || Array.isArray(value)) return schema;
-    const { $schema: _draft, ...rest } = value as { $schema?: unknown };
+    const {
+      $schema: _draft,
+      oneOf: _one,
+      anyOf: _any,
+      allOf: _all,
+      ...rest
+    } = value as Record<string, unknown>;
     return JSON.stringify(rest);
   } catch {
     return schema;

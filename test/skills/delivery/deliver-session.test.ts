@@ -209,17 +209,20 @@ describe.each(FIXTURES)(
 );
 
 describe('the claude harness', () => {
-  it('passes the schemas of the loop without their $schema, which claude refuses (#1772)', () => {
+  it('passes the schemas without $schema and top-level oneOf, anyOf, allOf, which claude refuses (#1772)', () => {
     for (const file of ['worker-result.schema.json', 'review-verdict.schema.json']) {
       const text = readFileSync(path.join(LOOP, '..', '..', 'schema', file), 'utf8');
       const argv = claude.command({ prompt: 'p', schema: text });
-      const passed = JSON.parse(argv[argv.indexOf('--json-schema') + 1]!) as Record<
-        string,
-        unknown
-      >;
-      const { $schema, ...rest } = JSON.parse(text) as Record<string, unknown>;
-      expect($schema).toBe('https://json-schema.org/draft/2020-12/schema');
-      expect(passed).toEqual(rest);
+      const passed: unknown = JSON.parse(argv[argv.indexOf('--json-schema') + 1] ?? '');
+      const schema = JSON.parse(text) as Record<string, unknown>;
+      expect(schema.$schema).toBe('https://json-schema.org/draft/2020-12/schema');
+      const kept = Object.fromEntries(
+        Object.entries(schema).filter(
+          ([key]) => !['$schema', 'oneOf', 'anyOf', 'allOf'].includes(key),
+        ),
+      );
+      expect(kept.properties).toBeDefined();
+      expect(passed).toEqual(kept);
     }
   });
 
