@@ -5,6 +5,13 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.30.1] — 2026-12-15
+
+### Bug Fixes
+- **deliver**: Request the workflows permission for the loop token (#1758) (#1761)
+- **deliver**: A Requires: edge waits forever when the upstream PBIs have no release milestone (#1754) (#1764)
+
+
 ## [6.30.0] — 2026-12-15
 
 ### Features
