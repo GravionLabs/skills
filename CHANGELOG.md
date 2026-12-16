@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.36.1] — 2026-12-16
+
+### Refactoring
+- Planner and retro no longer depend on the old loop (#1773) (#1798)
+
+
 ## [6.36.0] — 2026-12-16
 
 ### Features
