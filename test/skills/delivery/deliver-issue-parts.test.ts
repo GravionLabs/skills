@@ -202,7 +202,11 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
     const { counts, budget } = counter();
     const now = Date.parse('2026-12-16T08:00:00Z');
     const reset = now / 1000 + 120;
-    const low = { 'X-RateLimit-Remaining': '999', 'X-RateLimit-Reset': String(reset) };
+    const low = {
+      'X-RateLimit-Resource': 'core',
+      'X-RateLimit-Remaining': '999',
+      'X-RateLimit-Reset': String(reset),
+    };
     const { gh, calls } = fakeGh([
       included('200 OK', low, '{}'),
       included('200 OK', { ...low, 'X-RateLimit-Remaining': '4999' }, '{}'),
@@ -228,6 +232,32 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
     expect(counts).toEqual({ calls: 3, notModified: 0, limitWaits: 1 });
     expect(calls).toHaveLength(3);
   });
+
+  it.each([
+    ['search', []],
+    ['graphql', []],
+    [undefined, []],
+    ['core', [120_000]],
+  ])(
+    'an answer of resource %s below the headroom makes the next read wait %j',
+    async (name, waits) => {
+      const now = Date.parse('2026-12-16T08:00:00Z');
+      const low = {
+        ...(name ? { 'X-RateLimit-Resource': name } : {}),
+        'X-RateLimit-Remaining': '999',
+        'X-RateLimit-Reset': String(now / 1000 + 120),
+      };
+      const { gh } = fakeGh([included('200 OK', low, '{}'), '{}']);
+      const waited: number[] = [];
+      const sleep = async (ms: number) => {
+        waited.push(ms);
+      };
+      const call = ghCaller({ repo: 'o/r', gh, now: () => now, sleep });
+      await call('api', 'repos/o/r/issues/1');
+      await call('api', 'repos/o/r/issues/2');
+      expect(waited).toEqual(waits);
+    },
+  );
 });
 
 describe('createGitHub: the required checks of the base (#1805)', () => {

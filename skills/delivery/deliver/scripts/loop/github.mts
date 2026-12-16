@@ -327,10 +327,10 @@ export function ghCaller({
   };
 
   const note = (token: string, headers: Map<string, string>) => {
-    const remaining = Number(headers.get('x-ratelimit-remaining'));
+    const remaining = Number(headers.get('x-ratelimit-remaining') ?? NaN);
     const reset = Number(headers.get('x-ratelimit-reset'));
     if (
-      headers.has('x-ratelimit-remaining') &&
+      headers.get('x-ratelimit-resource') === 'core' &&
       Number.isFinite(remaining) &&
       Number.isFinite(reset)
     )
