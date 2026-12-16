@@ -178,7 +178,7 @@ describe.skipIf(process.platform === 'win32')('Invoke-ReviewerEvals.ps1', () => 
       { tier: 'fast', caught: 0, defects: 1, falseBlocks: 0, clean: 1, costUsd: 1 },
     ]);
     const calls = fs.readFileSync(path.join(dir, 'calls'), 'utf8');
-    expect(calls).toContain('/deliver-review 11 --base main --issue-file ');
+    expect(calls).toContain('Review the pull request of issue #11 into `main`, head ');
     expect(calls).toContain('--json-schema');
     expect(fs.readFileSync(path.join(dir, 'claude.seen'), 'utf8')).toContain('src/paginate.mjs');
   });
