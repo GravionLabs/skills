@@ -272,7 +272,7 @@ function pathsOwner(
     };
   }
   if (ready) {
-    // the same name match as `check-protected.mts` of `planner`: the file as the Technical Notes write it
+    // a name match: the file as the Technical Notes write it
     const named = new Set(ready.named);
     const unnamed = hits.filter((hit) => !named.has(hit.file)).map((hit) => hit.text);
     if (unnamed.length > 0)

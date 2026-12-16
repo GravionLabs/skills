@@ -20,7 +20,7 @@ The `deliver` loop runs `retro --milestone <M> --post` after the last merge of a
 retro #42
 ```
 
-For a `deliver` run the figures come from its run folder (`<git-common-dir>/deliver/<run>/`): cost and peak context per role, review and fix rounds, outcomes, set-aside reasons and the findings of the verdict files. `agentlens` and `gh` fill only what the folder lacks. Pick the run with `retro --run <path>` or `retro --milestone <M>` (several runs are merged by issue, the last result wins). Without a run folder the report says so and uses `agentlens` and `gh`.
+For a `deliver-loop` run the figures come from its events: the issues with their outcome, the worker sessions and their cause, the reviews and their verdicts and the reasons an issue needs you; `retro` also renders the run report from them. `agentlens` and `gh` fill what the events lack, such as cost. Pick the run with `retro --run <run id>` or `retro --milestone <M>` (several runs are merged by issue). Runs of the old loop are not read.
 
 With `--milestone` the report also shows `loop review: <x> changes requested, <y> escaped` and links the escaped findings: problems the loop review approved that another review, a later PBI or Bug, or a Bug within 7 days of the release found. More escaped than requested ranks a candidate on the review rules.
 

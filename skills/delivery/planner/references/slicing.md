@@ -8,7 +8,7 @@ Adapted from `to-tickets` in [mattpocock/skills](https://github.com/mattpocock/s
 - Each item fits one fresh session: a reader can finish it from its body without re-exploring. Too big for that → split; too small to verify alone → merge.
 - Slice by behavior, not by layer. "Add column", "add endpoint", "add UI" as three items is a horizontal split; one item per user-visible behavior is the target.
 - Order by risk and dependency: unknowns and shared foundations first, each `blocked_by` only what it truly needs, so independent items can run in parallel.
-- A shared file is no reason for `blocked_by`. Two items that edit the same file (a command list, a ratchet baseline, an index) name it in `Touches:` of both; the loop serializes them only while both would run, `blocked_by` serializes them forever. Example: two PBIs each add a Tauri command and edit `src-tauri/src/lib.rs`; both list `src-tauri/src/lib.rs` in `Touches:`, neither is `blocked_by` the other.
+- Two items that change the same files in a way that conflicts (both rewrite the same function or section, one moves or deletes what the other edits) get a `blocked_by` link between them: the loop starts every item without an open blocker at the same time and does not look at `Touches:`. A shared file alone is no conflict: two PBIs that each add one line to a command list stay independent, two PBIs that both restructure that list do not.
 
 ## Cross-repository prerequisites
 
@@ -58,16 +58,6 @@ A PBI that installs, updates or syncs skills (`skills-manage`, `npx skills add` 
 - `.claude/skills/<name>` (the link, a copy on Windows) and `.agents/skills/<name>/` per installed or removed skill; `.claude/skills/*` when the names are not known yet
 
 Leave out a path the repository ignores (`git check-ignore <path>`): it is local install state and in no pull request.
-
-## Protected paths
-
-`deliver-loop.mts` never merges a pull request that changes a protected path; a person merges it. A protected path is no reason for the label `interactive`: the item names the file and is delivered like any other.
-
-1. Read the list: `deliver.protectedPaths` of `.agents/config.json` (it replaces the default), else the default list in `protected-paths.json` of the `deliver` skill (`.claude/skills/deliver/`, `~/.claude/skills/deliver/`, `.agents/skills/deliver/`; in this repository `skills/delivery/deliver/`). `dir/` is a directory at the root, anything else a file name anywhere, compared without regard to case. A package.json that only gains or changes entries of its dependency maps (`dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies`) is not a hit, so adding a dependency is ordinary work; a change to `scripts`, `packageManager`, `engines` or any other key is.
-2. List in `files` every file the item will probably change (a CI workflow, an agent setting, a manifest, …) and run `scripts/check-protected.mts` (`ready.md`, "Protected paths"): it finds the hits and, with `--fix`, names them in the Technical Notes. A manifest change of dependencies only is declared with `Dependency-only: <path>` in the Technical Notes.
-3. Name every protected file in the Technical Notes of the item (`Protected paths (a person merges): `<path>``); without the name the item is not ready. No label is added.
-4. A change under `.github/workflows/` is still cut into its own PBI, as small as possible: only the workflow files, nothing else, because its merge goes to the owner. It gets no `interactive` label.
-5. A following item gets that PBI in `blocked_by` only when it needs the change; otherwise it stays independent.
 
 ## The label `interactive`
 

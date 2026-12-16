@@ -479,8 +479,10 @@ describe('Touches names shared registration files (#1518)', () => {
     expect(p.items[0].body).toMatch(/Touches: .*src-tauri\/src\/lib\.rs/);
   });
 
-  it('slicing.md: a shared file is no blocked_by, with an example', () => {
-    expect(read('slicing.md')).toMatch(/shared file is no reason for `blocked_by`[\s\S]*Example:/);
+  it('slicing.md: conflicting items get a blocked_by link, the loop does not look at Touches', () => {
+    expect(read('slicing.md')).toMatch(
+      /conflicts[^\n]*`blocked_by`[^\n]*does not look at `Touches:`/,
+    );
   });
 
   it('plan-schema.md describes shared registration files in Touches', () => {

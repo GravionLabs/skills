@@ -9,7 +9,6 @@ const script = path.resolve(
   '../../../skills/delivery/retro/scripts/transcript-audit.mts',
 );
 const root = mkdtempSync(path.join(tmpdir(), 'transcript-audit-'));
-const folder = path.join(root, 'runs', '20261101T100000-100');
 const events = path.join(root, 'events');
 const projects = path.join(root, 'projects');
 const repo = path.join(root, 'repo');
@@ -55,7 +54,7 @@ const transcripts: Record<number, unknown[]> = {
 const run = (...args: string[]) =>
   spawnSync(
     process.execPath,
-    [script, '--run', folder, '--projects', projects, '--repo', repo, ...args],
+    [script, '--run', 'run', '--projects', projects, '--repo', repo, ...args],
     { encoding: 'utf8' },
   );
 const read = (...args: string[]) => {
@@ -69,28 +68,21 @@ describe('transcript-audit.mts', () => {
   beforeAll(() => {
     mkdirSync(path.join(repo, '.agents'), { recursive: true });
     writeFileSync(path.join(repo, '.agents', 'config.json'), '{"gate":"pnpm check:changed"}');
-    jsonl(path.join(folder, 'issue-1-implement.1.jsonl'), [{}]);
-    jsonl(path.join(folder, 'issue-1-review-1.1.jsonl'), [{}]);
-
     const session = (handle: string, id: string, harness = 'claude', dir = cwd) => ({
       type: 'deliver.session',
       deliver: { handle, session: { harness, id, cwd: dir } },
     });
     jsonl(path.join(events, 'run.jsonl'), [
-      { type: 'run.started', ts: '2026-11-01T10:00:02.000Z', host: { 'jsonl-file.pid': '100' } },
-      ...Object.keys(transcripts).map((nr) => session(`issue-${nr}-implement.1`, `s${nr}`)),
-      session('issue-1-review-1.1', 's2'),
-      session('issue-1-fix-1.1', 'other', 'copilot'),
+      { type: 'run.started', profiles: ['deliver@3'] },
+      ...Object.keys(transcripts).map((nr) => session(`issue-${nr}-work-1`, `s${nr}`)),
+      session('issue-1-review-1', 's2'),
+      session('issue-1-work-2', 'other', 'copilot'),
       // the same session id exists, but in the directory of another cwd
-      session('issue-7-implement.1', 's1', 'claude', '/work/elsewhere'),
-      { type: 'step.started', task: 'issue-8', step: { name: 'fix-2' }, deliver: { role: 'x' } },
-      // no worker: the pull request of the issue was open already
-      {
-        type: 'step.started',
-        task: 'issue-9',
-        step: { name: 'implement' },
-        deliver: { role: 'x', resumed: 'pull-request' },
-      },
+      session('issue-7-work-1', 's1', 'claude', '/work/elsewhere'),
+      { type: 'step.started', task: 'issue-8', step: { name: 'work-2' } },
+      // a review and a merge are no worker sessions
+      { type: 'step.started', task: 'issue-9', step: { name: 'review-1' } },
+      { type: 'step.started', task: 'issue-9', step: { name: 'merge' } },
     ]);
     for (const [nr, rows] of Object.entries(transcripts))
       jsonl(path.join(projects, slug, `s${nr}.jsonl`), rows);
@@ -98,10 +90,10 @@ describe('transcript-audit.mts', () => {
   });
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  const of = (issue: number, step = 'implement') =>
+  const of = (issue: number, step = 'work-1') =>
     report.steps.find((s: { issue: number; step: string }) => s.issue === issue && s.step === step);
 
-  it('reports each implement and fix step, and no review', () => {
+  it('reports each worker session, and no review', () => {
     expect(
       report.steps.map((s: { issue: number; step: string; result: string }) => [
         s.issue,
@@ -109,15 +101,15 @@ describe('transcript-audit.mts', () => {
         s.result,
       ]),
     ).toEqual([
-      [1, 'implement', 'ok'],
-      [1, 'fix-1', 'no transcript'],
-      [2, 'implement', 'gate missing'],
-      [3, 'implement', 'edit after gate'],
-      [4, 'implement', 'gate failed'],
-      [5, 'implement', 'gate failed'],
-      [6, 'implement', 'gate failed'],
-      [7, 'implement', 'no transcript'],
-      [8, 'fix-2', 'no transcript'],
+      [1, 'work-1', 'ok'],
+      [1, 'work-2', 'no transcript'],
+      [2, 'work-1', 'gate missing'],
+      [3, 'work-1', 'edit after gate'],
+      [4, 'work-1', 'gate failed'],
+      [5, 'work-1', 'gate failed'],
+      [6, 'work-1', 'gate failed'],
+      [7, 'work-1', 'no transcript'],
+      [8, 'work-2', 'no transcript'],
     ]);
   });
 
@@ -145,18 +137,9 @@ describe('transcript-audit.mts', () => {
     expect(of(6).result).toBe('ok');
   });
 
-  it('says no transcript for the steps of the run folder when the events are gone', () => {
-    const gone = read('--events', path.join(root, 'none'));
-    expect(gone.events).toBeNull();
-    expect(gone.steps).toEqual([
-      {
-        issue: 1,
-        step: 'implement',
-        harness: null,
-        session: null,
-        result: 'no transcript',
-        line: null,
-      },
-    ]);
+  it('refuses a run without events', () => {
+    const gone = run('--events', path.join(root, 'none'));
+    expect(gone.status).toBe(64);
+    expect(gone.stderr).toContain('no events of a deliver@3 run');
   });
 });

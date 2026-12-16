@@ -1,6 +1,6 @@
 # Objective retro (`--objective`)
 
-`retro --objective <owner>/<repo>#<nr> [--post]` aggregates the milestone retros of every repository of an `[Objective]` (`github-issue` `references/objectives.md`). A person runs it when every repository is released. It replaces steps 1 to 8: it measures nothing itself and reads no run folder or transcript.
+`retro --objective <owner>/<repo>#<nr> [--post]` aggregates the milestone retros of every repository of an `[Objective]` (`github-issue` `references/objectives.md`). A person runs it when every repository is released. It replaces steps 1 to 8: it measures nothing itself and reads no run events or transcript.
 
 ## Collect
 

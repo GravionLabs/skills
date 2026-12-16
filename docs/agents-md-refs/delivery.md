@@ -11,7 +11,7 @@ What each skill does and the constraints of the group. Read before changing any 
 - `handoff`: writes the session as a handoff file for another session; its `Directory:` line is read by the session-start hook of `context-statusline`.
 - `host-poimen`: maps the host verbs `start-worker` and `wait-any` to poimen.
 - `planner`: plans an issue one level down (the shared plan core is in `SKILL.md`, each mode has one reference file it loads); `refine <nr>` checks readiness; `chart <nr>` charts a foggy Objective or Epic as a decision map and `work <map> [<decision>]` resolves one decision PBI of it per session (`references/map.md`). The hand-off: `planner <nr>` plans a map into Features only when it is cleared; its decision PBIs are not planned children (`references/map.md` `## Hand-off`). With `governance.specMap` and a capability spec, behavior criteria are scenario criteria (added, changed or removed). `scripts/map.mts` reads the frontier of a decision map and records a resolution (`test/skills/delivery/planner-map.test.ts`).
-- `retro`: retrospective of runs and milestones; files lesson and PBI drafts.
+- `retro`: retrospective of runs and milestones; files lesson and PBI drafts. Of a run it reads the `deliver@3` events and GitHub, never a run folder, and it renders the run report (`scripts/run-report.mts`). `planner` and `retro` import from `deliver/scripts/` only `event-dir.mts`, `write-access.mts`, `gates/result.mts` and `sync-labels.mts`.
 - `roadmap`: assigns open Features to `M<nnn>` milestones after approval. A decision PBI of a map (`decision:<type>`) is not unplanned work: not in `later`, adds nothing to a row, only counted on its parent's `where` row.
 - `skills-manage`: installs and updates skill groups, and reports the `metadata.requires` an install lacks.
 
@@ -23,13 +23,9 @@ The public overview from Objective to release is `site/delivery/model.md`; keep 
 
 Change both sides together:
 
-- `planner/scripts/check-protected.mts` uses the rules of `deliver/scripts/protected-paths.mts`.
 - `deliver-triage` actions and `parseTriage` (`deliver/scripts/triage.mts`; anything else becomes `needs-owner`).
-- The shape of `results.jsonl` or the verdict file and `retro/scripts/run-metrics.mts`.
-- The run events `step.started` and `deliver.session` and `retro/scripts/transcript-audit.mts`, which reads them.
-- The path rules of the run data: `deliver/scripts/state-dir.mts` and their copy in `retro/scripts/run-folders.mts`.
-- The events `deliver.merged` and `deliver.handover`, the review mark (`reviewMarks`) and the protected-path judgement of the guard, and `retro/scripts/merged-audit.mts`.
-- The milestone retro marker or its `loop review:` row and `retro/scripts/objective.mts` (which also parses like `deliver/scripts/objective.mts`).
+- The events of the loop (`deliver@3`, `deliver/scripts/loop/main.mts`: `run.started`, `task.*`, `step.*` of `work-<n>` and `review-<n>`, `deliver.session`) and their reader `retro/scripts/run-numbers.mts`.
+- The milestone retro marker or its `loop review:` row and `retro/scripts/objective.mts`.
 - The checklist of `retro/references/post.md` and `retro/scripts/file-drafts.mts`.
 - The Feature rule of the retro comment: `retro/scripts/post-comment.mts` and `Tracker.hasRetroFeature`.
 

@@ -21,7 +21,7 @@ describe('the expected risk of a PBI', () => {
   it('has the planner assess the risk of every PBI it creates', () => {
     expect(read('skills/delivery/planner/SKILL.md')).toContain('`## Risk` section');
     const risk = read('skills/delivery/planner/references/risk.md');
-    for (const term of ['persisted format', 'migration', 'authentication', 'protected path']) {
+    for (const term of ['persisted format', 'migration', 'authentication']) {
       expect(risk).toContain(term);
     }
   });

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 const LIMIT = '1000';
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 export const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
-// the comment of the loop that records a verdict on a pull request (`deliver/scripts/review.mts`)
+// a comment that records a verdict on a pull request (a step script of `deliver`); the loop itself posts none
 const MARK = /^<!-- deliver-review: (approve|changes) /;
 /** The review comment the step script posts for the reviewer of a round, before the mark of the round. */
 const TEXT = '<!-- deliver-review-text: ';
@@ -83,12 +83,13 @@ const asksChanges = (body: string): boolean =>
   /^\s*#{1,6}\s*review\b[^\n]*\bchanges\b/i.test(body) || /"verdict"\s*:\s*"changes"/.test(body);
 
 /**
- * The changes requested on a pull request by others than the loop, and the number of `changes` marks of the loop.
- * `deliver-review` never uses `gh pr review`; its one comment of a round is the last one before the mark of the
- * round, so every `changes` mark takes that comment out. A comment the step script posted for it (`TEXT`) is the
- * loop's own: the mark then takes nothing out.
+ * The changes requested on a pull request by others than the loop, and the number of `changes` marks on it.
+ * `deliver-review` never uses `gh pr review`. The loop posts the review comment of a round without a mark: `own` is
+ * the number of `changes` verdicts in the events of its run, and takes out that many of the oldest comments that ask
+ * for changes. With a mark, the last such comment before a `changes` mark is the comment of the round; a comment a
+ * step script posted for it (`TEXT`) is the loop's own: the mark then takes nothing out.
  */
-function reviews(pull: Pull) {
+function reviews(pull: Pull, own: number) {
   const view = gh<{ comments: Comment[]; reviews: Review[] }>(
     'pr',
     'view',
@@ -117,8 +118,12 @@ function reviews(pull: Pull) {
     } else if (body.startsWith(TEXT) && trusted(comment)) posted = true;
     else if (!mark && asksChanges(body)) open.push(comment);
   }
+  const asking = [...others, ...open]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .slice(Math.max(0, own - marks))
+    .filter(trusted);
   const urls = [
-    ...[...others, ...open].filter(trusted).map((c) => c.url ?? pull.url),
+    ...asking.map((c) => c.url ?? pull.url),
     ...view.reviews
       .filter((r) => r.state === 'CHANGES_REQUESTED' && trusted(r))
       .map(() => pull.url),
@@ -168,8 +173,8 @@ function release(title: string) {
 }
 
 /**
- * The row `loop review: <x> changes requested, <y> escaped`. `rounds` holds the `changes` rounds of the issues the
- * run folders measured; the other issues are counted by the marks of the loop on their pull requests.
+ * The row `loop review: <x> changes requested, <y> escaped`. `rounds` holds the `changes` verdicts of the issues the
+ * runs reviewed; the other issues are counted by the marks on their pull requests.
  */
 export function loopReview(
   milestone: Milestone,
@@ -202,7 +207,8 @@ export function loopReview(
   const items: Escaped[] = [];
   const marked = new Map<number, number>();
   for (const pull of pulls) {
-    const seen = reviews(pull);
+    const own = issuesOf(pull).reduce((sum, nr) => sum + (rounds.get(nr) ?? 0), 0);
+    const seen = reviews(pull, own);
     for (const url of seen.urls)
       items.push({ source: 'review', number: pull.number, url, title: clean(pull.title) });
     if (!seen.marked) continue;
