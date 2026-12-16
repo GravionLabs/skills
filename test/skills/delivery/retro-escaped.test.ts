@@ -40,7 +40,7 @@ const loopRound = [
   comment('<!-- deliver-review: approve def -->\nrecorded', 4),
 ];
 
-type World = { views?: object; tickets?: object[] };
+type World = { views?: object; tickets?: object[]; events?: object[] };
 
 describe('run-metrics.mts --milestone: escaped findings', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'retro-escaped-'));
@@ -67,10 +67,20 @@ describe('run-metrics.mts --milestone: escaped findings', () => {
         return { rest: data.tickets };
       }`,
     );
+    const events = path.join(dir, 'events');
+    fs.mkdirSync(events);
+    if (world.events)
+      fs.writeFileSync(
+        path.join(events, 'run.jsonl'),
+        world.events.map((event) => `${JSON.stringify(event)}\n`).join(''),
+      );
+    fs.mkdirSync(path.join(dir, '.git'));
+    spawnSync('git', ['init', '-q'], { cwd: dir });
+    spawnSync('git', ['remote', 'add', 'origin', 'https://github.com/o/r.git'], { cwd: dir });
     const result = spawnSync(
       process.execPath,
-      [script, '--milestone', milestone, '--root', path.join(dir, 'none')],
-      { encoding: 'utf8', env: gh.env() },
+      [script, '--milestone', milestone, '--events', events],
+      { cwd: dir, encoding: 'utf8', env: gh.env() },
     );
     return { ...result, calls: gh.calls() };
   };
@@ -117,6 +127,76 @@ describe('run-metrics.mts --milestone: escaped findings', () => {
     });
   });
 
+  it('takes the changes of the loop from the events of its run and their comments out', () => {
+    const step = (type: string, deliver: object) => ({
+      type,
+      task: 'issue-12',
+      step: { name: 'review-1' },
+      outcome: 'succeeded',
+      deliver,
+    });
+    const data = review({
+      events: [
+        {
+          type: 'run.started',
+          profiles: ['deliver@3'],
+          origin: { repo: 'o/r' },
+          subject: { id: 'o/r' },
+        },
+        step('step.started', {}),
+        step('step.finished', { verdict: 'changes' }),
+      ],
+      views: {
+        22: {
+          comments: [
+            comment('## Review of #12: changes', 1, 'OWNER'),
+            comment('## Review of #22: changes', 7, 'MEMBER'),
+          ],
+          reviews: [],
+        },
+      },
+    });
+    // #11 by its mark, #12 by the events; only the second comment on #22 escaped
+    expect(data).toMatchObject({ changesRequested: 2, escaped: 1 });
+    expect(data.items).toMatchObject([{ url: `${url('pull', 21)}#issuecomment-7` }]);
+  });
+
+  it.each([
+    ['older', 0],
+    ['newer', 5],
+  ])('takes a comment of the loop out, not an %s one of an untrusted author', (_, minute) => {
+    const event = (type: string, more: object) => ({
+      type,
+      task: 'issue-12',
+      ...more,
+    });
+    const data = review({
+      events: [
+        {
+          type: 'run.started',
+          profiles: ['deliver@3'],
+          origin: { repo: 'o/r' },
+          subject: { id: 'o/r' },
+        },
+        event('step.started', { step: { name: 'review-1' } }),
+        event('step.finished', {
+          step: { name: 'review-1' },
+          deliver: { verdict: 'changes' },
+        }),
+      ],
+      views: {
+        22: {
+          comments: [
+            comment('## Review of #22: changes', minute, 'NONE'),
+            comment('## Review of #12: changes', 3, 'OWNER'),
+          ],
+          reviews: [],
+        },
+      },
+    });
+    expect(data).toMatchObject({ escaped: 0, items: [] });
+  });
+
   it.each([
     'Follow-up of #11',
     'found in #22',
@@ -127,7 +207,12 @@ describe('run-metrics.mts --milestone: escaped findings', () => {
       tickets: [ticket(30, '[PBI] fix: x', body, '2026-11-02T00:00:00Z')],
     });
     expect(data.items).toEqual([
-      { source: 'follow-up', number: 30, url: url('issues', 30), title: '[PBI] fix: x' },
+      {
+        source: 'follow-up',
+        number: 30,
+        url: url('issues', 30),
+        title: '[PBI] fix: x',
+      },
     ]);
     expect(data.escaped).toBe(1);
   });
@@ -178,7 +263,10 @@ describe('run-metrics.mts --milestone: escaped findings', () => {
     const after = '2026-11-12T00:00:00Z';
     const data = review({
       views: {
-        90: { comments: [], reviews: [{ state: 'CHANGES_REQUESTED', authorAssociation: 'OWNER' }] },
+        90: {
+          comments: [],
+          reviews: [{ state: 'CHANGES_REQUESTED', authorAssociation: 'OWNER' }],
+        },
       },
       tickets: [
         ticket(40, '[PBI] feat: a', 'Follow-up of #80 and #90, other/repo#11', after),

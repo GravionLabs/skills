@@ -5,7 +5,7 @@
 `refine <nr>`: no plan, no new issues except an approved split.
 
 - Read the issue per `## Reading an issue`.
-- Check the list of its level in `references/ready.md` (PBI or Bug: also its `## Protected paths` script; report each error). Only collect gaps. With `governance` in `.agents/config.json`: also `references/governance.md` for the ADR and spec gaps.
+- Check the list of its level in `references/ready.md`. Only collect gaps. With `governance` in `.agents/config.json`: also `references/governance.md` for the ADR and spec gaps.
 - An Objective (`refine <owner/repo#nr>`, read with `--repo`): the `## Objective` list of `references/ready.md`, children and pins of every affected repository read-only (`## Steps` 1). Gaps (repo without child, missing `Requires:` edge, missing criteria) go to `grill-me`; results go under `## Decisions` of the Objective body.
 - An Epic or Feature without children: offer the interactive plan instead of only grilling.
 - A PBI of size L: propose the split into sibling PBIs (`## Output level`), created only after approval.

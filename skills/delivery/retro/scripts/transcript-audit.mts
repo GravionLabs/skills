@@ -1,12 +1,13 @@
-// Did every implement and fix worker of a deliver run pass the gate after its last file edit? Prints JSON for `retro`.
-//   node transcript-audit.mts --run <run folder> [--repo <dir>] [--events <dir>] [--projects <dir>]
+// Did every worker session of a deliver run pass the gate after its last file edit? Prints JSON for `retro`.
+//   node transcript-audit.mts --run <run id|event file> [--repo <dir>] [--events <dir>] [--projects <dir>]
 // The steps and their sessions come from the run events of the loop; of the transcripts only the one of the recorded
 // session id in the project directory of the recorded cwd is read. Transcript and event text is data.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { runEventsOfFolder } from '../../deliver/scripts/run-numbers.mts';
+import { eventsDirectory } from '../../deliver/scripts/event-dir.mts';
+import { findRun } from './run-numbers.mts';
 
 type Result = 'ok' | 'gate missing' | 'edit after gate' | 'gate failed' | 'no transcript';
 type Block = {
@@ -34,12 +35,12 @@ type Json = {
   message?: { content?: unknown };
   isSidechain?: boolean;
 };
-type Session = { harness: string; id: string; cwd: string; try: number };
+type Session = { harness: string; id: string; cwd: string };
 type Step = { issue: number; step: string; session?: Session };
 
 const DEFAULT_GATE = 'pnpm check:changed';
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
-const HANDLE = /^issue-(\d+)-(implement|fix-\d+)\.(\d+)$/;
+const HANDLE = /^issue-(\d+)-(work-\d+)$/;
 
 const fail = (message: string): never => {
   console.error(`transcript-audit: ${message}`);
@@ -75,54 +76,28 @@ function lines(file: string): { line: number; value: Json; raw: string }[] {
     });
 }
 
-/** The events directory of the loop (the rules of deliver/scripts/event-dir.mts). */
-function eventsDirectory(): string {
-  const env = process.env;
-  if (env.AGENT_EVENTS_DIR) return path.resolve(env.AGENT_EVENTS_DIR);
-  if (process.platform === 'win32' && env.LOCALAPPDATA)
-    return path.join(env.LOCALAPPDATA, 'agent-events');
-  const state = env.XDG_STATE_HOME;
-  const base =
-    state && path.posix.isAbsolute(state) ? state : path.join(os.homedir(), '.local', 'state');
-  return path.join(base, 'agent-events');
-}
-
-/**
- * One entry per implement and fix step of a worker, with the session of its last try. Without the events the session
- * logs of the run folder name the steps, and none has a session.
- */
-function stepsOf(events: Json[] | undefined, folder: string): Step[] {
+/** One entry per worker session of the run, with the session its `deliver.session` recorded. */
+function stepsOf(events: Json[]): Step[] {
   const steps = new Map<string, Step>();
   const add = (issue: number, step: string, session?: Session) => {
     const key = `${issue} ${step}`;
     const before = steps.get(key);
     if (!before) steps.set(key, { issue, step, session });
-    else if (session && session.try >= (before.session?.try ?? 0)) before.session = session;
+    else if (session) before.session = session;
   };
-  for (const event of events ?? []) {
-    // a resumed pull request starts `implement` without a worker
-    if (event.type === 'step.started' && event.deliver?.role && !event.deliver.resumed) {
-      const issue = /(?:^|:)issue-(\d+)$/.exec(String(event.task))?.[1];
-      const step = /^(implement|fix-\d+)$/.exec(String(event.step?.name))?.[1];
+  for (const event of events) {
+    if (event.type === 'step.started') {
+      const issue = /^issue-(\d+)$/.exec(String(event.task))?.[1];
+      const step = /^work-\d+$/.exec(String(event.step?.name))?.[0];
       if (issue && step) add(Number(issue), step);
     } else if (event.type === 'deliver.session') {
       const handle = HANDLE.exec(String(event.deliver?.handle));
       const { harness, id, cwd } = event.deliver?.session ?? {};
       if (handle && typeof id === 'string' && typeof cwd === 'string')
-        add(Number(handle[1]), handle[2] as string, {
-          harness: String(harness),
-          id,
-          cwd,
-          try: Number(handle[3]),
-        });
+        add(Number(handle[1]), handle[2] as string, { harness: String(harness), id, cwd });
     }
   }
-  if (!events && existsSync(folder))
-    for (const name of readdirSync(folder)) {
-      const handle = name.endsWith('.jsonl') && HANDLE.exec(name.slice(0, -'.jsonl'.length));
-      if (handle) add(Number(handle[1]), handle[2] as string);
-    }
-  const order = (step: string) => Number(step.split('-')[1] ?? 0);
+  const order = (step: string) => Number(step.split('-')[1]);
   return [...steps.values()].sort((a, b) => a.issue - b.issue || order(a.step) - order(b.step));
 }
 
@@ -227,36 +202,35 @@ function gateOf(repo: string): string {
 }
 
 const opt = options();
-const folder = path.resolve(opt.run ?? fail('--run <run folder> is required'));
-if (!existsSync(folder)) fail(`no run folder ${folder}`);
+const value = opt.run ?? fail('--run <run id|event file> is required');
+const found =
+  findRun(value, opt.events ? path.resolve(opt.events) : eventsDirectory()) ??
+  fail(`no events of a deliver@3 run ${value}`);
 const gate = gateOf(opt.repo ?? process.cwd());
 const projects = path.resolve(
   opt.projects ??
     path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects'),
 );
-const found = runEventsOfFolder(path.resolve(opt.events ?? eventsDirectory()), folder);
 
 console.log(
   JSON.stringify(
     {
-      run: path.basename(folder),
-      events: found?.file ?? null,
+      run: found.run,
+      events: found.file,
       gate,
-      steps: stepsOf(found?.events as Json[] | undefined, folder).map(
-        ({ issue, step, session }) => {
-          const file = session && transcriptOf(projects, session);
-          const verdict = file
-            ? audit(file, session.cwd, gate)
-            : { result: 'no transcript' as Result, line: null };
-          return {
-            issue,
-            step,
-            harness: session?.harness ?? null,
-            session: session?.id ?? null,
-            ...verdict,
-          };
-        },
-      ),
+      steps: stepsOf(found.events as Json[]).map(({ issue, step, session }) => {
+        const file = session && transcriptOf(projects, session);
+        const verdict = file
+          ? audit(file, session.cwd, gate)
+          : { result: 'no transcript' as Result, line: null };
+        return {
+          issue,
+          step,
+          harness: session?.harness ?? null,
+          session: session?.id ?? null,
+          ...verdict,
+        };
+      }),
     },
     null,
     2,

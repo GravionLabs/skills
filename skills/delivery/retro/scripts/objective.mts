@@ -5,9 +5,29 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-// the parsing of an Objective belongs to `deliver`
-import { affectedRepos, isKind, parseObjective } from '../../deliver/scripts/objective.mts';
 import { clean, gh, TRUSTED } from './escaped.mts';
+
+// the same syntax as deliver reads in an Objective
+const SEGMENT = '(?!\\.{1,2}(?![\\w.-]))[A-Za-z0-9_.-]+';
+const REFERENCE = new RegExp(`^(${SEGMENT}/${SEGMENT})#([1-9]\\d*)$`);
+const AFFECTED = new RegExp(`^\\s*[-*]\\s+(?:\\[[ xX]\\]\\s+)?[\`\\[]*(${SEGMENT}/${SEGMENT})`);
+
+/** `<owner>/<repo>#<nr>` of `--objective`. */
+export function parseObjective(value: string): { repo: string; number: number } {
+  const match = REFERENCE.exec(value);
+  if (!match) throw new Error('--objective is <owner>/<repo>#<nr>');
+  return { repo: match[1] as string, number: Number(match[2]) };
+}
+
+const isKind = (issue: { title: string; labels: { name: string }[] }, kind: string): boolean =>
+  issue.title.toLowerCase().startsWith(`[${kind}]`) ||
+  issue.labels.some((label) => label.name.toLowerCase() === kind);
+
+/** The repositories of `## Affected repos`. */
+function affectedRepos(body: string): string[] {
+  const section = /^##\s+Affected repos\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/im.exec(body)?.[1] ?? '';
+  return section.split('\n').flatMap((line) => AFFECTED.exec(line)?.[1] ?? []);
+}
 
 const MARKER = /^<!-- retro: (.+?) -->/;
 const REVIEW = /loop review:\s*(\d+|n\/a) changes requested,\s*(\d+|n\/a) escaped/i;

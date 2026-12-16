@@ -57,32 +57,6 @@ describe('state directory of the loop', () => {
     expect(lines.map((l) => JSON.parse(l).repository)).toEqual(['acme/a', 'acme/b']);
   });
 
-  it('retro finds a run of the new place and one of the old place', () => {
-    const repo = repository('c', 'https://github.com/acme/c.git');
-    const state = path.join(dir, 'state');
-    const fresh = path.join(state, 'acme', 'c', '20261203T100000-2');
-    const old = path.join(repo, '.git', 'deliver', '20261101T100000-1');
-    for (const [folder, issue] of [
-      [fresh, 2],
-      [old, 1],
-    ] as const) {
-      mkdirSync(folder, { recursive: true });
-      writeFileSync(path.join(folder, 'results.jsonl'), row(5, issue));
-    }
-    const out = spawnSync(
-      process.execPath,
-      [path.join(scripts, 'retro/scripts/run-metrics.mts'), '--issues', '1,2'],
-      { cwd: repo, encoding: 'utf8', env: { ...process.env, DELIVER_STATE_DIR: state } },
-    );
-    expect(out.status, out.stderr).toBe(0);
-    const data = JSON.parse(out.stdout);
-    expect(data.issues.map((i: { issue: number }) => i.issue)).toEqual([1, 2]);
-    expect(data.runs.map((r: { run: string }) => r.run)).toEqual([
-      '20261101T100000-1',
-      '20261203T100000-2',
-    ]);
-  });
-
   it('migrates the old runs and indexes them', () => {
     const repo = repository('d', 'https://github.com/acme/d.git');
     const old = path.join(repo, '.git', 'deliver', '20261101T100000-1');

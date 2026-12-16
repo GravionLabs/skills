@@ -87,7 +87,7 @@
             }
           },
           "files": {
-            "description": "Every file the item changes, repository-relative; checked against the protected paths of deliver (scripts/check-protected.mts).",
+            "description": "Every file the item changes, repository-relative.",
             "type": "array",
             "items": { "type": "string", "minLength": 1 }
           },

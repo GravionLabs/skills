@@ -1,5 +1,4 @@
 // The protected paths of the deliver loop: a pull request that changes one of them is not merged by the loop.
-// `planner` matches the planned files of a PBI with the same rules (`planner/scripts/check-protected.mts`).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,7 +92,7 @@ const words = (line: string) =>
 
 /**
  * What the Technical Notes of an issue body say: the files declared dependency-only and the other words (file
- * names). `check-protected.mts` of `planner` and the guard of a ready issue match a protected path by this name.
+ * names). The guard of a ready issue matches a protected path by this name.
  */
 export function technicalNotes(body: string): {
   declared: Set<string>;

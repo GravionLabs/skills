@@ -1,6 +1,6 @@
 # Expected risk of a PBI
 
-Every PBI and Bug the planner creates carries a `## Risk` section ([ADR 0020](https://github.com/GravionLabs/skills/blob/main/docs/adr/0020-a-pbi-carries-an-expected-risk-that-is-the-floor-of-its-pull-request.md)). Its level is the floor of the `## Risk` of the pull request: `deliver` states at least that level, the guard, the merge gate and the review tier read both.
+Every PBI and Bug the planner creates carries a `## Risk` section. It is for the owner who sets `ready`: the summary shows it, and the answer accepts it.
 
 ```markdown
 ## Risk
@@ -12,17 +12,17 @@ Level: high. Adds a persisted file format for the run data: an old reader fails 
 
 Ask what could break, and for whom. Levels as in `github-pull-request` `references/risk-and-proof.md`:
 
-| Level  | Changes                                                                                                                                                                                                                                                                         | Example                                                                 |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| low    | docs, tests, an internal refactor with tests                                                                                                                                                                                                                                    | Clarify the planner skill text                                          |
-| medium | a behavior change inside one module, or an additive, backward-compatible change of a public interface                                                                                                                                                                           | Add an optional field to a protocol message that old clients ignore     |
-| high   | a breaking change of a public interface, a persisted format or a migration, authentication, authorization or security, deleting or overwriting user data, writing outside the repository, a protected path, a workflow, composite action or `CODEOWNERS` (always `high`, #1757) | Add a persisted file format for the run data: an old reader fails on it |
+| Level  | Changes                                                                                                                                                                                                                                                       | Example                                                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| low    | docs, tests, an internal refactor with tests                                                                                                                                                                                                                  | Clarify the planner skill text                                          |
+| medium | a behavior change inside one module, or an additive, backward-compatible change of a public interface                                                                                                                                                         | Add an optional field to a protocol message that old clients ignore     |
+| high   | a breaking change of a public interface, a persisted format or a migration, authentication, authorization or security, deleting or overwriting user data, writing outside the repository, a workflow, composite action or `CODEOWNERS` (always `high`, #1757) | Add a persisted file format for the run data: an old reader fails on it |
 
 - Backward-compatible: an old reader keeps working and no existing field, command or tool changes meaning. A new optional field, request, command or read-only tool that changes no existing behavior is `medium`; a change that breaks an old client is `high`.
 - Several levels meet: the highest wins.
-- The same table is in `github-pull-request` `references/risk-and-proof.md`; the rule is [ADR 0021](https://github.com/GravionLabs/skills/blob/main/docs/adr/0021-an-additive-backward-compatible-interface-change-is-medium-risk.md), an amendment of [ADR 0020](https://github.com/GravionLabs/skills/blob/main/docs/adr/0020-a-pbi-carries-an-expected-risk-that-is-the-floor-of-its-pull-request.md).
+- The same table is in `github-pull-request` `references/risk-and-proof.md`; the rule is [ADR 0021](https://github.com/GravionLabs/skills/blob/main/docs/adr/0021-an-additive-backward-compatible-interface-change-is-medium-risk.md).
 - Name the cause in one sentence (the format, the migration, the permission), not the level alone.
-- `Level: <level>.` is one of the three words, outside a code fence; the line the gates read.
+- `Level: <level>.` is one of the three words, outside a code fence.
 
 ## Accepted high risk
 

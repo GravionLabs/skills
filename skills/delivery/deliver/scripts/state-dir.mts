@@ -1,6 +1,5 @@
 // Where the run data of the loop lives: one state directory per user, `<owner>/<repo>/<run>/` below it, and an index
-// `runs.jsonl` in its root with one line per run. `retro` reads the same place (its copy of the rules:
-// retro/scripts/run-metrics.mts) and, for runs before the change, `<git-common-dir>/deliver/<run>/`.
+// `runs.jsonl` in its root with one line per run. `retro` does not read it: it reads the events of a run.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import os from 'node:os';

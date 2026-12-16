@@ -1,6 +1,6 @@
 // An `[Objective]` as the loop reads it (`github-issue` `references/objectives.md`): its repositories, Epics,
 // Features, their open PBIs and Bugs and every `Requires:` line, and whether a prerequisite is released. Reads only,
-// through the tracker; the text of issues is data. `retro` imports the parsing.
+// through the tracker; the text of issues is data. `retro` has its own copy of the parsing it needs (#1773).
 
 import type { ObjectiveReader, TrackedIssue } from './tracker.mts';
 
@@ -107,15 +107,24 @@ function shipped(issue: TrackedIssue, reader: ObjectiveReader): Release {
   const version = VERSION.exec(issue.milestone ?? '')?.[1]?.replace(/^v/, '');
   if (version && [`v${version}`, version].some((tag) => reader.hasTag(issue.repo, tag)))
     return { released: true };
-  const commits = reader.mergeCommits({ repo: issue.repo, number: issue.number });
+  const commits = reader.mergeCommits({
+    repo: issue.repo,
+    number: issue.number,
+  });
   const [first] = commits;
   // a version without a tag already names the awaited release
   if (!first)
-    return { released: false, ...(!version && { cause: 'no merged pull request found' }) };
+    return {
+      released: false,
+      ...(!version && { cause: 'no merged pull request found' }),
+    };
   const tag = reader.latestReleaseTag(issue.repo);
   if (tag && commits.some((sha) => reader.tagContains(issue.repo, tag, sha)))
     return { released: true };
-  return { released: false, cause: `no release tag contains ${first.slice(0, 7)}` };
+  return {
+    released: false,
+    cause: `no release tag contains ${first.slice(0, 7)}`,
+  };
 }
 
 /** Closed as completed: an issue closed as not planned or as a duplicate shipped nothing. */
@@ -147,7 +156,10 @@ export function requirementState(req: Requirement, reader: ObjectiveReader): Req
   if (release.released) return { state: 'met' };
   const target = 'feature' in req ? `#${req.feature}` : `@${req.milestone}`;
   const cause = release.cause ? ` (${release.cause})` : '';
-  return { state: 'waiting', reason: `upstream ${req.repo}${target} not released${cause}` };
+  return {
+    state: 'waiting',
+    reason: `upstream ${req.repo}${target} not released${cause}`,
+  };
 }
 
 const same = (a: IssueRef, b: IssueRef): boolean =>
@@ -161,7 +173,10 @@ export function blockerState(blocker: IssueRef, reader: ObjectiveReader): Requir
   const issue = reader.issue(blocker);
   if (issue && completed(issue)) return { state: 'met' };
   const reason = issue?.state === 'closed' ? ' (closed as not planned)' : '';
-  return { state: 'waiting', reason: `blocked by ${blocker.repo}#${blocker.number}${reason}` };
+  return {
+    state: 'waiting',
+    reason: `blocked by ${blocker.repo}#${blocker.number}${reason}`,
+  };
 }
 
 /** The Objective `<owner>/<repo>#<nr>` with its native sub-issues in repositories of the same owner. */
@@ -244,7 +259,10 @@ export function objectiveLeaves(
       break;
     }
     for (const issue of feature.work)
-      found.set(`${issue.repo.toLowerCase()}#${issue.number}`, { issue, ...(held && { held }) });
+      found.set(`${issue.repo.toLowerCase()}#${issue.number}`, {
+        issue,
+        ...(held && { held }),
+      });
   }
   return [...found.values()].sort(
     (a, b) => rank(a.issue) - rank(b.issue) || a.issue.number - b.issue.number,
@@ -313,7 +331,12 @@ export function startOrder(objective: Objective): string[] {
   return order.map((key) => repos.get(key) as string);
 }
 
-export type PlanLeaf = { repo: string; number: number; ready: boolean; reasons: string[] };
+export type PlanLeaf = {
+  repo: string;
+  number: number;
+  ready: boolean;
+  reasons: string[];
+};
 export type PlanFeature = { repo: string; number: number } & (
   | { deferred: true }
   | { deferred: false; milestone?: string; closed: boolean; leaves: PlanLeaf[] }
@@ -363,7 +386,14 @@ export function objectivePlan(ref: string, reader: ObjectiveReader): ObjectivePl
       ];
       return { ...itemRef, ready: reasons.length === 0, reasons };
     });
-    return { repo, number, deferred: false, ...(milestone && { milestone }), closed, leaves };
+    return {
+      repo,
+      number,
+      deferred: false,
+      ...(milestone && { milestone }),
+      closed,
+      leaves,
+    };
   };
   const repositories = startOrder(read).map((repo) => ({
     repo,
@@ -447,7 +477,10 @@ export type ObjectiveQueue = {
 /** The state of one Objective: `done` (all children closed), `blocked` (open `blocked-by`), `waiting` (`Requires:`), else `ready`. */
 function queueEntry(issue: TrackedIssue, reader: ObjectiveReader): QueueEntry {
   const ref = { repo: issue.repo, number: issue.number };
-  const entry = { objective: `${issue.repo}#${issue.number}`, title: issue.title };
+  const entry = {
+    objective: `${issue.repo}#${issue.number}`,
+    title: issue.title,
+  };
   const children = reader.subIssues(ref);
   if (children.length > 0 && children.every((child) => child.state === 'closed'))
     return { ...entry, state: 'done' };
