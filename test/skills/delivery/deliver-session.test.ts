@@ -209,6 +209,23 @@ describe.each(FIXTURES)(
 );
 
 describe('the claude harness', () => {
+  it('passes the schemas without $schema and top-level oneOf, anyOf, allOf, which claude refuses (#1772)', () => {
+    for (const file of ['worker-result.schema.json', 'review-verdict.schema.json']) {
+      const text = readFileSync(path.join(LOOP, '..', '..', 'schema', file), 'utf8');
+      const argv = claude.command({ prompt: 'p', schema: text });
+      const passed: unknown = JSON.parse(argv[argv.indexOf('--json-schema') + 1] ?? '');
+      const schema = JSON.parse(text) as Record<string, unknown>;
+      expect(schema.$schema).toBe('https://json-schema.org/draft/2020-12/schema');
+      const kept = Object.fromEntries(
+        Object.entries(schema).filter(
+          ([key]) => !['$schema', 'oneOf', 'anyOf', 'allOf'].includes(key),
+        ),
+      );
+      expect(kept.properties).toBeDefined();
+      expect(passed).toEqual(kept);
+    }
+  });
+
   it('builds the command line of today with the schema and the denied commands', () => {
     const argv = claude.command({
       prompt: '/deliver 1; rm -rf /',

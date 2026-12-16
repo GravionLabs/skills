@@ -28,6 +28,7 @@ import {
   parseWorkerResult,
 } from './results.mts';
 import { type SessionInput, type SessionResult, runSession } from './session.mts';
+import type { Tone } from './output.mts';
 import type { IssueWorktrees } from './worktree.mts';
 
 /** Worker sessions of one issue, whatever started them. Reviews are not counted. */
@@ -73,7 +74,8 @@ export type DeliverIssueInput = {
   session?: RunSession;
   clock?: Clock;
   signal?: AbortSignal;
-  log?(text: string): void;
+  /** A status line of the console; `tone` colours it. */
+  log?(text: string, tone?: Tone): void;
   /** The `deliver` skill folder whose skills the sessions follow. */
   skillDir?: string;
 };
@@ -152,7 +154,7 @@ const issueDocument = (issue: IssueText) => `# #${issue.number} ${issue.title}\n
 async function step(run: Run): Promise<IssueEnd | undefined> {
   const pulls = await run.github.pulls(run.issue, run.base);
   const merged = pulls.find((p) => p.state === 'merged' && p.closes);
-  if (merged) return finish(run, merged.number, false);
+  if (merged) return finish(run, merged, false);
   const open = pulls.filter((p) => p.state === 'open');
   if (open.length > 1)
     return needsYou(
@@ -208,7 +210,7 @@ async function worker(
     .filter(Boolean)
     .join(' ');
   const { model, effort } = run.model('implement', tier);
-  run.log?.(`#${run.issue}: worker session ${n} of ${BUDGET} (${tier}, ${model})`);
+  run.log?.(`#${run.issue} worker session ${n} of ${BUDGET} (${tier}, ${model})`);
   const result = await run.session<WorkerResult>(
     {
       prompt: brief(run, 'deliver', command, ['implementation', 'lessons']),
@@ -225,9 +227,7 @@ async function worker(
   );
   if (!result.ok) {
     if (result.cause === 'stopped') throw new Error(`#${run.issue}: stopped`);
-    run.log?.(
-      `#${run.issue}: worker session ${n} ended without a result: ${result.cause} ${result.detail}`,
-    );
+    // the console has the result line of the session (main.mts)
     return undefined;
   }
   if (result.value.result === 'question')
@@ -274,7 +274,7 @@ async function reviewSession(run: Run, pull: PullOfIssue, cwd: string) {
     .filter(Boolean)
     .join(' ');
   const { model, effort } = run.model('review', 'strong');
-  run.log?.(`#${run.issue}: review ${run.reviews} of ${pull.head.slice(0, 7)} (strong, ${model})`);
+  run.log?.(`#${run.issue} review ${run.reviews} of ${pull.head.slice(0, 7)} (strong, ${model})`);
   return run.session<ReviewVerdict>(
     {
       prompt: brief(run, 'deliver-review', command, ['code-review', 'implementation', 'lessons']),
@@ -324,8 +324,11 @@ async function merging(
     if (state.mergeable === 'MERGEABLE') {
       const method = mergeMethodFor(run.base, await github.defaultBranch());
       const answer = await github.merge(pull.number, approval.commit, method);
-      if (answer.ok) return finish(run, pull.number, true);
-      run.log?.(`#${run.issue}: merge of #${pull.number} refused, tried again: ${answer.reason}`);
+      if (answer.ok) return finish(run, pull, true);
+      run.log?.(
+        `#${run.issue} merge of #${pull.number} refused, tried again: ${answer.reason}`,
+        'warn',
+      );
     }
   }
   await clock.sleep(POLL_MS);
@@ -355,24 +358,24 @@ async function redChecks(
 }
 
 /** After the merge (or a merged pull request found): closes the issue, removes the label and the worktree. */
-async function finish(run: Run, pull: number, mergedNow: boolean): Promise<IssueEnd> {
-  run.log?.(`#${run.issue}: ${mergedNow ? 'merged' : 'found merged'} #${pull}`);
+async function finish(run: Run, pull: PullOfIssue, mergedNow: boolean): Promise<IssueEnd> {
+  run.log?.(`#${run.issue} ${mergedNow ? 'merged' : 'found merged'}: ${pull.url}`, 'ok');
   try {
     // an error here starts no session: the next start sees the merged pull request and closes the issue
     await run.github.closeIssue(run.issue);
     await run.github.removeLabel(run.issue, HANDOVER_LABEL);
     const kept = await run.worktrees.remove(run.issue);
-    if (kept) run.log?.(`#${run.issue}: worktree kept: ${kept}`);
+    if (kept) run.log?.(`#${run.issue} worktree kept: ${kept}`, 'warn');
   } catch (error) {
-    run.log?.(`#${run.issue}: after the merge: ${(error as Error).message}`);
+    run.log?.(`#${run.issue} after the merge: ${(error as Error).message}`, 'warn');
   }
-  return { end: 'merged', pull };
+  return { end: 'merged', pull: pull.number };
 }
 
 /** The label and one comment of today with the reason; safe to repeat. A question also removes `ready`. */
 async function needsYou(run: Run, reason: string, question = false): Promise<IssueEnd> {
   const marker = handoverMarker(new Date(run.clock.now()).toISOString().slice(0, 10));
-  run.log?.(`#${run.issue}: needs you: ${reason}`);
+  run.log?.(`#${run.issue} needs you: ${reason}`, 'warn');
   await run.github.addLabel(run.issue, HANDOVER_LABEL);
   await run.github.upsertComment(run.issue, marker, `${marker}\n**Needs you.** ${reason}\n`);
   if (question) await run.github.removeLabel(run.issue, READY_LABEL);

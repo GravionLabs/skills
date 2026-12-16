@@ -32,6 +32,16 @@ const done = (structured) => {
 };
 
 out({ type: 'system', subtype: 'init', session_id: `s-${issue}-${kind}-${n}` });
+// what the console of the loop shows of a session: its text and a dimmed line per tool call
+out({
+  type: 'assistant',
+  message: {
+    content: [
+      { type: 'text', text: `${kind} of #${issue}` },
+      { type: 'tool_use', name: 'Bash', input: { command: 'npm test' } },
+    ],
+  },
+});
 appendFileSync(path.join(dir, 'pids'), `${process.pid}\n`);
 if (step === 'hang') {
   writeFileSync(path.join(dir, 'hanging'), String(process.pid));

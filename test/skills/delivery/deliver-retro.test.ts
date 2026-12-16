@@ -226,9 +226,9 @@ describe('GitHub tracker: retro (fake gh)', () => {
   });
 });
 
-describe('deliver references/loop.md: retro', () => {
+describe('deliver references/loop-old.md: retro', () => {
   const text = readFileSync(
-    path.resolve(__dirname, '../../../skills/delivery/deliver/references/loop.md'),
+    path.resolve(__dirname, '../../../skills/delivery/deliver/references/loop-old.md'),
     'utf8',
   );
   it('names the command, the settings and the flag', () => {

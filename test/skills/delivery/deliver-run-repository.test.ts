@@ -1,5 +1,5 @@
 // deliver: the loop of one repository is a module (run-repository.mts), the stop request a shared object
-// (stop-signal.mts). The loop itself is tested through deliver-loop.mts in deliver.test.ts.
+// (stop-signal.mts). The loop itself is tested through deliver-loop-old.mts in deliver.test.ts.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -133,8 +133,8 @@ describe('runObjective', () => {
   });
 });
 
-describe('deliver-loop.mts', () => {
-  const cli = readFileSync(path.join(scripts, 'deliver-loop.mts'), 'utf8');
+describe('deliver-loop-old.mts', () => {
+  const cli = readFileSync(path.join(scripts, 'deliver-loop-old.mts'), 'utf8');
 
   it('runs the repository once through runRepository and exits with its code', () => {
     expect(cli).toContain("from './run-repository.mts'");

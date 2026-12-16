@@ -46,13 +46,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** The config in `text` (`undefined` is no file); throws a `ConfigError` naming `file` and the problem. */
 export function parseProjectConfig(text: string | undefined, file = CONFIG_FILE): ProjectConfig {
   if (text === undefined) return {};
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch (error) {
-    throw new ConfigError(`${file} is not valid JSON: ${(error as Error).message.split('\n')[0]}`);
-  }
-  if (!isObject(value)) throw new ConfigError(`${file} is not a JSON object`);
+  const value = parseObject(text, file);
   if (value.gate !== undefined && value.gate !== false && typeof value.gate !== 'string')
     throw new ConfigError(`${file}: gate is not a string or false`);
   const { deliver } = value;
@@ -70,17 +64,47 @@ export function parseProjectConfig(text: string | undefined, file = CONFIG_FILE)
   return value as ProjectConfig;
 }
 
+/** The JSON object in `text`; else a `ConfigError` naming `file`. */
+function parseObject(text: string, file: string): Record<string, unknown> {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    throw new ConfigError(`${file} is not valid JSON: ${(error as Error).message.split('\n')[0]}`);
+  }
+  if (!isObject(value)) throw new ConfigError(`${file} is not a JSON object`);
+  return value;
+}
+
+/** The text of the config of the checkout at `root`, `undefined` without the file. */
+function readText(root: string): string | undefined {
+  try {
+    return readFileSync(path.join(root, CONFIG_FILE), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw new ConfigError(`${CONFIG_FILE} cannot be read: ${(error as Error).message}`);
+  }
+}
+
 /** The config of the checkout at `root`: the defaults without the file, else `parseProjectConfig`. */
 export function readProjectConfig(root: string): ProjectConfig {
-  const file = path.join(root, CONFIG_FILE);
-  let text: string | undefined;
-  try {
-    text = readFileSync(file, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-      throw new ConfigError(`${CONFIG_FILE} cannot be read: ${(error as Error).message}`);
-  }
-  return parseProjectConfig(text);
+  return parseProjectConfig(readText(root));
+}
+
+/**
+ * `deliver.base` of the checkout at `root`, all the new loop reads besides `models` (#1771). The other keys below
+ * `deliver` are the old loop's: ignored without a warning, whatever their type (#1772). An unreadable file, one that is
+ * no JSON object, a `deliver` that is no object or a `base` that is no string is a `ConfigError`.
+ */
+export function readConfiguredBase(root: string): string | undefined {
+  const text = readText(root);
+  if (text === undefined) return undefined;
+  const { deliver } = parseObject(text, CONFIG_FILE);
+  if (deliver === undefined) return undefined;
+  if (!isObject(deliver)) throw new ConfigError(`${CONFIG_FILE}: deliver is not an object`);
+  if (deliver.base !== undefined && typeof deliver.base !== 'string')
+    throw new ConfigError(`${CONFIG_FILE}: deliver.base is not a string`);
+  return deliver.base;
 }
 
 /** The config at the commit `sha` through the tracker (`fileAt`). */

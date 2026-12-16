@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const LOOP = path.resolve(__dirname, '../../../skills/delivery/deliver/scripts/deliver-loop.mts');
+const LOOP = path.resolve(
+  __dirname,
+  '../../../skills/delivery/deliver/scripts/deliver-loop-old.mts',
+);
 
 // #712: a user error ends with one line on stderr and exit code 1, never a stack trace.
 const loop = (args: string[], cwd: string) =>
