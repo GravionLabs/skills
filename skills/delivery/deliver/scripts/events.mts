@@ -18,47 +18,6 @@ export function uuid7(now: number = Date.now()): string {
   return bytes.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
 }
 
-// the start of a reason of the loop; a note of a session is only ever appended to it
-const STARTS: [string, string][] = [
-  ['needs-decision', 'needs-decision'],
-  ['session failed', 'session-failed'],
-  ['session timeout', 'session-timeout'],
-  ['no risk level ', 'merge-risk'],
-  ['session ended without a pull request', 'no-pull-request'],
-  ['workflow change not pushed', 'workflow-push'],
-  ['review failed', 'review-failed'],
-  ['resume limit', 'resume-limit'],
-  ['red: ', 'checks-red'],
-  ['checks did not finish', 'checks-timeout'],
-  ['merge refused', 'merge-refused'],
-  ['merge queue removed', 'merge-queue'],
-  ['tracker error', 'tracker-error'],
-  ['pull request closed', 'closed'],
-  ['conflict with', 'conflict'],
-  ['conflicts with', 'conflict'],
-  ['error: ', 'error'],
-];
-// a hand-over reason may follow the note of a conflict repair
-const PARTS: [string, string][] = [
-  ['changes protected paths', 'protected-paths'],
-  // the guard of a ready issue (#1427)
-  ['protected path not named in the ready issue', 'protected-paths'],
-  ['workflow change', 'protected-paths'],
-  ['more than one open pull request', 'multiple-pulls'],
-  ['pushed after the review', 'pushed-after-review'],
-];
-
-/**
- * The machine-readable code of the reason of a `deliver.handover` or `deliver.aside` event, prefixed with the
- * profile name; `deliver.other` for a reason without a code of its own.
- */
-export function reasonCode(reason: string): string {
-  const found =
-    STARTS.find(([start]) => reason.startsWith(start)) ??
-    PARTS.find(([part]) => reason.includes(part));
-  return `deliver.${found?.[1] ?? 'other'}`;
-}
-
 /** The size of a file, 0 when it is missing or unreadable. */
 const sizeOf = (file: string): number => {
   try {

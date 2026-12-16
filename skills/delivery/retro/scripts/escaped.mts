@@ -5,9 +5,9 @@ import { execFileSync } from 'node:child_process';
 const LIMIT = '1000';
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 export const TRUSTED = ['OWNER', 'MEMBER', 'COLLABORATOR'];
-// a comment that records a verdict on a pull request (a step script of `deliver`); the loop itself posts none
+// a comment that records a verdict on a pull request, left by the removed old loop; the loop of today posts none
 const MARK = /^<!-- deliver-review: (approve|changes) /;
-/** The review comment the step script posts for the reviewer of a round, before the mark of the round. */
+/** The review comment the removed old loop posted for the reviewer of a round, before the mark of the round. */
 const TEXT = '<!-- deliver-review-text: ';
 
 type Note = { body?: string; url?: string; authorAssociation?: string };
@@ -86,8 +86,9 @@ const asksChanges = (body: string): boolean =>
  * The changes requested on a pull request by others than the loop, and the number of `changes` marks on it.
  * `deliver-review` never uses `gh pr review`. The loop posts the review comment of a round without a mark: `own` is
  * the number of `changes` verdicts in the events of its run, and takes out that many of the oldest comments that ask
- * for changes. With a mark, the last such comment before a `changes` mark is the comment of the round; a comment a
- * step script posted for it (`TEXT`) is the loop's own: the mark then takes nothing out.
+ * for changes. On a pull request of the removed old loop a mark is present: the last such comment before a `changes`
+ * mark is the comment of the round; a comment the old loop posted for it (`TEXT`) is its own: the mark then takes
+ * nothing out.
  */
 function reviews(pull: Pull, own: number) {
   const view = gh<{ comments: Comment[]; reviews: Review[] }>(

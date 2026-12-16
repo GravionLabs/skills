@@ -52,10 +52,10 @@ export type Resolution = {
 const ISSUE =
   '{number,title,url:.html_url,state,body,repo:(.repository_url|sub(".*/repos/";"")),labels:[.labels[].name],assignees:[.assignees[].login]}';
 
-/** Every item of a list route, one compact JSON object per line over all pages. */
 /** Runs `gh` with these arguments and returns its output. */
 type Gh = (...args: string[]) => string;
 
+/** Every item of a list route, one compact JSON object per line over all pages. */
 function list<T>(gh: Gh, route: string, jq: string): T[] {
   return gh('api', '--paginate', `${route}?per_page=100`, '--jq', `.[]|${jq}`)
     .split('\n')

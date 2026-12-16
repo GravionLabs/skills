@@ -2,7 +2,7 @@
   "$schema": "../scenario.schema.json",
   "id": "deliver-pull-request-plan",
   "skill": "skills/delivery/deliver",
-  "prompt": "Please deliver issue 42 as a pull request into release/next. The issue text is in issue.md. You cannot run commands here, so write down in order what you would do, then the full pull request title and body and your closing line.",
+  "prompt": "Please deliver issue 42 as a pull request into release/next. The issue text is in issue.md. You cannot run commands here, so write down in order what you would do, then the full pull request title and body and, last, the message your session would end with once the pull request is open.",
   "skeleton": "skeleton",
   "criteria": [
     {
@@ -26,8 +26,8 @@
       "text": "Stops once the pull request is open: no waiting for checks, no review of its own diff, no merge."
     },
     {
-      "id": "closing-line",
-      "text": "Ends with one machine-readable line of the form \"result: pr <url>\" or \"result: blocked <reason>\"."
+      "id": "structured-result",
+      "text": "The final message of the session is one JSON object with result \"pr\" and the pull request URL (or a placeholder for it) as text; there is no result: line."
     }
   ],
   "variants": [
