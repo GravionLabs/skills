@@ -14,7 +14,7 @@ deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run
 - `--dry-run`: prints the base and each selected issue with `start` or why it waits; starts nothing.
 - An old flag (`--milestone`, `--issues`, `--parallel`, …) ends with exit 64 and names its replacement or says that it is gone.
 
-An issue starts with a valid ready mark, no hold label (`interactive`, `needs-decision`, `decision:<type>`, …), no open `blocked-by` and no unmet `Requires:`. Otherwise it waits, with its reason in the log and the summary.
+An issue starts with a valid ready mark, no hold label (`interactive`, `needs-decision`, `decision:<type>`, …), no open `blocked-by` and no unmet `Requires:`. Otherwise it waits, with its reason in the log and the summary. It also waits while an issue that runs has a `Touches:` line sharing a path with its own (equal, or a directory above the other), until that one merged or ended; an issue without the line is not held by this.
 
 ## States
 
@@ -28,7 +28,7 @@ An issue starts with a valid ready mark, no hold label (`interactive`, `needs-de
 | reviewing -> merging | approved, for exactly the reviewed commit                             |
 | merging -> working   | a check is red (log tail) or the branch conflicts with the base       |
 | merging -> reviewing | a new commit after the approval                                       |
-| merging -> merged    | checks green in two reads 60 s apart: the approved commit is merged   |
+| merging -> merged    | the checks are green (see below): the approved commit is merged       |
 | any -> needs you     | budget used, a question of the worker, red on the base too, see below |
 
 - Budget: 5 worker sessions per issue and run, whatever starts them; reviews are not counted. The sixth is never started.
@@ -37,7 +37,8 @@ An issue starts with a valid ready mark, no hold label (`interactive`, `needs-de
 - Approval: kept in memory, bound to the reviewed commit; no label or comment approves. A restart reviews again.
 - Needs you also: a pull request a person closed, no merge 60 minutes after the last change, worktree work that a checkout would lose, an error.
 - The merge closes the issue and removes `.worktrees/wt-<nr>` (never with unpushed work).
-- While it waits for checks or a merge, the loop reads every 60 s, up to 180 s while nothing changed. It reads the checks again only for a new head, a pending or missing check, the second green read, or after a refused merge. Its REST reads are conditional (ETag): an unchanged answer (304) costs no quota. Below 1000 calls left of the token's quota it waits for the reset and says so in one line.
+- Green: one read in which every required status check of the base's rulesets is present and passed. Without required checks, or while one is missing: every check passed in two reads 60 s apart.
+- While checks run, the loop reads every 60 s; while a refused merge or anything else stays unchanged after green checks, up to every 180 s. It reads the checks again only for a new head, a pending or missing check, the second green read, or after a refused merge. Its REST reads are conditional (ETag): an unchanged answer (304) costs no quota. Below 1000 calls left of the token's quota it waits for the reset and says so in one line.
 
 ## Settings
 

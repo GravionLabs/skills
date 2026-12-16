@@ -16,6 +16,12 @@ The loop starts only work that is accepted and free.
 - WHEN a session slot is free
 - THEN a worker session starts for the issue
 
+#### Scenario: Issues that touch the same file
+
+- GIVEN two selected issues whose `Touches:` lines share a path
+- WHEN the first of them runs
+- THEN the second waits until the first merged or ended
+
 #### Scenario: Issue without a valid ready mark
 
 - WHEN the body of a selected issue was edited after its ready mark
@@ -27,7 +33,13 @@ A pull request is merged only after a review approved its head commit.
 
 #### Scenario: Review approves
 
-- WHEN the review session of a pull request approves and its checks are green in two reads
+- WHEN the review session of a pull request approves and every required status check of the base has passed on the approved commit
+- THEN the loop merges the approved commit at that read
+
+#### Scenario: Review approves, no required checks
+
+- GIVEN the base has no required status checks, or one of them is missing on the approved commit
+- WHEN the review session approves and the checks are green in two reads
 - THEN the loop merges the approved commit
 
 #### Scenario: Review asks for changes

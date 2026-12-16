@@ -19,6 +19,7 @@ import { BASE, Crash, FakeSessions, fail, pass, world } from './deliver/issue-fa
 const root = mkdtempSync(path.join(tmpdir(), 'deliver-issue-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 let runs = 0;
+const running = (name: string) => ({ name, state: 'pending' as const, url: 'u' });
 const fresh = () => world(path.join(root, String(++runs)));
 
 /** The value of `--<flag> <path>` in the prompt of a session. */
@@ -233,7 +234,63 @@ describe('deliverIssue: checks and merge', () => {
     expect(merged - firstGreen).toBeGreaterThanOrEqual(GREEN_SPAN_MS);
   });
 
-  it('waits 60 s, backs off to 180 s while nothing changes, and is back at 60 s after a change (#1792)', async () => {
+  it.each([
+    ['every required check passed', [pass('ci'), pass('lint')]],
+    ['a check that is not required still runs', [pass('ci'), pass('lint'), running('e2e')]],
+  ])('merges at the first read when %s (#1805)', async (_name, checks) => {
+    const { gh, clock, input } = fresh();
+    gh.required = ['ci', 'lint'];
+    gh.checksOf.set(gh.push().head, checks);
+    const start = clock.now();
+    let reads = 0;
+    gh.onCall = (name) => {
+      if (name === 'checks') reads++;
+    };
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(reads).toBe(1);
+    expect(clock.now()).toBe(start);
+  });
+
+  it.each([
+    ['is missing', [pass('ci')]],
+    ['has the name of no check', [pass('ci'), pass('lint / node')]],
+  ])('keeps the two reads when a required check %s (#1805)', async (_name, checks) => {
+    const { gh, clock, input } = fresh();
+    gh.required = ['ci', 'lint'];
+    gh.checksOf.set(gh.push().head, checks);
+    const start = clock.now();
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(clock.now() - start).toBe(GREEN_SPAN_MS);
+  });
+
+  it('waits for a required check that runs and merges at the read that finds it passed (#1805)', async () => {
+    const { gh, clock, input } = fresh();
+    gh.required = ['ci'];
+    const head = gh.push().head;
+    gh.checksOf.set(head, [running('ci')]);
+    const start = clock.now();
+    clock.onSleep = () => {
+      gh.checksOf.set(head, [pass('ci')]);
+    };
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(clock.now() - start).toBe(POLL_MS);
+  });
+
+  it('backs off to 180 s while a refused merge stays unchanged', async () => {
+    const { gh, clock, input } = fresh();
+    gh.required = ['ci'];
+    gh.push();
+    gh.mergeAnswers.push(...Array(4).fill({ ok: false, reason: 'review required' }));
+    const sleeps: number[] = [];
+    clock.sleep = async (ms) => {
+      sleeps.push(ms);
+      clock.at += ms;
+    };
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(sleeps).toEqual([POLL_MS, 2 * POLL_MS, POLL_MAX_MS, POLL_MAX_MS]);
+  });
+
+  it('reads every 60 s without backoff while the checks run (#1805)', async () => {
     const { gh, clock, input } = fresh();
     gh.push();
     const head = gh.prs[0]!.head;
@@ -245,7 +302,7 @@ describe('deliverIssue: checks and merge', () => {
       if (sleeps.length === 5) gh.checksOf.set(head, [pass('ci')]);
     };
     expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
-    expect(sleeps).toEqual([POLL_MS, 2 * POLL_MS, POLL_MAX_MS, POLL_MAX_MS, POLL_MAX_MS, POLL_MS]);
+    expect(sleeps).toEqual(Array(6).fill(POLL_MS));
   });
 
   it('reads the checks again only for a new head, a pending check or the second green read', async () => {

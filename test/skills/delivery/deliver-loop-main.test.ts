@@ -291,6 +291,29 @@ describe('loop/main.mts', () => {
     expect(merges).toEqual(['merge-start', 'merge', 'merge-start', 'merge']);
   });
 
+  it('does not run two issues at once whose Touches: lines overlap; one without the line runs as today (#1805)', async () => {
+    const o = await loop(
+      {
+        branches: [],
+        issues: [
+          issue(12, { body: 'Touches: src/greet.mjs' }),
+          issue(13, { body: 'Touches: `src/`, docs/x.md' }),
+          issue(14),
+        ],
+      },
+      ['12', '13', '14'],
+    );
+    expect(o.status).toBe(0);
+    expect(o.stdout).toContain('touches the files of #12');
+    const at = (call: string) =>
+      o.calls.find((c) => c.call === call && c.issue === 12)!.at as number;
+    const first = (nr: number) =>
+      Math.min(...o.sessions.filter((s) => s.issue === nr).map((s) => s.start));
+    expect(first(13)).toBeGreaterThanOrEqual(at('close'));
+    expect(first(14)).toBeLessThan(at('close'));
+    expect(o.stdout.indexOf('#14 start:')).toBeLessThan(o.stdout.indexOf('#13 start:'));
+  });
+
   it('--dry-run prints start or the reason of each issue of a milestone and its Features, and starts nothing', async () => {
     const o = await loop(
       {
@@ -450,7 +473,7 @@ describe('realClock (#1772)', () => {
       [
         '--input-type=module',
         '-e',
-        `const { realClock } = await import(${JSON.stringify(pathToFileURL(mainScript).href)});
+        `const { realClock } = await import(${JSON.stringify(pathToFileURL(path.join(skill, 'scripts/loop/issue.mts')).href)});
          realClock.sleep(200).then(() => console.log('woke'));`,
       ],
       { encoding: 'utf8' },
