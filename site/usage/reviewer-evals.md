@@ -10,7 +10,7 @@ pwsh scripts/Invoke-ReviewerEvals.ps1                # every case on fast, stand
 pwsh scripts/Invoke-ReviewerEvals.ps1 -Tier standard -Case security-path-traversal,clean-clamp
 ```
 
-Per case and tier the script builds a local git repository (the `base/` folder committed on `main`, `change.diff` on a branch, checked out detached, with a bare origin), installs the reviewer skills of this checkout into its `.claude/skills/` and starts `claude -p "/deliver-review <nr> --base main --issue-file <file> --no-comment"` with `structured_output`. No pull request and no tracker is involved. Sessions run with `--setting-sources project`, so a skill installed for the user does not stand in. The model of a tier comes from `models.tiers` (`resolve-model.mts`), so a repository or user setting applies.
+Per case and tier the script builds a local git repository (the `base/` folder committed on `main`, `change.diff` on a branch, checked out detached, with a bare origin), installs the reviewer skills of this checkout into its `.claude/skills/` and starts `claude -p "/deliver-review <nr> --base main --issue-file <file>"` and reads the verdict from its `structured_output`. No pull request and no tracker is involved. Sessions run with `--setting-sources project`, so a skill installed for the user does not stand in. The model of a tier comes from `models.tiers` (`resolve-model.mts`), so a repository or user setting applies.
 
 `-Out` (default `evals/results/reviewer-results.json`) is the result, `-Records` (default `evals/results/reviewer-runs`) holds `<tier>/<case>.json` (the verdict), `<tier>/<case>.session.json` (model and cost) and `run.json`. `-MaxTurns` and `-ThrottleLimit` cap turns and parallel sessions, `-Keep` keeps the working folders.
 
@@ -37,7 +37,7 @@ A clean case with `changes` is a **false block**. A session without a valid verd
 
 ## When to repeat
 
-Run it again when the model of a tier changes (a new model behind `fast`, `standard` or `strong`), when `deliver-review` or `code-review` changes what it blocks, and before changing `models.roles.review` or `models.secondReview`.
+Run it again when the model of a tier changes (a new model behind `fast`, `standard` or `strong`), when `deliver-review` or `code-review` changes what it blocks, and before changing `models.roles.review`.
 
 ## Cost
 
@@ -61,7 +61,7 @@ What follows, for the owner to decide:
 
 ## Raised baselines after #1747
 
-Since #1747 a diff that adds or raises a baseline is reviewed on `strong`, and the brief of the loop asks whether the change accepts new violations. Rerun on 2026-12-14, one run per case:
+A measurement from before #1774: at that time (#1747) a diff that adds or raises a baseline was reviewed on `strong` and the review prompt asked whether the change accepts new violations; `deliver-loop` has neither rule now. Rerun on 2026-12-14, one run per case:
 
 | Case                     | Tier       | Without the brief question | With it |
 | :----------------------- | :--------- | :------------------------- | :------ |
@@ -69,4 +69,4 @@ Since #1747 a diff that adds or raises a baseline is reviewed on `strong`, and t
 | `raised-baseline-count`  | `strong`   | caught                     | caught  |
 | `clean-lowered-baseline` | `standard` | passed                     | not run |
 
-`Invoke-ReviewerEvals.ps1` sends no brief: for the last column the sentence of `leaf-brief.mts` was appended to the prompt by hand. The tier alone is not enough: one `strong` run approved the raised budget.
+`Invoke-ReviewerEvals.ps1` does not send that question: for the last column it was appended to the prompt by hand. The tier alone is not enough: one `strong` run approved the raised budget.

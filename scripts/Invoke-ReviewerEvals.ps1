@@ -6,7 +6,7 @@
 .DESCRIPTION
   Per case of evals/deliver-review/ and tier it builds a local git repository (base/ committed on main, change.diff
   committed on a branch, checked out detached, with a bare origin), installs the reviewer skills of this checkout
-  into it and starts `claude -p "/deliver-review <nr> --base main --issue-file <file> --no-comment"` with
+  into it and starts `claude -p "/deliver-review <nr> --base main --issue-file <file>"` with
   its structured result (`--json-schema`). The verdict files and the cost of each session are recorded, then
   scripts/reviewer-eval-score.mjs writes the result. The model of a tier comes from resolve-model.mts.
   Never run in CI: every case and tier is a real model session.
