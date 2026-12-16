@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.36.0] — 2026-12-16
+
+### Features
+- **deliver**: The new loop spends few GitHub calls while it waits (#1792) (#1796)
+
+
 ## [6.35.0] — 2026-12-16
 
 ### Features
