@@ -13,7 +13,7 @@ Retrospective on a finished run. You improve the agent **environment** (steering
 
 `help` (or `--help`, `-h`): print `references/help.md` unchanged, nothing else.
 
-`retro --run <run>` (a `deliver-loop` run id or event file; repeatable), `retro --milestone <M>`, an issue number (`retro 197`), a session id, or nothing = the newest run.
+`retro --run <run>` (a deliver-loop run id or event file; repeatable), `retro --milestone <M>`, an issue number (`retro 197`), a session id, or nothing = the newest run.
 
 `--post` (with `--milestone <M>` and optional `--release-pr <url>`, or with `--run <run> --issue <nr>` for a Feature or Epic; the `deliver` loop runs the first): load `references/post.md`; the report and the drafts become one marker comment, drafts as a `- [ ]` checklist with `<details>`, and nobody is asked.
 

@@ -16,7 +16,7 @@ The row of an issue is labelled `#<issue> <outcome>`; the reason of an issue tha
 
 ## Runs
 
-A run of `deliver-loop` is its event file `<events>/<run>.jsonl` (profile `deliver@3`; `AGENT_EVENTS_DIR`, else the per-user default). Nothing else of a run is read, and runs of the old loop are not read at all. Read it only through the scripts (paths relative to the skill directory; run them inside the repository of the run, or pass `--run`):
+A run of the command deliver-loop is its event file `<events>/<run>.jsonl` (profile `deliver@3`; `AGENT_EVENTS_DIR`, else the per-user default). Nothing else of a run is read, and runs of the old loop are not read at all. Read it only through the scripts (paths relative to the skill directory; run them inside the repository of the run, or pass `--run`):
 
 ```powershell
 node scripts/run-metrics.mts                        # the newest run of the repository
