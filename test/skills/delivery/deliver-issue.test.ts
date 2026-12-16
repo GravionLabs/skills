@@ -9,6 +9,8 @@ import {
   BUDGET,
   GREEN_SPAN_MS,
   MERGE_LIMIT_MS,
+  POLL_MAX_MS,
+  POLL_MS,
   deliverIssue,
 } from '../../../skills/delivery/deliver/scripts/loop/issue.mts';
 import { BASE, Crash, FakeSessions, fail, pass, world } from './deliver/issue-fakes.ts';
@@ -229,6 +231,38 @@ describe('deliverIssue: checks and merge', () => {
     const merged = -reads.at(-1)!;
     const firstGreen = reads[3]!;
     expect(merged - firstGreen).toBeGreaterThanOrEqual(GREEN_SPAN_MS);
+  });
+
+  it('waits 60 s, backs off to 180 s while nothing changes, and is back at 60 s after a change (#1792)', async () => {
+    const { gh, clock, input } = fresh();
+    gh.push();
+    const head = gh.prs[0]!.head;
+    gh.checksOf.set(head, [{ name: 'ci', state: 'pending', url: 'u' }]);
+    const sleeps: number[] = [];
+    clock.sleep = async (ms) => {
+      sleeps.push(ms);
+      clock.at += ms;
+      if (sleeps.length === 5) gh.checksOf.set(head, [pass('ci')]);
+    };
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(sleeps).toEqual([POLL_MS, 2 * POLL_MS, POLL_MAX_MS, POLL_MAX_MS, POLL_MAX_MS, POLL_MS]);
+  });
+
+  it('reads the checks again only for a new head, a pending check or the second green read', async () => {
+    const { gh, clock, input } = fresh();
+    gh.push();
+    gh.prs[0]!.mergeable = 'UNKNOWN';
+    let sleeps = 0;
+    clock.onSleep = () => {
+      if (++sleeps === 5) gh.prs[0]!.mergeable = 'MERGEABLE';
+    };
+    let reads = 0;
+    gh.onCall = (name) => {
+      if (name === 'checks') reads++;
+    };
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(sleeps).toBe(5);
+    expect(reads).toBe(2);
   });
 
   it('a check red on the base too starts no session and names the check', async () => {
