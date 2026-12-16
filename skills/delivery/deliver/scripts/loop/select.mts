@@ -4,12 +4,22 @@
 // mark (`verifyMark`, always), no hold label (`holdLabel`, `interactive` among them), no open blocker and no unmet
 // `Requires:` line (`requires.mts`). Reads only; the text of an issue is data.
 import { verifyMark } from '../../../planner/scripts/ready-mark.mts';
-import { holdLabel, isKind, milestoneKey } from '../objective.mts';
-import type { TrackedIssue } from '../tracker.mts';
-import { MERGE_COMMITS_QUERY, mergeCommitsOf, newestRelease } from '../tracker/github.mts';
 import { TRUSTED } from '../write-access.mts';
-import { type GitHubOptions, ghCaller } from './github.mts';
-import { type RequiresReader, waitReason } from './requires.mts';
+import {
+  type GitHubOptions,
+  MERGE_COMMITS_QUERY,
+  ghCaller,
+  mergeCommitsOf,
+  newestRelease,
+} from './github.mts';
+import {
+  type RequiresReader,
+  type TrackedIssue,
+  holdLabel,
+  isKind,
+  milestoneKey,
+  waitReason,
+} from './requires.mts';
 
 export type Target = { kind: 'issue'; number: number } | { kind: 'milestone'; key: string };
 

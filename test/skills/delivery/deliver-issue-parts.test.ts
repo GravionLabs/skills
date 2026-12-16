@@ -61,14 +61,6 @@ describe('ghCaller', () => {
     expect(missing.calls).toHaveLength(1);
   });
 
-  it('reads the repository with the app token and writes with the login', async () => {
-    const { gh, calls } = fakeGh(['{}', '{}']);
-    const call = ghCaller({ repo: 'o/r', gh, sleep, readToken: () => 'app' });
-    await call('api', 'repos/o/r/issues/1');
-    await call('api', '-X', 'POST', 'repos/o/r/issues/1/comments', '-f', 'body=x');
-    expect(calls.map((c) => c.token)).toEqual(['app', undefined]);
-  });
-
   it('merges with the commit of the approval and reports a refusal', async () => {
     const { gh, calls } = fakeGh([failure('HTTP 405: Required status check "ci" is expected')]);
     const github = createGitHub({ repo: 'o/r', gh, sleep });
@@ -121,22 +113,6 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
       ['api', 'repos/o/r/issues/12', '-i', '-H', 'If-None-Match: W/"e1"'],
     ]);
     expect(counts).toEqual({ calls: 3, notModified: 1, limitWaits: 0 });
-  });
-
-  it('keeps an entry per token: a read with the login never sends the ETag of the app token', async () => {
-    const { gh, calls } = fakeGh([
-      included('200 OK', { Etag: '"app"' }, '{"n":1}'),
-      failure('HTTP 401: Bad credentials'),
-      included('200 OK', { Etag: '"login"' }, '{"n":1}'),
-    ]);
-    const call = ghCaller({ repo: 'o/r', gh, readToken: () => 'app' });
-    await call('api', 'repos/o/r/issues/12');
-    expect(await call('api', 'repos/o/r/issues/12')).toBe('{"n":1}');
-    expect(calls.map((c) => [c.token, ifNoneMatch(c.args)])).toEqual([
-      ['app', undefined],
-      ['app', 'If-None-Match: "app"'],
-      [undefined, undefined],
-    ]);
   });
 
   it('a write drops the entries of the issue and pull request it names and never caches', async () => {

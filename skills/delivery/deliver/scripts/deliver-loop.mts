@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // deliver-loop: starts the new loop (`loop/main.mts`, ADR 0029, #1772). The launcher of `skills-manage` runs this file.
-// A flag of the old loop (`deliver-loop-old.mts`, until #1774) ends with exit 64 and names its replacement, or says
+// A flag of the loop before ADR 0029 ends with exit 64 and names its replacement, or says
 // that it is gone; everything else goes to `main` unchanged.
 import { EXIT, main, USAGE } from './loop/main.mts';
 

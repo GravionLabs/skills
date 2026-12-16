@@ -1,11 +1,10 @@
-// deliver: the JSON results of --json: schema files and parsers accept and refuse the same examples (#1768).
+// deliver: the structured results: schema files and parsers accept and refuse the same examples (#1768).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   parseReviewVerdict,
   parseWorkerResult,
 } from '../../../skills/delivery/deliver/scripts/loop/results.mts';
-import { parseVerdict } from '../../../skills/delivery/deliver/scripts/review.mts';
 
 const dir = path.resolve(__dirname, '../../../skills/delivery/deliver/schema');
 const load = (name: string) => JSON.parse(readFileSync(path.join(dir, name), 'utf8'));
@@ -58,7 +57,7 @@ const review = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-describe('deliver --json: worker result', () => {
+describe('deliver: worker result', () => {
   const schema = load('worker-result.schema.json');
   const cases: [string, unknown, boolean][] = [
     ['pr', { result: 'pr', text: 'https://example.test/pull/1' }, true],
@@ -81,7 +80,7 @@ describe('deliver --json: worker result', () => {
   });
 });
 
-describe('deliver-review --json: review verdict', () => {
+describe('deliver-review: review verdict', () => {
   const schema = load('review-verdict.schema.json');
   const cases: [string, unknown, boolean][] = [
     ['changes with a finding', review({}), true],
@@ -108,14 +107,5 @@ describe('deliver-review --json: review verdict', () => {
   });
   it('returns undefined for non-JSON', () => {
     expect(parseReviewVerdict('nope')).toBeUndefined();
-  });
-  it('the verdict file of today is still accepted by parseVerdict', () => {
-    const file = JSON.stringify({
-      verdict: 'changes',
-      findings: [{ severity: 'blocking', file: 'a', summary: 's' }],
-      unmet: [],
-      head,
-    });
-    expect(parseVerdict(file)?.verdict).toBe('changes');
   });
 });

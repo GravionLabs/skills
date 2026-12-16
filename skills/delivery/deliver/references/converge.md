@@ -25,7 +25,7 @@ A spec change of the branch that no criterion asks for is never fixed silently: 
 
 ## Rounds
 
-Converged: no gap is left and the script exits 0. At most three rounds. End as `SKILL.md` `## Rules` say for an unclear criterion (comment on the issue, label `needs-decision`, `result: needs-decision`, no pull request) when:
+Converged: no gap is left and the script exits 0. At most three rounds. End as `SKILL.md` `## Rules` say for an unclear criterion (result `question`, no pull request) when:
 
 - a gap remains after the third round,
 - a scenario criterion contradicts the spec,

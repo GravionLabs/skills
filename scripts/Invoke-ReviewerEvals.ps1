@@ -6,8 +6,8 @@
 .DESCRIPTION
   Per case of evals/deliver-review/ and tier it builds a local git repository (base/ committed on main, change.diff
   committed on a branch, checked out detached, with a bare origin), installs the reviewer skills of this checkout
-  into it and starts `claude -p "/deliver-review <nr> --base main --issue-file <file> --no-comment"` with
-  DELIVER_REVIEW_FILE. The verdict files and the cost of each session are recorded, then
+  into it and starts `claude -p "/deliver-review <nr> --base main --issue-file <file>"` with
+  its structured result (`--json-schema`). The verdict files and the cost of each session are recorded, then
   scripts/reviewer-eval-score.mjs writes the result. The model of a tier comes from resolve-model.mts.
   Never run in CI: every case and tier is a real model session.
   -DryRun / -WhatIf builds the case repositories and starts no session. See site/usage/reviewer-evals.md.
@@ -120,13 +120,17 @@ try {
     }
   }
 
-  $flags = @('--permission-mode', 'auto', '--setting-sources', 'project', '--output-format', 'json', '--max-turns', $MaxTurns, '--disallowedTools', 'ScheduleWakeup', 'CronCreate')
+  $schema = Get-Content (Join-Path $root 'skills/delivery/deliver/schema/review-verdict.schema.json') -Raw | ConvertFrom-Json -AsHashtable
+  # Claude Code refuses `$schema` and top-level combinators (loop/harness/claude.mts)
+  foreach ($key in '$schema', 'oneOf', 'anyOf', 'allOf') { $schema.Remove($key) }
+  $schemaText = $schema | ConvertTo-Json -Depth 20 -Compress
+  $flags = @('--json-schema', $schemaText, '--permission-mode', 'auto', '--setting-sources', 'project', '--output-format', 'json', '--max-turns', $MaxTurns, '--disallowedTools', 'ScheduleWakeup', 'CronCreate')
   if ($dry) {
     foreach ($w in $work) {
       $changed = @(Invoke-Git -C $w.repo diff --name-only origin/main...HEAD)
       Write-Host "Built $($w.tier)/$($w.case): $($changed -join ', ')"
     }
-    Write-Host "Session: claude -p '/deliver-review <nr> --base main --issue-file <file> --no-comment' --model <model> --add-dir <folder> $($flags -join ' ')"
+    Write-Host "Session: claude -p '/deliver-review <nr> --base main --issue-file <file>' --model <model> --add-dir <folder> $($flags -join ' ')"
     foreach ($t in $Tier) { Write-Host "Tier $($t): $($models[$t]), $($ids.Count) sessions" }
     Write-Host "Skills: $($skills -join ', ')"
     return
@@ -144,12 +148,10 @@ try {
   $work | ForEach-Object -ThrottleLimit $ThrottleLimit -Parallel {
     $w = $_
     Get-ChildItem env: | Where-Object Name -Like 'DELIVER_*' | ForEach-Object { Remove-Item "env:$($_.Name)" -ErrorAction SilentlyContinue }
-    $verdict = Join-Path $w.dir 'verdict.json'
     $start = [Diagnostics.ProcessStartInfo]::new((Get-Command claude -CommandType Application | Select-Object -First 1).Source)
-    $prompt = "/deliver-review $($w.issue) --base main --issue-file $($w.issueFile) --no-comment"
+    $prompt = "/deliver-review $($w.issue) --base main --issue-file $($w.issueFile)"
     foreach ($a in @('-p', $prompt, '--model', $w.model, '--add-dir', $w.dir) + $using:flags) { $start.ArgumentList.Add([string]$a) }
     $start.WorkingDirectory = $w.repo
-    $start.Environment['DELIVER_REVIEW_FILE'] = $verdict
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $process = [Diagnostics.Process]::Start($start)
@@ -157,10 +159,16 @@ try {
     $reply = $process.StandardOutput.ReadToEnd()
     $process.WaitForExit()
     $cost = $null
-    try { $cost = ($reply | ConvertFrom-Json).total_cost_usd } catch { Write-Warning "$($w.tier)/$($w.case): no session result" }
+    $verdict = $null
+    try {
+      $session = $reply | ConvertFrom-Json -AsHashtable
+      $cost = $session.total_cost_usd
+      $verdict = $session.structured_output
+    }
+    catch { Write-Warning "$($w.tier)/$($w.case): no session result" }
     $record = Join-Path (Join-Path $using:recordsDir $w.tier) $w.case
     [ordered]@{ model = $w.model; costUsd = $cost } | ConvertTo-Json | Set-Content "$record.session.json"
-    if (Test-Path $verdict) { Copy-Item $verdict "$record.json" }
+    if ($null -ne $verdict) { $verdict | ConvertTo-Json -Depth 20 | Set-Content "$record.json" }
   }
 
   node (Join-Path $root 'scripts/reviewer-eval-score.mjs') score $casesDir $recordsDir $Out

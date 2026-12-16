@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/GravionLabs/skills/main/skills/delivery/deliver/schema/review-verdict.schema.json",
-  "title": "result of /deliver-review --json",
-  "description": "The last message of a /deliver-review session started with --json. approve has empty findings and unmet, changes has at least one entry in one of them. Every finding blocks; notes go into comment. Parser: scripts/loop/results.mts parseReviewVerdict.",
+  "title": "result of /deliver-review",
+  "description": "The last message of a /deliver-review session. approve has empty findings and unmet, changes has at least one entry in one of them. Every finding blocks; notes go into comment. Parser: scripts/loop/results.mts parseReviewVerdict.",
   "type": "object",
   "required": ["verdict", "findings", "unmet", "head", "comment"],
   "additionalProperties": false,

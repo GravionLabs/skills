@@ -1,5 +1,5 @@
 // The machine config `$XDG_CONFIG_HOME/gravionlabs/deliver.json`: what depends on the machine, not on the repository
-// (`sessions`, read as its old name `machineSessions` too, `maxLoad`, `workerEnv`, `app`). A missing file is no error; an unreadable one is wrong input, exit 64.
+// (`sessions`, read as its old name `machineSessions` too; the keys of the old loop are ignored). A missing file is no error; an unreadable one is wrong input, exit 64.
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,13 +11,7 @@ export type MachineConfig = {
   /** The sessions at once of all loops of the machine (the new loop, #1771); `machineSessions` is its old name. */
   sessions?: unknown;
   machineSessions?: unknown;
-  maxLoad?: unknown;
-  workerEnv?: unknown;
-  /** The GitHub App of the loop (`app-token.mts`, `appSettings`). */
-  app?: unknown;
 };
-export type Source = 'flag' | 'machine config' | 'repository config' | 'default';
-export type Resolved = { value: unknown; source: Source };
 
 const KEYS = ['sessions', 'machineSessions', 'maxLoad', 'workerEnv', 'app'];
 
@@ -61,17 +55,4 @@ export function readMachineConfig(file: string = machineConfigPath()): MachineCo
   if (unknown !== undefined)
     throw new UsageError(`${file}: unknown key "${unknown}" (known: ${KEYS.join(', ')})`);
   return { file, ...(value as object) };
-}
-
-/** The order of a machine setting: flag, machine config, repository config, default. */
-export function resolveSetting(
-  flag: unknown,
-  machine: unknown,
-  repository: unknown,
-  fallback: unknown,
-): Resolved {
-  if (flag !== undefined) return { value: flag, source: 'flag' };
-  if (machine !== undefined) return { value: machine, source: 'machine config' };
-  if (repository !== undefined) return { value: repository, source: 'repository config' };
-  return { value: fallback, source: 'default' };
 }

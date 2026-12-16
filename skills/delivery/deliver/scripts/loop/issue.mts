@@ -17,12 +17,15 @@
 // Ends: `merged`, or `needs you` (the label `agent:handover` and one comment of today with the reason).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { GUARD_BRIEF, SCRATCH_BRIEF } from '../leaf-brief.mts';
-import type { Tier } from '../resolve-model.mts';
-import { issueTier } from '../session-models.mts';
+import { type Tier, TIERS } from '../resolve-model.mts';
 import { SKILL_DIR, skillBrief } from '../skill-path.mts';
-import { mergeMethodFor } from '../tracker/github.mts';
-import type { CheckState, IssueGitHub, IssueText, PullOfIssue } from './github.mts';
+import {
+  type CheckState,
+  type IssueGitHub,
+  type IssueText,
+  type PullOfIssue,
+  mergeMethodFor,
+} from './github.mts';
 import {
   type ReviewVerdict,
   type WorkerResult,
@@ -142,7 +145,7 @@ async function begin(input: DeliverIssueInput): Promise<Run | IssueEnd> {
     dir,
     issueFile,
     featureFile,
-    tier: issueTier(issue.body).tier ?? 'standard',
+    tier: issueTier(issue.body) ?? 'standard',
     workers: 0,
     reviews: 0,
   };
@@ -214,7 +217,6 @@ async function worker(
   const command = [
     `/deliver ${run.issue} --base ${run.base} --issue-file ${run.issueFile}`,
     reviewFile && `--review-file ${reviewFile}`,
-    '--json',
   ]
     .filter(Boolean)
     .join(' ');
@@ -278,7 +280,6 @@ async function reviewSession(run: Run, pull: PullOfIssue, cwd: string) {
     `/deliver-review ${run.issue} --base ${run.base} --pr ${pull.url} --issue-file ${run.issueFile}`,
     run.featureFile && `--feature-file ${run.featureFile}`,
     run.previous && `--previous ${run.previous}`,
-    '--json',
   ]
     .filter(Boolean)
     .join(' ');
@@ -415,4 +416,17 @@ function brief(run: Run, skill: string, command: string, uses: string[]): string
     GUARD_BRIEF,
     SCRATCH_BRIEF,
   ].join('\n\n');
+}
+
+const GUARD_BRIEF =
+  "A worktree guard may refuse a command it cannot verify. Read files, and write the files of your worktree, with your file tool, never with a heredoc. Run each command plain and on its own, nothing chained with `&&`, `;` or a new line, and never `git -C` into the lead's checkout.";
+
+// where a session puts its temporary files (#1298): the brief says it
+const SCRATCH_BRIEF =
+  'Scratch files (copies, logs, downloads, helper scripts) go below `$TMPDIR`, never to a fixed `/tmp/<name>` path: make one directory of your own with `mktemp -d "${TMPDIR:-/tmp}/scratch.XXXXXX"` (PowerShell: below `[IO.Path]::GetTempPath()`) and, before your final report, also after a failure, remove that directory and nothing else of the temp dir.';
+
+/** The tier of the first `Tier: <tier> — <reason>` line of an issue body; `undefined` without one of the tiers. */
+export function issueTier(body: string): Tier | undefined {
+  const named = /^Tier:[ \t]*([A-Za-z0-9_-]*)/m.exec(body)?.[1]?.toLowerCase();
+  return TIERS.find((tier) => tier === named);
 }

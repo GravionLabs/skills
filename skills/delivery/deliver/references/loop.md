@@ -12,7 +12,7 @@ deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run
 - `--base`: the base branch. Without it: `deliver.base` of `.agents/config.json`, `release/next` when it exists, the default branch.
 - `--watch`: reads the selection again every minute until stopped, for new ready work. Without it the run ends when nothing runs and nothing can start.
 - `--dry-run`: prints the base and each selected issue with `start` or why it waits; starts nothing.
-- An old flag (`--milestone`, `--issues`, `--parallel`, …) ends with exit 64 and names its replacement or says that it is gone. The old loop is `scripts/deliver-loop-old.mts` ([loop-old.md](loop-old.md)) until #1774.
+- An old flag (`--milestone`, `--issues`, `--parallel`, …) ends with exit 64 and names its replacement or says that it is gone.
 
 An issue starts with a valid ready mark, no hold label (`interactive`, `needs-decision`, `decision:<type>`, …), no open `blocked-by` and no unmet `Requires:`. Otherwise it waits, with its reason in the log and the summary.
 

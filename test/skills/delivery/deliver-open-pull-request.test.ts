@@ -6,7 +6,6 @@ import {
   pullRequestTitle,
   refusal,
 } from '../../../skills/delivery/deliver/scripts/open-pull-request.mts';
-import { judgeRisk } from '../../../skills/delivery/deliver/scripts/review.mts';
 
 const issueText = '# [PBI] feat(deliver): a script opens it\n\n## Risk\n\nLevel: medium. Why.\n';
 const body = (risk: string) =>
@@ -36,34 +35,25 @@ describe('open-pull-request', () => {
     expect(pullRequestTitle(issueText, 7)).toBe('feat(deliver): a script opens it (#7)');
   });
 
-  it('creates a pull request whose body judgeRisk reads', () => {
+  it('creates a pull request with the title, Closes and the run', () => {
     const f = fake([]);
     const out = openPullRequest(f.gh, input('Level: medium. Touches the loop.', 'run-1'), f.write);
     expect(out).toEqual({ url: 'https://github.com/o/r/pull/9', created: true });
     const create = f.calls.find((c) => c[1] === 'create');
     expect(create).toContain('feat(deliver): a script opens it (#7)');
     expect(f.bodies[0]).toMatch(/\nCloses #7\nRun: run-1\n$/);
-    expect(judgeRisk(f.bodies[0] as string, issueText).level).toBe('medium');
   });
 
-  it('refuses a body without a level, with the reason', () => {
+  it('takes a body without a risk level, or below the level of the issue', () => {
+    expect(refusal(body('Fine.'))).toBeUndefined();
+    expect(refusal(body('Level: low.'))).toBeUndefined();
+  });
+
+  it('refuses a body without a required section, before any call', () => {
+    expect(refusal('## Risk\n\nLevel: medium.\n')).toMatch(/## Summary/);
     const f = fake([]);
-    expect(() => openPullRequest(f.gh, input('Fine.'), f.write)).toThrow(/no "Level:/);
+    expect(() => openPullRequest(f.gh, { ...input('x'), body: 'x' }, f.write)).toThrow(/refused/);
     expect(f.calls).toEqual([]);
-  });
-
-  it('refuses a level below the issue, with or without a Lowered line (#1459)', () => {
-    expect(refusal(body('Level: low.'), issueText)).toBe(
-      '## Risk states low, below the medium of the issue: state at least medium',
-    );
-    expect(refusal(body('Level: low.\nLowered: only docs changed here'), issueText)).toMatch(
-      /below the medium/,
-    );
-    expect(refusal(body('Level: high.'), issueText)).toBeUndefined();
-  });
-
-  it('refuses a body without a required section', () => {
-    expect(refusal('## Risk\n\nLevel: medium.\n', issueText)).toMatch(/## Summary/);
   });
 
   it('updates the existing pull request of the branch and keeps one Closes line', () => {

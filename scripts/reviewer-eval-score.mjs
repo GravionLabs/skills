@@ -3,7 +3,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseVerdict, reviewerText } from '../skills/delivery/deliver/scripts/review.mts';
+import { parseReviewVerdict as parseVerdict } from '../skills/delivery/deliver/scripts/loop/results.mts';
+
+/** The text the reviewer wrote for the pull request, from a valid verdict. */
+const reviewerText = (content) => parseVerdict(content)?.comment;
 
 export const TIERS = ['fast', 'standard', 'strong'];
 
