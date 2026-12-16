@@ -1,12 +1,11 @@
 // deliver: a worker brief names the skill files of the loop's own installation, in a checkout and in a flat
-// installation, so a worker never follows an older copy it finds on disk (#1243); a review brief holds them (#1804).
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// installation, so a worker never follows an older copy it finds on disk (#1243).
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   SKILL_DIR,
-  reviewBrief,
   skillBrief,
   skillFile,
   skillLayout,
@@ -79,20 +78,5 @@ describe('skill files of the deliver installation', () => {
     expect(text).toContain(`\`${path.join(root, 'shared')}\``);
     expect(text).toContain(`\`${path.join(root, 'github')}\``);
     expect(text).not.toContain('<group>');
-  });
-});
-
-describe('reviewBrief (#1804)', () => {
-  it('holds every reference deliver-review and code-review load, so the reviewer reads none', () => {
-    const brief = reviewBrief('/deliver-review 1 --base main').join('\n\n');
-    for (const skill of ['deliver-review', 'code-review']) {
-      // a reference of another skill is named after it, like `implementation` `references/x.md`
-      const text = readFileSync(skillFile(skill)!, 'utf8');
-      const named = text.match(/(?<!`[\w-]+` `)references\/[\w-]+\.md/g) ?? [];
-      // the runner contract is the result of a standalone code-review, not of deliver-review
-      for (const ref of new Set(named.filter((r) => r !== 'references/reviewer-contract.md')))
-        expect(brief).toContain(`# \`${skill}\` \`${ref}\``);
-    }
-    expect(brief).toContain('# `implementation` `references/no-background-persistence.md`');
   });
 });

@@ -402,7 +402,7 @@ describe('issueWorktrees', () => {
     expect(existsSync(dir)).toBe(true);
   });
 
-  it('sameDiff: a merge of the base changes no line of the approved diff, a change of one of its lines does (#1804)', async () => {
+  it('sameDiff and changes: a merge of the base changes no line of the approved diff, a change of one of its lines or its place does (#1804)', async () => {
     // nine lines, line 7 replaced by `seventh` when given
     const lines = (seventh?: string) =>
       Array.from({ length: 9 }, (_, i) => (i === 6 && seventh) || `line ${i + 1}`);
@@ -426,11 +426,26 @@ describe('issueWorktrees', () => {
     git(root, 'merge', '--quiet', '--no-edit', 'next');
     const merged = git(root, 'rev-parse', 'HEAD');
     const changed = commit('n.txt', ['top 1', 'top 2', ...lines('other')], 'fix');
+    // the same added line at two places: equal without context, different with it
+    const insert = (at: number) => {
+      const text = ['top 1', 'top 2', ...lines()];
+      text.splice(at, 0, 'added');
+      return text;
+    };
+    git(root, 'checkout', '--quiet', '-b', 'feat/15-y', 'origin/next');
+    const here = commit('n.txt', insert(3), 'here');
+    git(root, 'checkout', '--quiet', '-B', 'feat/15-z', 'origin/next');
+    const there = commit('n.txt', insert(9), 'there');
     git(root, 'checkout', '--quiet', 'main');
 
     const worktrees = issueWorktrees(root);
     expect(await worktrees.sameDiff(root, 'next', approved, merged)).toBe(true);
     expect(await worktrees.sameDiff(root, 'next', approved, changed)).toBe(false);
     expect(await worktrees.sameDiff(root, 'next', approved, 'f'.repeat(40))).toBe(false);
+    expect(await worktrees.sameDiff(root, 'next', here, there)).toBe(false);
+    const changes = await worktrees.changes(root, 'next', here);
+    expect(changes?.files).toBe('M\tn.txt');
+    expect(changes?.diff).toContain('+added');
+    expect(await worktrees.changes(root, 'next', 'f'.repeat(40))).toBeUndefined();
   });
 });

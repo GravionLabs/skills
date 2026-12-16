@@ -19,6 +19,7 @@ import type {
 import type {
   Clock,
   DeliverIssueInput,
+  SessionStep,
 } from '../../../../skills/delivery/deliver/scripts/loop/issue.mts';
 import type { IssueWorktrees } from '../../../../skills/delivery/deliver/scripts/loop/worktree.mts';
 
@@ -203,8 +204,8 @@ export class FakeSessions {
     value: { result: 'question', text: 'which format?' } satisfies WorkerResult,
   });
 
-  run = async <T>(input: SessionInput<T>): Promise<SessionResult<T>> => {
-    const kind = input.prompt.includes('`/deliver-review ') ? 'review' : 'worker';
+  run = async <T>(input: SessionInput<T>, step: SessionStep): Promise<SessionResult<T>> => {
+    const kind = step.kind === 'review' ? 'review' : 'worker';
     this.onCall(kind);
     this.calls.push({ kind, input: input as SessionInput<unknown> });
     const answer =
@@ -238,6 +239,14 @@ export class FakeWorktrees implements IssueWorktrees {
   async sameDiff(_dir: string, _base: string, approved: string, head: string) {
     this.compared.push({ approved, head });
     return this.same;
+  }
+  /** The answer of `changes`: undefined is a diff the loop could not read. */
+  diff: { files: string; diff: string } | undefined = {
+    files: 'M\tsrc/a.ts',
+    diff: 'diff --git a/src/a.ts b/src/a.ts\n+export const a = 1;',
+  };
+  async changes() {
+    return this.diff;
   }
   async place(_issue: number, branch: string, commit?: string) {
     this.placed.push({ branch, ...(commit && { commit }) });

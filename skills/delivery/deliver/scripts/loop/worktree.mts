@@ -16,10 +16,17 @@ export type IssueWorktrees = {
    */
   place(issue: number, branch: string, commit?: string): Promise<Placed>;
   /**
-   * Whether `head` changes the same lines against `origin/<base>` as `approved` did (#1804), line numbers and context
-   * aside: a merge of the base changed no line of the approved diff. An error answers no.
+   * Whether `head` changes the same lines against `origin/<base>` as `approved` did (#1804), with the same three lines
+   * of context around each hunk; only line numbers aside: a merge of the base changed no line of the approved diff. The
+   * same lines at another place differ in their context. An error answers no.
    */
   sameDiff(dir: string, base: string, approved: string, head: string): Promise<boolean>;
+  /** The changed files (`--name-status`) and the diff of `head` against `origin/<base>`; undefined on an error. */
+  changes(
+    dir: string,
+    base: string,
+    head: string,
+  ): Promise<{ files: string; diff: string } | undefined>;
   /** Removes the worktree after the merge; returns why it was kept. */
   remove(issue: number): Promise<string | undefined>;
 };
@@ -86,15 +93,30 @@ export function issueWorktrees(root: string): IssueWorktrees {
 
     async sameDiff(dir, base, approved, head) {
       const changes = async (commit: string) =>
-        (await git(dir, 'diff', '-U0', '--no-color', `origin/${base}...${commit}`))
+        (await git(dir, 'diff', '--no-color', `origin/${base}...${commit}`))
           .split('\n')
-          .filter((line) => !/^(@@|index )/.test(line))
+          .filter((line) => !line.startsWith('index '))
+          // the line numbers of a hunk move with the base; its function context stays
+          .map((line) => line.replace(/^@@ [^@]* @@/, '@@'))
           .join('\n');
       try {
         await git(dir, 'fetch', 'origin', base);
         return (await changes(approved)) === (await changes(head));
       } catch {
         return false;
+      }
+    },
+
+    async changes(dir, base, head) {
+      try {
+        await git(dir, 'fetch', 'origin', base);
+        const range = `origin/${base}...${head}`;
+        return {
+          files: await git(dir, 'diff', '--name-status', range),
+          diff: await git(dir, 'diff', '--no-color', range),
+        };
+      } catch {
+        return undefined;
       }
     },
 

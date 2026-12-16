@@ -33,7 +33,7 @@ An issue starts with a valid ready mark, no hold label (`interactive`, `needs-de
 
 - Budget: 5 worker sessions per issue and run, whatever starts them; reviews are not counted. The sixth is never started.
 - Tiers: worker sessions 1–3 on the tier of the issue, 4–5 on `strong`. Every review runs on `strong` (on `fast` a first review missed a defect `strong` found, #1804).
-- Review brief: it carries the texts of `deliver-review` and `code-review`, the references they load and the `## Review rules` of the language skills, read from the installation at the start of the review; the reviewer reads no skill file. After a conflict worker whose head changes no line of the approved diff (only the merge of the base), the review checks only that merge.
+- Review brief: built by the loop from the issue's acceptance criteria (and its Feature's), the verdict before, the diff of the pull request against the base (a diff over 60,000 characters is cut and says so) and a short checklist; the verdict format is the JSON schema of the session. The reviewer reads no skill file. After a conflict worker whose head changes no line of the approved diff (only the merge of the base), the review checks only that merge.
 - Approval: kept in memory, bound to the reviewed commit; no label or comment approves. A restart reviews again.
 - Needs you also: a pull request a person closed, no merge 60 minutes after the last change, worktree work that a checkout would lose, an error.
 - The merge closes the issue and removes `.worktrees/wt-<nr>` (never with unpushed work).
