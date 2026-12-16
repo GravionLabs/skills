@@ -1,10 +1,7 @@
-// The brief of a review of the loop (#1804), built from what the loop has: the acceptance criteria of the issue (and of
-// its Feature), the verdict before, the diff and a short checklist. No skill or reference text goes in and none is
-// named for reading: rule texts made every review dearer (run loop-4). The verdict format is the session's JSON schema.
+// The brief of a review of the loop (#1804): criteria and out of scope of the issue, scope of its Feature, verdict before,
+// diff and a short checklist. No skill or reference text goes in or is named: rule texts made reviews dearer (loop-4).
 
-/** A diff longer than this is cut; the brief says so. The criteria, Feature and verdict before have their own limits. */
-export const DIFF_LIMIT = 60_000;
-const LIMITS = { issue: 1_600, feature: 700, previous: 800 };
+export const DIFF_LIMIT = 60_000; // the only cut, and the brief says so: never the criteria or the scope
 
 export type ReviewBriefInput = {
   issue: number;
@@ -12,7 +9,7 @@ export type ReviewBriefInput = {
   /** The full commit under review; `pull` is the URL of its pull request. */
   head: string;
   pull?: string;
-  /** The issue (and Feature) as `# #<nr> <title>` and body; the file holds all of it. */
+  /** The issue (and Feature) as `# #<nr> <title>` and body; the file holds all of it for what the brief leaves out. */
   issueText: string;
   issueFile?: string;
   featureText?: string;
@@ -32,7 +29,8 @@ const CHECKLIST = `# Checklist
 - Tests: each changed behaviour has a test that fails without the change; no test was weakened, skipped or deleted to pass.
 - Defects: a bug, a security or data-loss risk, or a broken rule of the repository (its AGENTS.md; for a UI change its docs/STYLEGUIDE.md) is a finding: \`file\` and a \`summary\` that says what is wrong and what fixes it.
 - Blocking vs note: every finding blocks the merge. Style, naming, ideas and work beyond the criteria that breaks nothing are notes: they go into \`comment\`, never into \`findings\`.
-- Source: \`PBI\` for the criteria of the issue and a defect of the diff; \`Feature\` for a diff that contradicts a criterion or the Out of scope of the Feature (a Feature criterion the issue does not claim is never unmet); \`rubric\` for the style guide.
+- Scope: work the issue's Out of scope excludes is a finding.
+- Source: \`PBI\` for the criteria and the Out of scope of the issue and a defect of the diff; \`Feature\` for a diff that contradicts a criterion or the Out of scope of the Feature (a Feature criterion the issue does not claim is never unmet); \`rubric\` for the style guide.
 - \`approve\` only with no finding and no unmet criterion. \`comment\` is the short review text posted on the pull request: verdict, findings, unmet criteria, notes.`;
 
 /** A text cut to `limit` characters at a line end, with a note that says where the rest is. */
@@ -42,17 +40,19 @@ function cut(text: string, limit: number, rest: string): string {
   return `${text.slice(0, end > 0 ? end : limit)}\n… cut at ${limit} of ${text.length} characters: ${rest}`;
 }
 
-/** The title line and the `## Acceptance criteria` section of an issue document; the whole document without one. */
+const SECTIONS = ['acceptance criteria', 'definition of done', 'scope', 'out of scope'];
+
+/** The title line and the SECTIONS of an issue document, never cut; the whole document without any of them. */
 export function criteriaOf(document: string): string {
-  const [, section] = document.split(/^## Acceptance criteria[^\n]*\n/im);
-  if (section === undefined) return document.trim();
-  const end = section.search(/^## /m);
-  return `${document.split('\n', 1)[0]}\n\n${(end < 0 ? section : section.slice(0, end)).trim()}`;
+  const [first, ...sections] = document.split(/^(?=## )/m);
+  const kept = sections
+    .filter((section) => SECTIONS.includes(section.slice(3).split('\n', 1)[0].trim().toLowerCase()))
+    .map((section) => section.trim());
+  return kept.length ? [first.split('\n', 1)[0], ...kept].join('\n\n') : document.trim();
 }
 
 const fenced = (text: string) => `\`\`\`\n${text.trim()}\n\`\`\``;
-const whole = (file?: string) =>
-  file ? `the whole text is in \`${file}\`` : 'judge from this part';
+const whole = (file?: string) => (file ? `\n\nThe whole text is in \`${file}\`.` : '');
 
 /** The brief of a review: a full one, or with `approved` a short one of the merge of the base only. */
 export function reviewBrief(input: ReviewBriefInput): string {
@@ -62,13 +62,13 @@ export function reviewBrief(input: ReviewBriefInput): string {
   if (approved)
     return `Short review of the ${what}. The commit ${approved} was reviewed and approved; ${head} differs from it only by a merge of origin/${base}: no line of the diff of the pull request changed. Review only that merge, \`git diff ${approved} ${head}\`: conflict markers, a change of ${base} lost or altered by the merge, code of the two sides that no longer fits together. Judge no acceptance criterion again. A clean merge is an \`approve\`; each defect of the merge is a finding of source \`PBI\`; \`head\` is ${head}.\n\n${GUARD}`;
   return [
-    `Review the ${what}: the acceptance criteria and the diff are below. Read a file of the worktree only where the diff does not show enough. ${GUARD}`,
+    `Review the ${what}: the acceptance criteria and scope and the diff are below. Read a file of the worktree only where the diff does not show enough. ${GUARD}`,
     CHECKLIST,
-    `# Issue\n\n${cut(criteriaOf(input.issueText), LIMITS.issue, whole(input.issueFile))}`,
+    `# Issue\n\n${criteriaOf(input.issueText)}${whole(input.issueFile)}`,
     input.featureText &&
-      `# Feature (context only)\n\n${cut(criteriaOf(input.featureText), LIMITS.feature, whole(input.featureFile))}`,
+      `# Feature (context only)\n\n${criteriaOf(input.featureText)}${whole(input.featureFile)}`,
     input.previousText &&
-      `# Verdict before\n\nAfter your own review, check whether each of its findings and unmet criteria is fixed.\n\n${fenced(cut(input.previousText, LIMITS.previous, 'judge from this part'))}`,
+      `# Verdict before\n\nAfter your own review, check whether each of its findings and unmet criteria is fixed.\n\n${fenced(input.previousText)}`,
     changes
       ? `# Diff (\`${range}\`)\n\nFiles:\n\n${fenced(changes.files)}\n\n${fenced(cut(changes.diff, DIFF_LIMIT, `read the rest with \`${range} -- <file>\``))}`
       : `# Diff\n\nThe loop could not read it: run \`git fetch origin ${base}\` and \`${range}\`.`,
