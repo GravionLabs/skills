@@ -1,21 +1,17 @@
-// deliver: removal of the worktrees of the loop (worktrees.mts, #1450): after a merge, at the end of a run and by
-// `--clean`. A worktree with an unpushed commit or uncommitted changes is kept and named.
-import { execFileSync, spawnSync } from 'node:child_process';
+// deliver: removal of the worktrees of the loop (worktrees.mts, #1450): after a merge. A worktree with an unpushed commit or uncommitted changes is kept and named.
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  describeSweep,
   ensureWorktreesExcluded,
-  issueOfWorktree,
-  sweepWorktrees,
+  removeWorktree,
   worktreePath,
 } from '../../../skills/delivery/deliver/scripts/worktrees.mts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-const LOOP = path.resolve('skills/delivery/deliver/scripts/deliver-loop-old.mts');
 
 let base: string;
 let root: string;
@@ -75,43 +71,9 @@ describe('worktrees below .worktrees/ (#1506)', () => {
       '.worktrees',
     );
   });
-
-  it('sweeps old and new worktrees, keeping a dirty one of each', () => {
-    const oldClean = add('6');
-    const oldDirty = add('7');
-    const newClean = addBelow('6');
-    const newDirty = addBelow('7');
-    writeFileSync(path.join(oldDirty, 'x.txt'), 'x');
-    writeFileSync(path.join(newDirty, 'x.txt'), 'x');
-    const results = sweepWorktrees(root);
-    expect(
-      results
-        .filter((r) => r.removed)
-        .map((r) => r.dir)
-        .sort(),
-    ).toEqual([oldClean, newClean].sort());
-    expect(results.filter((r) => !r.removed).map((r) => r.reason)).toEqual([
-      'uncommitted changes',
-      'uncommitted changes',
-    ]);
-    expect(issueOfWorktree(root, newDirty)).toBe(7);
-    expect(issueOfWorktree(root, oldDirty)).toBe(7);
-    expect(issueOfWorktree(root, path.join(root, '.worktrees', 'wt-8-review'))).toBe(8);
-    expect(issueOfWorktree(root, path.join(root, '.worktrees', 'wt-retro'))).toBeUndefined();
-  });
 });
 
-describe('sweepWorktrees', () => {
-  it('removes the worktrees of an issue and no other', () => {
-    const one = add('1');
-    const review = add('1-review');
-    const two = add('2');
-    const results = sweepWorktrees(root, { want: (nr) => nr === 1 });
-    expect(results.map((r) => r.removed)).toEqual([true, true]);
-    expect(existsSync(one) || existsSync(review)).toBe(false);
-    expect(existsSync(two)).toBe(true);
-  });
-
+describe('removeWorktree', () => {
   it('keeps a worktree with an unpushed commit and names it', () => {
     const dir = add('3');
     git(
@@ -126,16 +88,15 @@ describe('sweepWorktrees', () => {
       '-m',
       'wip',
     );
-    const results = sweepWorktrees(root);
+    const results = [removeWorktree(root, dir)];
     expect(results).toEqual([{ dir, removed: false, reason: '1 unpushed commit' }]);
     expect(existsSync(dir)).toBe(true);
-    expect(describeSweep(results)[0]).toContain(`worktree kept: ${dir} (1 unpushed commit)`);
   });
 
   it('keeps a worktree with uncommitted changes', () => {
     const dir = add('4');
     writeFileSync(path.join(dir, 'new.txt'), 'x');
-    expect(sweepWorktrees(root)[0]).toMatchObject({
+    expect([removeWorktree(root, dir)][0]).toMatchObject({
       removed: false,
       reason: 'uncommitted changes',
     });
@@ -156,7 +117,7 @@ describe('sweepWorktrees', () => {
       'done',
     );
     git(dir, 'push', '--quiet', 'origin', 'HEAD:refs/heads/feat/5-x');
-    expect(sweepWorktrees(root)[0]).toMatchObject({ removed: true });
+    expect([removeWorktree(root, dir)][0]).toMatchObject({ removed: true });
     expect(existsSync(dir)).toBe(false);
   });
 
@@ -181,36 +142,14 @@ describe('sweepWorktrees', () => {
     git(root, 'commit', '--quiet', '-m', 'squash');
     git(root, 'push', '--quiet', 'origin', 'HEAD:main');
     git(root, 'fetch', '--quiet', 'origin');
-    expect(sweepWorktrees(root)[0]).toMatchObject({ removed: true });
+    expect([removeWorktree(root, dir)][0]).toMatchObject({ removed: true });
     expect(existsSync(dir)).toBe(false);
   });
 
   it('lists and removes nothing with dryRun', () => {
     const dir = add('6');
-    const results = sweepWorktrees(root, { dryRun: true });
+    const results = [removeWorktree(root, dir, true)];
     expect(results).toEqual([{ dir, removed: true }]);
-    expect(describeSweep(results, true)[0]).toBe(`would remove worktree ${dir}`);
     expect(existsSync(dir)).toBe(true);
-  });
-});
-
-describe('deliver-loop --clean', () => {
-  const clean = (...args: string[]) =>
-    spawnSync(process.execPath, [LOOP, '--clean', ...args], { cwd: root, encoding: 'utf8' });
-
-  it('--dry-run lists without removing', () => {
-    const dir = add('7');
-    const out = clean('--dry-run');
-    expect(out.status).toBe(0);
-    expect(out.stdout).toContain(`would remove worktree ${dir}`);
-    expect(existsSync(dir)).toBe(true);
-  });
-
-  it('removes the worktrees of earlier runs', () => {
-    const dir = add('8');
-    const out = clean();
-    expect(out.status).toBe(0);
-    expect(out.stdout).toContain(`removed worktree ${dir}`);
-    expect(existsSync(dir)).toBe(false);
   });
 });

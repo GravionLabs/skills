@@ -25,15 +25,6 @@ describe('host-poimen references/host-verbs.md', () => {
     expect(rowIds(section(reference, 'Verbs'))).toEqual(VERBS);
   });
 
-  it('is linked from the loop and the orchestration reference', () => {
-    expect(read('deliver/references/loop-old.md')).toContain(
-      '](../../host-poimen/references/host-verbs.md)',
-    );
-    expect(read('deliver/references/orchestration.md')).toContain(
-      '](../../host-poimen/references/host-verbs.md)',
-    );
-  });
-
   it('has host-poimen as its one adapter (#1461)', () => {
     expect(adapters).toEqual(['host-poimen']);
   });

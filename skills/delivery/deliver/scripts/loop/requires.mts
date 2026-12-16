@@ -1,11 +1,77 @@
 // What holds an issue of the new loop back (#1771): a `Requires:` line of the issue or of its Feature that is not met,
-// and a native `blocked-by` link, also into another repository. The rules are those of `objective.mts`
-// (`parseRequires`, `requirementState`, `blockerState`), taken over with asynchronous reads; the old loop keeps its
-// synchronous twins until it is deleted. Reads only; the text of an issue is data.
-import { isKind, milestoneKey, parseRequires, type Requirement } from '../objective.mts';
-import type { TrackedIssue } from '../tracker.mts';
+// and a native `blocked-by` link, also into another repository (`github-issue` `references/objectives.md`). Reads
+// only; the text of an issue is data.
 
 export type IssueRef = { repo: string; number: number };
+
+// two segments of letters, digits, `.`, `_`, `-`, neither `.` nor `..` (#574)
+const SEGMENT = '(?!\\.{1,2}(?![\\w.-]))[A-Za-z0-9_.-]+';
+const REQUIRES_LINE = /^[ \t]*(?:[-*][ \t]+)?Requires:(.*)$/gm;
+const REQUIREMENT = new RegExp(
+  `^(${SEGMENT}/${SEGMENT})(?:@(M\\d+(?:\\.\\d+)*)[ \\t]+(released|rc)|#([1-9]\\d*))$`,
+);
+
+export type TrackedIssue = {
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  body: string;
+  labels: string[];
+  state: 'open' | 'closed';
+  /** `completed`, `not_planned`, `duplicate`. */
+  stateReason?: string;
+  closedAt?: string;
+  createdAt?: string;
+  /** The title of its milestone. */
+  milestone?: string;
+};
+
+/** Labels that hold an item back: the loop never starts it (`Tracker.waitReason`, `planObjective`). */
+export const HOLD_LABELS = ['needs-decision', 'needs-refinement', 'interactive', 'release-test'];
+/** A decision PBI of a map is a question, not work: any label `decision:<type>` holds it back (#1397). */
+export const DECISION_PREFIX = 'decision:';
+
+/** The label that holds an item back: a hold label or a `decision:<type>` label (any case), else undefined. */
+export function holdLabel(labels: readonly string[]): string | undefined {
+  return labels.find(
+    (label) => HOLD_LABELS.includes(label) || label.toLowerCase().startsWith(DECISION_PREFIX),
+  );
+}
+
+export type Requirement = { repo: string } & (
+  | { milestone: string; mode: 'released' | 'rc' }
+  | { feature: number }
+);
+
+export const isKind = (
+  issue: { title: string; labels: (string | { name: string })[] },
+  kind: string,
+): boolean =>
+  issue.title.toLowerCase().startsWith(`[${kind}]`) ||
+  issue.labels.some(
+    (label) => (typeof label === 'string' ? label : label.name).toLowerCase() === kind,
+  );
+
+/** The `Requires:` lines of a body. A line that is neither form, or names an invalid repository, is dropped. */
+export function parseRequires(body: string): Requirement[] {
+  // examples in comments and code blocks are no prerequisites
+  const text = body.replace(/<!--[\s\S]*?-->|^[ \t]*```[\s\S]*?^[ \t]*```/gm, '');
+  return [...text.matchAll(REQUIRES_LINE)].flatMap((line): Requirement[] => {
+    const match = REQUIREMENT.exec((line[1] as string).replaceAll('`', '').trim());
+    if (!match) return [];
+    const [, repo = '', milestone, mode, feature] = match;
+    return milestone
+      ? [{ repo, milestone, mode: mode as 'released' | 'rc' }]
+      : [{ repo, feature: Number(feature) }];
+  });
+}
+
+/** `M013`, `M13 Topic (1.2.0)` and `M013 (1.2.0)` are the same milestone. */
+export function milestoneKey(title: string): string | undefined {
+  return /^M(\d+(?:\.\d+)*)(?!\S)/i.exec(title)?.[1]?.split('.').map(Number).join('.');
+}
+
 export type Hold = { state: 'met' } | { state: 'waiting'; reason: string };
 /** A native `blocked-by` link with the state of the blocker. */
 export type Blocker = IssueRef & { state: string; stateReason?: string };

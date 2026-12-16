@@ -72,7 +72,7 @@ describe.each(FIXTURES)(
       mkdirSync(dir);
       const logFile = path.join(root, 'run', `case-${n}.jsonl`);
       const promise = runSession({
-        prompt: '/deliver 1 --json',
+        prompt: '/deliver 1',
         cwd: dir,
         env: {
           ...process.env,
@@ -179,7 +179,7 @@ describe.each(FIXTURES)(
       import { parseWorkerResult } from ${JSON.stringify(pathToFileURL(path.join(LOOP, 'results.mts')).href)};
       const harness = Object.values(module).find((value) => value?.name === ${JSON.stringify(harness.name)});
       const result = await runSession({
-        prompt: '/deliver 1 --json', cwd: ${JSON.stringify(dir)}, parse: parseWorkerResult, harness,
+        prompt: '/deliver 1', cwd: ${JSON.stringify(dir)}, parse: parseWorkerResult, harness,
         logFile: ${JSON.stringify(path.join(dir, 'session.log'))}, lingerMs: 20000, timeoutMs: 60000,
       });
       const returned = Date.now();

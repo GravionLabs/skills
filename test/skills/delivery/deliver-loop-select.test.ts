@@ -17,7 +17,7 @@ import {
   type SelectGitHub,
   selection,
 } from '../../../skills/delivery/deliver/scripts/loop/select.mts';
-import type { TrackedIssue } from '../../../skills/delivery/deliver/scripts/tracker.mts';
+import type { TrackedIssue } from '../../../skills/delivery/deliver/scripts/loop/requires.mts';
 
 const tracked = (number: number, extra: Partial<TrackedIssue> = {}): TrackedIssue => ({
   repo: 'o/r',

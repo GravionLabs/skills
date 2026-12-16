@@ -22,7 +22,7 @@ const fresh = () => world(path.join(root, String(++runs)));
 
 /** The value of `--<flag> <path>` in the prompt of a session. */
 const flag = (prompt: string, name: string) =>
-  new RegExp(`--${name} (\\S+)`).exec(prompt)?.[1]?.replace(/`$/, '');
+  new RegExp(`--${name} (\\S+)`).exec(prompt)?.[1]?.replace(/`.*$/, '');
 
 describe('deliverIssue: the state table', () => {
   it('ready -> working -> reviewing -> merging -> merged: merges exactly the reviewed commit', async () => {
@@ -159,7 +159,7 @@ describe('deliverIssue: the files of the sessions', () => {
     for (const call of sessions.calls) {
       const file = flag(call.input.prompt, 'issue-file')!;
       expect(readFileSync(file, 'utf8')).toContain('it works');
-      expect(call.input.prompt).toContain('--json');
+      expect(call.input.prompt).not.toContain('--json');
     }
     const [first, second] = sessions.of('review');
     expect(readFileSync(flag(first!.input.prompt, 'feature-file')!, 'utf8')).toContain('scope');

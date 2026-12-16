@@ -110,17 +110,3 @@ describe('runGate', () => {
     expect(result.evidence).toMatchObject({ exitCode: 3, stderr: 'boom\n' });
   });
 });
-
-describe('references/gates.md', () => {
-  it('lists every result word with its exit code', () => {
-    const text = readFileSync(path.join(skill, 'references/gates.md'), 'utf8');
-    for (const word of words)
-      expect(text).toMatch(new RegExp(`\\| \`${word}\` +\\| ${EXIT[word]} `));
-  });
-
-  it('is linked from references/loop-old.md', () => {
-    expect(readFileSync(path.join(skill, 'references/loop-old.md'), 'utf8')).toContain(
-      '](gates.md)',
-    );
-  });
-});

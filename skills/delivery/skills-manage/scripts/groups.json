@@ -2,7 +2,6 @@
   "delivery": [
     "deliver",
     "deliver-review",
-    "deliver-triage",
     "grill-me",
     "handoff",
     "host-poimen",

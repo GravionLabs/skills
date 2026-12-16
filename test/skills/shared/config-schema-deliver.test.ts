@@ -10,51 +10,34 @@ const schema = JSON.parse(
 );
 const validate = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
 
-// The deliver key of .agents/config.json holds the settings of deliver.
+// Below `deliver` the loop reads `base` only; the keys of the old loop are no error (#1774).
 describe('config schema: deliver', () => {
-  it('accepts base, tracker, harness, handoverMinutes, parallel, maxSessions, protectedPaths and review', () => {
-    expect(
-      validate({
-        deliver: {
-          base: 'main',
-          tracker: 'github',
-          harness: 'copilot',
-          handoverMinutes: 30,
-          parallel: 3,
-          maxSessions: 5,
-          protectedPaths: ['.github/'],
-          review: { model: 'opus', harness: 'claude', effort: 'high' },
-        },
-      }),
-    ).toBe(true);
+  it('knows base only', () => {
+    expect(Object.keys(schema.properties.deliver.properties)).toEqual(['base']);
   });
 
   it.each([
-    { harness: 'codex' },
-    { base: '' },
-    { protectedPaths: 'x' },
-    { handoverMinutes: -1 },
-    // removed with the ready rollout (#1459)
-    { mergeRisk: 'high' },
-    { handoverMinutes: 1.5 },
-    { parallel: 0 },
-    { parallel: 1.5 },
-    { maxSessions: 0 },
-    { maxSessions: 1.5 },
-    { roles: {} },
-    { review: { harness: 'codex' } },
-    { review: { effort: 'huge' } },
-    { review: { rounds: 3 } },
-  ])('rejects %j', (deliver) => {
+    { base: 'main' },
+    { base: 'main', parallel: 3, protectedPaths: ['.github/'], review: { model: 'opus' } },
+    { requireReady: true, mergeProtected: true, harness: 'codex' },
+  ])('accepts %j', (deliver) => {
+    expect(validate({ deliver })).toBe(true);
+  });
+
+  it.each([{ base: '' }, { base: 1 }])('rejects %j', (deliver) => {
     expect(validate({ deliver })).toBe(false);
   });
 });
 
 describe('config schema: models', () => {
-  it('accepts the review by risk', () => {
+  it('accepts the keys of the old loop', () => {
     expect(
       validate({
-        models: { roles: { review: 'risk' }, reviewByRisk: { low: 'fast', medium: 'strong' } },
+        models: {
+          roles: { review: 'risk', triage: 'fast' },
+          reviewByRisk: { low: 'fast' },
+          secondReview: { harness: 'claude', model: 'opus' },
+        },
       }),
     ).toBe(true);
   });
@@ -74,11 +57,8 @@ describe('config schema: models', () => {
     { tiers: { codex: {} } },
     { tiers: { claude: { huge: 'x' } } },
     { tiers: { claude: { fast: 'two words' } } },
-    { roles: { boss: 'fast' } },
     { roles: { review: 'huge' } },
     { roles: { retro: 'risk' } },
-    { reviewByRisk: { low: 'risk' } },
-    { reviewByRisk: { critical: 'strong' } },
     { effort: 'high' },
   ])('rejects %j', (models) => {
     expect(validate({ models })).toBe(false);

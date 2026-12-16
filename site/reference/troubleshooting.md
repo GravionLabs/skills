@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Common failure cases of the skills, each with symptom, cause and fix. The state of a `/deliver` run lives in GitHub, so after a fix `/deliver <nr>` picks up where it stopped ([resume](../guides/deliver.md#resume-and-feedback)).
+Common failure cases of the skills, each with symptom, cause and fix. The state of a `/deliver` run lives in GitHub, so after a fix `/deliver <nr>` picks up where it stopped ([resume](../guides/deliver.md#the-loop)).
 
 ## deliver pauses with needs-decision
 
@@ -36,10 +36,10 @@ Common failure cases of the skills, each with symptom, cause and fix. The state 
 
 - **Symptom:** a long run slows down, the context fills, quality drops.
 - **Cause:** one session over a whole release collects every PBI.
-- **Fix:** limit the run with `--max <n>`, or use a fresh session per PBI: `deliver-loop` ([the loop](../guides/deliver.md#the-loop)). A [status line](../usage/statusline.md) shows the fill level.
+- **Fix:** give the run fewer issues, or use a fresh session per PBI: `deliver-loop` ([the loop](../guides/deliver.md#the-loop)). A [status line](../usage/statusline.md) shows the fill level.
 
 ## A red check blocks the merge
 
 - **Symptom:** the PBI is reported blocked, the PR stays open, or the merge is refused.
-- **Cause:** a required check is red or pending. `deliver` never merges on red and never uses `--admin`. A red caused by the diff gets fix rounds (`deliver-loop` sets the issue aside); a red for another reason (flake, `release/next` red too) blocks the PBI with a PR comment.
+- **Cause:** a required check is red or pending. `deliver` never merges on red and never uses `--admin`. A red caused by the diff gets fix rounds (`deliver-loop` starts a new worker session, up to its budget); a red for another reason (flake, `release/next` red too) blocks the PBI with a PR comment.
 - **Fix:** read the failed check (`gh pr checks <pr>`), fix the cause (or re-run a flaky job), then `/deliver <nr>` again. Fix a red `release/next` first.

@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import type { Gh } from '../../deliver/scripts/sync-labels.mts';
 
 const USAGE =
   'usage: map.mts frontier <nr> | resolve <map> <decision> --answer-file <path> --gist <text> [--out-of-scope], both with [--repo <owner/repo>]';
@@ -52,6 +51,9 @@ export type Resolution = {
 
 const ISSUE =
   '{number,title,url:.html_url,state,body,repo:(.repository_url|sub(".*/repos/";"")),labels:[.labels[].name],assignees:[.assignees[].login]}';
+
+/** Runs `gh` with these arguments and returns its output. */
+type Gh = (...args: string[]) => string;
 
 /** Every item of a list route, one compact JSON object per line over all pages. */
 function list<T>(gh: Gh, route: string, jq: string): T[] {

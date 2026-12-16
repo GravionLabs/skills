@@ -50,12 +50,19 @@ describe('deliver converge step (#1391)', () => {
     expect(fs.existsSync(path.join(skills, 'shared/implementation', script![1]))).toBe(true);
   });
 
-  it('ends after three rounds as needs-decision, with a result SKILL.md knows', () => {
+  it('ends after three rounds as a question, a result SKILL.md knows', () => {
     const rounds = section(converge, 'Rounds');
     expect(/At most (\w+) rounds/.exec(rounds)?.[1]).toBe('three');
-    const result = code(rounds).find((c) => c.startsWith('result: ')) ?? 'missing';
-    expect(result).toBe('result: needs-decision');
-    expect(code(section(skill, 'Rules'))).toContain(result);
+    const schema = JSON.parse(
+      fs.readFileSync(
+        path.join(skills, 'delivery/deliver/schema/worker-result.schema.json'),
+        'utf8',
+      ),
+    ) as { properties: { result: { enum: string[] } } };
+    const results = schema.properties.result.enum;
+    const ends = code(rounds).filter((c) => results.includes(c));
+    expect(ends).toEqual([results[1]]);
+    expect(code(section(skill, 'Result'))).toEqual(expect.arrayContaining(ends));
   });
 
   it('the pull request body and github-pull-request agree on both kinds of spec_notes', () => {
