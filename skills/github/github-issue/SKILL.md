@@ -42,12 +42,12 @@ them per `references/sub-issues.md`. Markdown checklists are not used.
 
 Readiness labels (create a missing one with `gh label create`):
 
-| Label              | Meaning                                                   | Set by                                             | Read by                 |
-| ------------------ | --------------------------------------------------------- | -------------------------------------------------- | ----------------------- |
-| `ready`            | Accepted for unattended work; valid for the recorded text | `planner refine` (the owner decides)               | `next-issue`            |
-| `needs-refinement` | Not ready; `refine` checks it                             | `create-from-plan` (every `pbi`, unless `checked`) | `planner`, `next-issue` |
-| `needs-decision`   | An open decision; a person answers the question first     | `planner`, `refine`, the loop                      | `next-issue`            |
-| `interactive`      | A person does the work, the loop never merges it          | `planner` (plan label)                             | the loop                |
+| Label              | Meaning                                                   | Set by                                             | Read by             |
+| ------------------ | --------------------------------------------------------- | -------------------------------------------------- | ------------------- |
+| `ready`            | Accepted for unattended work; valid for the recorded text | `planner refine` (the owner decides)               | the loop            |
+| `needs-refinement` | Not ready; `refine` checks it                             | `create-from-plan` (every `pbi`, unless `checked`) | `planner`, the loop |
+| `needs-decision`   | An open decision; a person answers the question first     | `planner`, `refine`, the loop                      | the loop            |
+| `interactive`      | A person does the work, the loop never merges it          | `planner` (plan label)                             | the loop            |
 
 A created issue never gets `ready`; only the owner (through `refine`) sets it.
 

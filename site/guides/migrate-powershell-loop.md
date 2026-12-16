@@ -15,13 +15,12 @@
 | :--------------------------------- | :-------------------------------------------------------------------- |
 | `-Milestone M004`                  | `M004`                                                                |
 | `-Target 12,15`                    | `12 15`                                                               |
-| `-Max 5`                           | `--max 5`                                                             |
-| `-Model <name>`                    | `--model <name>`                                                      |
-| `-Harness copilot`                 | `--harness copilot`                                                   |
+| `-Max 5`                           | none                                                                  |
+| `-Model <name>`                    | `models` in `.agents/config.json`                                     |
+| `-Harness copilot`                 | none                                                                  |
 | `-DryRun`                          | `--dry-run`                                                           |
 | none (the base was `release/next`) | `--base <branch>`, or `deliver.base` in `.agents/config.json`         |
-| none                               | `--allow-no-required-checks`, `--trust-authors`                       |
-| `deliver.sessionTimeoutMinutes`    | `--session-minutes` (default 90) and `--merge-minutes` (default 30)   |
+| `deliver.sessionTimeoutMinutes`    | none                                                                  |
 | `DELIVER_MIN_<X>`                  | `DELIVER_<X>`; the old names work for one more release with a warning |
 
 Flags use two dashes and lower case.
@@ -30,14 +29,14 @@ Flags use two dashes and lower case.
 
 - **Objective mode** (`-Objective`, `takeover`, `release`): gone. Run one `deliver-loop --watch` per repository; a `Requires:` line holds an issue until its upstream is released.
 - **Claims.** The loop does not assign issues or read assignees. Run one loop per repository at a time.
-- **Preflight.** `Test-DeliverPreflight.ps1` and its fixes are gone. The loop checks what it needs itself: `gh`, the base branch (a missing `release/next` is cut), the required checks, the author of each issue and the token source (`--dry-run` shows them).
+- **Preflight.** `Test-DeliverPreflight.ps1` and its fixes are gone. `deliver-loop --dry-run` shows the base and, per selected issue, whether it starts or why it waits.
 - **Control session, `--inline`, `--unattended`, `deliver.loopThreshold`.** `/deliver <nr>` delivers one issue and never merges; the loop is `deliver-loop`.
 - **Release review, RC test gate and `refine`, `stop`, `-LogPane`, the herdr workspace.** The release pull request is opened without a release review. Run `code-review` on it if you want one.
-- **`deliver.roles`, `deliver.sessionTimeoutMinutes`, `deliver.loopThreshold`.** Ignored with one warning line. The loop reads `base`, `tracker`, `harness`, `parallel` and `protectedPaths`.
+- **`deliver.roles`, `deliver.sessionTimeoutMinutes`, `deliver.loopThreshold`.** Ignored. Of the `deliver` settings the loop reads `base` only; sessions at once are `sessions` of the machine config ([settings](deliver.md#settings)).
 
 ## What is new
 
-The loop merges the pull request itself once every required check passed, refuses a base without required checks, issues of authors without write access and pull requests that change protected paths, and gives the session a token of its own: see [deliver issues](deliver.md#what-the-loop-does-not-merge).
+The loop merges the pull request itself: the commit its own review approved, once its checks are green. It starts only issues with a valid ready mark. It does not stop at protected paths (a repository that wants a person there uses CODEOWNERS), and its sessions use your `gh` login: see [deliver issues](deliver.md#what-the-loop-does-not-merge).
 
 ## Stay on the old loop
 
