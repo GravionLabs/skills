@@ -230,6 +230,40 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
   });
 });
 
+describe('createGitHub: the required checks of the base (#1805)', () => {
+  it.each([
+    [
+      'the contexts of every ruleset',
+      async () =>
+        JSON.stringify([
+          { type: 'deletion' },
+          {
+            type: 'required_status_checks',
+            parameters: { required_status_checks: [{ context: 'ci' }, { context: 'lint' }] },
+          },
+        ]),
+      ['ci', 'lint'],
+    ],
+    [
+      'none when they cannot be read',
+      async (): Promise<string> => {
+        throw Object.assign(new Error('gh'), { stderr: 'gh: Not Found (HTTP 404)' });
+      },
+      [],
+    ],
+  ])('answers %s, with one read per run', async (_name, answer, expected) => {
+    const routes: string[] = [];
+    const gh: GhRun = async (args) => {
+      routes.push(args[1]!);
+      return answer();
+    };
+    const github = createGitHub({ repo: 'o/r', gh });
+    expect(await github.requiredChecks('release/next')).toEqual(expected);
+    expect(await github.requiredChecks('release/next')).toEqual(expected);
+    expect(routes).toEqual(['repos/o/r/rules/branches/release/next?per_page=100']);
+  });
+});
+
 describe('createGitHub: the pull requests of the issue', () => {
   const pr = (number: number, state: string, closedAt: string | null, ref = `feat/12-x`) => ({
     number,

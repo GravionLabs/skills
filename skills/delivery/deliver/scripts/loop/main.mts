@@ -1,19 +1,7 @@
 #!/usr/bin/env node
-// The command line of the new loop (#1771, ADR 0029):
-//
-//   deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]
-//
-// `scripts/deliver-loop.mts` starts it (#1772); it runs as `node scripts/loop/main.mts` too.
-// It selects the issues (`select.mts`), starts every one that may start with `deliverIssue` (`issue.mts`) and reports
-// what it does as agent-events (profile `deliver@3`). The one limit is `sessions` of the machine config (default 4),
-// shared by all loops of the machine: a slot is held while a session runs, never while an issue waits for its checks
-// or the merge. Merges into the base happen one at a time. An issue that needed the owner is not started again in
-// this run. Three sessions in a row that end without a result end the run. Without `--watch` the run ends when
-// nothing runs and nothing can start; with it, the selection is read again every minute until the run is stopped.
-//
-// Exit: 0 everything merged, 2 something needs the owner or waits, 1 failed, 64 wrong arguments, 130 stopped.
-// Events are a report: no decision reads one, and a failed write stops nothing. Each `task.finished` carries the
-// `gh` calls of its issue (`deliver.gh`), `run.finished` those of the run (#1792).
+// The command line of the loop (#1771, ADR 0029): selects the issues, starts each that may start with `deliverIssue`
+// and reports the run as agent-events (profile `deliver@3`; a report only, no decision reads one). Arguments, limits,
+// exit codes and events are described in `references/loop.md`.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, realpathSync } from 'node:fs';
@@ -36,8 +24,10 @@ import {
   noCounts,
 } from './github.mts';
 import { DEFAULT_HARNESS } from './harness/index.mts';
+import type { TrackedIssue } from './requires.mts';
 import {
   type Clock,
+  realClock,
   deliverIssue,
   HANDOVER_LABEL,
   handoverMarker,
@@ -63,6 +53,7 @@ import {
   waitLine,
 } from './output.mts';
 import { runSession } from './session.mts';
+import { overlaps, parseTouches } from '../touches.mts';
 import { type IssueWorktrees, issueWorktrees } from './worktree.mts';
 
 export const USAGE =
@@ -142,6 +133,8 @@ type Ledger = {
   /** Issues started in this run, for the progress bar. */
   started: number;
   running: Map<number, Promise<void>>;
+  /** The `Touches:` paths of each issue started in this run. */
+  touches: Map<number, string[]>;
   merged: Map<number, string>;
   needsYou: Map<number, string>;
   waiting: Map<number, string>;
@@ -219,16 +212,6 @@ export function stoppable(clock: Clock, signal: AbortSignal): Clock {
     },
   };
 }
-
-/**
- * The clock of a real run. Its timer keeps the process alive: while every issue waits for its checks and no session
- * runs, it is the only thing that does, and an unref'd one let the run end silently with exit 0 (#1772). A stop ends
- * the process through `process.exit`, so a pending timer holds nothing up.
- */
-export const realClock: Clock = {
-  now: Date.now,
-  sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
-};
 
 /** Every session of the run: it waits for a machine slot, holds it while it runs and reports its step. */
 function sessionOf(ctx: Context, ledger: Ledger): RunSession {
@@ -465,6 +448,9 @@ function finish(ctx: Context, ledger: Ledger, nr: number, end: IssueEnd | 'stopp
   );
 }
 
+const heldBy = (issue: TrackedIssue, select: SelectGitHub) =>
+  holdReason(issue, select).catch((error) => `could not be read: ${message(error)}`);
+
 /** Reads the selection and starts what may start; what waits is kept with its reason. */
 async function startReady(ctx: Context, ledger: Ledger): Promise<void> {
   const issues = await selection(ctx.options.targets, ctx.world.select);
@@ -475,18 +461,16 @@ async function startReady(ctx: Context, ledger: Ledger): Promise<void> {
     const nr = issue.number;
     if (ledger.running.has(nr) || ledger.merged.has(nr) || ledger.needsYou.has(nr)) continue;
     if (ctx.controller.signal.aborted) return;
-    let reason: string | undefined;
-    try {
-      reason = await holdReason(issue, ctx.world.select);
-    } catch (error) {
-      reason = `could not be read: ${message(error)}`;
-    }
+    const touches = parseTouches(issue.body);
+    const taken = [...ledger.running.keys()].find((r) => overlaps(touches, ledger.touches.get(r)!));
+    const reason = taken ? `touches the files of #${taken}` : await heldBy(issue, ctx.world.select);
     if (reason) {
       if (ledger.waiting.get(nr) !== reason) ctx.log(waitLine(nr, reason, ctx.repo), 'dim');
       ledger.waiting.set(nr, reason);
       continue;
     }
     ledger.waiting.delete(nr);
+    ledger.touches.set(nr, touches);
     start(ctx, ledger, issue, issues.length);
   }
 }
@@ -541,12 +525,7 @@ export function exitOf(ledger: Pick<Ledger, 'failed' | 'needsYou' | 'waiting'>):
 /** `--dry-run`: each selected issue with `start` or why it waits; nothing starts. */
 async function dryRun(options: Options, select: SelectGitHub, print: (line: string) => void) {
   for (const issue of await selection(options.targets, select)) {
-    let reason: string | undefined;
-    try {
-      reason = await holdReason(issue, select);
-    } catch (error) {
-      reason = `could not be read: ${message(error)}`;
-    }
+    const reason = await heldBy(issue, select);
     print(`#${issue.number} ${reason ? `waits: ${reason}` : 'start'}  ${issue.title}`);
   }
 }
@@ -721,6 +700,7 @@ async function run(input: {
     seen: new Set(),
     started: 0,
     running: new Map(),
+    touches: new Map(),
     merged: new Map(),
     needsYou: new Map(),
     waiting: new Map(),

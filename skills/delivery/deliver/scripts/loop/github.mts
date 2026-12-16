@@ -160,6 +160,8 @@ export type IssueGitHub = {
   pull(number: number): Promise<PullState>;
   /** The newest run of every check of `commit`. */
   checks(commit: string): Promise<CheckState[]>;
+  /** The required status checks of the rulesets of `branch`, read once per run; none when they cannot be read. */
+  requiredChecks(branch: string): Promise<string[]>;
   /** The commit at the tip of `branch`. */
   tip(branch: string): Promise<string>;
   /** The last lines of the log of a failed check; a note when there is none. */
@@ -206,7 +208,7 @@ const ghProcess: GhRun = (args, env) =>
     );
   });
 
-const stderrOf = (error: unknown) => String((error as { stderr?: string }).stderr ?? '');
+export const stderrOf = (error: unknown) => String((error as { stderr?: string }).stderr ?? '');
 const stdoutOf = (error: unknown) => String((error as { stdout?: string }).stdout ?? '');
 
 /** What a run counts of its `gh` calls (#1792): every call, the reads GitHub answered 304, the waits for a quota. */
@@ -446,6 +448,7 @@ type CheckRun = {
   html_url: string;
   app?: { slug?: string } | null;
 };
+type Rule = { parameters?: { required_status_checks?: { context: string }[] } };
 type Status = {
   context: string;
   state: string;
@@ -503,6 +506,7 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     (JSON.parse(await gh('api', route, '--paginate', '--slurp')) as T[][]).flat();
   let login: string | undefined;
   let defaultBranch: string | undefined;
+  let required: Promise<string[]> | undefined;
   /** The issue of each pull request `pulls` read: a merge drops the cached reads of the issue it closes too. */
   const issueOf = new Map<number, number>();
 
@@ -597,6 +601,14 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
       ).flatMap((page) => page.check_runs);
       const statuses = await pages<Status>(`repos/${repo}/commits/${commit}/statuses?per_page=100`);
       return newestChecks(runs, statuses);
+    },
+
+    requiredChecks(branch) {
+      return (required ??= pages<Rule>(`repos/${repo}/rules/branches/${branch}?per_page=100`).then(
+        (rules) =>
+          rules.flatMap((r) => r.parameters?.required_status_checks ?? []).map((c) => c.context),
+        () => [],
+      ));
     },
 
     async tip(branch) {

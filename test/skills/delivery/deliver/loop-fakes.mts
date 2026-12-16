@@ -174,6 +174,9 @@ export function create({
       const state = pull && issues.get(pull.issue)?.checks === 'fail' ? 'fail' : 'pass';
       return [{ name: 'ci', state, url: 'https://github.test/ci' } as const];
     },
+    async requiredChecks() {
+      return [];
+    },
     async tip() {
       return sha(0xba5e);
     },
