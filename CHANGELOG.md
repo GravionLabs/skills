@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.36.4] — 2026-12-16
+
+### Performance
+- **deliver**: Merge a green approved pull request within a minute and do not start issues that touch the same file at once (#1805) (#1811)
+
+
 ## [6.36.3] — 2026-12-16
 
 ### Performance
