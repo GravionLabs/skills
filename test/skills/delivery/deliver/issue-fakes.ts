@@ -232,6 +232,13 @@ export class FakeWorktrees implements IssueWorktrees {
   placed: { branch: string; commit?: string }[] = [];
   removed = 0;
   needsYou: string | undefined;
+  /** The answer of `sameDiff`, and its calls. */
+  same = false;
+  compared: { approved: string; head: string }[] = [];
+  async sameDiff(_dir: string, _base: string, approved: string, head: string) {
+    this.compared.push({ approved, head });
+    return this.same;
+  }
   async place(_issue: number, branch: string, commit?: string) {
     this.placed.push({ branch, ...(commit && { commit }) });
     return this.needsYou ? { needsYou: this.needsYou } : { dir: `/wt/${NR}` };

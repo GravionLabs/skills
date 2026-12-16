@@ -15,6 +15,11 @@ export type IssueWorktrees = {
    * commit (the head of the pull request).
    */
   place(issue: number, branch: string, commit?: string): Promise<Placed>;
+  /**
+   * Whether `head` changes the same lines against `origin/<base>` as `approved` did (#1804), line numbers and context
+   * aside: a merge of the base changed no line of the approved diff. An error answers no.
+   */
+  sameDiff(dir: string, base: string, approved: string, head: string): Promise<boolean>;
   /** Removes the worktree after the merge; returns why it was kept. */
   remove(issue: number): Promise<string | undefined>;
 };
@@ -76,6 +81,20 @@ export function issueWorktrees(root: string): IssueWorktrees {
         return {
           needsYou: `the worktree ${dir} could not be prepared: ${(error as Error).message}`,
         };
+      }
+    },
+
+    async sameDiff(dir, base, approved, head) {
+      const changes = async (commit: string) =>
+        (await git(dir, 'diff', '-U0', '--no-color', `origin/${base}...${commit}`))
+          .split('\n')
+          .filter((line) => !/^(@@|index )/.test(line))
+          .join('\n');
+      try {
+        await git(dir, 'fetch', 'origin', base);
+        return (await changes(approved)) === (await changes(head));
+      } catch {
+        return false;
       }
     },
 

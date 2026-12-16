@@ -1,7 +1,7 @@
 // deliver: `deliverIssue` of `scripts/loop/issue.mts` (#1770) with a fake GitHub, a fake session and a fake clock. One
 // case per row of the state table of ADR 0029, then the rules of the issue: budget, tiers, files, restart, approval,
 // green checks, base red, merge refusals, the time limit and needs you.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -13,6 +13,11 @@ import {
   POLL_MS,
   deliverIssue,
 } from '../../../skills/delivery/deliver/scripts/loop/issue.mts';
+import {
+  SKILL_DIR,
+  skillFile,
+  skillText,
+} from '../../../skills/delivery/deliver/scripts/skill-path.mts';
 import { BASE, Crash, FakeSessions, fail, pass, world } from './deliver/issue-fakes.ts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'deliver-issue-'));
@@ -22,7 +27,7 @@ const fresh = () => world(path.join(root, String(++runs)));
 
 /** The value of `--<flag> <path>` in the prompt of a session. */
 const flag = (prompt: string, name: string) =>
-  new RegExp(`--${name} (\\S+)`).exec(prompt)?.[1]?.replace(/`.*$/, '');
+  new RegExp(`--${name} ([^\\s\`]+)`).exec(/`(\/deliver[^`]*)`/.exec(prompt)?.[1] ?? '')?.[1];
 
 describe('deliverIssue: the state table', () => {
   it('ready -> working -> reviewing -> merging -> merged: merges exactly the reviewed commit', async () => {
@@ -124,7 +129,13 @@ describe('deliverIssue: budget and tiers', () => {
       'implement-strong',
     ]);
     expect(sessions.of('worker')).toHaveLength(BUDGET);
-    expect(sessions.of('review').every((c) => c.input.model === 'review-strong')).toBe(true);
+    // the first review on the tier of the issue, every later one on strong (#1804)
+    expect(sessions.of('review').map((c) => c.input.model)).toEqual([
+      'review-fast',
+      'review-strong',
+      'review-strong',
+      'review-strong',
+    ]);
     expect(gh.merges).toEqual([]);
     expect(worktrees.removed).toBe(0);
   });
@@ -178,7 +189,7 @@ describe('deliverIssue: the files of the sessions', () => {
     gh.onCall = (name) => names.push(name);
     await deliverIssue(input);
     expect(names.filter((n) => n === 'issue')).toHaveLength(1);
-    expect(sessions.of('review')[0]!.input.prompt).not.toContain('--feature-file');
+    expect(flag(sessions.of('review')[0]!.input.prompt, 'feature-file')).toBeUndefined();
   });
 });
 
@@ -392,5 +403,99 @@ describe('deliverIssue: ends without a session', () => {
     await deliverIssue(input);
     expect(gh.comments).toHaveLength(1);
     expect(gh.issueText.labels.filter((l) => l === 'agent:handover')).toHaveLength(1);
+  });
+});
+
+describe('deliverIssue: the review (#1804)', () => {
+  // an absolute path, not a link like `[x](references/x.md)` of a skill text
+  const absolute = (name: string) => new RegExp(`(?:^|[\\s\`'"])/[^\\s\`]*${name}`, 'm');
+
+  it('carries the rules and the result format in the brief and names no skill file to read', async () => {
+    const { sessions, input } = fresh();
+    await deliverIssue(input);
+    const prompt = sessions.of('review')[0]!.input.prompt;
+    for (const skill of ['deliver-review', 'code-review']) {
+      for (const heading of ['Steps', 'Rules']) {
+        const text = skillText(skillFile(skill)!, heading);
+        if (text) expect(prompt).toContain(text);
+      }
+    }
+    expect(prompt).toContain(skillText(skillFile('deliver-review')!, 'Verdict'));
+    expect(prompt).toContain(skillText(skillFile('code-review')!, 'Blocking'));
+    expect(prompt).toContain('Fowler smell baseline');
+    expect(prompt).toContain(skillText(skillFile('ts-implementation')!, 'Review rules'));
+    expect(prompt).toContain('read no SKILL.md and no file under references/');
+    expect(prompt).not.toMatch(absolute('SKILL\\.md'));
+    expect(prompt).not.toMatch(absolute('references/'));
+    expect(prompt).toContain('`/deliver-review 12 --base release/next');
+  });
+
+  it('builds the brief from the skill files at run time, no copy is kept', async () => {
+    const flat = path.join(root, 'flat');
+    for (const skill of ['deliver', 'deliver-review', 'code-review', 'implementation', 'lessons'])
+      cpSync(path.dirname(skillFile(skill)!), path.join(flat, skill), { recursive: true });
+    appendFileSync(path.join(flat, 'code-review/SKILL.md'), '\n## Marker\n\nA rule added today.\n');
+    appendFileSync(path.join(flat, 'code-review/references/smells.md'), '\nA smell added today.\n');
+    const { sessions, input } = fresh();
+    await deliverIssue({ ...input, skillDir: path.join(flat, 'deliver') });
+    const prompt = sessions.of('review')[0]!.input.prompt;
+    expect(prompt).toContain('A rule added today.');
+    expect(prompt).toContain('A smell added today.');
+    expect(prompt).not.toContain(SKILL_DIR);
+  });
+
+  it.each([
+    ['fast', '', 'review-fast'],
+    ['standard', '', 'review-standard'],
+    ['strong', '', 'review-strong'],
+    ['fast', '\n## Risk\n\nA defect merges unseen. Level: high.\n', 'review-strong'],
+    ['fast', '\n## Risk\n\nLevel: medium.\n\n## Notes\n\nLevel: high.\n', 'review-fast'],
+  ])(
+    'reviews an issue of tier %s (risk %j) first on %s, then on strong',
+    async (tier, risk, first) => {
+      const { gh, sessions, input } = fresh();
+      gh.issueText.body = `## Acceptance Criteria\n\n- [ ] it works\n\nTier: ${tier} — x\n${risk}`;
+      sessions.reviews.push(FakeSessions.changes);
+      await deliverIssue(input);
+      expect(sessions.of('review').map((c) => c.input.model)).toEqual([first, 'review-strong']);
+    },
+  );
+
+  it.each([
+    [true, 'a short review of the merge only'],
+    [false, 'the full review'],
+  ])('after a conflict worker, an unchanged approved diff %s gives %s', async (same) => {
+    const { gh, sessions, worktrees, input } = fresh();
+    worktrees.same = same;
+    gh.push();
+    const approved = gh.prs[0]!.head;
+    gh.prs[0]!.mergeable = 'CONFLICTING';
+    sessions.workers.push((g) => {
+      g.prs[0]!.mergeable = 'MERGEABLE';
+      return FakeSessions.pr(g);
+    });
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(sessions.calls.map((c) => c.kind)).toEqual(['review', 'worker', 'review']);
+    const head = gh.prs[0]!.head;
+    expect(worktrees.compared).toEqual([{ approved, head }]);
+    const prompt = sessions.of('review')[1]!.input.prompt;
+    expect(sessions.of('review')[1]!.input.model).toBe('review-strong');
+    expect(prompt).toContain(skillText(skillFile('deliver-review')!, 'Verdict'));
+    if (same) {
+      expect(prompt).toContain(`as a short review`);
+      expect(prompt).toContain(`git diff ${approved} ${head}`);
+      expect(prompt).not.toContain(skillText(skillFile('code-review')!, 'Blocking'));
+    } else {
+      expect(prompt).not.toContain('as a short review');
+      expect(prompt).toContain(skillText(skillFile('code-review')!, 'Blocking'));
+    }
+    expect(gh.merges.map((m) => m.commit)).toEqual([head]);
+  });
+
+  it('compares no diff after a worker for a review or a red check', async () => {
+    const { worktrees, sessions, input } = fresh();
+    sessions.reviews.push(FakeSessions.changes);
+    await deliverIssue(input);
+    expect(worktrees.compared).toEqual([]);
   });
 });

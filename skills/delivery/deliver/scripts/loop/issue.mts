@@ -5,7 +5,8 @@
 //
 //   no open pull request            -> worker (the first implementation, or the previous one ended without one)
 //   none open, the newest closed     -> needs you: a person closed it since the issue was last opened
-//   open, head without an approval  -> review on the strong tier: changes -> worker with the verdict; approve -> merging
+//   open, head without an approval  -> review: changes -> worker with the verdict; approve -> merging. The first on the
+//            tier of the issue; after a conflict worker that changed no approved line, of the merge only (#1804)
 //   merging: head moved             -> review again
 //            conflict               -> worker with the conflict
 //            a check red            -> red on the tip of the base too: needs you; else worker with its log tail
@@ -18,7 +19,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Tier, TIERS } from '../resolve-model.mts';
-import { SKILL_DIR, skillBrief } from '../skill-path.mts';
+import { SKILL_DIR, reviewBrief, skillBrief } from '../skill-path.mts';
 import {
   type CheckState,
   type IssueGitHub,
@@ -104,6 +105,10 @@ type Run = DeliverIssueInput & {
   issueFile: string;
   featureFile?: string;
   tier: Tier;
+  /** The tier of the first review: that of the issue, `strong` with `Level: high.` in its `## Risk` (#1804). */
+  reviewTier: Tier;
+  /** The approved head a conflict worker started from: the next review may be a short one. */
+  conflictOf?: string;
   /** Worker sessions started so far. */
   workers: number;
   reviews: number;
@@ -137,6 +142,7 @@ async function begin(input: DeliverIssueInput): Promise<Run | IssueEnd> {
   writeFileSync(issueFile, issueDocument(issue));
   const feature = await github.parent(nr);
   const featureFile = feature ? path.join(dir, 'feature.md') : undefined;
+  const tier = issueTier(issue.body) ?? 'standard';
   if (featureFile && feature) writeFileSync(featureFile, issueDocument(feature));
   const run: Run = {
     ...input,
@@ -145,7 +151,12 @@ async function begin(input: DeliverIssueInput): Promise<Run | IssueEnd> {
     dir,
     issueFile,
     featureFile,
-    tier: issueTier(issue.body) ?? 'standard',
+    tier,
+    reviewTier: /\bLevel:[ \t]*high\b/i.test(
+      /^## Risk\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(issue.body)?.[1] ?? '',
+    )
+      ? 'strong'
+      : tier,
     workers: 0,
     reviews: 0,
   };
@@ -210,6 +221,7 @@ async function worker(
     : await run.worktrees.place(run.issue, run.base);
   if ('needsYou' in placed) return needsYou(run, placed.needsYou);
   let reviewFile: string | undefined;
+  if (why === 'conflict') run.conflictOf = open?.head;
   if (cause !== undefined) {
     reviewFile = path.join(run.dir, `cause-${n}.md`);
     writeFileSync(reviewFile, cause);
@@ -224,7 +236,12 @@ async function worker(
   run.log?.(`#${run.issue} worker session ${n} of ${BUDGET} (${tier}, ${model})`);
   const result = await run.session<WorkerResult>(
     {
-      prompt: brief(run, 'deliver', command, ['implementation', 'lessons']),
+      // the skill file of this installation, the worktree guard and the scratch rule
+      prompt: [
+        ...skillBrief('deliver', command, ['implementation', 'lessons'], run.skillDir ?? SKILL_DIR),
+        GUARD_BRIEF,
+        SCRATCH_BRIEF,
+      ].join('\n\n'),
       model,
       ...(effort && { effort }),
       cwd: placed.dir,
@@ -248,14 +265,19 @@ async function worker(
   return undefined;
 }
 
-/** Reviews the head of the pull request on the strong tier; a review without a valid verdict is repeated once. */
+/** Reviews the head of the pull request; a review without a valid verdict is repeated once. */
 async function review(run: Run, pull: PullOfIssue): Promise<IssueEnd | undefined> {
   const placed = await run.worktrees.place(run.issue, pull.branch, pull.head);
   if ('needsYou' in placed) return needsYou(run, placed.needsYou);
+  const approved = run.conflictOf;
+  run.conflictOf = undefined;
+  const same =
+    approved && (await run.worktrees.sameDiff(placed.dir, run.base, approved, pull.head));
+  const merged = same ? approved : undefined;
   let verdict: ReviewVerdict | undefined;
   let detail = '';
   for (let attempt = 0; attempt < 2 && !verdict; attempt++) {
-    const result = await reviewSession(run, pull, placed.dir);
+    const result = await reviewSession(run, pull, placed.dir, merged);
     if (result.ok && result.value.head === pull.head) verdict = result.value;
     else if (result.ok) detail = `the review names ${result.value.head}, not the head ${pull.head}`;
     else if (result.cause === 'stopped') throw new Error(`#${run.issue}: stopped`);
@@ -274,7 +296,8 @@ async function review(run: Run, pull: PullOfIssue): Promise<IssueEnd | undefined
   return undefined;
 }
 
-async function reviewSession(run: Run, pull: PullOfIssue, cwd: string) {
+/** A review session; with `merged`, the approved head that the pull request merged the base into, a short one. */
+async function reviewSession(run: Run, pull: PullOfIssue, cwd: string, merged?: string) {
   run.reviews++;
   const command = [
     `/deliver-review ${run.issue} --base ${run.base} --pr ${pull.url} --issue-file ${run.issueFile}`,
@@ -283,11 +306,16 @@ async function reviewSession(run: Run, pull: PullOfIssue, cwd: string) {
   ]
     .filter(Boolean)
     .join(' ');
-  const { model, effort } = run.model('review', 'strong');
-  run.log?.(`#${run.issue} review ${run.reviews} of ${pull.head.slice(0, 7)} (strong, ${model})`);
+  const tier: Tier = run.reviews === 1 ? run.reviewTier : 'strong';
+  const { model, effort } = run.model('review', tier);
+  run.log?.(
+    `#${run.issue} ${merged ? 'short review' : 'review'} ${run.reviews} of ${pull.head.slice(0, 7)} (${tier}, ${model})`,
+  );
+  const merge = merged ? { approved: merged, head: pull.head, base: run.base } : undefined;
+  const lines = reviewBrief(command, run.skillDir ?? SKILL_DIR, merge);
   return run.session<ReviewVerdict>(
     {
-      prompt: brief(run, 'deliver-review', command, ['code-review', 'implementation', 'lessons']),
+      prompt: [...lines, GUARD_BRIEF, SCRATCH_BRIEF].join('\n\n'),
       model,
       ...(effort && { effort }),
       cwd,
@@ -297,7 +325,7 @@ async function reviewSession(run: Run, pull: PullOfIssue, cwd: string) {
       logFile: path.join(run.dir, `review-${run.reviews}.log`),
       signal: run.signal,
     },
-    { kind: 'review', issue: run.issue, n: run.reviews, tier: 'strong' },
+    { kind: 'review', issue: run.issue, n: run.reviews, tier },
   );
 }
 
@@ -408,15 +436,6 @@ async function needsYou(run: Run, reason: string, question = false): Promise<Iss
 }
 
 const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
-
-/** The prompt of a session: the skill file of this installation, the worktree guard and the scratch rule. */
-function brief(run: Run, skill: string, command: string, uses: string[]): string {
-  return [
-    ...skillBrief(skill, command, uses, run.skillDir ?? SKILL_DIR),
-    GUARD_BRIEF,
-    SCRATCH_BRIEF,
-  ].join('\n\n');
-}
 
 const GUARD_BRIEF =
   "A worktree guard may refuse a command it cannot verify. Read files, and write the files of your worktree, with your file tool, never with a heredoc. Run each command plain and on its own, nothing chained with `&&`, `;` or a new line, and never `git -C` into the lead's checkout.";

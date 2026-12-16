@@ -39,7 +39,7 @@ node <deliver-skill-dir>/scripts/resolve-model.mts review --harness copilot --js
 
 `resolve-model <role> [--tier fast|standard|strong] [--harness claude|copilot] [--json]` prints the model, or with `--json` the role, harness, tier, model, `effort` (role `implement`, absent when none) and the source of harness, tier and model (`flag`, `repository`, `user`, `default`). The harness is `claude` without `--harness`. `--tier` wins over the role's tier; a role mapped to `tier` without `--tier` uses `standard`. An unknown key under `models` is ignored with a warning (the keys of the old loop, `reviewByRisk` and `secondReview`, without one); an unknown role, tier or harness, an invalid model name or tier in a file, an effort the harness does not know (role `implement`) and invalid JSON exit 64.
 
-`deliver-loop` picks each session's model this way: a worker session takes the role `implement` with the tier of the first `Tier: <tier> — <reason>` line of the issue body (no line: `standard`; from the fourth session of an issue on: `strong`), a review session takes the role `review`.
+`deliver-loop` picks each session's model this way: a worker session takes the role `implement` with the tier of the first `Tier: <tier> — <reason>` line of the issue body (no line: `standard`; from the fourth session of an issue on: `strong`), a review session takes the role `review` with the tier of the issue for the first review (`strong` when the issue's `## Risk` says `Level: high.`) and `strong` from the second review on.
 
 ## Release test
 

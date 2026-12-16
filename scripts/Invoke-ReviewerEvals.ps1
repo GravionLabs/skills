@@ -6,8 +6,8 @@
 .DESCRIPTION
   Per case of evals/deliver-review/ and tier it builds a local git repository (base/ committed on main, change.diff
   committed on a branch, checked out detached, with a bare origin), installs the reviewer skills of this checkout
-  into it and starts `claude -p "/deliver-review <nr> --base main --issue-file <file>"` with
-  its structured result (`--json-schema`). The verdict files and the cost of each session are recorded, then
+  into it and starts `claude -p` with the review brief of the loop (`reviewBrief` of skill-path.mts, #1804) for
+  `/deliver-review <nr> --base main --issue-file <file>` and its structured result (`--json-schema`). The verdict files and the cost of each session are recorded, then
   scripts/reviewer-eval-score.mjs writes the result. The model of a tier comes from resolve-model.mts.
   Never run in CI: every case and tier is a real model session.
   -DryRun / -WhatIf builds the case repositories and starts no session. See site/usage/reviewer-evals.md.
@@ -51,6 +51,7 @@ if ($Case) {
 }
 if (-not $ids) { throw "No case in $casesDir." }
 
+$skillPath = Join-Path $root 'skills/delivery/deliver/scripts/skill-path.mts'
 $models = [ordered]@{}
 foreach ($t in $Tier) {
   $models[$t] = node (Join-Path $root 'skills/delivery/deliver/scripts/resolve-model.mts') review --tier $t
@@ -116,7 +117,11 @@ try {
         Copy-Item (Join-Path $skillDirs[$name] '*') $target -Recurse -Force
       }
       Add-Content (Join-Path $repo '.git/info/exclude') '.claude/'
-      $work += [pscustomobject]@{ case = $id; tier = $t; model = $models[$t]; issue = $meta.issue; dir = $dir; repo = $repo; issueFile = $issue }
+      # the brief the loop gives a first review: skill texts, references and review rules inline
+      $command = "/deliver-review $($meta.issue) --base main --issue-file $issue"
+      $brief = (node --input-type=module -e "import { reviewBrief } from '$($skillPath -replace '\\', '/')'; console.log(reviewBrief(process.argv[1]).join('\n\n'));" $command) -join "`n"
+      if ($LASTEXITCODE -ne 0) { throw "Cannot build the review brief of case $id." }
+      $work += [pscustomobject]@{ case = $id; tier = $t; model = $models[$t]; issue = $meta.issue; dir = $dir; repo = $repo; issueFile = $issue; prompt = $brief }
     }
   }
 
@@ -130,7 +135,8 @@ try {
       $changed = @(Invoke-Git -C $w.repo diff --name-only origin/main...HEAD)
       Write-Host "Built $($w.tier)/$($w.case): $($changed -join ', ')"
     }
-    Write-Host "Session: claude -p '/deliver-review <nr> --base main --issue-file <file>' --model <model> --add-dir <folder> $($flags -join ' ')"
+    Write-Host "Brief: $($work[0].prompt.Length) characters, starts with: $($work[0].prompt.Substring(0, 120))"
+    Write-Host "Session: claude -p '<brief>' --model <model> --add-dir <folder> $($flags -join ' ')"
     foreach ($t in $Tier) { Write-Host "Tier $($t): $($models[$t]), $($ids.Count) sessions" }
     Write-Host "Skills: $($skills -join ', ')"
     return
@@ -149,8 +155,7 @@ try {
     $w = $_
     Get-ChildItem env: | Where-Object Name -Like 'DELIVER_*' | ForEach-Object { Remove-Item "env:$($_.Name)" -ErrorAction SilentlyContinue }
     $start = [Diagnostics.ProcessStartInfo]::new((Get-Command claude -CommandType Application | Select-Object -First 1).Source)
-    $prompt = "/deliver-review $($w.issue) --base main --issue-file $($w.issueFile)"
-    foreach ($a in @('-p', $prompt, '--model', $w.model, '--add-dir', $w.dir) + $using:flags) { $start.ArgumentList.Add([string]$a) }
+    foreach ($a in @('-p', $w.prompt, '--model', $w.model, '--add-dir', $w.dir) + $using:flags) { $start.ArgumentList.Add([string]$a) }
     $start.WorkingDirectory = $w.repo
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
