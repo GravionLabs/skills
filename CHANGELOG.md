@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.36.2] — 2026-12-16
+
+### Refactoring
+- **deliver**: Delete the old loop, its triage and its docs (#1774) (#1807)
+
+
 ## [6.36.1] — 2026-12-16
 
 ### Refactoring
