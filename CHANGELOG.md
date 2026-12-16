@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.35.0] — 2026-12-16
+
+### Features
+- **deliver**: Deliver-loop starts the new loop after a trial (#1772) (#1793)
+
+
 ## [6.34.0] — 2026-12-15
 
 ### Features
