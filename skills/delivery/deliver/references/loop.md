@@ -36,7 +36,7 @@ An issue starts with a valid ready mark, no hold label (`interactive`, `needs-de
 - Approval: kept in memory, bound to the reviewed commit; no label or comment approves. A restart reviews again.
 - Needs you also: a pull request a person closed, no merge 60 minutes after the last change, worktree work that a checkout would lose, an error.
 - The merge closes the issue and removes `.worktrees/wt-<nr>` (never with unpushed work).
-- While it waits for checks or a merge, the loop reads every 60 s, up to 180 s while nothing changed. It reads the checks again only for a new head, a pending or missing check, or the second green read. Its REST reads are conditional (ETag): an unchanged answer (304) costs no quota. Below 1000 calls left of the token's quota it waits for the reset and says so in one line.
+- While it waits for checks or a merge, the loop reads every 60 s, up to 180 s while nothing changed. It reads the checks again only for a new head, a pending or missing check, the second green read, or after a refused merge. Its REST reads are conditional (ETag): an unchanged answer (304) costs no quota. Below 1000 calls left of the token's quota it waits for the reset and says so in one line.
 
 ## Settings
 

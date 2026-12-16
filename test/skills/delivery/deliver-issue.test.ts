@@ -265,6 +265,27 @@ describe('deliverIssue: checks and merge', () => {
     expect(reads).toBe(2);
   });
 
+  it('reads the checks again after a refused merge: a check run again and red starts a worker', async () => {
+    const { gh, sessions, input } = fresh();
+    gh.push();
+    const head = gh.prs[0]!.head;
+    gh.mergeAnswers.push({
+      ok: false,
+      reason: 'Required status check "ci" is failing',
+    });
+    gh.onCall = (name) => {
+      if (name === 'merge' && gh.merges.length === 0) gh.checksOf.set(head, [fail('ci')]);
+    };
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(sessions.calls.map((c) => c.kind)).toEqual(['review', 'worker', 'review']);
+    const cause = readFileSync(
+      flag(sessions.of('worker')[0]!.input.prompt, 'review-file')!,
+      'utf8',
+    );
+    expect(cause).toMatch(/# Red checks[\s\S]*## ci/);
+    expect(gh.merges.map((m) => m.commit)).toEqual([head, gh.prs[0]!.head]);
+  });
+
   it('a check red on the base too starts no session and names the check', async () => {
     const { gh, sessions, input } = fresh();
     gh.push();

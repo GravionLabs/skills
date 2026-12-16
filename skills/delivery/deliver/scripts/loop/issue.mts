@@ -11,7 +11,7 @@
 //            a check red            -> red on the tip of the base too: needs you; else worker with its log tail
 //            green in two reads 60 s apart -> merge exactly the approved commit
 //   while it waits: a read every 60 s, up to 180 s while nothing changed; checks are read again only for a new head,
-//            a pending or missing check, or the second green read (#1792)
+//            a pending or missing check, the second green read, or after a refused merge (#1792)
 //   merged pull request of the open issue -> close the issue
 //
 // Ends: `merged`, or `needs you` (the label `agent:handover` and one comment of today with the reason).
@@ -338,6 +338,8 @@ async function merging(
       const method = mergeMethodFor(run.base, await github.defaultBranch());
       const answer = await github.merge(pull.number, approval.commit, method);
       if (answer.ok) return finish(run, pull, true);
+      // a check may have been run again and turned red: the next turn reads the checks again
+      run.green.confirmed = false;
       run.log?.(
         `#${run.issue} merge of #${pull.number} refused, tried again: ${answer.reason}`,
         'warn',

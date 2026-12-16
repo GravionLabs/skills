@@ -156,6 +156,56 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
     expect(calls[3]!.args).not.toContain('-i');
   });
 
+  it('a merge drops the cached reads of the issue its pull request closes too', async () => {
+    const issue = (nr: number, etag: string) =>
+      included(
+        '200 OK',
+        { Etag: `"${etag}"` },
+        JSON.stringify({
+          number: nr,
+          title: 't',
+          body: '',
+          state: 'open',
+          labels: [],
+          created_at: '2026-01-01T00:00:00Z',
+        }),
+      );
+    const pull = {
+      number: 100,
+      html_url: 'u',
+      state: 'open',
+      merged_at: null,
+      closed_at: null,
+      body: 'Closes #12',
+      head: {
+        ref: 'feat/12-x',
+        sha: 'a'.repeat(40),
+        repo: { full_name: 'o/r' },
+      },
+    };
+    const { gh, calls } = fakeGh([
+      included('200 OK', { Etag: '"open"' }, JSON.stringify([pull])),
+      issue(12, 'i12'),
+      included('200 OK', { Etag: '"events"' }, '[]'),
+      included('200 OK', { Etag: '"closed"' }, '[]'),
+      issue(13, 'i13'),
+      '',
+      issue(12, 'i12b'),
+      notModified(),
+    ]);
+    const github = createGitHub({ repo: 'o/r', gh });
+    // the issue and its events are cached by `pulls`, the issue 13 by `issue`
+    await github.pulls(12, 'main');
+    await github.issue(13);
+    expect((await github.merge(100, 'a'.repeat(40), 'squash')).ok).toBe(true);
+    await github.issue(12);
+    await github.issue(13);
+    expect(calls.slice(6).map((c) => [c.args[1], ifNoneMatch(c.args)])).toEqual([
+      ['repos/o/r/issues/12', undefined],
+      ['repos/o/r/issues/13', 'If-None-Match: "i13"'],
+    ]);
+  });
+
   it('reads a list of one page conditionally and a longer one whole', async () => {
     const { gh, calls } = fakeGh([
       included('200 OK', { Etag: '"p"' }, '[1,2]'),

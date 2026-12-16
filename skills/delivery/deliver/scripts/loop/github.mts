@@ -421,6 +421,8 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     (JSON.parse(await gh('api', route, '--paginate', '--slurp')) as T[][]).flat();
   let login: string | undefined;
   let defaultBranch: string | undefined;
+  /** The issue of each pull request `pulls` read: a merge drops the cached reads of the issue it closes too. */
+  const issueOf = new Map<number, number>();
 
   const pullOf = (p: RestPull, nr: number): PullOfIssue => ({
     number: p.number,
@@ -470,10 +472,9 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
           `repos/${repo}/pulls?state=closed&base=${base}&sort=updated&direction=desc&per_page=100`,
         )
       ).filter((p) => p.closed_at && Date.parse(p.closed_at) >= since);
-      return [...open, ...closed]
-        .filter(own)
-        .map((p) => pullOf(p, nr))
-        .sort((a, b) => a.number - b.number);
+      const mine = [...open, ...closed].filter(own);
+      for (const p of mine) issueOf.set(p.number, nr);
+      return mine.map((p) => pullOf(p, nr)).sort((a, b) => a.number - b.number);
     },
 
     async pull(number) {
@@ -537,6 +538,9 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     },
 
     async merge(number, commit, method) {
+      // the route names the pull request only: the issue it closes changes too
+      const issue = issueOf.get(number);
+      if (issue !== undefined) gh.forget(issue);
       try {
         await gh(
           'api',
