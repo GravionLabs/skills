@@ -40,7 +40,13 @@ type Outcome = {
   dir: string;
   events: Event[];
   calls: Record<string, unknown>[];
-  sessions: { issue: number; kind: string; n: number; start: number; end: number }[];
+  sessions: {
+    issue: number;
+    kind: string;
+    n: number;
+    start: number;
+    end: number;
+  }[];
 };
 
 let root: string;
@@ -215,8 +221,12 @@ describe('loop/main.mts', () => {
         (e) =>
           e.type === 'step.finished' && e.task === 'issue-12' && e.step?.name.startsWith('review'),
       )
-      .map((e) => e.deliver?.verdict);
-    expect(verdicts).toEqual(['changes', 'approve']);
+      .map((e) => e.deliver);
+    // each verdict names the commit it is for
+    expect(verdicts).toEqual([
+      { verdict: 'changes', head: expect.stringMatching(/^[0-9a-f]{40}$/) },
+      { verdict: 'approve', head: expect.stringMatching(/^[0-9a-f]{40}$/) },
+    ]);
     expect(o.events.filter((e) => e.type === 'deliver.worker')).toHaveLength(6);
     expect(o.events.filter((e) => e.type === 'deliver.session')).toHaveLength(6);
     const ends = o.events.filter((e) => e.type === 'task.finished').map((e) => e.deliver);
@@ -229,8 +239,14 @@ describe('loop/main.mts', () => {
     const [gh12, gh13] = ends.map((d) => d?.gh as Counts);
     expect(gh12!.calls).toBeGreaterThan(gh13!.calls);
     expect(gh13!.calls).toBeGreaterThan(0);
-    expect(o.events[0]).toMatchObject({ type: 'run.started', profiles: ['deliver@3'] });
-    expect(o.events.at(-1)).toMatchObject({ type: 'run.finished', outcome: 'succeeded' });
+    expect(o.events[0]).toMatchObject({
+      type: 'run.started',
+      profiles: ['deliver@3'],
+    });
+    expect(o.events.at(-1)).toMatchObject({
+      type: 'run.finished',
+      outcome: 'succeeded',
+    });
     const total = (o.events.at(-1)!.deliver as { gh: Counts }).gh;
     expect(total.calls).toBeGreaterThan(gh12!.calls + gh13!.calls);
     const invalid = o.events.filter((e) => !validate(e));
@@ -239,7 +255,12 @@ describe('loop/main.mts', () => {
 
   it('holds sessions to the machine slots of the old name machineSessions and merges one at a time', async () => {
     const o = await loop(
-      { branches: [], defaultBranch: 'main', mergeMs: 150, issues: [issue(12), issue(13)] },
+      {
+        branches: [],
+        defaultBranch: 'main',
+        mergeMs: 150,
+        issues: [issue(12), issue(13)],
+      },
       ['12', '13'],
       { machine: { machineSessions: 1 } },
     );
@@ -278,7 +299,10 @@ describe('loop/main.mts', () => {
         issues: [
           issue(12, { milestone: 'M001' }),
           issue(13, { milestone: 'M001', ready: 'changed' }),
-          issue(14, { milestone: 'M001', labels: ['pbi', 'ready', 'interactive'] }),
+          issue(14, {
+            milestone: 'M001',
+            labels: ['pbi', 'ready', 'interactive'],
+          }),
           {
             number: 3,
             title: '[Feature] f',
@@ -336,7 +360,11 @@ describe('loop/main.mts', () => {
     ]);
     expect(o.sessions.filter((s) => s.issue === 12)).toHaveLength(1);
     expect(o.calls).toContainEqual(
-      expect.objectContaining({ call: 'addLabel', issue: 12, label: 'agent:handover' }),
+      expect.objectContaining({
+        call: 'addLabel',
+        issue: 12,
+        label: 'agent:handover',
+      }),
     );
     expect(o.events.find((e) => e.type === 'attention')).toMatchObject({
       reason: 'deliver.needs-you',
@@ -349,7 +377,9 @@ describe('loop/main.mts', () => {
   });
 
   it('ends the run with exit 1 after three sessions in a row without a result', async () => {
-    const o = await loop({ issues: [issue(12)] }, ['12'], { plan: { 12: { work: ['none'] } } });
+    const o = await loop({ issues: [issue(12)] }, ['12'], {
+      plan: { 12: { work: ['none'] } },
+    });
     expect(o.status).toBe(1);
     expect(o.stdout).toContain('failed: 3 sessions in a row ended without a result');
     expect(o.sessions).toHaveLength(3);
@@ -357,7 +387,10 @@ describe('loop/main.mts', () => {
       .filter((e) => e.type === 'step.started' && e.step?.name.startsWith('work'))
       .map((e) => e.deliver?.cause);
     expect(causes).toEqual(['new', 'no-result', 'no-result']);
-    expect(o.events.at(-1)).toMatchObject({ type: 'run.finished', outcome: 'failed' });
+    expect(o.events.at(-1)).toMatchObject({
+      type: 'run.finished',
+      outcome: 'failed',
+    });
   });
 
   it('stops on SIGTERM with exit 130 and leaves no session and no slot lock behind', async () => {
@@ -389,7 +422,9 @@ describe('loop/main.mts', () => {
   ])(
     'deliver-loop.mts ends an old flag %j with exit 64 and names what replaces it',
     async (args, text) => {
-      const o = await loop({ issues: [issue(12)] }, args, { script: loopScript });
+      const o = await loop({ issues: [issue(12)] }, args, {
+        script: loopScript,
+      });
       expect(o.status).toBe(64);
       expect(o.stderr).toContain(`deliver-loop: ${text}`);
       expect(o.stderr).toContain('usage: deliver-loop');

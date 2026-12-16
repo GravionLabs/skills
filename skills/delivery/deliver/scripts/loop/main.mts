@@ -67,7 +67,13 @@ import { type IssueWorktrees, issueWorktrees } from './worktree.mts';
 
 export const USAGE =
   'usage: deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]';
-export const EXIT = { done: 0, failed: 1, needsYou: 2, usage: 64, stopped: 130 } as const;
+export const EXIT = {
+  done: 0,
+  failed: 1,
+  needsYou: 2,
+  usage: 64,
+  stopped: 130,
+} as const;
 /** How often `--watch` reads the selection again. */
 export const WATCH_MS = 60_000;
 /** Sessions in a row, over all issues, that end without a result before the run ends. */
@@ -75,7 +81,12 @@ export const NO_RESULT_LIMIT = 3;
 export const DEFAULT_SESSIONS = 4;
 export const PROFILE = 'deliver@3';
 
-export type Options = { targets: Target[]; base?: string; watch: boolean; dryRun: boolean };
+export type Options = {
+  targets: Target[];
+  base?: string;
+  watch: boolean;
+  dryRun: boolean;
+};
 
 /** What the loop reads and writes outside this process. Tests replace it (`DELIVER_LOOP_FAKES`). */
 export type World = {
@@ -229,7 +240,11 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
     );
     try {
       if (ctx.controller.signal.aborted)
-        return { ok: false, cause: 'stopped', detail: 'stopped before the session started' };
+        return {
+          ok: false,
+          cause: 'stopped',
+          detail: 'stopped before the session started',
+        };
       const handle = `${task(step.issue)}-${name}`;
       const role = step.kind === 'work' ? 'implementer' : 'reviewer';
       ctx.emit('step.started', {
@@ -255,7 +270,10 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
         ...input,
         onSessionId: (id) => {
           ctx.emit('deliver.session', {
-            deliver: { handle, session: { harness: DEFAULT_HARNESS.name, id, cwd: input.cwd } },
+            deliver: {
+              handle,
+              session: { harness: DEFAULT_HARNESS.name, id, cwd: input.cwd },
+            },
           });
           input.onSessionId?.(id);
         },
@@ -263,9 +281,10 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
       });
       const line = resultLine(step, result);
       ctx.log(line.text, line.tone);
-      const verdict =
+      // with the commit the verdict is for: `retro` checks a merged head against it
+      const review =
         result.ok && step.kind === 'review'
-          ? (result.value as { verdict?: unknown }).verdict
+          ? (result.value as { verdict: unknown; head: unknown })
           : undefined;
       ctx.emit(
         'step.finished',
@@ -273,8 +292,12 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
           task: task(step.issue),
           step: { name, n: step.n },
           outcome: result.ok ? 'succeeded' : result.cause === 'stopped' ? 'cancelled' : 'failed',
-          ...(!result.ok && { text: `${result.cause}: ${result.detail}`.slice(0, 1000) }),
-          ...(verdict !== undefined && { deliver: { verdict } }),
+          ...(!result.ok && {
+            text: `${result.cause}: ${result.detail}`.slice(0, 1000),
+          }),
+          ...(review && {
+            deliver: { verdict: review.verdict, head: review.head },
+          }),
         },
         result.ok ? 'neutral' : 'warning',
       );
@@ -302,7 +325,10 @@ function oneMergeAtATime(ctx: Context, nr: number): IssueGitHub {
     ctx.oneMerge(async () => {
       ctx.emit('step.started', {
         task: task(nr),
-        step: { name: 'merge', text: `merge #${number} at ${commit.slice(0, 7)}` },
+        step: {
+          name: 'merge',
+          text: `merge #${number} at ${commit.slice(0, 7)}`,
+        },
       });
       const answer = await github.merge(number, commit, method);
       ctx.emit(
@@ -362,7 +388,10 @@ function start(
     })
       .catch(async (error): Promise<IssueEnd | 'stopped'> => {
         if (ctx.controller.signal.aborted) return 'stopped';
-        return { end: 'needs you', reason: await errorEnd(ctx, nr, message(error)) };
+        return {
+          end: 'needs you',
+          reason: await errorEnd(ctx, nr, message(error)),
+        };
       })
       .then((end) => finish(ctx, ledger, nr, end, counts))
       .finally(() => ledger.running.delete(nr)),
@@ -406,7 +435,11 @@ function finish(ctx: Context, ledger: Ledger, nr: number, end: IssueEnd | 'stopp
       },
       'success',
     );
-    ctx.emit('progress', { done: ledger.merged.size, total: ledger.seen.size, label: 'issues' });
+    ctx.emit('progress', {
+      done: ledger.merged.size,
+      total: ledger.seen.size,
+      label: 'issues',
+    });
     return;
   }
   ledger.needsYou.set(nr, end.reason);
@@ -610,7 +643,18 @@ export async function main(
     console.error(message(error));
     return EXIT.failed;
   }
-  return run({ options, root, repo, world, base, layers, sessions, print, controller, gh });
+  return run({
+    options,
+    root,
+    repo,
+    world,
+    base,
+    layers,
+    sessions,
+    print,
+    controller,
+    gh,
+  });
 }
 
 async function run(input: {
@@ -655,7 +699,10 @@ async function run(input: {
     options,
     base,
     repo,
-    world: { ...world, clock: stoppable(world.clock ?? realClock, controller.signal) },
+    world: {
+      ...world,
+      clock: stoppable(world.clock ?? realClock, controller.signal),
+    },
     runDir,
     emit,
     log,
@@ -684,9 +731,14 @@ async function run(input: {
     origin: runOrigin(root),
     host: {
       'jsonl-file.pid': String(process.pid),
-      ...(process.env.POIMEN_TERMINAL_ID && { 'poimen.terminal': process.env.POIMEN_TERMINAL_ID }),
+      ...(process.env.POIMEN_TERMINAL_ID && {
+        'poimen.terminal': process.env.POIMEN_TERMINAL_ID,
+      }),
     },
-    agent: { harness: DEFAULT_HARNESS.name, model: modelOf(layers, 'implement', 'standard').model },
+    agent: {
+      harness: DEFAULT_HARNESS.name,
+      model: modelOf(layers, 'implement', 'standard').model,
+    },
     subject: {
       kind: 'github.repository',
       id: repo,
