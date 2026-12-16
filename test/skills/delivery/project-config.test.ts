@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ConfigError,
   parseProjectConfig,
+  readConfiguredBase,
   readProjectConfig,
 } from '../../../skills/delivery/deliver/scripts/project-config.mts';
 import { runGate } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
@@ -46,6 +47,41 @@ describe('parseProjectConfig', () => {
   ])('throws on %s and names the file', (_name, text, message) => {
     expect(() => parseProjectConfig(text)).toThrow(ConfigError);
     expect(() => parseProjectConfig(text)).toThrow(message);
+  });
+});
+
+describe('readConfiguredBase (#1772)', () => {
+  let dir: string;
+  beforeAll(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'configured-base-'));
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const at = (name: string, text?: string) => {
+    const root = path.join(dir, name);
+    mkdirSync(path.join(root, '.agents'), { recursive: true });
+    if (text !== undefined) writeFileSync(path.join(root, '.agents/config.json'), text);
+    return root;
+  };
+
+  it.each([
+    ['no file', undefined, undefined],
+    ['no deliver', '{"gate":7}', undefined],
+    [
+      'old keys of a wrong type',
+      '{"deliver":{"base":"develop","requireReady":"yes","mergeProtected":1,"protectedPaths":"a","tracker":2}}',
+      'develop',
+    ],
+  ])('reads %s', (name, text, base) => {
+    expect(readConfiguredBase(at(name, text))).toBe(base);
+  });
+
+  it.each([
+    ['broken', '{', /is not valid JSON/],
+    ['deliver text', '{"deliver":"x"}', /deliver is not an object/],
+    ['base number', '{"deliver":{"base":1}}', /deliver\.base is not a string/],
+  ])('throws a ConfigError on %s', (name, text, message) => {
+    expect(() => readConfiguredBase(at(name, text))).toThrow(ConfigError);
+    expect(() => readConfiguredBase(at(name, text))).toThrow(message);
   });
 });
 
@@ -94,15 +130,14 @@ describe('the CLIs with a broken .agents/config.json', () => {
     });
   });
 
-  it('deliver-loop ends with exit 64 and names the file', () => {
-    const run = spawnSync(
-      process.execPath,
-      [path.join(scripts, 'deliver-loop.mts'), '--dry-run', '--feature', '1'],
-      {
-        cwd: repo,
-        encoding: 'utf8',
-      },
-    );
+  it.each([
+    ['deliver-loop-old.mts', '--feature', '1'],
+    ['deliver-loop.mts', '1'],
+  ])('%s ends with exit 64 and names the file', (script, ...args) => {
+    const run = spawnSync(process.execPath, [path.join(scripts, script), '--dry-run', ...args], {
+      cwd: repo,
+      encoding: 'utf8',
+    });
     expect(run.status).toBe(64);
     expect(run.stderr + run.stdout).toContain('.agents/config.json is not valid JSON');
   });

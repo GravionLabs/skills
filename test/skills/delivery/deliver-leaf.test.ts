@@ -914,7 +914,9 @@ describe('leafStep off the pass path', () => {
   it('waits longer for the queue than the queue waits for its checks (20 minutes, #1625)', () => {
     const queueTimeout = 20 * 60;
     expect(RETRY_LIMIT_S).toBeGreaterThan(queueTimeout);
-    const loop = readFileSync(path.join(root, 'skills/delivery/deliver/scripts/deliver-loop.mts'));
+    const loop = readFileSync(
+      path.join(root, 'skills/delivery/deliver/scripts/deliver-loop-old.mts'),
+    );
     const minutes = /'merge-minutes': \{ type: 'string', default: '(\d+)' \}/.exec(String(loop));
     expect(Number(minutes?.[1]) * 60).toBeGreaterThan(queueTimeout);
   });

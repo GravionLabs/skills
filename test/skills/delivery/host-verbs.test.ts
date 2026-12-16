@@ -26,7 +26,7 @@ describe('host-poimen references/host-verbs.md', () => {
   });
 
   it('is linked from the loop and the orchestration reference', () => {
-    expect(read('deliver/references/loop.md')).toContain(
+    expect(read('deliver/references/loop-old.md')).toContain(
       '](../../host-poimen/references/host-verbs.md)',
     );
     expect(read('deliver/references/orchestration.md')).toContain(

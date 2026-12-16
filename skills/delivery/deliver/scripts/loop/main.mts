@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The command line of the new loop (#1771, ADR 0029):
 //
-//   node scripts/loop/main.mts <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]
+//   deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]
 //
+// `scripts/deliver-loop.mts` starts it (#1772); it runs as `node scripts/loop/main.mts` too.
 // It selects the issues (`select.mts`), starts every one that may start with `deliverIssue` (`issue.mts`) and reports
 // what it does as agent-events (profile `deliver@3`). The one limit is `sessions` of the machine config (default 4),
 // shared by all loops of the machine: a slot is held while a session runs, never while an issue waits for its checks
@@ -13,7 +14,7 @@
 // Exit: 0 everything merged, 2 something needs the owner or waits, 1 failed, 64 wrong arguments, 130 stopped.
 // Events are a report: no decision reads one, and a failed write stops nothing.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, realpathSync } from 'node:fs';
+import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -21,7 +22,7 @@ import { eventsDirectory, pruneRuns, runOrigin } from '../event-dir.mts';
 import { type Emit, openEvents, uuid7 } from '../events.mts';
 import { readMachineConfig } from '../machine-config.mts';
 import { MachineSlots, slotsDirectory } from '../machine-slots.mts';
-import { readProjectConfig } from '../project-config.mts';
+import { readConfiguredBase } from '../project-config.mts';
 import { type ConfigLayer, readLayers, resolveModel, type Tier } from '../resolve-model.mts';
 import { repositoryRuns, repositorySlug } from '../state-dir.mts';
 import { createGitHub, type IssueGitHub } from './github.mts';
@@ -44,11 +45,19 @@ import {
   selection,
   type Target,
 } from './select.mts';
+import {
+  colourOn,
+  type Console,
+  createConsole,
+  resultLine,
+  type Tone,
+  waitLine,
+} from './output.mts';
 import { runSession } from './session.mts';
 import { type IssueWorktrees, issueWorktrees } from './worktree.mts';
 
 export const USAGE =
-  'usage: main.mts <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]';
+  'usage: deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]';
 export const EXIT = { done: 0, failed: 1, needsYou: 2, usage: 64, stopped: 130 } as const;
 /** How often `--watch` reads the selection again. */
 export const WATCH_MS = 60_000;
@@ -110,6 +119,8 @@ export function machineSessions(
 type Ledger = {
   /** Selected issues once seen, for the progress. */
   seen: Set<number>;
+  /** Issues started in this run, for the progress bar. */
+  started: number;
   running: Map<number, Promise<void>>;
   merged: Map<number, string>;
   needsYou: Map<number, string>;
@@ -125,7 +136,8 @@ type Context = {
   world: World & { clock: Clock };
   runDir: string;
   emit: Emit;
-  log: (text: string) => void;
+  log: (text: string, tone?: Tone) => void;
+  out: Console;
   slots: MachineSlots;
   layers: ConfigLayer[];
   controller: AbortController;
@@ -142,24 +154,38 @@ function modelOf(layers: ConfigLayer[], role: 'implement' | 'review', tier: Tier
   return { model, ...(effort && { effort }) };
 }
 
-/** A clock whose sleep ends with an error when the run is stopped: a stopped issue does nothing more. */
-function stoppable(clock: Clock, signal: AbortSignal): Clock {
+/**
+ * A clock whose sleep ends with an error when the run is stopped: a stopped issue does nothing more. Each sleep removes
+ * its listener from `signal` when it ends, so a long wait adds none (#1772).
+ */
+export function stoppable(clock: Clock, signal: AbortSignal): Clock {
   return {
     now: () => clock.now(),
     async sleep(ms) {
       if (signal.aborted) throw new Error('stopped');
-      await Promise.race([
-        clock.sleep(ms),
-        new Promise<void>((done) => signal.addEventListener('abort', () => done(), { once: true })),
-      ]);
+      let onAbort = () => {};
+      const aborted = new Promise<void>((done) => {
+        onAbort = () => done();
+        signal.addEventListener('abort', onAbort, { once: true });
+      });
+      try {
+        await Promise.race([clock.sleep(ms), aborted]);
+      } finally {
+        signal.removeEventListener('abort', onAbort);
+      }
       if (signal.aborted) throw new Error('stopped');
     },
   };
 }
 
-const realClock: Clock = {
+/**
+ * The clock of a real run. Its timer keeps the process alive: while every issue waits for its checks and no session
+ * runs, it is the only thing that does, and an unref'd one let the run end silently with exit 0 (#1772). A stop ends
+ * the process through `process.exit`, so a pending timer holds nothing up.
+ */
+export const realClock: Clock = {
   now: Date.now,
-  sleep: (ms) => new Promise((done) => setTimeout(done, ms).unref()),
+  sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
 };
 
 /** Every session of the run: it waits for a machine slot, holds it while it runs and reports its step. */
@@ -167,7 +193,7 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
   return async (input, step) => {
     const name = `${step.kind}-${step.n}`;
     const release = await ctx.slots.acquire(
-      () => ctx.log(`#${step.issue}: ${name} waits for a free session slot`),
+      () => ctx.log(`#${step.issue} ${name} waits for a free session slot`, 'dim'),
       () => ctx.controller.signal.aborted,
     );
     try {
@@ -202,7 +228,10 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
           });
           input.onSessionId?.(id);
         },
+        onShow: (line) => ctx.out.session(step.issue, line),
       });
+      const line = resultLine(step, result);
+      ctx.log(line.text, line.tone);
       const verdict =
         result.ok && step.kind === 'review'
           ? (result.value as { verdict?: unknown }).verdict
@@ -231,7 +260,7 @@ function countResult(ctx: Context, ledger: Ledger, ok: boolean) {
   ledger.noResults = ok ? 0 : ledger.noResults + 1;
   if (ledger.noResults < NO_RESULT_LIMIT || ledger.failed) return;
   ledger.failed = `${NO_RESULT_LIMIT} sessions in a row ended without a result`;
-  ctx.log(`run ends: ${ledger.failed}`);
+  ctx.log(`run ends: ${ledger.failed}`, 'bad');
   ctx.controller.abort();
 }
 
@@ -271,6 +300,7 @@ function start(
   ctx: Context,
   ledger: Ledger,
   issue: { number: number; title: string; url: string },
+  open: number,
 ) {
   const nr = issue.number;
   ctx.emit('task.started', {
@@ -282,7 +312,9 @@ function start(
       url: issue.url,
     },
   });
-  ctx.log(`#${nr}: started`);
+  ledger.started++;
+  ctx.out.progress(ledger.started, Math.max(ledger.seen.size, ledger.started));
+  ctx.log(`#${nr} start: ${issue.title} (${open} open)`, 'bold');
   const work = deliverIssue({
     issue: nr,
     base: ctx.base,
@@ -307,13 +339,13 @@ function start(
 /** The label and the comment of a needs you after an error, as far as GitHub takes them. */
 async function errorEnd(ctx: Context, nr: number, error: string): Promise<string> {
   const reason = `error: ${error}`;
-  ctx.log(`#${nr}: needs you: ${reason}`);
+  ctx.log(`#${nr} needs you: ${reason}`, 'warn');
   const marker = handoverMarker(new Date(ctx.world.clock.now()).toISOString().slice(0, 10));
   try {
     await ctx.world.issues.addLabel(nr, HANDOVER_LABEL);
     await ctx.world.issues.upsertComment(nr, marker, `${marker}\n**Needs you.** ${reason}\n`);
   } catch (more) {
-    ctx.log(`#${nr}: the needs you could not be written: ${message(more)}`);
+    ctx.log(`#${nr} the needs you could not be written: ${message(more)}`, 'bad');
   }
   return reason;
 }
@@ -366,9 +398,9 @@ async function startReady(ctx: Context, ledger: Ledger): Promise<void> {
   const issues = await selection(ctx.options.targets, ctx.world.select);
   const open = new Set(issues.map((i) => i.number));
   for (const nr of ledger.waiting.keys()) if (!open.has(nr)) ledger.waiting.delete(nr);
+  for (const nr of open) ledger.seen.add(nr);
   for (const issue of issues) {
     const nr = issue.number;
-    ledger.seen.add(nr);
     if (ledger.running.has(nr) || ledger.merged.has(nr) || ledger.needsYou.has(nr)) continue;
     if (ctx.controller.signal.aborted) return;
     let reason: string | undefined;
@@ -378,12 +410,12 @@ async function startReady(ctx: Context, ledger: Ledger): Promise<void> {
       reason = `could not be read: ${message(error)}`;
     }
     if (reason) {
-      if (ledger.waiting.get(nr) !== reason) ctx.log(`#${nr}: waits: ${reason}`);
+      if (ledger.waiting.get(nr) !== reason) ctx.log(waitLine(nr, reason, ctx.repo), 'dim');
       ledger.waiting.set(nr, reason);
       continue;
     }
     ledger.waiting.delete(nr);
-    start(ctx, ledger, issue);
+    start(ctx, ledger, issue, issues.length);
   }
 }
 
@@ -399,7 +431,7 @@ async function drive(ctx: Context, ledger: Ledger): Promise<void> {
     } catch (error) {
       // the first read decides the run; a later one is read again after the next end or minute
       if (pass === 0 && error instanceof SelectionError) throw error;
-      ctx.log(`the selection could not be read: ${message(error)}`);
+      ctx.log(`the selection could not be read: ${message(error)}`, 'bad');
       if (ledger.running.size === 0 && !ctx.options.watch) {
         ledger.failed ??= `the selection could not be read: ${message(error)}`;
         break;
@@ -497,7 +529,7 @@ export async function main(
     root = gitRoot(process.cwd());
     if (!root) return fail('the loop runs in a checkout of the repository');
     // only `deliver.base` and `models` are read; every other key below `deliver` is ignored
-    configuredBase = readProjectConfig(root).deliver?.base;
+    configuredBase = readConfiguredBase(root);
     layers = readLayers(root);
     for (const role of ['implement', 'review'] as const) resolveModel({ role, layers });
     sessions = machineSessions(readMachineConfig());
@@ -550,15 +582,13 @@ async function run(input: {
   const eventDir = eventsDirectory();
   if (eventDir) pruneRuns(eventDir, repo, root);
   const emit = openEvents(eventDir, id);
-  const log = (text: string) => {
-    const line = `${new Date().toISOString().slice(11, 19)} ${text}`;
-    print(line);
-    try {
-      appendFileSync(path.join(runDir, 'loop.log'), `${line}\n`);
-    } catch {
-      // the log of the run must not stop it
-    }
-  };
+  const out = createConsole({
+    print,
+    colour: colourOn(process.stdout, process.env),
+    logFile: path.join(runDir, 'loop.log'),
+    width: process.stdout.columns ?? 80,
+  });
+  const log: Console['log'] = (text, tone) => out.log(text, tone);
   let tail: Promise<unknown> = Promise.resolve();
   const dir = slotsDirectory() ?? path.join(runDir, 'slots');
   const ctx: Context = {
@@ -569,6 +599,7 @@ async function run(input: {
     runDir,
     emit,
     log,
+    out,
     slots: new MachineSlots(dir, sessions),
     layers,
     controller,
@@ -580,6 +611,7 @@ async function run(input: {
   };
   const ledger: Ledger = {
     seen: new Set(),
+    started: 0,
     running: new Map(),
     merged: new Map(),
     needsYou: new Map(),
@@ -620,9 +652,9 @@ async function run(input: {
     { outcome, text: ledger.failed ?? (signalled ? 'stopped' : `exit ${code}`) },
     code === EXIT.done ? 'success' : code === EXIT.stopped ? 'neutral' : 'warning',
   );
-  if (ledger.failed) print(`failed: ${ledger.failed}`);
-  if (signalled) print('stopped');
-  for (const line of summary(ledger)) print(line);
+  if (ledger.failed) out.say(`failed: ${ledger.failed}`, 'bad');
+  if (signalled) out.say('stopped', 'warn');
+  for (const line of summary(ledger)) out.say(line);
   return code;
 }
 

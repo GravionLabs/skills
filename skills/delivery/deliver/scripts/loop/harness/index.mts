@@ -25,11 +25,16 @@ export type OutputLine = {
   final?: { content: string } | { error: string };
 };
 
+/** One readable line of a session for the console (#1772): a line of its text, or a tool call. */
+export type Shown = { text: string; tool?: boolean };
+
 export type Harness = {
   /** The name of the transcript's tool, for a reader of the run. */
   name: string;
   command(input: SessionCommand): string[];
   read(line: string): OutputLine;
+  /** The readable lines of one output line; none for a line that holds nothing to show. */
+  show(line: string): Shown[];
 };
 
 /** The harness of every session of the loop: there is one. */

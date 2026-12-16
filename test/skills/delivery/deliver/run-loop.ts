@@ -1,4 +1,4 @@
-// Shared by the tests of the deliver loop: starts deliver-loop.mts as its own process, with the fake tracker and the
+// Shared by the tests of the deliver loop: starts deliver-loop-old.mts (the old loop, until #1774) as its own process, with the fake tracker and the
 // fake harness of this directory, in a real git repository.
 import { execFileSync, spawn } from 'node:child_process';
 import {
@@ -15,7 +15,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, expect } from 'vitest';
 
 export const skill = path.resolve(__dirname, '../../../../skills/delivery/deliver');
-export const loopScript = path.join(skill, 'scripts/deliver-loop.mts');
+export const loopScript = path.join(skill, 'scripts/deliver-loop-old.mts');
 const helpers = __dirname;
 
 export type Result = {

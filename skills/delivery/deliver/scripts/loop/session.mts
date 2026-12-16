@@ -9,7 +9,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { createScratch, type Scratch } from '../scratch.mts';
 import { withoutHidden } from '../worker-env.mts';
-import { DEFAULT_HARNESS, type Harness } from './harness/index.mts';
+import { DEFAULT_HARNESS, type Harness, type Shown } from './harness/index.mts';
 
 /** 55 minutes: the token of the GitHub App lives for one hour. */
 export const SESSION_TIMEOUT_MS = 55 * 60 * 1000;
@@ -36,6 +36,8 @@ export type SessionInput<T> = {
   deny?: string[];
   /** Called once, as soon as the harness names the session id. */
   onSessionId?(id: string): void;
+  /** Each readable line of the session while it runs (its text, its tool calls), for the console. */
+  onShow?(line: Shown): void;
   /** Default: the harness of the loop. */
   harness?: Harness;
   /** Defaults: `SESSION_TIMEOUT_MS`, `KILL_GRACE_MS`, `LINGER_MS` (tests shorten them). */
@@ -210,6 +212,12 @@ async function run<T>(input: SessionInput<T>): Promise<SessionResult<T>> {
       child.once('exit', (code, signal) => finish({ kind: 'exit', code, signal }));
       lines.on('line', (line) => {
         log.write(`${line}\n`);
+        if (input.onShow)
+          try {
+            for (const shown of harness.show(line)) input.onShow(shown);
+          } catch {
+            // the console does not end the session
+          }
         const read = harness.read(line);
         if (read.sessionId && !sessionId) {
           sessionId = read.sessionId;

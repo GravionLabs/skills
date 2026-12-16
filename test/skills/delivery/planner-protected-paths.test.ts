@@ -7,7 +7,7 @@ const read = (p: string) => fs.readFileSync(path.join(pk, p), 'utf-8');
 describe('planner protected paths (#752)', () => {
   const list: string[] = JSON.parse(read('delivery/deliver/protected-paths.json'));
   const slicing = read('delivery/planner/references/slicing.md');
-  const loop = read('delivery/deliver/scripts/deliver-loop.mts');
+  const loop = read('delivery/deliver/scripts/deliver-loop-old.mts');
 
   it('the shared default list holds the guarded paths', () => {
     expect(list).toEqual(

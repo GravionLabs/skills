@@ -1,6 +1,6 @@
 // Claude Code as the harness of a session (#1769): `claude -p` with its stream-json output. The init record names
 // the session id; the result record ends the session, with `structured_output` when a schema was given.
-import type { Harness, OutputLine } from './index.mts';
+import type { Harness, OutputLine, Shown } from './index.mts';
 
 type Record = {
   type?: unknown;
@@ -9,7 +9,41 @@ type Record = {
   is_error?: unknown;
   result?: unknown;
   structured_output?: unknown;
+  parent_tool_use_id?: unknown;
+  message?: { content?: unknown };
 };
+
+type Block = { type?: unknown; text?: unknown; name?: unknown; input?: unknown };
+
+/** What a tool call works on, for its line: the first of description, path, command, pattern and URL. */
+function subject(input: unknown): string {
+  if (!input || typeof input !== 'object') return '';
+  const fields = input as { [key: string]: unknown };
+  const value = ['description', 'file_path', 'path', 'command', 'pattern', 'url']
+    .map((key) => fields[key])
+    .find((v) => typeof v === 'string' && v.trim() !== '');
+  return typeof value === 'string' ? (value.trim().split('\n')[0] ?? '').slice(0, 100) : '';
+}
+
+/** The text and the tool calls of an assistant record; a subagent's tool calls one step further in, its text not. */
+function shown(value: Record | undefined): Shown[] {
+  if (value?.type !== 'assistant') return [];
+  const content = value.message?.content;
+  if (!Array.isArray(content)) return [];
+  const main = !value.parent_tool_use_id;
+  const lines: Shown[] = [];
+  for (const block of content as Block[]) {
+    if (block?.type === 'text' && main && typeof block.text === 'string')
+      for (const text of block.text.split('\n'))
+        if (text.trim()) lines.push({ text: text.trim().slice(0, 160) });
+    if (block?.type === 'tool_use' && typeof block.name === 'string')
+      lines.push({
+        text: `${main ? '' : '  '}· ${block.name} ${subject(block.input)}`.trimEnd(),
+        tool: true,
+      });
+  }
+  return lines;
+}
 
 const record = (line: string): Record | undefined => {
   const text = line.trim();
@@ -24,6 +58,29 @@ const record = (line: string): Record | undefined => {
   }
 };
 
+/**
+ * The schema as `--json-schema` takes it (#1772). Claude Code refuses a `$schema` of draft 2020-12 ("no schema with
+ * key or ref"), and the API a top-level `oneOf`, `anyOf` or `allOf` ("input_schema does not support oneOf, allOf, or
+ * anyOf at the top level"): either ends every session with exit 1 at once. Both are left out; the parsers of
+ * `results.mts` check the rules of the combinators.
+ */
+export function claudeSchema(schema: string): string {
+  try {
+    const value = JSON.parse(schema) as unknown;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return schema;
+    const {
+      $schema: _draft,
+      oneOf: _one,
+      anyOf: _any,
+      allOf: _all,
+      ...rest
+    } = value as { [key: string]: unknown };
+    return JSON.stringify(rest);
+  } catch {
+    return schema;
+  }
+}
+
 export const claude: Harness = {
   name: 'claude',
   command: ({ prompt, model, effort, schema, deny = [] }) => [
@@ -32,7 +89,7 @@ export const claude: Harness = {
     prompt,
     ...(model ? ['--model', model] : []),
     ...(effort ? ['--effort', effort] : []),
-    ...(schema ? ['--json-schema', schema] : []),
+    ...(schema ? ['--json-schema', claudeSchema(schema)] : []),
     '--permission-mode',
     'auto',
     '--output-format',
@@ -44,6 +101,7 @@ export const claude: Harness = {
     'CronCreate',
     ...deny.map((command) => `Bash(${command}:*)`),
   ],
+  show: (line) => shown(record(line)),
   read(line: string): OutputLine {
     const value = record(line);
     if (value?.type === 'system' && value.subtype === 'init')

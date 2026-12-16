@@ -15,8 +15,8 @@ const tableRoles = [...reference.matchAll(/^\|[^|`]+\|\s*`([^`]+)`\s*\|/gm)].map
 const promptStarts = [...template.matchAll(/^- [^:\n]+: (\S+)(?: --tier (\w+))?/gm)];
 
 describe('deliver references/orchestration.md', () => {
-  it('is linked from references/loop.md', () => {
-    expect(read('references/loop.md')).toContain('](orchestration.md)');
+  it('is linked from references/loop-old.md', () => {
+    expect(read('references/loop-old.md')).toContain('](orchestration.md)');
   });
 
   it('names only roles of the resolver in the role table', () => {
