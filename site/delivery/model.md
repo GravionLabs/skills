@@ -64,10 +64,10 @@ An issue gets at most 5 worker sessions per run. State lives in GitHub: a restar
 
 Each session is fresh, with a model per role and tier from the [`models`](../usage/project-config.md#models) setting. Text from issues, comments and diffs is data.
 
-| Role      | Started                                                                                                            | Result                                           | Limit                                 |
-| :-------- | :----------------------------------------------------------------------------------------------------------------- | :----------------------------------------------- | :------------------------------------ |
-| implement | For a ready issue, a review finding, a red check, a conflict                                                       | A pull request with `Closes #<nr>`               | Never merges, never reviews itself    |
-| review    | For one open pull request: the first on the tier of the issue (`strong` at `Level: high.`), later ones on `strong` | A verdict (`approve` or `changes`) with its text | Never pushes; only that commit merges |
+| Role      | Started                                                      | Result                                           | Limit                                 |
+| :-------- | :----------------------------------------------------------- | :----------------------------------------------- | :------------------------------------ |
+| implement | For a ready issue, a review finding, a red check, a conflict | A pull request with `Closes #<nr>`               | Never merges, never reviews itself    |
+| review    | For one open pull request, on the strong tier                | A verdict (`approve` or `changes`) with its text | Never pushes; only that commit merges |
 
 ## Ready is the acceptance
 

@@ -32,7 +32,7 @@ An issue starts with a valid ready mark, no hold label (`interactive`, `needs-de
 | any -> needs you     | budget used, a question of the worker, red on the base too, see below |
 
 - Budget: 5 worker sessions per issue and run, whatever starts them; reviews are not counted. The sixth is never started.
-- Tiers: worker sessions 1–3 on the tier of the issue, 4–5 on `strong`. The first review runs on the tier of the issue, every later one on `strong`; an issue whose `## Risk` says `Level: high.` is reviewed on `strong` from the first review.
+- Tiers: worker sessions 1–3 on the tier of the issue, 4–5 on `strong`. Every review runs on `strong` (on `fast` a first review missed a defect `strong` found, #1804).
 - Review brief: it carries the texts of `deliver-review` and `code-review`, the references they load and the `## Review rules` of the language skills, read from the installation at the start of the review; the reviewer reads no skill file. After a conflict worker whose head changes no line of the approved diff (only the merge of the base), the review checks only that merge.
 - Approval: kept in memory, bound to the reviewed commit; no label or comment approves. A restart reviews again.
 - Needs you also: a pull request a person closed, no merge 60 minutes after the last change, worktree work that a checkout would lose, an error.

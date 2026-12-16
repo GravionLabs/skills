@@ -5,8 +5,8 @@
 //
 //   no open pull request            -> worker (the first implementation, or the previous one ended without one)
 //   none open, the newest closed     -> needs you: a person closed it since the issue was last opened
-//   open, head without an approval  -> review: changes -> worker with the verdict; approve -> merging. The first on the
-//            tier of the issue; after a conflict worker that changed no approved line, of the merge only (#1804)
+//   open, head without an approval  -> review on the strong tier: changes -> worker with the verdict; approve -> merging;
+//            after a conflict worker that changed no approved line, of the merge only (#1804)
 //   merging: head moved             -> review again
 //            conflict               -> worker with the conflict
 //            a check red            -> red on the tip of the base too: needs you; else worker with its log tail
@@ -105,8 +105,6 @@ type Run = DeliverIssueInput & {
   issueFile: string;
   featureFile?: string;
   tier: Tier;
-  /** The tier of the first review: that of the issue, `strong` with `Level: high.` in its `## Risk` (#1804). */
-  reviewTier: Tier;
   /** The approved head a conflict worker started from: the next review may be a short one. */
   conflictOf?: string;
   /** Worker sessions started so far. */
@@ -142,7 +140,6 @@ async function begin(input: DeliverIssueInput): Promise<Run | IssueEnd> {
   writeFileSync(issueFile, issueDocument(issue));
   const feature = await github.parent(nr);
   const featureFile = feature ? path.join(dir, 'feature.md') : undefined;
-  const tier = issueTier(issue.body) ?? 'standard';
   if (featureFile && feature) writeFileSync(featureFile, issueDocument(feature));
   const run: Run = {
     ...input,
@@ -151,12 +148,7 @@ async function begin(input: DeliverIssueInput): Promise<Run | IssueEnd> {
     dir,
     issueFile,
     featureFile,
-    tier,
-    reviewTier: /\bLevel:[ \t]*high\b/i.test(
-      /^## Risk\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(issue.body)?.[1] ?? '',
-    )
-      ? 'strong'
-      : tier,
+    tier: issueTier(issue.body) ?? 'standard',
     workers: 0,
     reviews: 0,
   };
@@ -265,7 +257,7 @@ async function worker(
   return undefined;
 }
 
-/** Reviews the head of the pull request; a review without a valid verdict is repeated once. */
+/** Reviews the head of the pull request on the strong tier; a review without a valid verdict is repeated once. */
 async function review(run: Run, pull: PullOfIssue): Promise<IssueEnd | undefined> {
   const placed = await run.worktrees.place(run.issue, pull.branch, pull.head);
   if ('needsYou' in placed) return needsYou(run, placed.needsYou);
@@ -306,10 +298,10 @@ async function reviewSession(run: Run, pull: PullOfIssue, cwd: string, merged?: 
   ]
     .filter(Boolean)
     .join(' ');
-  const tier: Tier = run.reviews === 1 ? run.reviewTier : 'strong';
-  const { model, effort } = run.model('review', tier);
+  // every review on strong: on fast the first missed a raised baseline that strong found (#1804)
+  const { model, effort } = run.model('review', 'strong');
   run.log?.(
-    `#${run.issue} ${merged ? 'short review' : 'review'} ${run.reviews} of ${pull.head.slice(0, 7)} (${tier}, ${model})`,
+    `#${run.issue} ${merged ? 'short review' : 'review'} ${run.reviews} of ${pull.head.slice(0, 7)} (strong, ${model})`,
   );
   const merge = merged ? { approved: merged, head: pull.head, base: run.base } : undefined;
   const lines = reviewBrief(command, run.skillDir ?? SKILL_DIR, merge);
@@ -325,7 +317,7 @@ async function reviewSession(run: Run, pull: PullOfIssue, cwd: string, merged?: 
       logFile: path.join(run.dir, `review-${run.reviews}.log`),
       signal: run.signal,
     },
-    { kind: 'review', issue: run.issue, n: run.reviews, tier },
+    { kind: 'review', issue: run.issue, n: run.reviews, tier: 'strong' },
   );
 }
 

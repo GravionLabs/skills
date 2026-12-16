@@ -129,13 +129,7 @@ describe('deliverIssue: budget and tiers', () => {
       'implement-strong',
     ]);
     expect(sessions.of('worker')).toHaveLength(BUDGET);
-    // the first review on the tier of the issue, every later one on strong (#1804)
-    expect(sessions.of('review').map((c) => c.input.model)).toEqual([
-      'review-fast',
-      'review-strong',
-      'review-strong',
-      'review-strong',
-    ]);
+    expect(sessions.of('review').every((c) => c.input.model === 'review-strong')).toBe(true);
     expect(gh.merges).toEqual([]);
     expect(worktrees.removed).toBe(0);
   });
@@ -443,23 +437,6 @@ describe('deliverIssue: the review (#1804)', () => {
     expect(prompt).toContain('A smell added today.');
     expect(prompt).not.toContain(SKILL_DIR);
   });
-
-  it.each([
-    ['fast', '', 'review-fast'],
-    ['standard', '', 'review-standard'],
-    ['strong', '', 'review-strong'],
-    ['fast', '\n## Risk\n\nA defect merges unseen. Level: high.\n', 'review-strong'],
-    ['fast', '\n## Risk\n\nLevel: medium.\n\n## Notes\n\nLevel: high.\n', 'review-fast'],
-  ])(
-    'reviews an issue of tier %s (risk %j) first on %s, then on strong',
-    async (tier, risk, first) => {
-      const { gh, sessions, input } = fresh();
-      gh.issueText.body = `## Acceptance Criteria\n\n- [ ] it works\n\nTier: ${tier} — x\n${risk}`;
-      sessions.reviews.push(FakeSessions.changes);
-      await deliverIssue(input);
-      expect(sessions.of('review').map((c) => c.input.model)).toEqual([first, 'review-strong']);
-    },
-  );
 
   it.each([
     [true, 'a short review of the merge only'],

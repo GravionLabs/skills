@@ -25,7 +25,7 @@ Its last message is one JSON object: `{ "result": "pr" | "question" | "blocked",
 
 ## Role sessions
 
-The loop starts `/deliver` (implement, on the tier of the issue) and `/deliver-review` (review: the first on the tier of the issue, later ones on the strong tier), each in a session of its own with the model of its role ([`models`](usage/project-config.md#models)).
+The loop starts `/deliver` (implement, on the tier of the issue) and `/deliver-review` (review, on the strong tier), each in a session of its own with the model of its role ([`models`](usage/project-config.md#models)).
 
 ## Release pull request
 

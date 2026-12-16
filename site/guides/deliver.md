@@ -56,7 +56,7 @@ Install the `deliver-loop` command with `skills-manage` ([launcher](#the-deliver
 
 ## The review
 
-Every pull request is reviewed by `/deliver-review` in a fresh session: the first review on the tier of the issue (strong when its `## Risk` says `Level: high.`), every later one on the strong tier. After a conflict fix that changed no line of the approved diff, the review checks only the merge of the base. An issue with a parent Feature gets that Feature as context, and a UI change is held to the review rubric of `docs/STYLEGUIDE.md`. `approve` counts for exactly the reviewed commit: a later push is reviewed again. `changes` starts a worker session with the verdict. No label or comment approves a pull request, so a restarted loop reviews again.
+Every pull request is reviewed by `/deliver-review` in a fresh session on the strong tier. After a conflict fix that changed no line of the approved diff, the review checks only the merge of the base. An issue with a parent Feature gets that Feature as context, and a UI change is held to the review rubric of `docs/STYLEGUIDE.md`. `approve` counts for exactly the reviewed commit: a later push is reviewed again. `changes` starts a worker session with the verdict. No label or comment approves a pull request, so a restarted loop reviews again.
 
 ## Converge on the spec scenarios
 
