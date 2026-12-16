@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.36.3] — 2026-12-16
+
+### Performance
+- **deliver**: A review of the loop reads no skill files and a conflict rework gets a short review (#1804) (#1809)
+
+
 ## [6.36.2] — 2026-12-16
 
 ### Refactoring
