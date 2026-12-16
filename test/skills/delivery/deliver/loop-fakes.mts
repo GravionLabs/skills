@@ -2,7 +2,7 @@
 // the memory of the loop process, read from `$FAKE_DIR/world.json`, worktrees that are plain folders and a clock that
 // a sleep moves forward. The fake `claude` (`loop-claude.mjs`) pushes by writing `$FAKE_DIR/pushes/<issue>-<n>`: the
 // loop process is the one writer of the state, `pulls.json` is its copy for the fake sessions. Every write of the loop
-// goes to `$FAKE_DIR/calls.jsonl`.
+// goes to `$FAKE_DIR/calls.jsonl`. Every call of its GitHubs counts as one `gh` call of the run's budget (#1792).
 import {
   appendFileSync,
   existsSync,
@@ -53,7 +53,28 @@ type Pull = {
 const dir = process.env.FAKE_DIR as string;
 const sha = (n: number) => n.toString(16).padStart(40, '0');
 
-export function create({ repo }: { repo: string; root: string }) {
+/** `target` whose every method counts one `gh` call first. */
+function counted<T extends object>(target: T, budget?: { count(kind: 'calls'): void }): T {
+  return new Proxy(target, {
+    get(object, prop, receiver) {
+      const value = Reflect.get(object, prop, receiver);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        budget?.count('calls');
+        return (value as (...a: unknown[]) => unknown).apply(object, args);
+      };
+    },
+  });
+}
+
+export function create({
+  repo,
+  budget,
+}: {
+  repo: string;
+  root: string;
+  budget?: { count(kind: 'calls'): void };
+}) {
   const world = JSON.parse(readFileSync(path.join(dir, 'world.json'), 'utf8')) as World;
   const issues = new Map(world.issues.map((i) => [i.number, { state: 'open' as const, ...i }]));
   const pulls: Pull[] = [];
@@ -270,5 +291,10 @@ export function create({ repo }: { repo: string; root: string }) {
     },
   };
 
-  return { issues: issuesGitHub, select, worktrees, clock };
+  return {
+    issues: counted(issuesGitHub, budget),
+    select: counted(select, budget),
+    worktrees,
+    clock,
+  };
 }

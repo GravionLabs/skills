@@ -36,6 +36,7 @@ An issue starts with a valid ready mark, no hold label (`interactive`, `needs-de
 - Approval: kept in memory, bound to the reviewed commit; no label or comment approves. A restart reviews again.
 - Needs you also: a pull request a person closed, no merge 60 minutes after the last change, worktree work that a checkout would lose, an error.
 - The merge closes the issue and removes `.worktrees/wt-<nr>` (never with unpushed work).
+- While it waits for checks or a merge, the loop reads every 60 s, up to 180 s while nothing changed. It reads the checks again only for a new head, a pending or missing check, the second green read, or after a refused merge. Its REST reads are conditional (ETag): an unchanged answer (304) costs no quota. Below 1000 calls left of the token's quota it waits for the reset and says so in one line.
 
 ## Settings
 
@@ -67,4 +68,4 @@ Sessions and GitHub calls use your `gh` login. Print a model: `node scripts/reso
 
 Console (`loop/output.mts`): status lines with the time (`#<nr> start: <title> (<n> open)`, `#<nr> waits for #<blocker>: <reason>`, the result of each session, `#<nr> merged: <url>`), the progress bar when an issue starts, and the text and tool calls (`· Bash <command>`, dimmed) of every running session, indented with `#<nr>`. Colour only on a terminal without `NO_COLOR`.
 
-Run folder `${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`): `loop.log` (the console lines without colour) and the session logs. Agent-events `<run>.jsonl` in `AGENT_EVENTS_DIR`, profile `deliver@3` (`schema/deliver-profile-3.schema.json`): one task `issue-<nr>`, steps `work-<n>` (`deliver.cause`: new, review, check, conflict, no-result), `review-<n>` (`deliver.verdict`) and `merge`; `deliver.worker` and `deliver.session` name each session; `task.finished` carries `deliver.end`. Events are a report: the loop reads none.
+Run folder `${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`): `loop.log` (the console lines without colour) and the session logs. Agent-events `<run>.jsonl` in `AGENT_EVENTS_DIR`, profile `deliver@3` (`schema/deliver-profile-3.schema.json`): one task `issue-<nr>`, steps `work-<n>` (`deliver.cause`: new, review, check, conflict, no-result), `review-<n>` (`deliver.verdict`) and `merge`; `deliver.worker` and `deliver.session` name each session; `task.finished` carries `deliver.end` and `deliver.gh` (the issue's `gh` calls: `calls`, `notModified`, `limitWaits`), `run.finished` the run's `deliver.gh`. Events are a report: the loop reads none.

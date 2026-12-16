@@ -221,11 +221,18 @@ describe('loop/main.mts', () => {
     expect(o.events.filter((e) => e.type === 'deliver.session')).toHaveLength(6);
     const ends = o.events.filter((e) => e.type === 'task.finished').map((e) => e.deliver);
     expect(ends).toEqual([
-      { end: 'merged', pull: 100 },
-      { end: 'merged', pull: 101 },
+      { end: 'merged', pull: 100, gh: expect.anything() },
+      { end: 'merged', pull: 101, gh: expect.anything() },
     ]);
+    // the gh calls of each issue are counted in its own async context; the run counts those of the selection too
+    type Counts = { calls: number; notModified: number; limitWaits: number };
+    const [gh12, gh13] = ends.map((d) => d?.gh as Counts);
+    expect(gh12!.calls).toBeGreaterThan(gh13!.calls);
+    expect(gh13!.calls).toBeGreaterThan(0);
     expect(o.events[0]).toMatchObject({ type: 'run.started', profiles: ['deliver@3'] });
     expect(o.events.at(-1)).toMatchObject({ type: 'run.finished', outcome: 'succeeded' });
+    const total = (o.events.at(-1)!.deliver as { gh: Counts }).gh;
+    expect(total.calls).toBeGreaterThan(gh12!.calls + gh13!.calls);
     const invalid = o.events.filter((e) => !validate(e));
     expect(invalid).toEqual([]);
   });
@@ -335,7 +342,7 @@ describe('loop/main.mts', () => {
       reason: 'deliver.needs-you',
       needsYou: true,
     });
-    expect(o.events.find((e) => e.type === 'task.finished')?.deliver).toEqual({
+    expect(o.events.find((e) => e.type === 'task.finished')?.deliver).toMatchObject({
       end: 'needs you',
       reason: 'the worker asks: which colour?',
     });

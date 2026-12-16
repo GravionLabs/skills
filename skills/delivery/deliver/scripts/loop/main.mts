@@ -12,7 +12,9 @@
 // nothing runs and nothing can start; with it, the selection is read again every minute until the run is stopped.
 //
 // Exit: 0 everything merged, 2 something needs the owner or waits, 1 failed, 64 wrong arguments, 130 stopped.
-// Events are a report: no decision reads one, and a failed write stops nothing.
+// Events are a report: no decision reads one, and a failed write stops nothing. Each `task.finished` carries the
+// `gh` calls of its issue (`deliver.gh`), `run.finished` those of the run (#1792).
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -25,7 +27,14 @@ import { MachineSlots, slotsDirectory } from '../machine-slots.mts';
 import { readConfiguredBase } from '../project-config.mts';
 import { type ConfigLayer, readLayers, resolveModel, type Tier } from '../resolve-model.mts';
 import { repositoryRuns, repositorySlug } from '../state-dir.mts';
-import { createGitHub, type IssueGitHub } from './github.mts';
+import {
+  createGitHub,
+  type GhBudget,
+  type GhCounts,
+  ghBudget,
+  type IssueGitHub,
+  noCounts,
+} from './github.mts';
 import { DEFAULT_HARNESS } from './harness/index.mts';
 import {
   type Clock,
@@ -141,9 +150,31 @@ type Context = {
   slots: MachineSlots;
   layers: ConfigLayer[];
   controller: AbortController;
+  /** The `gh` counts of the issue whose work runs (`AsyncLocalStorage`) and of the run. */
+  gh: GhTally;
   /** Runs `fn` after every merge before it has ended: one merge at a time. */
   oneMerge<T>(fn: () => Promise<T>): Promise<T>;
 };
+
+/** Where the `gh` calls of a run are counted: per issue by the async context of its work, and in all. */
+type GhTally = {
+  issue: AsyncLocalStorage<GhCounts>;
+  total: GhCounts;
+  budget: GhBudget;
+  /** The console of the run once it is open: a wait for the quota says so there. */
+  log: (text: string) => void;
+};
+
+function ghTally(): GhTally {
+  const issue = new AsyncLocalStorage<GhCounts>();
+  const total = noCounts();
+  const budget = ghBudget((kind) => {
+    total[kind]++;
+    const own = issue.getStore();
+    if (own) own[kind]++;
+  });
+  return { issue, total, budget, log: (text) => console.log(text) };
+}
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const task = (nr: number) => `issue-${nr}`;
@@ -315,24 +346,27 @@ function start(
   ledger.started++;
   ctx.out.progress(ledger.started, Math.max(ledger.seen.size, ledger.started));
   ctx.log(`#${nr} start: ${issue.title} (${open} open)`, 'bold');
-  const work = deliverIssue({
-    issue: nr,
-    base: ctx.base,
-    github: oneMergeAtATime(ctx, nr),
-    worktrees: ctx.world.worktrees,
-    model: (role, tier) => modelOf(ctx.layers, role, tier),
-    runDir: ctx.runDir,
-    session: sessionOf(ctx, ledger),
-    clock: ctx.world.clock,
-    signal: ctx.controller.signal,
-    log: ctx.log,
-  })
-    .catch(async (error): Promise<IssueEnd | 'stopped'> => {
-      if (ctx.controller.signal.aborted) return 'stopped';
-      return { end: 'needs you', reason: await errorEnd(ctx, nr, message(error)) };
+  const counts = noCounts();
+  const work = ctx.gh.issue.run(counts, () =>
+    deliverIssue({
+      issue: nr,
+      base: ctx.base,
+      github: oneMergeAtATime(ctx, nr),
+      worktrees: ctx.world.worktrees,
+      model: (role, tier) => modelOf(ctx.layers, role, tier),
+      runDir: ctx.runDir,
+      session: sessionOf(ctx, ledger),
+      clock: ctx.world.clock,
+      signal: ctx.controller.signal,
+      log: ctx.log,
     })
-    .then((end) => finish(ctx, ledger, nr, end))
-    .finally(() => ledger.running.delete(nr));
+      .catch(async (error): Promise<IssueEnd | 'stopped'> => {
+        if (ctx.controller.signal.aborted) return 'stopped';
+        return { end: 'needs you', reason: await errorEnd(ctx, nr, message(error)) };
+      })
+      .then((end) => finish(ctx, ledger, nr, end, counts))
+      .finally(() => ledger.running.delete(nr)),
+  );
   ledger.running.set(nr, work);
 }
 
@@ -350,9 +384,14 @@ async function errorEnd(ctx: Context, nr: number, error: string): Promise<string
   return reason;
 }
 
-function finish(ctx: Context, ledger: Ledger, nr: number, end: IssueEnd | 'stopped') {
+function finish(ctx: Context, ledger: Ledger, nr: number, end: IssueEnd | 'stopped', gh: GhCounts) {
   if (end === 'stopped') {
-    ctx.emit('task.finished', { task: task(nr), outcome: 'cancelled', text: 'stopped' });
+    ctx.emit('task.finished', {
+      task: task(nr),
+      outcome: 'cancelled',
+      text: 'stopped',
+      deliver: { gh },
+    });
     return;
   }
   if (end.end === 'merged') {
@@ -363,7 +402,7 @@ function finish(ctx: Context, ledger: Ledger, nr: number, end: IssueEnd | 'stopp
         task: task(nr),
         outcome: 'succeeded',
         text: `merged #${end.pull}`,
-        deliver: { end: 'merged', pull: end.pull },
+        deliver: { end: 'merged', pull: end.pull, gh },
       },
       'success',
     );
@@ -387,7 +426,7 @@ function finish(ctx: Context, ledger: Ledger, nr: number, end: IssueEnd | 'stopp
       task: task(nr),
       outcome: 'failed',
       text: `needs you: ${end.reason}`.slice(0, 1000),
-      deliver: { end: 'needs you', reason: end.reason.slice(0, 1000) },
+      deliver: { end: 'needs you', reason: end.reason.slice(0, 1000), gh },
     },
     'warning',
   );
@@ -491,21 +530,38 @@ const gitRoot = (cwd: string): string | undefined => {
   }
 };
 
-/** The world of the run: GitHub over `gh` and the worktrees of `root`; `DELIVER_LOOP_FAKES` names a test module. */
-async function worldOf(repo: string, root: string): Promise<World> {
+/**
+ * The world of the run: GitHub over `gh` and the worktrees of `root`; `DELIVER_LOOP_FAKES` names a test module. Both
+ * GitHubs share `budget` (quota and counts); their waits for a quota end when the run is stopped.
+ */
+async function worldOf(
+  repo: string,
+  root: string,
+  tally: GhTally,
+  signal: AbortSignal,
+): Promise<World> {
+  const { budget } = tally;
   const fakes = process.env.DELIVER_LOOP_FAKES;
   if (fakes) {
     const real = (p: string) => realpathSync(path.resolve(p));
     if (!path.relative(real(root), real(fakes)).startsWith('..'))
       throw new SelectionError('DELIVER_LOOP_FAKES must not be inside the repository');
     const module = (await import(pathToFileURL(fakes).href)) as {
-      create(input: { repo: string; root: string }): World;
+      create(input: { repo: string; root: string; budget: GhBudget }): World;
     };
-    return module.create({ repo, root });
+    return module.create({ repo, root, budget });
   }
+  const clock = stoppable(realClock, signal);
+  const gh = {
+    repo,
+    budget,
+    sleep: (ms: number) => clock.sleep(ms),
+    now: () => clock.now(),
+    log: (text: string) => tally.log(text),
+  };
   return {
-    issues: createGitHub({ repo }),
-    select: createSelectGitHub({ repo }),
+    issues: createGitHub(gh),
+    select: createSelectGitHub(gh),
     worktrees: issueWorktrees(root),
   };
 }
@@ -537,10 +593,12 @@ export async function main(
     return fail(message(error));
   }
   const repo = repositorySlug(root);
+  const controller = new AbortController();
+  const gh = ghTally();
   let world: World;
   let base: string;
   try {
-    world = await worldOf(repo, root);
+    world = await worldOf(repo, root, gh, controller.signal);
     base = await resolveBase(options.base, configuredBase, world.select);
     if (options.dryRun) {
       print(`base: ${base}`);
@@ -552,7 +610,7 @@ export async function main(
     console.error(message(error));
     return EXIT.failed;
   }
-  return run({ options, root, repo, world, base, layers, sessions, print });
+  return run({ options, root, repo, world, base, layers, sessions, print, controller, gh });
 }
 
 async function run(input: {
@@ -564,9 +622,10 @@ async function run(input: {
   layers: ConfigLayer[];
   sessions: number;
   print: (line: string) => void;
+  controller: AbortController;
+  gh: GhTally;
 }): Promise<number> {
-  const { options, root, repo, world, base, layers, sessions, print } = input;
-  const controller = new AbortController();
+  const { options, root, repo, world, base, layers, sessions, print, controller, gh } = input;
   let signalled = false;
   const onSignal = () => {
     // a second signal ends the process; the first one has ended the sessions' process groups already
@@ -589,6 +648,7 @@ async function run(input: {
     width: process.stdout.columns ?? 80,
   });
   const log: Console['log'] = (text, tone) => out.log(text, tone);
+  gh.log = (text) => log(text, 'warn');
   let tail: Promise<unknown> = Promise.resolve();
   const dir = slotsDirectory() ?? path.join(runDir, 'slots');
   const ctx: Context = {
@@ -603,6 +663,7 @@ async function run(input: {
     slots: new MachineSlots(dir, sessions),
     layers,
     controller,
+    gh,
     oneMerge(fn) {
       const next = tail.then(fn);
       tail = next.catch(() => undefined);
@@ -649,7 +710,11 @@ async function run(input: {
     code === EXIT.stopped ? 'cancelled' : code === EXIT.failed ? 'failed' : 'succeeded';
   emit(
     'run.finished',
-    { outcome, text: ledger.failed ?? (signalled ? 'stopped' : `exit ${code}`) },
+    {
+      outcome,
+      text: ledger.failed ?? (signalled ? 'stopped' : `exit ${code}`),
+      deliver: { gh: gh.total },
+    },
     code === EXIT.done ? 'success' : code === EXIT.stopped ? 'neutral' : 'warning',
   );
   if (ledger.failed) out.say(`failed: ${ledger.failed}`, 'bad');
