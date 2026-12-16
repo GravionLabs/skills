@@ -217,15 +217,16 @@ describe('createSelectGitHub: the ready mark', () => {
       const route = args[1] ?? '';
       if (route === 'repos/o/r/issues/12')
         return JSON.stringify({ body: issueBody, labels: [{ name: 'ready' }] });
-      if (route.startsWith('repos/o/r/issues/12/comments'))
-        return JSON.stringify([
-          comments.map((c, id) => ({
-            id,
-            body: c.body,
-            author_association: c.association,
-            user: { login: c.login },
-          })),
-        ]);
+      if (route.startsWith('repos/o/r/issues/12/comments')) {
+        const page = comments.map((c, id) => ({
+          id,
+          body: c.body,
+          author_association: c.association,
+          user: { login: c.login },
+        }));
+        // a list is read one page at a time (`api <route> -i`), unless it has more than one
+        return JSON.stringify(args.includes('--slurp') ? [page] : page);
+      }
       const permission = /collaborators\/(\w+)\/permission/.exec(route)?.[1];
       if (permission)
         return JSON.stringify({ permission: permission === 'owner' ? 'admin' : 'read' });

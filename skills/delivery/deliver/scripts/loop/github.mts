@@ -1,7 +1,7 @@
 // The GitHub calls of the flow of one issue (`issue.mts`, #1770), and nothing else. Every `gh` call has a timeout. A
 // read is repeated on HTTP 5xx or a network error and waits on a rate limit; a write is never repeated. Plain reads of
 // the repository go through the token of the GitHub App when one is set up (`readTokens`), writes keep the login of
-// the user (#1551, #1553).
+// the user (#1551, #1553). Plain `api` reads are conditional (ETag) and keep a headroom of the quota (#1792).
 import { execFile } from 'node:child_process';
 import { REPEAT_PAUSES } from '../app-token.mts';
 import {
@@ -85,6 +85,10 @@ export type GhRun = (args: string[], env?: Record<string, string>) => Promise<st
 export const GH_TIMEOUT_MS = 60_000;
 /** The lines of a failed job log handed to a worker. */
 export const LOG_LINES = 150;
+/** Below this many calls left of a token's quota, the next read waits for its reset (#1792). */
+export const HEADROOM = 1000;
+/** The longest wait for the reset of a quota. */
+const MAX_RESET_WAIT_MS = 3600_000;
 
 const ghProcess: GhRun = (args, env) =>
   new Promise((resolve, reject) => {
@@ -98,40 +102,197 @@ const ghProcess: GhRun = (args, env) =>
         ...(env && { env: { ...process.env, ...env } }),
       },
       (error, stdout, stderr) => {
-        if (error) reject(Object.assign(error, { stderr: String(stderr) }));
+        // `gh api -i` writes the headers of a 304 to stdout and fails with `gh: HTTP 304`
+        if (error) reject(Object.assign(error, { stderr: String(stderr), stdout: String(stdout) }));
         else resolve(String(stdout).trim());
       },
     );
   });
 
 const stderrOf = (error: unknown) => String((error as { stderr?: string }).stderr ?? '');
+const stdoutOf = (error: unknown) => String((error as { stdout?: string }).stdout ?? '');
+
+/** What a run counts of its `gh` calls (#1792): every call, the reads GitHub answered 304, the waits for a quota. */
+export type GhCounts = { calls: number; notModified: number; limitWaits: number };
+export const noCounts = (): GhCounts => ({ calls: 0, notModified: 0, limitWaits: 0 });
+
+/**
+ * The quota state shared by the `ghCaller`s of a run: the calls left per token after its last answer, the wait for a
+ * reset under way per token, and where the counts go.
+ */
+export type GhBudget = {
+  count(kind: keyof GhCounts): void;
+  quota: Map<string, { remaining: number; reset: number }>;
+  waits: Map<string, Promise<void>>;
+};
+
+export function ghBudget(count: GhBudget['count'] = () => {}): GhBudget {
+  return { count, quota: new Map(), waits: new Map() };
+}
 
 export type GitHubOptions = {
   repo: string;
   /** The token of the GitHub App for plain reads of `repo` (`readTokens`); undefined: the login reads. */
   readToken?: (repo: string) => string | undefined;
   log?: (text: string) => void;
+  /** The quota and counts shared with the other callers of the run; default: one of its own. */
+  budget?: GhBudget;
+  /** Calls left below which a read waits for the reset (`HEADROOM`). */
+  headroom?: number;
   /** Tests replace the process and the clock. */
   gh?: GhRun;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
 };
 
-/** `gh` with the repeat rules of the tracker: reads are repeated on 5xx and wait on a rate limit, writes are not. */
+/** A `gh` caller; `forget` drops the cached reads of an issue or pull request before a write its route does not name. */
+export type GhCall = ((...args: string[]) => Promise<string>) & { forget(nr: number): void };
+
+/** The status, headers (lower case) and body of the output of `gh api -i`; output without a status line is all body. */
+export function parseIncluded(output: string): {
+  status: number;
+  headers: Map<string, string>;
+  body: string;
+} {
+  if (!/^HTTP\/\S+ \d{3}/.test(output)) return { status: 0, headers: new Map(), body: output };
+  const split = /\r?\n\r?\n/.exec(output);
+  const head = split ? output.slice(0, split.index) : output;
+  const body = split ? output.slice(split.index + split[0].length) : '';
+  const [statusLine = '', ...lines] = head.split(/\r?\n/);
+  const headers = new Map<string, string>();
+  for (const line of lines) {
+    const at = line.indexOf(':');
+    if (at > 0) headers.set(line.slice(0, at).trim().toLowerCase(), line.slice(at + 1).trim());
+  }
+  return { status: Number(/^HTTP\/\S+ (\d{3})/.exec(statusLine)?.[1] ?? 0), headers, body };
+}
+
+/** `api <route>` or `api <route> --paginate --slurp`: the reads that are conditional. A job log is not. */
+function conditional(args: string[]): { route: string; slurp: boolean } | undefined {
+  const [command, route, ...rest] = args;
+  if (command !== 'api' || !route || route.startsWith('-') || /\/logs(\?|$)/.test(route))
+    return undefined;
+  if (rest.length === 0) return { route, slurp: false };
+  if (rest.length === 2 && rest.includes('--paginate') && rest.includes('--slurp'))
+    return { route, slurp: true };
+  return undefined;
+}
+
+/** The issue and pull request numbers a route names. */
+const numbersOf = (route: string) =>
+  [...route.matchAll(/\/(?:issues|pulls)\/(\d+)(?=[/?]|$)/g)].map((m) => Number(m[1]));
+
+/**
+ * `gh` with the repeat rules of the tracker: reads are repeated on 5xx and wait on a rate limit, writes are not. A read
+ * `api <route>` is conditional (#1792): it sends the ETag of the last answer for this route and token, and a 304 (which
+ * does not count against the quota) returns that answer. A write drops the entries of the issues and pull requests its
+ * route names and the lists of pull requests, and is never cached. Below `headroom` calls left of a token, its next
+ * read waits for the reset.
+ */
 export function ghCaller({
   repo,
   readToken,
   log,
+  budget = ghBudget(),
+  headroom = HEADROOM,
   gh = ghProcess,
   sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
   now = Date.now,
-}: GitHubOptions): (...args: string[]) => Promise<string> {
+}: GitHubOptions): GhCall {
   let appFailed = false;
-  return async (...args) => {
+  const cache = new Map<string, { etag: string; body: string }>();
+
+  const forget = (nr: number) => {
+    const named = new RegExp(`/(issues|pulls)/${nr}([/?]|$)`);
+    for (const key of cache.keys()) if (named.test(key) || /\/pulls\?/.test(key)) cache.delete(key);
+  };
+
+  /** Waits for the reset of the quota of `token` when fewer than `headroom` calls are left; one wait per token. */
+  const keepHeadroom = async (token: string) => {
+    const quota = budget.quota.get(token);
+    if (!quota || quota.remaining >= headroom) return;
+    const ms = Math.min(MAX_RESET_WAIT_MS, quota.reset * 1000 - now());
+    if (ms <= 0) {
+      budget.quota.delete(token);
+      return;
+    }
+    budget.count('limitWaits');
+    let wait = budget.waits.get(token);
+    if (!wait) {
+      const until = new Date(now() + ms).toISOString().slice(11, 19);
+      log?.(
+        `gh: ${quota.remaining} calls left of the quota of the ${token}, below ${headroom}: waits until ${until} UTC`,
+      );
+      wait = sleep(ms).finally(() => {
+        budget.waits.delete(token);
+        budget.quota.delete(token);
+      });
+      budget.waits.set(token, wait);
+    }
+    await wait;
+  };
+
+  const note = (token: string, headers: Map<string, string>) => {
+    const remaining = Number(headers.get('x-ratelimit-remaining'));
+    const reset = Number(headers.get('x-ratelimit-reset'));
+    if (
+      headers.has('x-ratelimit-remaining') &&
+      Number.isFinite(remaining) &&
+      Number.isFinite(reset)
+    )
+      budget.quota.set(token, { remaining, reset });
+  };
+
+  /** One call with `token` (`app token` or `login`): conditional for a plain read; a write drops what it changes. */
+  const once = async (args: string[], token: string, env?: Record<string, string>) => {
+    const reads = isRead(args);
+    if (reads) await keepHeadroom(token);
+    const read = reads ? conditional(args) : undefined;
+    budget.count('calls');
+    if (!read) {
+      if (!reads)
+        for (const nr of numbersOf(args.find((a) => a.startsWith('repos/')) ?? '')) forget(nr);
+      return gh(args, env);
+    }
+    const key = `${token} ${read.route}`;
+    const held = cache.get(key);
+    const wrap = (body: string) => (read.slurp ? `[${body}]` : body);
+    let answer;
+    try {
+      answer = parseIncluded(
+        await gh(
+          ['api', read.route, '-i', ...(held ? ['-H', `If-None-Match: ${held.etag}`] : [])],
+          env,
+        ),
+      );
+    } catch (error) {
+      const included = parseIncluded(stdoutOf(error));
+      note(token, included.headers);
+      if (held && (included.status === 304 || /HTTP 304/.test(stderrOf(error)))) {
+        budget.count('notModified');
+        return wrap(held.body);
+      }
+      throw error;
+    }
+    note(token, answer.headers);
+    // more than one page: the whole list, unconditional
+    if (read.slurp && /rel="next"/.test(answer.headers.get('link') ?? '')) {
+      cache.delete(key);
+      budget.count('calls');
+      return gh(args, env);
+    }
+    const body = answer.body.trim();
+    const etag = answer.headers.get('etag');
+    if (etag) cache.set(key, { etag, body });
+    else cache.delete(key);
+    return wrap(body);
+  };
+
+  const call = async (...args: string[]) => {
     const token = readToken && appReadable(args, repo) ? readToken(repo) : undefined;
     if (token && !appFailed) {
       try {
-        return await gh(args, { GH_TOKEN: token, GITHUB_TOKEN: token });
+        return await once(args, 'app token', { GH_TOKEN: token, GITHUB_TOKEN: token });
       } catch (error) {
         // whatever fails with the app's token is asked again with the login
         appFailed = true;
@@ -142,7 +303,7 @@ export function ghCaller({
     let limits = 0;
     for (;;) {
       try {
-        return await gh(args);
+        return await once(args, 'login');
       } catch (error) {
         const stderr = stderrOf(error);
         if (!isRead(args)) throw error;
@@ -150,6 +311,7 @@ export function ghCaller({
           const seconds = await limitWait(gh, limits, now);
           if (seconds === undefined) throw error;
           limits++;
+          budget.count('limitWaits');
           log?.(`gh ${args.slice(0, 2).join(' ')}: rate limit, waits ${seconds} s`);
           await sleep(seconds * 1000);
           continue;
@@ -163,6 +325,7 @@ export function ghCaller({
       }
     }
   };
+  return Object.assign(call, { forget });
 }
 
 /** Seconds to wait for the `limits`-th rate limit in a row; undefined when no more waits are allowed. */
@@ -258,6 +421,8 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     (JSON.parse(await gh('api', route, '--paginate', '--slurp')) as T[][]).flat();
   let login: string | undefined;
   let defaultBranch: string | undefined;
+  /** The issue of each pull request `pulls` read: a merge drops the cached reads of the issue it closes too. */
+  const issueOf = new Map<number, number>();
 
   const pullOf = (p: RestPull, nr: number): PullOfIssue => ({
     number: p.number,
@@ -307,10 +472,9 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
           `repos/${repo}/pulls?state=closed&base=${base}&sort=updated&direction=desc&per_page=100`,
         )
       ).filter((p) => p.closed_at && Date.parse(p.closed_at) >= since);
-      return [...open, ...closed]
-        .filter(own)
-        .map((p) => pullOf(p, nr))
-        .sort((a, b) => a.number - b.number);
+      const mine = [...open, ...closed].filter(own);
+      for (const p of mine) issueOf.set(p.number, nr);
+      return mine.map((p) => pullOf(p, nr)).sort((a, b) => a.number - b.number);
     },
 
     async pull(number) {
@@ -374,6 +538,9 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     },
 
     async merge(number, commit, method) {
+      // the route names the pull request only: the issue it closes changes too
+      const issue = issueOf.get(number);
+      if (issue !== undefined) gh.forget(issue);
       try {
         await gh(
           'api',
@@ -433,6 +600,7 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
       const own = comments.find(
         (c) => c.user?.login === login && (c.body ?? '').split('\n')[0] === marker,
       );
+      gh.forget(nr);
       if (own)
         await gh(
           'api',

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/GravionLabs/skills/main/skills/delivery/deliver/schema/deliver-profile-3.schema.json",
   "title": "deliver profile v3 (deliver@3) of agent-events",
-  "description": "Applied in addition to the agent-events core schema (GravionLabs/agent-events, schema/v0/core.schema.json) to every line of a run that declares deliver@3. Owner: the skill deliver; writer: scripts/loop/main.mts, the new loop (#1771, ADR 0029); deliver@2 (deliver-profile.schema.json) stays the profile of deliver-loop.mts. Core types: run.started, run.finished, task.started and task.finished (one task issue-<nr> per issue), step.started and step.finished (steps work-<n>, review-<n> and merge), attention (deliver.needs-you) and progress. Profile types: deliver.worker (the loop started a session for a step: repo, issue, role implementer or reviewer, step, handle, name) and deliver.session (the agent session of a worker, once its id is known: handle, session with harness, id and cwd). The step.started of work-<n> carries deliver.cause (new, review, check, conflict, no-result), tier and model; the step.finished of review-<n> carries deliver.verdict when the review gave one; task.finished carries deliver.end (merged with pull, or needs you with reason). Events are a report: the loop reads none. Tone: deliver.worker and deliver.session neutral.",
+  "description": "Applied in addition to the agent-events core schema (GravionLabs/agent-events, schema/v0/core.schema.json) to every line of a run that declares deliver@3. Owner: the skill deliver; writer: scripts/loop/main.mts, the new loop (#1771, ADR 0029); deliver@2 (deliver-profile.schema.json) stays the profile of deliver-loop.mts. Core types: run.started, run.finished, task.started and task.finished (one task issue-<nr> per issue), step.started and step.finished (steps work-<n>, review-<n> and merge), attention (deliver.needs-you) and progress. Profile types: deliver.worker (the loop started a session for a step: repo, issue, role implementer or reviewer, step, handle, name) and deliver.session (the agent session of a worker, once its id is known: handle, session with harness, id and cwd). The step.started of work-<n> carries deliver.cause (new, review, check, conflict, no-result), tier and model; the step.finished of review-<n> carries deliver.verdict when the review gave one; task.finished carries deliver.end (merged with pull, or needs you with reason) and deliver.gh, the gh calls of the issue (calls, notModified: reads GitHub answered 304, limitWaits: waits for a quota), also when it was cancelled; run.finished carries deliver.gh of the whole run (#1792). Events are a report: the loop reads none. Tone: deliver.worker and deliver.session neutral.",
   "type": "object",
   "required": ["type"],
   "properties": {
@@ -68,13 +68,40 @@
     },
     {
       "if": { "properties": { "type": { "const": "task.finished" } }, "required": ["deliver"] },
-      "then": { "properties": { "deliver": { "$ref": "#/$defs/end" } } }
+      "then": {
+        "properties": {
+          "deliver": {
+            "properties": { "gh": { "$ref": "#/$defs/gh" } },
+            "if": { "required": ["end"] },
+            "then": { "$ref": "#/$defs/end" }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "run.finished" } }, "required": ["deliver"] },
+      "then": {
+        "properties": {
+          "deliver": { "required": ["gh"], "properties": { "gh": { "$ref": "#/$defs/gh" } } }
+        }
+      }
     }
   ],
   "$defs": {
     "repo": { "type": "string", "pattern": "^[^/\\s]+/[^/\\s]+$" },
     "issue": { "type": "integer", "minimum": 1 },
     "cause": { "enum": ["new", "review", "check", "conflict", "no-result"] },
+    "count": { "type": "integer", "minimum": 0 },
+    "gh": {
+      "type": "object",
+      "required": ["calls", "notModified", "limitWaits"],
+      "additionalProperties": false,
+      "properties": {
+        "calls": { "$ref": "#/$defs/count" },
+        "notModified": { "$ref": "#/$defs/count" },
+        "limitWaits": { "$ref": "#/$defs/count" }
+      }
+    },
     "worker": {
       "type": "object",
       "required": ["repo", "issue", "role", "step", "handle"],

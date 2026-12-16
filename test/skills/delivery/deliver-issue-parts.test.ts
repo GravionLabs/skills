@@ -6,10 +6,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  type GhCounts,
   type GhRun,
   createGitHub,
+  ghBudget,
   ghCaller,
   newestChecks,
+  noCounts,
 } from '../../../skills/delivery/deliver/scripts/loop/github.mts';
 import { issueWorktrees } from '../../../skills/delivery/deliver/scripts/loop/worktree.mts';
 
@@ -78,6 +81,179 @@ describe('ghCaller', () => {
   });
 });
 
+/** The output of `gh api -i`: status line, headers, a blank line and the body. */
+const included = (status: string, headers: Record<string, string>, body = '') =>
+  [
+    `HTTP/2.0 ${status}`,
+    ...Object.entries(headers).map(([k, v]) => `${k}: ${v}\r`),
+    '\r',
+    body,
+  ].join('\n');
+/** A 304 as `gh` reports it: exit 1, `gh: HTTP 304` and the headers on stdout. */
+const notModified = (headers: Record<string, string> = {}) =>
+  Object.assign(new Error('gh failed'), {
+    stderr: 'gh: HTTP 304\n',
+    stdout: included('304 Not Modified', headers),
+  });
+const ifNoneMatch = (args: string[]) =>
+  args.includes('-H') ? args[args.indexOf('-H') + 1] : undefined;
+
+describe('ghCaller: conditional reads and the headroom (#1792)', () => {
+  const counter = () => {
+    const counts: GhCounts = noCounts();
+    return { counts, budget: ghBudget((kind) => counts[kind]++) };
+  };
+
+  it('sends the ETag of the last answer again and answers a 304 from the cache', async () => {
+    const { counts, budget } = counter();
+    const { gh, calls } = fakeGh([
+      included('200 OK', { Etag: 'W/"e1"' }, '{"n":1}'),
+      notModified(),
+      included('200 OK', { Etag: 'W/"e2"' }, '{"n":2}'),
+    ]);
+    const call = ghCaller({ repo: 'o/r', gh, budget });
+    expect(await call('api', 'repos/o/r/issues/12')).toBe('{"n":1}');
+    expect(await call('api', 'repos/o/r/issues/12')).toBe('{"n":1}');
+    expect(await call('api', 'repos/o/r/issues/12')).toBe('{"n":2}');
+    expect(calls.map((c) => c.args)).toEqual([
+      ['api', 'repos/o/r/issues/12', '-i'],
+      ['api', 'repos/o/r/issues/12', '-i', '-H', 'If-None-Match: W/"e1"'],
+      ['api', 'repos/o/r/issues/12', '-i', '-H', 'If-None-Match: W/"e1"'],
+    ]);
+    expect(counts).toEqual({ calls: 3, notModified: 1, limitWaits: 0 });
+  });
+
+  it('keeps an entry per token: a read with the login never sends the ETag of the app token', async () => {
+    const { gh, calls } = fakeGh([
+      included('200 OK', { Etag: '"app"' }, '{"n":1}'),
+      failure('HTTP 401: Bad credentials'),
+      included('200 OK', { Etag: '"login"' }, '{"n":1}'),
+    ]);
+    const call = ghCaller({ repo: 'o/r', gh, readToken: () => 'app' });
+    await call('api', 'repos/o/r/issues/12');
+    expect(await call('api', 'repos/o/r/issues/12')).toBe('{"n":1}');
+    expect(calls.map((c) => [c.token, ifNoneMatch(c.args)])).toEqual([
+      ['app', undefined],
+      ['app', 'If-None-Match: "app"'],
+      [undefined, undefined],
+    ]);
+  });
+
+  it('a write drops the entries of the issue and pull request it names and never caches', async () => {
+    const answer = (n: number) => included('200 OK', { Etag: `"e${n}"` }, '{}');
+    const { gh, calls } = fakeGh([answer(1), answer(2), answer(3), '', answer(4), notModified()]);
+    const call = ghCaller({ repo: 'o/r', gh });
+    await call('api', 'repos/o/r/pulls/12');
+    await call('api', 'repos/o/r/issues/12/events?per_page=100', '--paginate', '--slurp');
+    await call('api', 'repos/o/r/issues/13');
+    await call('api', '-X', 'POST', 'repos/o/r/issues/12/labels', '-f', 'labels[]=x');
+    await call('api', 'repos/o/r/pulls/12');
+    await call('api', 'repos/o/r/issues/13');
+    expect(calls.slice(4).map((c) => ifNoneMatch(c.args))).toEqual([
+      undefined,
+      'If-None-Match: "e3"',
+    ]);
+    expect(calls[3]!.args).not.toContain('-i');
+  });
+
+  it('a merge drops the cached reads of the issue its pull request closes too', async () => {
+    const issue = (nr: number, etag: string) =>
+      included(
+        '200 OK',
+        { Etag: `"${etag}"` },
+        JSON.stringify({
+          number: nr,
+          title: 't',
+          body: '',
+          state: 'open',
+          labels: [],
+          created_at: '2026-01-01T00:00:00Z',
+        }),
+      );
+    const pull = {
+      number: 100,
+      html_url: 'u',
+      state: 'open',
+      merged_at: null,
+      closed_at: null,
+      body: 'Closes #12',
+      head: {
+        ref: 'feat/12-x',
+        sha: 'a'.repeat(40),
+        repo: { full_name: 'o/r' },
+      },
+    };
+    const { gh, calls } = fakeGh([
+      included('200 OK', { Etag: '"open"' }, JSON.stringify([pull])),
+      issue(12, 'i12'),
+      included('200 OK', { Etag: '"events"' }, '[]'),
+      included('200 OK', { Etag: '"closed"' }, '[]'),
+      issue(13, 'i13'),
+      '',
+      issue(12, 'i12b'),
+      notModified(),
+    ]);
+    const github = createGitHub({ repo: 'o/r', gh });
+    // the issue and its events are cached by `pulls`, the issue 13 by `issue`
+    await github.pulls(12, 'main');
+    await github.issue(13);
+    expect((await github.merge(100, 'a'.repeat(40), 'squash')).ok).toBe(true);
+    await github.issue(12);
+    await github.issue(13);
+    expect(calls.slice(6).map((c) => [c.args[1], ifNoneMatch(c.args)])).toEqual([
+      ['repos/o/r/issues/12', undefined],
+      ['repos/o/r/issues/13', 'If-None-Match: "i13"'],
+    ]);
+  });
+
+  it('reads a list of one page conditionally and a longer one whole', async () => {
+    const { gh, calls } = fakeGh([
+      included('200 OK', { Etag: '"p"' }, '[1,2]'),
+      included('200 OK', { Etag: '"q"', Link: '<u?page=2>; rel="next"' }, '[3]'),
+      '[[3],[4]]',
+    ]);
+    const call = ghCaller({ repo: 'o/r', gh });
+    expect(await call('api', 'repos/o/r/pulls?state=open', '--paginate', '--slurp')).toBe(
+      '[[1,2]]',
+    );
+    expect(await call('api', 'repos/o/r/issues/1/comments', '--paginate', '--slurp')).toBe(
+      '[[3],[4]]',
+    );
+    expect(calls[2]!.args).toEqual(['api', 'repos/o/r/issues/1/comments', '--paginate', '--slurp']);
+  });
+
+  it('waits for the reset below the headroom, says so in one line and counts the wait', async () => {
+    const { counts, budget } = counter();
+    const now = Date.parse('2026-12-16T08:00:00Z');
+    const reset = now / 1000 + 120;
+    const low = { 'X-RateLimit-Remaining': '999', 'X-RateLimit-Reset': String(reset) };
+    const { gh, calls } = fakeGh([
+      included('200 OK', low, '{}'),
+      included('200 OK', { ...low, 'X-RateLimit-Remaining': '4999' }, '{}'),
+      '{}',
+    ]);
+    const lines: string[] = [];
+    const waited: number[] = [];
+    const call = ghCaller({
+      repo: 'o/r',
+      gh,
+      budget,
+      now: () => now,
+      log: (line) => lines.push(line),
+      sleep: async (ms) => {
+        waited.push(ms);
+      },
+    });
+    await call('api', 'repos/o/r/issues/1');
+    await call('api', 'repos/o/r/issues/2');
+    await call('api', 'repos/o/r/issues/3');
+    expect(waited).toEqual([120_000]);
+    expect(lines).toEqual([expect.stringMatching(/999 calls left .* waits until 08:02:00 UTC/)]);
+    expect(counts).toEqual({ calls: 3, notModified: 0, limitWaits: 1 });
+    expect(calls).toHaveLength(3);
+  });
+});
+
 describe('createGitHub: the pull requests of the issue', () => {
   const pr = (number: number, state: string, closedAt: string | null, ref = `feat/12-x`) => ({
     number,
@@ -95,7 +271,8 @@ describe('createGitHub: the pull requests of the issue', () => {
       head: { ref: 'feat/12-x', sha: 'b', repo: { full_name: 'x/r' } },
     };
     const { gh } = fakeGh([
-      JSON.stringify([[pr(9, 'open', null), pr(8, 'open', null, 'feat/120-y'), fork]]),
+      // a list of one page is read without --paginate (`api <route> -i`)
+      JSON.stringify([pr(9, 'open', null), pr(8, 'open', null, 'feat/120-y'), fork]),
       JSON.stringify({
         number: 12,
         title: 't',
@@ -104,7 +281,7 @@ describe('createGitHub: the pull requests of the issue', () => {
         labels: [],
         created_at: '2026-12-01T00:00:00Z',
       }),
-      JSON.stringify([[{ event: 'reopened', created_at: '2026-12-10T00:00:00Z' }]]),
+      JSON.stringify([{ event: 'reopened', created_at: '2026-12-10T00:00:00Z' }]),
       JSON.stringify([
         pr(7, 'closed', '2026-12-11T00:00:00Z'),
         pr(6, 'closed', '2026-12-05T00:00:00Z'),

@@ -10,6 +10,8 @@
 //            conflict               -> worker with the conflict
 //            a check red            -> red on the tip of the base too: needs you; else worker with its log tail
 //            green in two reads 60 s apart -> merge exactly the approved commit
+//   while it waits: a read every 60 s, up to 180 s while nothing changed; checks are read again only for a new head,
+//            a pending or missing check, the second green read, or after a refused merge (#1792)
 //   merged pull request of the open issue -> close the issue
 //
 // Ends: `merged`, or `needs you` (the label `agent:handover` and one comment of today with the reason).
@@ -39,8 +41,10 @@ export const ISSUE_TIER_SESSIONS = 3;
 export const GREEN_SPAN_MS = 60_000;
 /** Needs you when no merge happened this long after the last change of the pull request. */
 export const MERGE_LIMIT_MS = 60 * 60_000;
-/** The pause between two reads while checks run or a merge is refused. */
-export const POLL_MS = 20_000;
+/** The pause between two reads while checks run or a merge is refused (#1792). */
+export const POLL_MS = 60_000;
+/** The longest pause: each read that finds pull request, head and checks unchanged adds `POLL_MS` up to this. */
+export const POLL_MAX_MS = 180_000;
 
 export const HANDOVER_LABEL = 'agent:handover';
 export const READY_LABEL = 'ready';
@@ -102,8 +106,12 @@ type Run = DeliverIssueInput & {
   reviews: number;
   previous?: string;
   approval?: Approval;
-  /** The head the checks were first read green at, and when. */
-  green?: { commit: string; at: number };
+  /** The head the checks were first read green at, and when; `confirmed` after the second green read. */
+  green?: { commit: string; at: number; confirmed?: boolean };
+  /** The checks of the last read. */
+  checks?: CheckState[];
+  /** What the last read of `merging` saw and the pause after it. */
+  poll?: { seen: string; ms: number };
 };
 
 /** Delivers one issue: a worker, the review, the merge, until it is merged or needs a person. */
@@ -173,6 +181,7 @@ async function step(run: Run): Promise<IssueEnd | undefined> {
   if (run.approval?.commit !== pull.head) {
     run.approval = undefined;
     run.green = undefined;
+    run.checks = undefined;
     return review(run, pull);
   }
   return merging(run, pull, run.approval);
@@ -313,7 +322,10 @@ async function merging(
       `# Conflict\n\nThe branch ${pull.branch} of #${pull.number} conflicts with ${run.base}: merge origin/${run.base} into it.\n`,
       'conflict',
     );
-  const checks = await github.checks(approval.commit);
+  // green read twice for this head: nothing is pending, the checks are not read again
+  const settled = run.green?.commit === approval.commit && run.green.confirmed && run.checks;
+  const checks = settled || (await github.checks(approval.commit));
+  run.checks = checks;
   const red = checks.filter((c) => c.state === 'fail');
   if (red.length > 0) return redChecks(run, pull, red);
   const now = clock.now();
@@ -321,18 +333,30 @@ async function merging(
   if (!green) run.green = undefined;
   else if (run.green?.commit !== approval.commit) run.green = { commit: approval.commit, at: now };
   else if (now - run.green.at >= GREEN_SPAN_MS) {
+    run.green.confirmed = true;
     if (state.mergeable === 'MERGEABLE') {
       const method = mergeMethodFor(run.base, await github.defaultBranch());
       const answer = await github.merge(pull.number, approval.commit, method);
       if (answer.ok) return finish(run, pull, true);
+      // a check may have been run again and turned red: the next turn reads the checks again
+      run.green.confirmed = false;
       run.log?.(
         `#${run.issue} merge of #${pull.number} refused, tried again: ${answer.reason}`,
         'warn',
       );
     }
   }
-  await clock.sleep(POLL_MS);
+  const seen = JSON.stringify([state.state, state.head, state.mergeable, checks]);
+  const left = MERGE_LIMIT_MS - (now - state.changedAt);
+  await clock.sleep(Math.max(1000, Math.min(nextPoll(run, seen), left)));
   return undefined;
+}
+
+/** `POLL_MS` after a change, else `POLL_MS` longer than the pause before, up to `POLL_MAX_MS`. */
+function nextPoll(run: Run, seen: string): number {
+  const ms = run.poll?.seen === seen ? Math.min(run.poll.ms + POLL_MS, POLL_MAX_MS) : POLL_MS;
+  run.poll = { seen, ms };
+  return ms;
 }
 
 /** A check red on the tip of the base too needs a person; otherwise a worker gets the log tail. */
