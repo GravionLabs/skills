@@ -1,18 +1,115 @@
 // The GitHub calls of the flow of one issue (`issue.mts`, #1770), and nothing else. Every `gh` call has a timeout. A
-// read is repeated on HTTP 5xx or a network error and waits on a rate limit; a write is never repeated. Plain reads of
-// the repository go through the token of the GitHub App when one is set up (`readTokens`), writes keep the login of
-// the user (#1551, #1553). Plain `api` reads are conditional (ETag) and keep a headroom of the quota (#1792).
+// read is repeated on HTTP 5xx or a network error and waits on a rate limit; a write is never repeated. Plain `api`
+// reads are conditional (ETag) and keep a headroom of the quota (#1792).
 import { execFile } from 'node:child_process';
-import { REPEAT_PAUSES } from '../app-token.mts';
-import {
-  SECONDARY_BACKOFF,
-  appReadable,
-  closesIssue,
-  isRateLimit,
-  isRead,
-  passingFailure,
-  primaryWait,
-} from '../tracker/github.mts';
+
+/** The body of a pull request closes issue `id` with a closing keyword (`Closes #12`, `fixes #12`, `Resolved #12`). */
+export function closesIssue(body: string | null | undefined, id: number): boolean {
+  return new RegExp(
+    `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*:?\\s+#${id}(?!\\d)`,
+    'i',
+  ).test(body ?? '');
+}
+
+/** The default branch takes merge commits (its ruleset allows only those, and the Conventional Commits stay visible); every other base takes squash. */
+export function mergeMethodFor(base: string, defaultBranch: string): 'merge' | 'squash' {
+  return base === defaultBranch ? 'merge' : 'squash';
+}
+
+export const MERGE_COMMITS_QUERY =
+  'query($owner:String!,$name:String!,$number:Int!,$search:String!){repository(owner:$owner,name:$name){issue(number:$number){closedByPullRequestsReferences(includeClosedPrs:true,first:50){nodes{merged mergeCommit{oid} repository{nameWithOwner}}}}}search(query:$search,type:ISSUE,first:100){nodes{... on PullRequest{title mergeCommit{oid}}}}}';
+
+type MergedNode = {
+  merged?: boolean;
+  title?: string;
+  mergeCommit?: { oid: string } | null;
+  repository?: { nameWithOwner: string };
+};
+
+/** The merge commits of the answer of `MERGE_COMMITS_QUERY`: closing pull requests of the repository, then named ones. */
+export function mergeCommitsOf(
+  answer: {
+    data: {
+      repository: { issue: { closedByPullRequestsReferences: { nodes: MergedNode[] } } | null };
+      search: { nodes: MergedNode[] };
+    };
+  },
+  ref: { repo: string; number: number },
+): string[] {
+  const closing = (answer.data.repository.issue?.closedByPullRequestsReferences.nodes ?? []).filter(
+    (p) => p.merged && p.repository?.nameWithOwner.toLowerCase() === ref.repo.toLowerCase(),
+  );
+  const named = answer.data.search.nodes.filter((p) => p.title?.includes(`(#${ref.number})`));
+  return [...new Set([...closing, ...named].flatMap((p) => p.mergeCommit?.oid ?? []))];
+}
+
+/** The highest `v<x.y.z>` of the tags; a pre-release or a moving major tag (`v1`) is none. */
+export function newestRelease(tags: string[]): string | undefined {
+  return tags
+    .filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag))
+    .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0];
+}
+
+/** Seconds of the consecutive waits of a secondary limit: `gh` does not print `Retry-After` on an error. */
+export const SECONDARY_BACKOFF = [60, 120, 300];
+/** The longest wait for a primary limit, in seconds. */
+const MAX_PRIMARY_WAIT = 3600;
+
+/** A failed `gh` call that says it hit a rate limit (primary or secondary). */
+export const isRateLimit = (text: string): boolean =>
+  /rate limit|abuse detection|HTTP 429/i.test(text);
+
+/** The `gh` subcommands that only read. */
+const READ_COMMANDS =
+  /^(pr (view|list|checks|diff)|issue (view|list)|repo view|run (view|list)|label list|search \S+)$/;
+
+/**
+ * Whether a `gh` call of the tracker only reads, so it may be repeated (#1617): `api` without a method or field flag
+ * (`WRITE_FLAGS`), or a reading subcommand. Anything else counts as a write.
+ */
+export function isRead(args: string[]): boolean {
+  if (args[0] === 'api') return !writes(args);
+  return READ_COMMANDS.test(`${args[0]} ${args[1]}`);
+}
+
+// no answer at all, as gh (Go's net/http) words it
+const NETWORK_ERROR =
+  /error connecting to|connection (reset|refused|timed out|closed)|timeout|timed out|deadline exceeded|\bEOF\b|no such host|network is (unreachable|down)|no route to host|broken pipe|fetch failed|ECONN|ETIMEDOUT|EAI_AGAIN/i;
+
+/** Why a failed read is worth repeating: HTTP 500, 502, 503, 504 or a network error; undefined for anything else. */
+export function passingFailure(stderr: string): string | undefined {
+  const status = /HTTP (\d{3})/.exec(stderr)?.[1];
+  // an answer with a status is judged by it alone: the message of a 4xx may name a timeout
+  if (status) return /^50[0234]$/.test(status) ? `HTTP ${status}` : undefined;
+  return NETWORK_ERROR.test(stderr)
+    ? stderr
+        .split('\n')
+        .find((line) => NETWORK_ERROR.test(line))
+        ?.trim()
+    : undefined;
+}
+
+/** Seconds until the reset of an exhausted limit in the answer of `gh api rate_limit`; undefined when none is exhausted. */
+export function primaryWait(answer: string, nowSeconds: number): number | undefined {
+  try {
+    const resources = Object.values(JSON.parse(answer).resources ?? {}) as {
+      remaining: number;
+      reset: number;
+    }[];
+    const resets = resources.filter((r) => r.remaining === 0).map((r) => r.reset);
+    if (resets.length === 0) return undefined;
+    return Math.min(MAX_PRIMARY_WAIT, Math.max(1, Math.ceil(Math.max(...resets) - nowSeconds)));
+  } catch {
+    return undefined;
+  }
+}
+
+// Flags that make `gh api` write (a field turns the default method into POST).
+const WRITE_FLAGS = ['-X', '--method', '-f', '-F', '--field', '--raw-field', '--input'];
+const writes = (args: string[]): boolean =>
+  args.some((a) => WRITE_FLAGS.includes(a) || a.startsWith('--method='));
+/** Seconds before each repeat of a read that failed for a passing reason (#1617). */
+const REPEAT_PAUSES = [5, 15, 30];
 
 export type IssueText = {
   number: number;
@@ -132,8 +229,6 @@ export function ghBudget(count: GhBudget['count'] = () => {}): GhBudget {
 
 export type GitHubOptions = {
   repo: string;
-  /** The token of the GitHub App for plain reads of `repo` (`readTokens`); undefined: the login reads. */
-  readToken?: (repo: string) => string | undefined;
   log?: (text: string) => void;
   /** The quota and counts shared with the other callers of the run; default: one of its own. */
   budget?: GhBudget;
@@ -190,8 +285,6 @@ const numbersOf = (route: string) =>
  * read waits for the reset.
  */
 export function ghCaller({
-  repo,
-  readToken,
   log,
   budget = ghBudget(),
   headroom = HEADROOM,
@@ -199,7 +292,6 @@ export function ghCaller({
   sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
   now = Date.now,
 }: GitHubOptions): GhCall {
-  let appFailed = false;
   const cache = new Map<string, { etag: string; body: string }>();
 
   const forget = (nr: number) => {
@@ -289,16 +381,6 @@ export function ghCaller({
   };
 
   const call = async (...args: string[]) => {
-    const token = readToken && appReadable(args, repo) ? readToken(repo) : undefined;
-    if (token && !appFailed) {
-      try {
-        return await once(args, 'app token', { GH_TOKEN: token, GITHUB_TOKEN: token });
-      } catch (error) {
-        // whatever fails with the app's token is asked again with the login
-        appFailed = true;
-        log?.(`a read with the app token failed, later reads use your login: ${stderrOf(error)}`);
-      }
-    }
     let repeats = 0;
     let limits = 0;
     for (;;) {
@@ -617,22 +699,5 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     async comment(nr, body) {
       await gh('api', '-X', 'POST', `repos/${repo}/issues/${nr}/comments`, '-f', `body=${body}`);
     },
-  };
-}
-
-/** The environment that gives a session `token`: gh reads `GH_TOKEN`, and git push uses it, not a stored credential. */
-export function tokenSessionEnv(
-  token: string,
-  env: NodeJS.ProcessEnv = process.env,
-): Record<string, string> {
-  const n = Number(env.GIT_CONFIG_COUNT ?? 0);
-  return {
-    GH_TOKEN: token,
-    GITHUB_TOKEN: token,
-    GIT_CONFIG_COUNT: String(n + 2),
-    [`GIT_CONFIG_KEY_${n}`]: 'credential.helper',
-    [`GIT_CONFIG_VALUE_${n}`]: '',
-    [`GIT_CONFIG_KEY_${n + 1}`]: 'credential.helper',
-    [`GIT_CONFIG_VALUE_${n + 1}`]: '!gh auth git-credential',
   };
 }

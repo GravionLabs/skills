@@ -40,7 +40,7 @@ An `[Objective]` sits above the Epic; body, and `Requires:` in `references/objec
 Parent/child links are **native GitHub sub-issues** — read, create, move and verify
 them per `references/sub-issues.md`. Markdown checklists are not used.
 
-Readiness labels (created by `sync-labels` with a color and a description; `deliver/scripts/stage.mts`, `READINESS_LABELS`):
+Readiness labels (create a missing one with `gh label create`):
 
 | Label              | Meaning                                                   | Set by                                             | Read by                 |
 | ------------------ | --------------------------------------------------------- | -------------------------------------------------- | ----------------------- |

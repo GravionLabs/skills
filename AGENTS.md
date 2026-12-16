@@ -11,8 +11,7 @@ GravionLabs/skills is a collection of **skills** (agentskills.io `SKILL.md` form
 
 Each group file says what every skill of its group does and its constraints. Before changing `skills/<group>/` (or adding a skill, to learn whether it already exists), read the file of that group: `docs/agents-md-refs/delivery.md`, `docs/agents-md-refs/shared.md`, `docs/agents-md-refs/github.md`, `docs/agents-md-refs/dotnet.md`, `docs/agents-md-refs/ts.md`, `docs/agents-md-refs/py.md`, `docs/agents-md-refs/rust.md`, `docs/agents-md-refs/go.md`, `docs/agents-md-refs/ng.md`, `docs/agents-md-refs/skill-tooling.md`, `docs/agents-md-refs/statusline.md`.
 
-- Before changing `deliver-loop`, its tracker, models, events or run data, read `docs/agents-md-refs/delivery-loop.md`.
-- Before changing the leaf flow, a gate script or a `host-<host>` adapter, read `docs/agents-md-refs/delivery-leaf.md`.
+- Before changing `deliver-loop`, its models, events or run data, or a `host-<host>` adapter, read `docs/agents-md-refs/delivery-loop.md`.
 
 Every language group provides `<lang>-implementation` (conventions + `## Review rules`) and `<lang>-test`.
 

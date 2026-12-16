@@ -6,7 +6,7 @@ From a milestone to a release on `main`: plan Features into it, cut `release/nex
 > **Prerequisites**
 >
 > - `gh auth status` works, a clean `git status`, run from the repository root.
-> - The ruleset on `release/next` below. It is the hard gate: `deliver-loop` refuses a base without required checks.
+> - The ruleset on `release/next` below. It is the hard gate: a red or missing required check blocks a merge.
 > - "Automatically delete head branches" off ([why](#keep-release-next-after-the-merge)).
 
 ## The path
@@ -14,7 +14,7 @@ From a milestone to a release on `main`: plan Features into it, cut `release/nex
 ```mermaid
 flowchart LR
   C[cut release/next] --> M[Features in milestone M003]
-  M --> D["deliver-loop --milestone M003"]
+  M --> D["deliver-loop M003"]
   D --> T[retro]
   T --> F[release PR]
   F --> P[a person merges into main]
@@ -48,18 +48,18 @@ To put a milestone between two open ones, use a sub-number: `/github-milestone c
 ## 3. Deliver the milestone
 
 ```powershell
-deliver-loop --milestone M003
+deliver-loop M003
 ```
 
-The open PBIs and Bugs below the Features of the milestone are delivered into `release/next` ([deliver guide](deliver.md#the-loop)): a fresh session per issue, a review session per pull request, and a merge once the review approved and the [gates](../delivery/model.md#gates) passed. Pull requests on protected paths or of risk `high` are handed to you. `deliver-loop --feature <nr>` delivers one Feature, without retro and release pull request.
+The open PBIs and Bugs below the Features of the milestone are delivered into `release/next` ([deliver guide](deliver.md#the-loop)): a fresh session per issue, a review session per pull request, and a merge once the review approved and the checks are green ([gates](../delivery/model.md#gates)). `deliver-loop <nr>` with the number of a Feature delivers that Feature.
 
 ## 4. Retro and release pull request
 
-When nothing is left, the loop runs the [retro](learn-from-runs.md#after-a-milestone) of the milestone, then opens the release pull request from `release/next` into `main` and prints its URL; it never merges it. Its body links the retro comment: tick the drafts and lessons you want and run `retro file <comment url>`. Review the whole diff `origin/main...origin/release/next` there (`code-review` can do it). Details: [delivery reference](../delivery.md#release-pull-request).
+When nothing is left, run the [retro](learn-from-runs.md#after-a-milestone) of the milestone if you want one. The release pull request from `release/next` into `main` comes from the workflow or `github-release finish`; a person merges it. From a retro comment, tick the drafts and lessons you want and run `retro file <comment url>`. Review the whole diff `origin/main...origin/release/next` there (`code-review` can do it). Details: [delivery reference](../delivery.md#release-pull-request).
 
 ## 5. Finish: release PR and changelog
 
-The loop has opened the release PR for a fully delivered milestone and CI keeps it current. To open it by hand:
+CI keeps the release PR current. To open it by hand:
 
 ```text
 Finish the release with an updated changelog.
@@ -121,7 +121,7 @@ The skill never changes the ruleset; the decision is per back-merge, not a perma
 
 ## Ruleset on `release/next`
 
-`deliver-loop` squash merges into `release/next` without asking once the review approved and the checks are green. The ruleset is what makes that safe: a red or missing required check blocks the merge whatever a session does. At the start the loop reads the required checks of the base; to see them yourself:
+`deliver-loop` squash merges into `release/next` without asking once the review approved and the checks are green. The ruleset is what makes that safe: a red or missing required check blocks the merge whatever a session does. To see the required checks of the base:
 
 ```bash
 gh api repos/{owner}/{repo}/rules/branches/release/next --jq '.[].type'
@@ -228,7 +228,7 @@ A repository with `x.y.z` milestones moves to `M<nnn>` in one pass; no flag day 
 
 Older versions of `deliver` kept state in `release-review-<title>.json` (`<git-common-dir>/.agents/state/`). Such files (`release-review-0.3.0.json`) stay as history; `deliver-loop` does not read them.
 
-Also update the places of the migrated repository that name a milestone by version. In tamias these are the headings of `docs/roadmap.md` (`## 0.3.0` becomes `## M003`), plus any `--milestone 0.3.0` in scripts, notes or issue templates; run `deliver-loop --milestone M003` from then on.
+Also update the places of the migrated repository that name a milestone by version. In tamias these are the headings of `docs/roadmap.md` (`## 0.3.0` becomes `## M003`), plus any milestone named by version in scripts, notes or issue templates; run `deliver-loop M003` from then on.
 
 ## Next
 

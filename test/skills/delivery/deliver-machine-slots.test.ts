@@ -4,7 +4,8 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { skill } from './deliver/run-loop';
+
+const skill = path.resolve('skills/delivery/deliver');
 
 const { MachineSlots, slotsDirectory } = (await import(
   path.join(skill, 'scripts/machine-slots.mts')

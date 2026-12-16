@@ -39,7 +39,7 @@ One of two forms:
 
 ## Order
 
-The order between Objectives is a native `blocked-by` link between two Objective issues, also across repositories of the owner. The gate `objective-next` of `deliver` (`references/gates.md`) lists the open Objectives of an owner as `ready`, `blocked` (open blockers), `waiting` (a `Requires:` line does not hold) or `done` (all children closed, waiting for the human to close it) and names the current one: the `ready` Objective of the repository of the call, else the oldest `ready` one.
+The order between Objectives is a native `blocked-by` link between two Objective issues, also across repositories of the owner.
 
 ## Closing
 

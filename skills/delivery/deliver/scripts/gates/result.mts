@@ -1,4 +1,4 @@
-// The result contract of the gate scripts (ADR 0012, references/gates.md): a script prints one JSON object
+// The result contract of the gate scripts (ADR 0012), used by `planner`: a script prints one JSON object
 // and sets the exit code of its word; an executor reads the run with `readResult` or `runGate`.
 import { spawn } from 'node:child_process';
 

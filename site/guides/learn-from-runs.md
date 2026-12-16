@@ -6,7 +6,7 @@ After a run, `retro` measures what happened and proposes improvements to the age
 
 ## After a milestone
 
-The `deliver` loop runs `retro --milestone <M> --post` after the last merge of a milestone. The report becomes one comment on the Feature that holds most of the milestone's issues (without a Feature: on the release PR), each draft PBI and lesson a `- [ ]` item with the draft in a `<details>` block. A rerun edits that comment. The release PR body links it. Nothing else is written; tick what you want and file it.
+Run `retro --milestone <M> --post` after the last merge of a milestone; the loop does not start it. The report becomes one comment on the Feature that holds most of the milestone's issues (without a Feature: on the release PR), each draft PBI and lesson a `- [ ]` item with the draft in a `<details>` block. A rerun edits that comment. Nothing else is written; tick what you want and file it.
 
 `retro file <comment url>` files the ticked items: PBIs through `github-issue` with the label `retro`, lessons as one PR per repository with `status: approved`. Each filed item gets `filed: #<nr>` or `filed: PR #<nr>`, so a rerun files nothing twice. An invalid lesson is reported, not filed; unticked items stay.
 

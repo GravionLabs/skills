@@ -1,7 +1,0 @@
-[
-  "*.baseline.json",
-  "*.baseline.txt",
-  "*-baseline.json",
-  "budget.json",
-  "scripts/ratchets/baselines/"
-]

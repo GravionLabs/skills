@@ -13,8 +13,8 @@
 
 | PowerShell loop                    | `deliver-loop`                                                        |
 | :--------------------------------- | :-------------------------------------------------------------------- |
-| `-Milestone M004`                  | `--milestone M004`                                                    |
-| `-Target 12,15`                    | `--issues 12,15`                                                      |
+| `-Milestone M004`                  | `M004`                                                                |
+| `-Target 12,15`                    | `12 15`                                                               |
 | `-Max 5`                           | `--max 5`                                                             |
 | `-Model <name>`                    | `--model <name>`                                                      |
 | `-Harness copilot`                 | `--harness copilot`                                                   |
@@ -28,7 +28,7 @@ Flags use two dashes and lower case.
 
 ## What is gone
 
-- **Objective mode** (`-Objective`, `takeover`, `release`): replaced by `deliver-loop --objective <owner>/<repo>#<nr>`, which runs every repository of an Objective in one run ([the loop](deliver.md)). A plain `--milestone`, `--feature` or `--issues` run works one repository; run one loop per repository.
+- **Objective mode** (`-Objective`, `takeover`, `release`): gone. Run one `deliver-loop --watch` per repository; a `Requires:` line holds an issue until its upstream is released.
 - **Claims.** The loop does not assign issues or read assignees. Run one loop per repository at a time.
 - **Preflight.** `Test-DeliverPreflight.ps1` and its fixes are gone. The loop checks what it needs itself: `gh`, the base branch (a missing `release/next` is cut), the required checks, the author of each issue and the token source (`--dry-run` shows them).
 - **Control session, `--inline`, `--unattended`, `deliver.loopThreshold`.** `/deliver <nr>` delivers one issue and never merges; the loop is `deliver-loop`.
@@ -37,7 +37,7 @@ Flags use two dashes and lower case.
 
 ## What is new
 
-The loop merges the pull request itself once every required check passed, refuses a base without required checks, issues of authors without write access and pull requests that change protected paths, and gives the session a token of its own: see [deliver issues](deliver.md#what-the-loop-refuses).
+The loop merges the pull request itself once every required check passed, refuses a base without required checks, issues of authors without write access and pull requests that change protected paths, and gives the session a token of its own: see [deliver issues](deliver.md#what-the-loop-does-not-merge).
 
 ## Stay on the old loop
 

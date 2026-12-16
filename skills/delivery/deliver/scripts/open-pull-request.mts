@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { RISK_LEVELS, judgeRisk, riskOfBody } from './review.mts';
 
 /** Runs `gh` with these arguments and returns its output. */
 export type Gh = (...args: string[]) => string;
@@ -17,7 +16,7 @@ export type PullRequestInput = {
   branch: string;
   /** The body the implementer wrote: `## Summary`, `## Changes`, `## Verification`, `## Risk`, `## Visual proof`. */
   body: string;
-  /** The issue as text (`# <title>` first line, its `## Risk`); the title and the floor of the risk come from it. */
+  /** The issue as text (`# <title>` first line); the title comes from it. */
   issueText: string;
   /** `DELIVER_RUN`. */
   run?: string;
@@ -35,18 +34,12 @@ export function pullRequestTitle(issueText: string, issue: number): string {
 }
 
 /** The reason the body is refused for, `undefined` when it passes. */
-export function refusal(body: string, issueText: string): string | undefined {
+export function refusal(body: string): string | undefined {
   const missing = REQUIRED.filter(
     (name) => !new RegExp(`^##\\s+${name}\\s*#*\\s*$`, 'im').test(body),
   );
   if (missing.length)
     return `the body lacks the section ${missing.map((m) => `## ${m}`).join(', ')}`;
-  const stated = riskOfBody(body);
-  if (!stated)
-    return `## Risk of the body has no "Level: ${RISK_LEVELS.join('|')}." line: the gates would hand the pull request to a person`;
-  const expected = judgeRisk(body, issueText).expected;
-  if (expected && RISK_LEVELS.indexOf(stated) < RISK_LEVELS.indexOf(expected))
-    return `## Risk states ${stated}, below the ${expected} of the issue: state at least ${expected}`;
   return undefined;
 }
 
@@ -73,7 +66,7 @@ export function openPullRequest(
   input: PullRequestInput,
   writeBody: (text: string) => string,
 ): { url: string; created: boolean } {
-  const reason = refusal(input.body, input.issueText);
+  const reason = refusal(input.body);
   if (reason) throw new Error(`refused: ${reason}`);
   const title = pullRequestTitle(input.issueText, input.issue);
   const file = writeBody(pullRequestBody(input));

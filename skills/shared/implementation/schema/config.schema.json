@@ -168,9 +168,8 @@
       }
     },
     "models": {
-      "description": "Which model each role of a delivery run uses, also read from ~/.agents/config.json; read by resolve-model.mts of deliver.",
+      "description": "Which model each role of a delivery run uses, also read from ~/.agents/config.json; read by resolve-model.mts of deliver. Keys of the old loop (reviewByRisk, secondReview) are ignored.",
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "tiers": {
           "description": "The model of each tier per harness.",
@@ -182,12 +181,10 @@
           }
         },
         "roles": {
-          "description": "The tier of each role; tier = the tier of the issue.",
+          "description": "The tier of each role; tier = the tier of the issue. The review runs on strong by default.",
           "type": "object",
-          "additionalProperties": false,
           "properties": {
             "orchestrator": { "$ref": "#/$defs/roleTier" },
-            "triage": { "$ref": "#/$defs/roleTier" },
             "planner": { "$ref": "#/$defs/roleTier" },
             "implement": { "$ref": "#/$defs/roleTier" },
             "review": { "$ref": "#/$defs/reviewRoleTier" },
@@ -204,164 +201,17 @@
             "standard": { "$ref": "#/$defs/effort" },
             "strong": { "$ref": "#/$defs/effort" }
           }
-        },
-        "reviewByRisk": {
-          "description": "The review tier per risk level of the pull request when roles.review is risk (default fast, standard, strong); a protected path, a large, binary or unreadable diff always gets strong.",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "low": { "$ref": "#/$defs/tier" },
-            "medium": { "$ref": "#/$defs/tier" },
-            "high": { "$ref": "#/$defs/tier" }
-          }
-        },
-        "secondReview": {
-          "description": "A pull request of risk level high gets a second review on this harness and model next to the first in every review round; a finding both raise is marked consensus. Absent: one review.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["harness", "model"],
-          "properties": {
-            "harness": { "enum": ["claude", "copilot"] },
-            "model": { "type": "string", "minLength": 1 }
-          }
         }
       }
     },
     "deliver": {
-      "description": "Settings of deliver. Other keys of the old loop (roles, loopThreshold, sessionTimeoutMinutes) are ignored with a warning.",
+      "description": "Settings of deliver-loop. Every other key below deliver belonged to the old loop and is ignored.",
       "type": "object",
-      "additionalProperties": false,
       "properties": {
         "base": {
-          "description": "The base branch of the pull requests (default: release/next with --milestone, else the default branch).",
+          "description": "The base branch of the pull requests (default: release/next when it exists, else the default branch).",
           "type": "string",
           "minLength": 1
-        },
-        "tracker": {
-          "description": "Name of the tracker, scripts/tracker/<name>.mts (default github).",
-          "type": "string",
-          "minLength": 1
-        },
-        "harness": {
-          "description": "The agent CLI: claude (default) or copilot.",
-          "enum": ["claude", "copilot"]
-        },
-        "retro": {
-          "description": "The retro session of deliver-loop after the last merge of a milestone. The string form is kept for older configs: off stops the retro, milestone or always turns it on. An object sets enabled and model.",
-          "oneOf": [
-            { "enum": ["off", "milestone", "always"] },
-            {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "enabled": {
-                  "description": "Run it (default true); --no-retro turns it off.",
-                  "type": "boolean"
-                },
-                "model": {
-                  "description": "Model of the retro session (default the model of the role retro).",
-                  "type": "string",
-                  "minLength": 1
-                }
-              }
-            }
-          ]
-        },
-        "review": {
-          "description": "The review session of deliver-loop (deliver-review). Default: the implementer's harness and the model of the role review.",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "model": {
-              "description": "Model of the review session; --review-model wins.",
-              "type": "string",
-              "minLength": 1
-            },
-            "harness": {
-              "description": "The agent CLI of the review session; --review-harness wins.",
-              "enum": ["claude", "copilot"]
-            },
-            "effort": {
-              "description": "Reasoning effort of the review session (none and minimal: copilot only).",
-              "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
-            }
-          }
-        },
-        "handoverMinutes": {
-          "description": "How long the loop waits for handed-over pull requests when nothing else can start (default 120); 0 ends the run at once with exit 3.",
-          "type": "integer",
-          "minimum": 0
-        },
-        "waitMinutes": {
-          "description": "How long a run waits for the blockers of open leaves to close, reading the tracker every 60 s (default 120); 0 ends the run at once. Leaves held by needs-decision or interactive alone do not keep it waiting.",
-          "type": "integer",
-          "minimum": 0
-        },
-        "parallel": {
-          "description": "How many role sessions (implementer, review, repair) deliver-loop runs at once per repository (per base branch), each issue in its own worktree; merges stay one at a time (default 2; 1: one issue after the other). --parallel wins.",
-          "type": "integer",
-          "minimum": 1
-        },
-        "maxSessions": {
-          "description": "The most role sessions an Objective run of deliver-loop runs at once across all its repositories (default 3); each repository also stays within parallel. A run of one repository ignores it. --max-sessions wins.",
-          "type": "integer",
-          "minimum": 1
-        },
-        "machineSessions": {
-          "description": "The most role sessions all deliver-loops of this machine and user run together (default 4): one lock file per slot in $XDG_STATE_HOME/agent-events/slots (default ~/.local/state/agent-events/slots), taken before a session starts and released when it ends; the lock of a dead process is stale. A loop without a free slot waits (log line 'waiting for a machine slot'). 0 turns the pool off. --machine-sessions wins.",
-          "type": "integer",
-          "minimum": 0
-        },
-        "maxLoad": {
-          "description": "The load brake of deliver-loop: before a role session starts, the 1-minute load average divided by the core count must not be above this (default 1.5); otherwise the loop logs 'waiting for load' every minute and waits. Running sessions are not touched. 0 turns the brake off. --max-load wins.",
-          "type": "number",
-          "minimum": 0
-        },
-        "requireReady": {
-          "description": "Only leaves whose ready mark verifies (label ready and a marker with the hash of the current body, planner refine) start; every other open leaf waits as not ready (default false).",
-          "type": "boolean"
-        },
-        "noChecks": {
-          "description": "The repository has no CI: a run starts on a base without required checks and a pull request without a reported check merges. Read at the merge base of the pull request.",
-          "type": "boolean",
-          "default": false
-        },
-        "mergeProtected": {
-          "description": "The loop also merges a reviewed, green pull request that changes protected paths or workflows; a missing risk level and unreadable changed files still hand over (default false). Read at the merge base.",
-          "type": "boolean",
-          "default": false
-        },
-        "protectedPaths": {
-          "description": "A pull request that changes one of these paths is not merged by the loop; replaces the default list.",
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "verifierPaths": {
-          "description": "Files that decide whether a change passes (gate, ratchet scripts, linter and test configs): a diff that touches one is reviewed on the strong tier and named in the pull request. `dir/` is a directory at the root, anything else a file name anywhere, `*` matches inside a file name. Replaces the default list; read at the merge base, an invalid list means strong.",
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "baselinePaths": {
-          "description": "Baseline and budget files: a diff that adds one, or raises an entry or number in one, is reviewed on the strong tier and the files are named to the reviewer. `dir/` is a directory at the root, anything else a file name anywhere, `*` matches inside a file name. Replaces the default list; read at the merge base, an invalid list means strong.",
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "testPaths": {
-          "description": "Which files are tests: a diff that changes source files and no test file, or a test file after three fix rounds, is reviewed on the strong tier and the files are named to the reviewer. `dir/` is a directory at any depth, anything else a file name anywhere, `*` matches inside a name, case counts. Replaces the default list; read at the merge base, an invalid list means strong.",
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
         }
       }
     }
@@ -371,9 +221,6 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]*(\\[[A-Za-z0-9]+\\])?$"
     },
-    "tier": {
-      "enum": ["fast", "standard", "strong"]
-    },
     "effort": {
       "enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
     },
@@ -381,6 +228,7 @@
       "enum": ["fast", "standard", "strong", "tier"]
     },
     "reviewRoleTier": {
+      "description": "risk belonged to the old loop and is read as the default.",
       "enum": ["fast", "standard", "strong", "tier", "risk"]
     },
     "tierModels": {

@@ -1,14 +1,12 @@
 // The temp directory of one agent session of the loop (#1298): the session gets it as its `TMPDIR`, and it goes with
 // everything in it when the session ends. All of them lie below one folder of the user in the temp dir, each beside a
-// record `<name>.json` of its owner: the run and the session process. A killed run leaves both, and a later run removes
-// them once it can prove that both processes are gone. Only a directory with such a record is ever removed: never a
-// match by name pattern, never anything outside that folder.
+// record `<name>.json` of its owner: the run and the session process. Only a directory this process made is ever removed:
+// never a match by name pattern, never anything outside that folder.
 import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
   lstatSync,
   mkdirSync,
-  readFileSync,
   readdirSync,
   readlinkSync,
   rmSync,
@@ -19,7 +17,6 @@ import path from 'node:path';
 
 /** A Unix socket path holds about 104 bytes: a longer temp dir leaves tools of the session too little of it. */
 const LONGEST_BASE = 60;
-const RECORD = /^([0-9a-f]{8})\.json$/;
 
 type Owner = {
   /** The run that made the directory, and the session process once it started. */
@@ -128,47 +125,4 @@ export function createScratch(root = scratchRoot()): Scratch {
     },
     remove: end,
   };
-}
-
-/** Whether no process has this id. Only "no such process" proves it: a process of another user counts as alive. */
-function gone(pid: unknown): boolean {
-  if (!Number.isInteger(pid) || (pid as number) <= 0) return false;
-  try {
-    process.kill(pid as number, 0);
-    return false;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ESRCH';
-  }
-}
-
-/**
- * Removes the directories of runs that are gone: the run and its session, on this machine. Everything else stays,
- * also a record that cannot be read. Returns the directories removed and those it failed to remove. Never throws.
- */
-export function sweepScratch(root = scratchRoot()): { removed: string[]; failed: string[] } {
-  const removed: string[] = [];
-  const failed: string[] = [];
-  let names: string[] = [];
-  try {
-    if (trusted(root)) names = readdirSync(root);
-  } catch {
-    // no folder yet: nothing is left over
-  }
-  const here = host();
-  for (const file of names) {
-    const name = RECORD.exec(file)?.[1];
-    if (!name) continue;
-    try {
-      const owner = JSON.parse(readFileSync(path.join(root, file), 'utf8')) as Owner;
-      if (owner.host !== here || !gone(owner.pid)) continue;
-      if (owner.session !== undefined && !gone(owner.session)) continue;
-    } catch {
-      // being written, or gone meanwhile: no proof
-      continue;
-    }
-    const why = drop(root, name);
-    if (why) failed.push(why);
-    else removed.push(path.join(root, name));
-  }
-  return { removed, failed };
 }

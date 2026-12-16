@@ -10,7 +10,7 @@ pwsh scripts/Invoke-ReviewerEvals.ps1                # every case on fast, stand
 pwsh scripts/Invoke-ReviewerEvals.ps1 -Tier standard -Case security-path-traversal,clean-clamp
 ```
 
-Per case and tier the script builds a local git repository (the `base/` folder committed on `main`, `change.diff` on a branch, checked out detached, with a bare origin), installs the reviewer skills of this checkout into its `.claude/skills/` and starts `claude -p "/deliver-review <nr> --base main --issue-file <file> --no-comment"` with `DELIVER_REVIEW_FILE`. No pull request and no tracker is involved. Sessions run with `--setting-sources project`, so a skill installed for the user does not stand in. The model of a tier comes from `models.tiers` (`resolve-model.mts`), so a repository or user setting applies.
+Per case and tier the script builds a local git repository (the `base/` folder committed on `main`, `change.diff` on a branch, checked out detached, with a bare origin), installs the reviewer skills of this checkout into its `.claude/skills/` and starts `claude -p "/deliver-review <nr> --base main --issue-file <file> --no-comment"` with `structured_output`. No pull request and no tracker is involved. Sessions run with `--setting-sources project`, so a skill installed for the user does not stand in. The model of a tier comes from `models.tiers` (`resolve-model.mts`), so a repository or user setting applies.
 
 `-Out` (default `evals/results/reviewer-results.json`) is the result, `-Records` (default `evals/results/reviewer-runs`) holds `<tier>/<case>.json` (the verdict), `<tier>/<case>.session.json` (model and cost) and `run.json`. `-MaxTurns` and `-ThrottleLimit` cap turns and parallel sessions, `-Keep` keeps the working folders.
 
@@ -37,7 +37,7 @@ A clean case with `changes` is a **false block**. A session without a valid verd
 
 ## When to repeat
 
-Run it again when the model of a tier changes (a new model behind `fast`, `standard` or `strong`), when `deliver-review` or `code-review` changes what it blocks, and before changing `models.reviewByRisk` or `models.secondReview`.
+Run it again when the model of a tier changes (a new model behind `fast`, `standard` or `strong`), when `deliver-review` or `code-review` changes what it blocks, and before changing `models.roles.review` or `models.secondReview`.
 
 ## Cost
 
@@ -58,9 +58,6 @@ A full run is one session per case and tier (16 cases × 3 tiers = 48). Run it o
 - No tier blocked a clean diff.
 
 What follows, for the owner to decide:
-
-- `models.reviewByRisk`: a raised baseline is caught mechanically by the ratchet runner (#1646), so the two misses do not open a hole on their own; a diff that touches a baseline file should still be reviewed on `strong` like a verifier file.
-- `models.secondReview`: one `strong` pass caught every defect here; a second pass for high risk adds cost without a measured gain in this sample.
 
 ## Raised baselines after #1747
 

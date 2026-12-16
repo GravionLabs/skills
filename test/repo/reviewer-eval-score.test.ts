@@ -19,13 +19,14 @@ const files = (dir: string): string[] =>
     .readdirSync(dir, { withFileTypes: true })
     .flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 
-const finding = (file: string, summary: string) => ({ severity: 'blocking', file, summary });
-const verdict = (findings: object[] = [], unmet: string[] = [], comment?: string) =>
+const finding = (file: string, summary: string) => ({ file, summary, source: 'PBI' });
+const verdict = (findings: object[] = [], unmet: string[] = [], comment = 'reviewed') =>
   JSON.stringify({
     verdict: findings.length + unmet.length ? 'changes' : 'approve',
     findings,
     unmet,
-    ...(comment && { comment }),
+    head: 'a'.repeat(40),
+    comment,
   });
 
 describe('cases', () => {
@@ -152,8 +153,7 @@ describe.skipIf(process.platform === 'win32')('Invoke-ReviewerEvals.ps1', () => 
       '#!/bin/sh',
       `echo "$@" >> '${dir}/calls'`,
       'git diff --name-only origin/main...HEAD >> "$0.seen"',
-      `echo '{"verdict":"approve","findings":[],"unmet":[]}' > "$DELIVER_REVIEW_FILE"`,
-      `echo '{"type":"result","total_cost_usd":0.5}'`,
+      `echo '{"type":"result","total_cost_usd":0.5,"structured_output":{"verdict":"approve","findings":[],"unmet":[],"head":"${'a'.repeat(40)}","comment":"ok"}}'`,
     ].join('\n');
     fs.writeFileSync(path.join(dir, 'claude'), `${stub}\n`, { mode: 0o755 });
     env = { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, HOME: dir };
@@ -179,7 +179,7 @@ describe.skipIf(process.platform === 'win32')('Invoke-ReviewerEvals.ps1', () => 
     ]);
     const calls = fs.readFileSync(path.join(dir, 'calls'), 'utf8');
     expect(calls).toContain('/deliver-review 11 --base main --issue-file ');
-    expect(calls).toContain('--no-comment');
+    expect(calls).toContain('--json-schema');
     expect(fs.readFileSync(path.join(dir, 'claude.seen'), 'utf8')).toContain('src/paginate.mjs');
   });
 });

@@ -1,7 +1,6 @@
-// Where the run data of the loop lives: one state directory per user, `<owner>/<repo>/<run>/` below it, and an index
-// `runs.jsonl` in its root with one line per run. `retro` does not read it: it reads the events of a run.
+// Where the run data of the loop lives: one state directory per user, `<owner>/<repo>/<run>/` below it. `retro` does
+// not read it: it reads the events of a run.
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { repoOfUrl } from './event-dir.mts';
@@ -48,30 +47,3 @@ export function repositorySlug(cwd: string): string {
 /** The folder of the runs of one repository: `<state>/<owner>/<repo>`. */
 export const repositoryRuns = (cwd: string, env: NodeJS.ProcessEnv = process.env): string =>
   path.join(stateRoot(env), ...repositorySlug(cwd).split('/'));
-
-/** `<git-common-dir>/deliver`: where the runs before the state directory are. */
-export function legacyRuns(cwd: string): string | undefined {
-  const common = git(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir');
-  return common && path.join(common, 'deliver');
-}
-
-export type RunIndexEntry = {
-  repository: string;
-  run: string;
-  start: string;
-  end?: string;
-  base?: string;
-  options?: Record<string, unknown>;
-  counts: { merged: number; aside: number; waiting: number; handedOver: number };
-};
-
-/** One line of `runs.jsonl` in the root of the state directory. A failed write never stops a delivery. */
-export function appendRunIndex(entry: RunIndexEntry, env: NodeJS.ProcessEnv = process.env): void {
-  try {
-    const root = stateRoot(env);
-    mkdirSync(root, { recursive: true });
-    appendFileSync(path.join(root, 'runs.jsonl'), `${JSON.stringify(entry)}\n`);
-  } catch {
-    // the index is a convenience
-  }
-}

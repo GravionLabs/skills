@@ -1,4 +1,4 @@
-// deliver: a worker brief names the skill files of the leaf flow's own installation, in a checkout and in a flat
+// deliver: a worker brief names the skill files of the loop's own installation, in a checkout and in a flat
 // installation, so a worker never follows an older copy it finds on disk (#1243).
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,7 +10,6 @@ import {
   skillFile,
   skillLayout,
 } from '../../../skills/delivery/deliver/scripts/skill-path.mts';
-import { commandOf } from '../../../skills/delivery/deliver/scripts/process-host.mts';
 
 const tmp = mkdtempSync(path.join(tmpdir(), 'deliver-skill-path-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -58,8 +57,7 @@ describe('skill files of the deliver installation', () => {
     expect(text).toContain('overrides a skill text that points at `~/.claude/skills`');
     expect(text).not.toContain('<group>');
     expect(text).not.toContain(path.join(tmp, 'old'));
-    // the loop still reads the slash command from the brief
-    expect(commandOf(text)).toBe('/deliver 7 --base main');
+    expect(text).toContain('run `/deliver 7 --base main`');
   });
 
   it('stops on a partial installation instead of sending a worker to search the disk', () => {
