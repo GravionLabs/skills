@@ -1,21 +1,7 @@
 // One issue from ready to merged, or to its owner, in one function (#1770, ADR 0029). `deliverIssue` reads the state
 // from GitHub at every turn and keeps in memory only what this process did: the worker sessions it started, the verdict
 // before, and an approval bound to the commit its own review saw. Nothing read from GitHub counts as an approval, so a
-// restart reviews again. Everything else, a closed pull request included, is read from GitHub: a restart ends the same.
-//
-//   no open pull request            -> worker (the first implementation, or the previous one ended without one)
-//   none open, the newest closed     -> needs you: a person closed it since the issue was last opened
-//   open, head without an approval  -> review on the strong tier: changes -> worker with the verdict; approve -> merging;
-//            after a conflict worker that changed no approved line, of the merge only (#1804)
-//   merging: head moved             -> review again
-//            conflict               -> worker with the conflict
-//            a check red            -> red on the tip of the base too: needs you; else worker with its log tail
-//            green in two reads 60 s apart -> merge exactly the approved commit
-//   while it waits: a read every 60 s, up to 180 s while nothing changed; checks are read again only for a new head,
-//            a pending or missing check, the second green read, or after a refused merge (#1792)
-//   merged pull request of the open issue -> close the issue
-//
-// Ends: `merged`, or `needs you` (the label `agent:handover` and one comment of today with the reason).
+// restart reviews again. The states and their transitions are in `references/loop.md`.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Tier, TIERS } from '../resolve-model.mts';
@@ -91,7 +77,8 @@ export type DeliverIssueInput = {
 
 export type IssueEnd = { end: 'merged'; pull: number } | { end: 'needs you'; reason: string };
 
-const realClock: Clock = {
+/** Its timer keeps the process alive: while every issue waits for its checks it is the only thing that does (#1772). */
+export const realClock: Clock = {
   now: Date.now,
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
 };
@@ -358,17 +345,21 @@ async function merging(
       `# Conflict\n\nThe branch ${pull.branch} of #${pull.number} conflicts with ${run.base}: merge origin/${run.base} into it.\n`,
       'conflict',
     );
-  // green read twice for this head: nothing is pending, the checks are not read again
+  // checks settled for this head (required ones green, or green twice): they are not read again
   const settled = run.green?.commit === approval.commit && run.green.confirmed && run.checks;
   const checks = settled || (await github.checks(approval.commit));
   run.checks = checks;
   const red = checks.filter((c) => c.state === 'fail');
   if (red.length > 0) return redChecks(run, pull, red);
   const now = clock.now();
-  const green = checks.length > 0 && checks.every((c) => c.state === 'pass');
+  const required = settled ? [] : await github.requiredChecks(run.base);
+  const passed = (name: string) => checks.some((c) => c.name === name && c.state === 'pass');
+  const enough = settled || (required.length > 0 && required.every(passed));
+  const green = enough || (checks.length > 0 && checks.every((c) => c.state === 'pass'));
   if (!green) run.green = undefined;
   else if (run.green?.commit !== approval.commit) run.green = { commit: approval.commit, at: now };
-  else if (now - run.green.at >= GREEN_SPAN_MS) {
+  let refused = false;
+  if (run.green && (enough || now - run.green.at >= GREEN_SPAN_MS)) {
     run.green.confirmed = true;
     if (state.mergeable === 'MERGEABLE') {
       const method = mergeMethodFor(run.base, await github.defaultBranch());
@@ -376,6 +367,7 @@ async function merging(
       if (answer.ok) return finish(run, pull, true);
       // a check may have been run again and turned red: the next turn reads the checks again
       run.green.confirmed = false;
+      refused = true;
       run.log?.(
         `#${run.issue} merge of #${pull.number} refused, tried again: ${answer.reason}`,
         'warn',
@@ -384,7 +376,9 @@ async function merging(
   }
   const seen = JSON.stringify([state.state, state.head, state.mergeable, checks]);
   const left = MERGE_LIMIT_MS - (now - state.changedAt);
-  await clock.sleep(Math.max(1000, Math.min(nextPoll(run, seen), left)));
+  // no backoff while checks run; an unchanged refused merge keeps it
+  const pause = green || refused ? nextPoll(run, seen) : (run.poll = { seen, ms: POLL_MS }).ms;
+  await clock.sleep(Math.max(1000, Math.min(pause, left)));
   return undefined;
 }
 

@@ -58,6 +58,8 @@ export class FakeGitHub implements IssueGitHub {
   /** The checks per commit; a commit without an entry has one green check. */
   checksOf = new Map<string, CheckState[]>();
   baseTip = sha(0xba5e);
+  /** The required status checks of the rulesets of the base; none by default. */
+  required: string[] = [];
   /** Answers of merge calls, used first; then a merge succeeds. */
   mergeAnswers: MergeAnswer[] = [];
   merges: { number: number; commit: string; method: string }[] = [];
@@ -122,6 +124,9 @@ export class FakeGitHub implements IssueGitHub {
   async checks(commit: string) {
     this.call('checks');
     return this.checksOf.get(commit) ?? [pass()];
+  }
+  async requiredChecks() {
+    return this.required;
   }
   async tip() {
     this.call('tip');

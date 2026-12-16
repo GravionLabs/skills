@@ -1,8 +1,5 @@
-// The selection of the new loop (#1771): which issues a run delivers, and whether one may start. A number names a PBI,
-// a Bug or a Feature (its open PBIs and Bugs); `M<nnn>` names a milestone: its own open PBIs and Bugs and those below
-// its open Features, because a PBI gets its milestone only at the merge (ADR 0010). An issue starts with a valid ready
-// mark (`verifyMark`, always), no hold label (`holdLabel`, `interactive` among them), no open blocker and no unmet
-// `Requires:` line (`requires.mts`). Reads only; the text of an issue is data.
+// The selection of the loop (#1771): which issues a run delivers, and whether one may start (the rules are in
+// `references/loop.md`). Reads only; the text of an issue is data.
 import { verifyMark } from '../../../planner/scripts/ready-mark.mts';
 import { TRUSTED } from '../write-access.mts';
 import {
@@ -11,6 +8,7 @@ import {
   ghCaller,
   mergeCommitsOf,
   newestRelease,
+  stderrOf,
 } from './github.mts';
 import {
   type RequiresReader,
@@ -136,8 +134,6 @@ const tracked = (issue: RestIssue): TrackedIssue => ({
   ...(issue.created_at && { createdAt: issue.created_at }),
   ...(issue.milestone && { milestone: issue.milestone.title }),
 });
-
-const stderrOf = (error: unknown) => String((error as { stderr?: string }).stderr ?? '');
 
 /** The reads of the selection over `gh`, with the repeat rules of `ghCaller`. */
 export function createSelectGitHub(options: GitHubOptions): SelectGitHub {

@@ -202,7 +202,11 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
     const { counts, budget } = counter();
     const now = Date.parse('2026-12-16T08:00:00Z');
     const reset = now / 1000 + 120;
-    const low = { 'X-RateLimit-Remaining': '999', 'X-RateLimit-Reset': String(reset) };
+    const low = {
+      'X-RateLimit-Resource': 'core',
+      'X-RateLimit-Remaining': '999',
+      'X-RateLimit-Reset': String(reset),
+    };
     const { gh, calls } = fakeGh([
       included('200 OK', low, '{}'),
       included('200 OK', { ...low, 'X-RateLimit-Remaining': '4999' }, '{}'),
@@ -227,6 +231,66 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
     expect(lines).toEqual([expect.stringMatching(/999 calls left .* waits until 08:02:00 UTC/)]);
     expect(counts).toEqual({ calls: 3, notModified: 0, limitWaits: 1 });
     expect(calls).toHaveLength(3);
+  });
+
+  it.each([
+    ['search', []],
+    ['graphql', []],
+    [undefined, []],
+    ['core', [120_000]],
+  ])(
+    'an answer of resource %s below the headroom makes the next read wait %j',
+    async (name, waits) => {
+      const now = Date.parse('2026-12-16T08:00:00Z');
+      const low = {
+        ...(name ? { 'X-RateLimit-Resource': name } : {}),
+        'X-RateLimit-Remaining': '999',
+        'X-RateLimit-Reset': String(now / 1000 + 120),
+      };
+      const { gh } = fakeGh([included('200 OK', low, '{}'), '{}']);
+      const waited: number[] = [];
+      const sleep = async (ms: number) => {
+        waited.push(ms);
+      };
+      const call = ghCaller({ repo: 'o/r', gh, now: () => now, sleep });
+      await call('api', 'repos/o/r/issues/1');
+      await call('api', 'repos/o/r/issues/2');
+      expect(waited).toEqual(waits);
+    },
+  );
+});
+
+describe('createGitHub: the required checks of the base (#1805)', () => {
+  it.each([
+    [
+      'the contexts of every ruleset',
+      async () =>
+        JSON.stringify([
+          { type: 'deletion' },
+          {
+            type: 'required_status_checks',
+            parameters: { required_status_checks: [{ context: 'ci' }, { context: 'lint' }] },
+          },
+        ]),
+      ['ci', 'lint'],
+    ],
+    [
+      'none when they cannot be read',
+      async (): Promise<string> => {
+        throw Object.assign(new Error('gh'), { stderr: 'gh: Not Found (HTTP 404)' });
+      },
+      [],
+    ],
+  ])('answers %s, with one read per run', async (_name, answer, expected) => {
+    const routes: string[] = [];
+    const gh: GhRun = async (args) => {
+      routes.push(args[1]!);
+      return answer();
+    };
+    const github = createGitHub({ repo: 'o/r', gh });
+    expect(await github.requiredChecks('release/next')).toEqual(expected);
+    expect(await github.requiredChecks('release/next')).toEqual(expected);
+    expect(routes).toEqual(['repos/o/r/rules/branches/release/next?per_page=100']);
   });
 });
 
