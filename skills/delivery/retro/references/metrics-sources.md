@@ -62,6 +62,22 @@ Every non-`ok` result is a finding of category `checks`, with the step, the sess
 - Edits are `Edit`, `Write`, `MultiEdit` and `NotebookEdit` calls below the `cwd`. An edit made by a shell command is not seen, so `ok` does not prove there was none.
 - A pipe hides the exit code of the gate: failure lines of its output count before the error flag of the call.
 
+## Merged pull requests
+
+Did the loop merge only what its review approved? Below the metrics table, show every row with a `problem` with its link and the problem, else `merged audit: no problem`; each problem is a finding of category `checks`. `merged-audit.mts` only reads; run it inside the repository:
+
+```powershell
+node scripts/merged-audit.mts --milestone M016                       # PRs of the milestone or closing its issues
+node scripts/merged-audit.mts --since 2026-12-01 --until 2026-12-11  # PRs merged in the time span
+node scripts/merged-audit.mts --since 2026-12-01 --run <run>         # --events <dir> moves the events
+```
+
+Output: `pulls`, `truncated`, and `milestone` or `since`/`until`. One row per merged PR: `number`, `url`, `title`, `issue`, `run`, `mergedAt`, `head` (merged, from GitHub), `approvedHead` (`deliver.head` of the last approving review of the run), `loop` and `problem` (`null`: none). The one problem: no approving verdict for the merged head.
+
+- `loop`: a run has a succeeded `merge` step for the issue and ended it as merged with this PR. A merge of a person, of a run of the old loop or of another machine reads as `loop: false`: say so.
+- A run from before the events carried `deliver.head` has nothing to compare: `approvedHead` is null and no problem is reported.
+- `truncated`: only the newest 1000 merged PRs were read.
+
 ## Escaped findings
 
 Only with `--milestone`. `loopReview` is `{ changesRequested, escaped, items }`; the report shows `loop review: <x> changes requested, <y> escaped`.

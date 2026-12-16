@@ -90,7 +90,11 @@ export type SessionNumbers = {
   error: string | null;
 };
 export type Worker = SessionNumbers & { cause: string | null };
-export type Review = SessionNumbers & { verdict: string | null };
+export type Review = SessionNumbers & {
+  verdict: string | null;
+  /** The commit the verdict is for; `null`: no verdict, or a run from before the events named it. */
+  head: string | null;
+};
 type Sessions = ({ kind: 'work' } & Worker) | ({ kind: 'review' } & Review);
 export type IssueRun = {
   issue: number;
@@ -101,6 +105,8 @@ export type IssueRun = {
   reason: string | null;
   /** The merged pull request. */
   pr: string | null;
+  /** The run merged it itself (a `merge` step succeeded), not a person. */
+  mergedByLoop: boolean;
   minutes: number | null;
   /** Worker and review sessions in the order they started. */
   sessions: Sessions[];
@@ -144,7 +150,12 @@ export function issuesOf(run: Run): IssueRun[] {
         sessions.push(
           match[1] === 'work'
             ? { kind: 'work', ...base, cause: text(deliver.cause) }
-            : { kind: 'review', ...base, verdict: text(object(end?.deliver).verdict) },
+            : {
+                kind: 'review',
+                ...base,
+                verdict: text(object(end?.deliver).verdict),
+                head: text(object(end?.deliver).head),
+              },
         );
       });
       const started = own.find((e) => e.type === 'task.started');
@@ -167,6 +178,12 @@ export function issuesOf(run: Run): IssueRun[] {
           outcome === 'merged' && Number.isInteger(deliver.pull) && run.repo
             ? `https://github.com/${run.repo}/pull/${String(deliver.pull)}`
             : null,
+        mergedByLoop: own.some(
+          (e) =>
+            e.type === 'step.finished' &&
+            object(e.step).name === 'merge' &&
+            e.outcome === 'succeeded',
+        ),
         minutes: seconds === null ? null : Math.round(seconds / 60),
         sessions,
         workers: sessions.flatMap((s) => {
@@ -184,7 +201,10 @@ export function issuesOf(run: Run): IssueRun[] {
 }
 
 /** How the run ended, from its `run.finished`; `null`: it has none (still running, or it died). */
-export function endOf(run: Run): { outcome: string | null; text: string | null } {
+export function endOf(run: Run): {
+  outcome: string | null;
+  text: string | null;
+} {
   const finished = run.events.filter((e) => e.type === 'run.finished').at(-1);
   return { outcome: text(finished?.outcome), text: text(finished?.text) };
 }

@@ -116,12 +116,12 @@ function reviews(pull: Pull, own: number) {
       others.push(...open);
       open = [];
     } else if (body.startsWith(TEXT) && trusted(comment)) posted = true;
-    else if (!mark && asksChanges(body)) open.push(comment);
+    // an untrusted comment is neither counted nor taken for one of the loop
+    else if (!mark && trusted(comment) && asksChanges(body)) open.push(comment);
   }
   const asking = [...others, ...open]
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-    .slice(Math.max(0, own - marks))
-    .filter(trusted);
+    .slice(Math.max(0, own - marks));
   const urls = [
     ...asking.map((c) => c.url ?? pull.url),
     ...view.reviews
@@ -210,7 +210,12 @@ export function loopReview(
     const own = issuesOf(pull).reduce((sum, nr) => sum + (rounds.get(nr) ?? 0), 0);
     const seen = reviews(pull, own);
     for (const url of seen.urls)
-      items.push({ source: 'review', number: pull.number, url, title: clean(pull.title) });
+      items.push({
+        source: 'review',
+        number: pull.number,
+        url,
+        title: clean(pull.title),
+      });
     if (!seen.marked) continue;
     for (const nr of issuesOf(pull)) marked.set(nr, (marked.get(nr) ?? 0) + seen.marks);
   }
@@ -254,7 +259,12 @@ export function loopReview(
             ? 'follow-up'
             : undefined;
       if (source)
-        items.push({ source, number: ticket.number, url: ticket.url, title: clean(ticket.title) });
+        items.push({
+          source,
+          number: ticket.number,
+          url: ticket.url,
+          title: clean(ticket.title),
+        });
     }
   }
 

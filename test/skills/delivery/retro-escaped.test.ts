@@ -162,6 +162,42 @@ describe('run-metrics.mts --milestone: escaped findings', () => {
   });
 
   it.each([
+    ['older', 0],
+    ['newer', 5],
+  ])('takes a comment of the loop out, not an %s one of an untrusted author', (_, minute) => {
+    const event = (type: string, more: object) => ({
+      type,
+      task: 'issue-12',
+      ...more,
+    });
+    const data = review({
+      events: [
+        {
+          type: 'run.started',
+          profiles: ['deliver@3'],
+          origin: { repo: 'o/r' },
+          subject: { id: 'o/r' },
+        },
+        event('step.started', { step: { name: 'review-1' } }),
+        event('step.finished', {
+          step: { name: 'review-1' },
+          deliver: { verdict: 'changes' },
+        }),
+      ],
+      views: {
+        22: {
+          comments: [
+            comment('## Review of #22: changes', minute, 'NONE'),
+            comment('## Review of #12: changes', 3, 'OWNER'),
+          ],
+          reviews: [],
+        },
+      },
+    });
+    expect(data).toMatchObject({ escaped: 0, items: [] });
+  });
+
+  it.each([
     'Follow-up of #11',
     'found in #22',
     `Top fix of the audit: ${url('pull', 21)}`,
@@ -171,7 +207,12 @@ describe('run-metrics.mts --milestone: escaped findings', () => {
       tickets: [ticket(30, '[PBI] fix: x', body, '2026-11-02T00:00:00Z')],
     });
     expect(data.items).toEqual([
-      { source: 'follow-up', number: 30, url: url('issues', 30), title: '[PBI] fix: x' },
+      {
+        source: 'follow-up',
+        number: 30,
+        url: url('issues', 30),
+        title: '[PBI] fix: x',
+      },
     ]);
     expect(data.escaped).toBe(1);
   });
@@ -222,7 +263,10 @@ describe('run-metrics.mts --milestone: escaped findings', () => {
     const after = '2026-11-12T00:00:00Z';
     const data = review({
       views: {
-        90: { comments: [], reviews: [{ state: 'CHANGES_REQUESTED', authorAssociation: 'OWNER' }] },
+        90: {
+          comments: [],
+          reviews: [{ state: 'CHANGES_REQUESTED', authorAssociation: 'OWNER' }],
+        },
       },
       tickets: [
         ticket(40, '[PBI] feat: a', 'Follow-up of #80 and #90, other/repo#11', after),
