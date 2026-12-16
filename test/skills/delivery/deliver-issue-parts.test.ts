@@ -401,4 +401,51 @@ describe('issueWorktrees', () => {
     expect(await worktrees.remove(13)).toMatch(/unpushed/);
     expect(existsSync(dir)).toBe(true);
   });
+
+  it('sameDiff and changes: a merge of the base changes no line of the approved diff, a change of one of its lines or its place does (#1804)', async () => {
+    // nine lines, line 7 replaced by `seventh` when given
+    const lines = (seventh?: string) =>
+      Array.from({ length: 9 }, (_, i) => (i === 6 && seventh) || `line ${i + 1}`);
+    const commit = (file: string, text: string[], message: string) => {
+      writeFileSync(path.join(root, file), `${text.join('\n')}\n`);
+      git(root, 'commit', '--quiet', '-am', message);
+      return git(root, 'rev-parse', 'HEAD');
+    };
+    git(root, 'checkout', '--quiet', '-b', 'next', 'origin/main');
+    writeFileSync(path.join(root, 'n.txt'), `${lines().join('\n')}\n`);
+    git(root, 'add', 'n.txt');
+    git(root, 'commit', '--quiet', '-m', 'base');
+    git(root, 'push', '--quiet', 'origin', 'next');
+    git(root, 'checkout', '--quiet', '-b', 'feat/14-x');
+    const approved = commit('n.txt', lines('approved'), 'work');
+    // the base moves on: new lines above the approved one shift its line numbers
+    git(root, 'checkout', '--quiet', 'next');
+    commit('n.txt', ['top 1', 'top 2', ...lines()], 'base moves');
+    git(root, 'push', '--quiet', 'origin', 'next');
+    git(root, 'checkout', '--quiet', 'feat/14-x');
+    git(root, 'merge', '--quiet', '--no-edit', 'next');
+    const merged = git(root, 'rev-parse', 'HEAD');
+    const changed = commit('n.txt', ['top 1', 'top 2', ...lines('other')], 'fix');
+    // the same added line at two places: equal without context, different with it
+    const insert = (at: number) => {
+      const text = ['top 1', 'top 2', ...lines()];
+      text.splice(at, 0, 'added');
+      return text;
+    };
+    git(root, 'checkout', '--quiet', '-b', 'feat/15-y', 'origin/next');
+    const here = commit('n.txt', insert(3), 'here');
+    git(root, 'checkout', '--quiet', '-B', 'feat/15-z', 'origin/next');
+    const there = commit('n.txt', insert(9), 'there');
+    git(root, 'checkout', '--quiet', 'main');
+
+    const worktrees = issueWorktrees(root);
+    expect(await worktrees.sameDiff(root, 'next', approved, merged)).toBe(true);
+    expect(await worktrees.sameDiff(root, 'next', approved, changed)).toBe(false);
+    expect(await worktrees.sameDiff(root, 'next', approved, 'f'.repeat(40))).toBe(false);
+    expect(await worktrees.sameDiff(root, 'next', here, there)).toBe(false);
+    const changes = await worktrees.changes(root, 'next', here);
+    expect(changes?.files).toBe('M\tn.txt');
+    expect(changes?.diff).toContain('+added');
+    expect(await worktrees.changes(root, 'next', 'f'.repeat(40))).toBeUndefined();
+  });
 });

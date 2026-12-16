@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The `claude` of the process tests of `scripts/loop/main.mts` (#1771): plays the worker (`/deliver <nr>`) and the
-// reviewer (`/deliver-review <nr>`) of the session as `$FAKE_DIR/plan.json` says, per issue:
+// reviewer (a brief `… of issue #<nr>`) of the session as `$FAKE_DIR/plan.json` says, per issue:
 // `{ "<nr>": { "work": ["pr" | "none" | "question" | "hang", …], "review": ["approve" | "changes", …] } }`
 // (default `pr` and `approve`; the last entry repeats). A worker `pr` pushes through `$FAKE_DIR/pushes/`; a reviewer
 // reads the head from `$FAKE_DIR/pulls.json`. Each session appends its span to `$FAKE_DIR/sessions.jsonl`.
@@ -9,9 +9,10 @@ import path from 'node:path';
 
 const dir = process.env.FAKE_DIR;
 const prompt = process.argv[process.argv.indexOf('-p') + 1] ?? '';
-const match = /\/(deliver(?:-review)?) (\d+)/.exec(prompt);
-const kind = match?.[1] === 'deliver-review' ? 'review' : 'work';
-const issue = Number(match?.[2]);
+// a worker runs `/deliver <nr>`; a review brief names `of issue #<nr>` (#1804)
+const review = /of issue #(\d+)/.exec(prompt);
+const kind = review ? 'review' : 'work';
+const issue = Number((review ?? /\/deliver (\d+)/.exec(prompt))?.[1]);
 const plan = existsSync(path.join(dir, 'plan.json'))
   ? (JSON.parse(readFileSync(path.join(dir, 'plan.json'), 'utf8'))[issue] ?? {})
   : {};

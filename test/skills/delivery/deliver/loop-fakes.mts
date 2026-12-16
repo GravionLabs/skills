@@ -276,6 +276,12 @@ export function create({
       mkdirSync(wt, { recursive: true });
       return { dir: wt };
     },
+    async sameDiff() {
+      return false;
+    },
+    async changes() {
+      return { files: 'M\tsrc/a.ts', diff: '+export const a = 1;' };
+    },
     async remove(issue: number) {
       record({ call: 'removeWorktree', issue });
       return undefined;
