@@ -2,6 +2,7 @@
 // read is repeated on HTTP 5xx or a network error and waits on a rate limit; a write is never repeated. Plain `api`
 // reads are conditional (ETag) and keep a headroom of the quota (#1792).
 import { execFile } from 'node:child_process';
+import type { AppReads } from './app-token.mts';
 
 /** The body of a pull request closes issue `id` with a closing keyword (`Closes #12`, `fixes #12`, `Resolved #12`). */
 export function closesIssue(body: string | null | undefined, id: number): boolean {
@@ -198,13 +199,14 @@ const stdoutOf = (error: unknown) => String((error as { stdout?: string }).stdou
 
 /** What a run counts of its `gh` calls (#1792): every call, the reads GitHub answered 304, the waits for a quota. */
 type Tally = { calls: number; notModified: number; limitWaits: number };
-/** The totals and, per `routeKey`, their parts (#1800). */
-export type GhCounts = Tally & { byRoute: Record<string, Tally> };
+/** The totals and their parts per `routeKey` (#1800) and per token, `app` or `login` (#1825). */
+export type GhCounts = Tally & { byRoute: Record<string, Tally>; byToken: Record<string, Tally> };
 const zero = (): Tally => ({ calls: 0, notModified: 0, limitWaits: 0 });
-export const noCounts = (): GhCounts => ({ ...zero(), byRoute: {} });
-export function addCount(counts: GhCounts, kind: keyof Tally, route: string): void {
+export const noCounts = (): GhCounts => ({ ...zero(), byRoute: {}, byToken: {} });
+export function addCount(counts: GhCounts, kind: keyof Tally, route: string, token: string): void {
   counts[kind]++;
   (counts.byRoute[route] ??= zero())[kind]++;
+  (counts.byToken[token] ??= zero())[kind]++;
 }
 
 // the parts of a route that name a thing (a ref, tag, label or login), which may hold slashes
@@ -231,7 +233,7 @@ export function routeKey(args: string[]): string {
  * reset under way per token, and where the counts go.
  */
 export type GhBudget = {
-  count(kind: keyof Tally, route: string): void;
+  count(kind: keyof Tally, route: string, token: string): void;
   quota: Map<string, { remaining: number; reset: number }>;
   waits: Map<string, Promise<void>>;
 };
@@ -245,6 +247,8 @@ export type GitHubOptions = {
   log?: (text: string) => void;
   /** The quota and counts shared with the other callers of the run; default: one of its own. */
   budget?: GhBudget;
+  /** The installation token for the reads of `repo` (#1825); without it every call goes with the login. */
+  app?: AppReads;
   /** Calls left below which a read waits for the reset (`HEADROOM`). */
   headroom?: number;
   /** Tests replace the process and the clock. */
@@ -298,6 +302,8 @@ const numbersOf = (route: string) =>
  * read waits for the reset.
  */
 export function ghCaller({
+  repo,
+  app,
   log,
   budget = ghBudget(),
   headroom = HEADROOM,
@@ -321,7 +327,7 @@ export function ghCaller({
       budget.quota.delete(token);
       return;
     }
-    budget.count('limitWaits', route);
+    budget.count('limitWaits', route, token);
     let wait = budget.waits.get(token);
     if (!wait) {
       const until = new Date(now() + ms).toISOString().slice(11, 19);
@@ -354,7 +360,7 @@ export function ghCaller({
     const counted = routeKey(args);
     if (reads) await keepHeadroom(token, counted);
     const read = reads ? conditional(args) : undefined;
-    budget.count('calls', counted);
+    budget.count('calls', counted, token);
     if (!read) {
       if (!reads)
         for (const nr of numbersOf(args.find((a) => a.startsWith('repos/')) ?? '')) forget(nr);
@@ -375,7 +381,7 @@ export function ghCaller({
       const included = parseIncluded(stdoutOf(error));
       note(token, included.headers);
       if (held && (included.status === 304 || /HTTP 304/.test(stderrOf(error)))) {
-        budget.count('notModified', counted);
+        budget.count('notModified', counted, token);
         return wrap(held.body);
       }
       throw error;
@@ -384,7 +390,7 @@ export function ghCaller({
     // more than one page: the whole list, unconditional
     if (read.slurp && /rel="next"/.test(answer.headers.get('link') ?? '')) {
       cache.delete(key);
-      budget.count('calls', counted);
+      budget.count('calls', counted, token);
       return gh(args, env);
     }
     const body = answer.body.trim();
@@ -397,17 +403,47 @@ export function ghCaller({
   const call = async (...args: string[]) => {
     let repeats = 0;
     let limits = 0;
+    const route = routeKey(args);
+    const named = /^repos\/([^/?]+\/[^/?]+)/.exec(args.find((a) => a.startsWith('repos/')) ?? '');
+    // a read of the run's repository goes with the app, unless the app may not read its route
+    let viaApp =
+      isRead(args) &&
+      (named?.[1] ?? args[args.indexOf('--repo') + 1])?.toLowerCase() === repo.toLowerCase() &&
+      !app?.denied.has(route);
+    let renewed = false;
+    let stale = false;
     for (;;) {
+      const token = viaApp ? await app?.token(stale) : undefined;
+      stale = false;
+      const env = token ? { GH_TOKEN: token } : undefined;
+      const who = token ? 'app' : 'login';
       try {
-        return await once(args, 'login');
+        return await once(args, who, env);
       } catch (error) {
         const stderr = stderrOf(error);
         if (!isRead(args)) throw error;
+        if (token && /HTTP 401/.test(stderr)) {
+          // the token is renewed once per call; a second 401 reads with the login
+          viaApp = !renewed;
+          renewed = stale = true;
+          continue;
+        }
+        if (token && /Resource not accessible by integration/.test(stderr)) {
+          viaApp = false;
+          // the permission the installation lacks; the others every installation of the loop grants
+          const lacks =
+            /check-|statuses|actions/.exec(route)?.[0].replace('check-', 'checks') ?? 'a';
+          if (!app!.denied.has(route))
+            log?.(`gh: the GitHub App lacks ${lacks} read permission for ${route}: login reads it`);
+          app!.denied.add(route);
+          continue;
+        }
         if (isRateLimit(stderr)) {
-          const wait = await limitWait(gh, limits, now);
+          // the quota of the token that was refused: the app's own for the app
+          const wait = await limitWait((a) => gh(a, env), limits, now);
           if (!wait) throw error;
           limits++;
-          budget.count('limitWaits', routeKey(args));
+          budget.count('limitWaits', route, who);
           const { headers } = parseIncluded(stdoutOf(error));
           const quota = headers.get('x-ratelimit-resource') ?? wait.resource;
           const command = args.slice(0, args[0] === 'api' ? 1 : 2).join(' ');
