@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.36.8] — 2026-12-17
+
+### Bug Fixes
+- **deliver**: A failed check of a superseded workflow run starts another worker (#1820) (#1822)
+
+
 ## [6.36.7] — 2026-12-17
 
 ### Performance
