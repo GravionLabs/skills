@@ -448,6 +448,7 @@ type CheckRun = {
   html_url: string;
   app?: { slug?: string } | null;
 };
+type WorkflowRun = { id: number; workflow_id: number; status: string };
 type Rule = { parameters?: { required_status_checks?: { context: string }[] } };
 type Status = {
   context: string;
@@ -467,10 +468,26 @@ const text = (issue: RestIssue): IssueText => ({
 // A passing end of a check run: skipped and neutral do not block.
 const PASSED = new Set(['success', 'neutral', 'skipped']);
 
-/** The newest run per check name: check runs (the highest id wins) and commit statuses (the newest wins). */
-export function newestChecks(runs: CheckRun[], statuses: Status[]): CheckState[] {
+/**
+ * The newest run per check name: check runs (the highest id wins) and commit statuses (the newest wins). A check run of
+ * a workflow run that a newer run of its workflow replaced is `pending` until that one is completed, then dropped.
+ */
+export function newestChecks(
+  runs: CheckRun[],
+  statuses: Status[],
+  workflowRuns: WorkflowRun[] = [],
+): CheckState[] {
+  const byId = [...workflowRuns].sort((a, b) => a.id - b.id);
+  const latest = new Map(byId.map((w) => [w.workflow_id, w]));
+  const replacedBy = new Map(byId.map((w) => [String(w.id), latest.get(w.workflow_id)!]));
   const newest = new Map<string, CheckRun>();
-  for (const run of runs) {
+  for (let run of runs) {
+    const of = /\/actions\/runs\/(\d+)\//.exec(run.html_url)?.[1] ?? '';
+    const by = run.app?.slug === 'github-actions' ? replacedBy.get(of) : undefined;
+    if (by && String(by.id) !== of) {
+      if (by.status === 'completed') continue;
+      run = { ...run, status: 'queued' };
+    }
     const held = newest.get(run.name);
     if (!held || run.id > held.id) newest.set(run.name, run);
   }
@@ -504,6 +521,9 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
   const api = async <T,>(route: string): Promise<T> => JSON.parse(await gh('api', route)) as T;
   const pages = async <T,>(route: string): Promise<T[]> =>
     (JSON.parse(await gh('api', route, '--paginate', '--slurp')) as T[][]).flat();
+  /** A write on a route of the repository with its fields. */
+  const write = (method: string, route: string, ...fields: string[]) =>
+    gh('api', '-X', method, `repos/${repo}/${route}`, ...fields.flatMap((f) => ['-f', f]));
   let login: string | undefined;
   let defaultBranch: string | undefined;
   let required: Promise<string[]> | undefined;
@@ -594,13 +614,19 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     },
 
     async checks(commit) {
+      // read before the check runs: a run completed here has all its jobs in the next answer
+      const workflowRuns = (
+        await pages<{ workflow_runs: WorkflowRun[] }>(
+          `repos/${repo}/actions/runs?head_sha=${commit}&per_page=100`,
+        )
+      ).flatMap((page) => page.workflow_runs);
       const runs = (
         await pages<{ check_runs: CheckRun[] }>(
           `repos/${repo}/commits/${commit}/check-runs?filter=all&per_page=100`,
         )
       ).flatMap((page) => page.check_runs);
       const statuses = await pages<Status>(`repos/${repo}/commits/${commit}/statuses?per_page=100`);
-      return newestChecks(runs, statuses);
+      return newestChecks(runs, statuses, workflowRuns);
     },
 
     requiredChecks(branch) {
@@ -636,16 +662,7 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
       const issue = issueOf.get(number);
       if (issue !== undefined) gh.forget(issue);
       try {
-        await gh(
-          'api',
-          '-X',
-          'PUT',
-          `repos/${repo}/pulls/${number}/merge`,
-          '-f',
-          `sha=${commit}`,
-          '-f',
-          `merge_method=${method}`,
-        );
+        await write('PUT', `pulls/${number}/merge`, `sha=${commit}`, `merge_method=${method}`);
         return { ok: true };
       } catch (error) {
         const why = stderrOf(error).trim() || (error as Error).message;
@@ -654,20 +671,11 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     },
 
     async closeIssue(nr) {
-      await gh(
-        'api',
-        '-X',
-        'PATCH',
-        `repos/${repo}/issues/${nr}`,
-        '-f',
-        'state=closed',
-        '-f',
-        'state_reason=completed',
-      );
+      await write('PATCH', `issues/${nr}`, 'state=closed', 'state_reason=completed');
     },
 
     async addLabel(nr, label) {
-      await gh('api', '-X', 'POST', `repos/${repo}/issues/${nr}/labels`, '-f', `labels[]=${label}`);
+      await write('POST', `issues/${nr}/labels`, `labels[]=${label}`);
     },
 
     async removeLabel(nr, label) {
@@ -695,21 +703,12 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
         (c) => c.user?.login === login && (c.body ?? '').split('\n')[0] === marker,
       );
       gh.forget(nr);
-      if (own)
-        await gh(
-          'api',
-          '-X',
-          'PATCH',
-          `repos/${repo}/issues/comments/${own.id}`,
-          '-f',
-          `body=${body}`,
-        );
-      else
-        await gh('api', '-X', 'POST', `repos/${repo}/issues/${nr}/comments`, '-f', `body=${body}`);
+      if (own) await write('PATCH', `issues/comments/${own.id}`, `body=${body}`);
+      else await write('POST', `issues/${nr}/comments`, `body=${body}`);
     },
 
     async comment(nr, body) {
-      await gh('api', '-X', 'POST', `repos/${repo}/issues/${nr}/comments`, '-f', `body=${body}`);
+      await write('POST', `issues/${nr}/comments`, `body=${body}`);
     },
   };
 }
