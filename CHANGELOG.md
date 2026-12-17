@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.36.7] — 2026-12-17
+
+### Performance
+- **deliver**: The selection checks the ready mark only where it can pass (#1802) (#1823)
+
+
 ## [6.36.6] — 2026-12-17
 
 ### Bug Fixes
