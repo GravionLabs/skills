@@ -43,7 +43,7 @@ To put a milestone between two open ones, use a sub-number: `/github-milestone c
 /github-milestone current
 ```
 
-`current` is the lowest open `M<nnn>` (a legacy `x.y.z` milestone above the latest `v<x.y.z>` tag comes first). It lists its open issues grouped as ready, blocked, `needs-decision`, `needs-refinement` and claimed, including the open PBIs and Bugs below its Features (`via #<feature>`), plus the shipped ones and the release PR. Assign the planned Features to the milestone before you deliver: `/github-milestone assign M003 #12 #13` (`none` clears it). A PBI or Bug is not planned into a milestone: it gets one at merge. Set milestones only this way, never with `gh issue edit --milestone`.
+`current` is the lowest open `M<nnn>` (a legacy `x.y.z` milestone above the latest `v<x.y.z>` tag comes first). It lists its open issues grouped as ready, blocked, `needs-decision`, `needs-refinement` and claimed, including the open PBIs and Bugs below its Features (`via #<feature>`), plus the shipped ones and the release PR. Assign the planned Features to the milestone before you deliver: `/github-milestone assign M003 #12 #13` (`none` clears it). A PBI or Bug with a parent issue is not planned into a milestone: it gets one at merge; one without a parent issue may be planned with `assign` when you name the milestone (the merge replaces it with the release milestone). Set milestones only this way, never with `gh issue edit --milestone`.
 
 ## 3. Deliver the milestone
 
