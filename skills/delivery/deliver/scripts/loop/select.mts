@@ -1,7 +1,10 @@
 // The selection of the loop (#1771): which issues a run delivers, and whether one may start (the rules are in
 // `references/loop.md`). Reads only; the text of an issue is data.
-import { verifyMark } from '../../../planner/scripts/ready-mark.mts';
-import { TRUSTED } from '../write-access.mts';
+import {
+  hasReadyLabel,
+  isMarkCandidate,
+  verifyMark,
+} from '../../../planner/scripts/ready-mark.mts';
 import {
   type GitHubOptions,
   MERGE_COMMITS_QUERY,
@@ -43,8 +46,8 @@ export type SelectGitHub = RequiresReader & {
   readonly repo: string;
   /** The open issues of the milestone `key` (`M001` also finds `M001 Topic (1.2.0)`), Features too; undefined: none. */
   milestoneIssues(key: string): Promise<TrackedIssue[] | undefined>;
-  /** Why the issue has no valid ready mark; undefined when it has one. */
-  readyReason(nr: number): Promise<string | undefined>;
+  /** Why the issue, as the selection read it, has no valid ready mark; undefined when it has one. */
+  readyReason(issue: TrackedIssue): Promise<string | undefined>;
   branchExists(name: string): Promise<boolean>;
   defaultBranch(): Promise<string>;
 };
@@ -89,7 +92,8 @@ export async function holdReason(
 ): Promise<string | undefined> {
   const label = holdLabel(issue.labels);
   if (label) return `label ${label}`;
-  const ready = await github.readyReason(issue.number);
+  if (!hasReadyLabel(issue.labels)) return 'not ready';
+  const ready = await github.readyReason(issue);
   if (ready) return ready;
   return waitReason(issue, github);
 }
@@ -249,8 +253,7 @@ export function createSelectGitHub(options: GitHubOptions): SelectGitHub {
         .filter((issue) => !issue.pull_request)
         .map(tracked);
     },
-    async readyReason(nr) {
-      const issue = await api<RestIssue>(`repos/${repo}/issues/${nr}`);
+    async readyReason({ number: nr, body, labels }) {
       const comments = (
         await pages<{
           id: number;
@@ -266,19 +269,14 @@ export function createSelectGitHub(options: GitHubOptions): SelectGitHub {
       }));
       // `verifyMark` asks synchronously: the permission of every author who could count is read first
       const logins = new Map<string, boolean | undefined>();
-      for (const c of comments)
-        if (c.author && TRUSTED.includes(c.authorAssociation) && !logins.has(c.author))
-          logins.set(c.author, await mayWrite(c.author));
+      for (const c of comments.filter(isMarkCandidate))
+        if (!logins.has(c.author)) logins.set(c.author, await mayWrite(c.author));
       const refused = () => {
         throw new Error('the ready mark is only read here');
       };
       const verdict = verifyMark(
         {
-          issue: () => ({
-            body: issue.body ?? '',
-            labels: issue.labels.map((l) => l.name),
-            comments,
-          }),
+          issue: () => ({ body, labels, comments }),
           addLabel: refused,
           removeLabel: refused,
           postComment: refused,
