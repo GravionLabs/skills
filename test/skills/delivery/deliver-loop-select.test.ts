@@ -219,7 +219,9 @@ describe('the command line', () => {
       d: route(6),
       e: route(5),
     };
-    expect(routeSummary({ ...route(85, 49), byRoute })).toEqual([
+    const byToken = { app: route(80, 49), login: route(5) };
+    expect(routeSummary({ ...route(85, 49), byRoute, byToken })).toEqual([
+      'gh calls per token: app 80, login 5',
       'top gh routes:',
       '  a: 9 calls, 0 not modified, 0 waits',
       '  b: 8 calls, 0 not modified, 0 waits',

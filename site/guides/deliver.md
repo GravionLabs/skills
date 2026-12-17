@@ -99,7 +99,11 @@ The loop does not stop at protected paths. A repository that wants a person ther
 
 ## The session token
 
-Sessions and the loop use your `gh` login. The variables that mint a token of a GitHub App (`DELIVER_APP_*`) are removed from the environment of a session.
+Sessions use your `gh` login, and so do the loop's writes (labels, comments, merges).
+
+With a GitHub App set up, the loop reads the repository with an installation token of the app, so its polling spends the app's quota instead of yours. Set `DELIVER_APP_ID` and `DELIVER_APP_KEY_FILE` (or `DELIVER_APP_KEY_COMMAND`, a command that prints the private key), or put `"app": { "appId": …, "keyFile": "~/…" }` into the machine config. The token is limited to the repository and to read permissions of what the installation grants. A route the app may not read (for example check runs without `Checks: read`) is read with your login. Without the app, or when no token can be minted, the run reads with your login and says so in its first line. The summary shows the calls per token.
+
+The variables that mint a token of a GitHub App (`DELIVER_APP_*`) are removed from the environment of a session.
 
 ## Workflow changes
 

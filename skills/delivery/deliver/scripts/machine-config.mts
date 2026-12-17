@@ -11,6 +11,8 @@ export type MachineConfig = {
   /** The sessions at once of all loops of the machine (the new loop, #1771); `machineSessions` is its old name. */
   sessions?: unknown;
   machineSessions?: unknown;
+  /** The GitHub App of the loop's reads (`{ appId, keyFile | keyCommand }`); `DELIVER_APP_*` come first (#1825). */
+  app?: unknown;
 };
 
 const KEYS = ['sessions', 'machineSessions', 'maxLoad', 'workerEnv', 'app'];
