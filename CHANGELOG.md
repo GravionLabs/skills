@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.36.6] — 2026-12-17
+
+### Bug Fixes
+- **deliver**: The pull request title of the loop keeps the issue number of the issue file (#1819) (#1821)
+
+
 ## [6.36.5] — 2026-12-17
 
 ### Bug Fixes
