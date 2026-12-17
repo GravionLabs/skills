@@ -89,21 +89,6 @@ export function passingFailure(stderr: string): string | undefined {
     : undefined;
 }
 
-/** Seconds until the reset of an exhausted limit in the answer of `gh api rate_limit`; undefined when none is exhausted. */
-export function primaryWait(answer: string, nowSeconds: number): number | undefined {
-  try {
-    const resources = Object.values(JSON.parse(answer).resources ?? {}) as {
-      remaining: number;
-      reset: number;
-    }[];
-    const resets = resources.filter((r) => r.remaining === 0).map((r) => r.reset);
-    if (resets.length === 0) return undefined;
-    return Math.min(MAX_PRIMARY_WAIT, Math.max(1, Math.ceil(Math.max(...resets) - nowSeconds)));
-  } catch {
-    return undefined;
-  }
-}
-
 // Flags that make `gh api` write (a field turns the default method into POST).
 const WRITE_FLAGS = ['-X', '--method', '-f', '-F', '--field', '--raw-field', '--input'];
 const writes = (args: string[]): boolean =>
@@ -212,15 +197,41 @@ export const stderrOf = (error: unknown) => String((error as { stderr?: string }
 const stdoutOf = (error: unknown) => String((error as { stdout?: string }).stdout ?? '');
 
 /** What a run counts of its `gh` calls (#1792): every call, the reads GitHub answered 304, the waits for a quota. */
-export type GhCounts = { calls: number; notModified: number; limitWaits: number };
-export const noCounts = (): GhCounts => ({ calls: 0, notModified: 0, limitWaits: 0 });
+type Tally = { calls: number; notModified: number; limitWaits: number };
+/** The totals and, per `routeKey`, their parts (#1800). */
+export type GhCounts = Tally & { byRoute: Record<string, Tally> };
+const zero = (): Tally => ({ calls: 0, notModified: 0, limitWaits: 0 });
+export const noCounts = (): GhCounts => ({ ...zero(), byRoute: {} });
+export function addCount(counts: GhCounts, kind: keyof Tally, route: string): void {
+  counts[kind]++;
+  (counts.byRoute[route] ??= zero())[kind]++;
+}
+
+// the parts of a route that name a thing (a ref, tag, label or login), which may hold slashes
+const NAMED =
+  /\/(commits|branches|compare|tags|labels|collaborators)\/.+?(?=\/(?:check-runs|statuses|permission)$|$)/;
+
+/** The key a call is counted under: no repository, number, commit, name or query value (#1800). */
+export function routeKey(args: string[]): string {
+  const [command, first = ''] = args;
+  if (command !== 'api') return `${command} ${first}`;
+  if (first === 'graphql')
+    return `graphql:${/query=[^{]*\{\s*(\w+)/.exec(args.join(' '))?.[1] ?? 'other'}`;
+  const route = args.find((a) => a.startsWith('repos/'));
+  if (!route) return /^[a-z_]+$/.test(first) ? first : 'other';
+  return route
+    .replace(/\?.*/, '')
+    .replace(/^repos\/[^/]+\/[^/]+/, 'repos/{repo}')
+    .replace(NAMED, '/$1/*')
+    .replace(/\/\d+(?=\/|$)/g, '/N');
+}
 
 /**
  * The quota state shared by the `ghCaller`s of a run: the calls left per token after its last answer, the wait for a
  * reset under way per token, and where the counts go.
  */
 export type GhBudget = {
-  count(kind: keyof GhCounts): void;
+  count(kind: keyof Tally, route: string): void;
   quota: Map<string, { remaining: number; reset: number }>;
   waits: Map<string, Promise<void>>;
 };
@@ -302,7 +313,7 @@ export function ghCaller({
   };
 
   /** Waits for the reset of the quota of `token` when fewer than `headroom` calls are left; one wait per token. */
-  const keepHeadroom = async (token: string) => {
+  const keepHeadroom = async (token: string, route: string) => {
     const quota = budget.quota.get(token);
     if (!quota || quota.remaining >= headroom) return;
     const ms = Math.min(MAX_RESET_WAIT_MS, quota.reset * 1000 - now());
@@ -310,12 +321,12 @@ export function ghCaller({
       budget.quota.delete(token);
       return;
     }
-    budget.count('limitWaits');
+    budget.count('limitWaits', route);
     let wait = budget.waits.get(token);
     if (!wait) {
       const until = new Date(now() + ms).toISOString().slice(11, 19);
       log?.(
-        `gh: ${quota.remaining} calls left of the quota of the ${token}, below ${headroom}: waits until ${until} UTC`,
+        `gh: ${quota.remaining} calls left of the core quota of the ${token}, below ${headroom}: waits until ${until} UTC`,
       );
       wait = sleep(ms).finally(() => {
         budget.waits.delete(token);
@@ -340,9 +351,10 @@ export function ghCaller({
   /** One call with `token` (`app token` or `login`): conditional for a plain read; a write drops what it changes. */
   const once = async (args: string[], token: string, env?: Record<string, string>) => {
     const reads = isRead(args);
-    if (reads) await keepHeadroom(token);
+    const counted = routeKey(args);
+    if (reads) await keepHeadroom(token, counted);
     const read = reads ? conditional(args) : undefined;
-    budget.count('calls');
+    budget.count('calls', counted);
     if (!read) {
       if (!reads)
         for (const nr of numbersOf(args.find((a) => a.startsWith('repos/')) ?? '')) forget(nr);
@@ -363,7 +375,7 @@ export function ghCaller({
       const included = parseIncluded(stdoutOf(error));
       note(token, included.headers);
       if (held && (included.status === 304 || /HTTP 304/.test(stderrOf(error)))) {
-        budget.count('notModified');
+        budget.count('notModified', counted);
         return wrap(held.body);
       }
       throw error;
@@ -372,7 +384,7 @@ export function ghCaller({
     // more than one page: the whole list, unconditional
     if (read.slurp && /rel="next"/.test(answer.headers.get('link') ?? '')) {
       cache.delete(key);
-      budget.count('calls');
+      budget.count('calls', counted);
       return gh(args, env);
     }
     const body = answer.body.trim();
@@ -392,12 +404,15 @@ export function ghCaller({
         const stderr = stderrOf(error);
         if (!isRead(args)) throw error;
         if (isRateLimit(stderr)) {
-          const seconds = await limitWait(gh, limits, now);
-          if (seconds === undefined) throw error;
+          const wait = await limitWait(gh, limits, now);
+          if (!wait) throw error;
           limits++;
-          budget.count('limitWaits');
-          log?.(`gh ${args.slice(0, 2).join(' ')}: rate limit, waits ${seconds} s`);
-          await sleep(seconds * 1000);
+          budget.count('limitWaits', routeKey(args));
+          const { headers } = parseIncluded(stdoutOf(error));
+          const quota = headers.get('x-ratelimit-resource') ?? wait.resource;
+          const command = args.slice(0, args[0] === 'api' ? 1 : 2).join(' ');
+          log?.(`gh ${command}: ${quota ? `${quota} ` : ''}rate limit, waits ${wait.seconds} s`);
+          await sleep(wait.seconds * 1000);
           continue;
         }
         const reason = passingFailure(stderr);
@@ -412,15 +427,28 @@ export function ghCaller({
   return Object.assign(call, { forget });
 }
 
-/** Seconds to wait for the `limits`-th rate limit in a row; undefined when no more waits are allowed. */
+/**
+ * The wait for the `limits`-th rate limit in a row: until the reset of the exhausted quota of `gh api rate_limit` that
+ * resets last, else the backoff of a secondary limit; undefined when no more waits are allowed.
+ */
 async function limitWait(gh: GhRun, limits: number, now: () => number) {
   const secondary = SECONDARY_BACKOFF[limits];
   if (secondary === undefined) return undefined;
   try {
-    return primaryWait(await gh(['api', 'rate_limit']), now() / 1000) ?? secondary;
+    const answer = JSON.parse(await gh(['api', 'rate_limit']));
+    const all = Object.entries<{ remaining: number; reset: number }>(answer.resources ?? {});
+    const spent = all
+      .filter(([, r]) => r.remaining === 0)
+      .sort(([, a], [, b]) => b.reset - a.reset);
+    if (spent[0]) {
+      const [resource, { reset }] = spent[0];
+      const left = Math.ceil(reset - now() / 1000);
+      return { resource, seconds: Math.min(MAX_PRIMARY_WAIT, Math.max(1, left)) };
+    }
   } catch {
-    return secondary;
+    // unreadable: the backoff
   }
+  return { resource: undefined, seconds: secondary };
 }
 
 type RestIssue = {

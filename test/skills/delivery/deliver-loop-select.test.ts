@@ -5,6 +5,7 @@ import {
   exitOf,
   machineSessions,
   parseCommandLine,
+  routeSummary,
   summary,
 } from '../../../skills/delivery/deliver/scripts/loop/main.mts';
 import {
@@ -206,6 +207,26 @@ describe('the command line', () => {
     expect(exitOf(ledger)).toBe(2);
     expect(exitOf({ ...ledger, waiting: new Map() })).toBe(0);
     expect(exitOf({ ...ledger, failed: 'x' })).toBe(1);
+  });
+
+  it('names the five routes with the most calls that were not answered 304', () => {
+    const route = (calls: number, notModified = 0) => ({ calls, notModified, limitWaits: 0 });
+    const byRoute = {
+      cached: route(50, 49),
+      a: route(9),
+      b: route(8),
+      c: route(7),
+      d: route(6),
+      e: route(5),
+    };
+    expect(routeSummary({ ...route(85, 49), byRoute })).toEqual([
+      'top gh routes:',
+      '  a: 9 calls, 0 not modified, 0 waits',
+      '  b: 8 calls, 0 not modified, 0 waits',
+      '  c: 7 calls, 0 not modified, 0 waits',
+      '  d: 6 calls, 0 not modified, 0 waits',
+      '  e: 5 calls, 0 not modified, 0 waits',
+    ]);
   });
 });
 
