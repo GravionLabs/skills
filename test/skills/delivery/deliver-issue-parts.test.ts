@@ -95,7 +95,10 @@ const ifNoneMatch = (args: string[]) =>
 describe('ghCaller: conditional reads and the headroom (#1792)', () => {
   const counter = () => {
     const counts: GhCounts = noCounts();
-    return { counts, budget: ghBudget((kind, route) => addCount(counts, kind, route)) };
+    return {
+      counts,
+      budget: ghBudget((kind, route, token) => addCount(counts, kind, route, token)),
+    };
   };
 
   it('sends the ETag of the last answer again and answers a 304 from the cache', async () => {
@@ -115,7 +118,11 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
       ['api', 'repos/o/r/issues/12', '-i', '-H', 'If-None-Match: W/"e1"'],
     ]);
     const tally = { calls: 3, notModified: 1, limitWaits: 0 };
-    expect(counts).toEqual({ ...tally, byRoute: { 'repos/{repo}/issues/N': tally } });
+    expect(counts).toEqual({
+      ...tally,
+      byRoute: { 'repos/{repo}/issues/N': tally },
+      byToken: { login: tally },
+    });
   });
 
   it('a write drops the entries of the issue and pull request it names and never caches', async () => {
@@ -233,7 +240,11 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
     expect(waited).toEqual([120_000]);
     expect(lines).toEqual([expect.stringMatching(/999 calls left .* waits until 08:02:00 UTC/)]);
     const tally = { calls: 3, notModified: 0, limitWaits: 1 };
-    expect(counts).toEqual({ ...tally, byRoute: { 'repos/{repo}/issues/N': tally } });
+    expect(counts).toEqual({
+      ...tally,
+      byRoute: { 'repos/{repo}/issues/N': tally },
+      byToken: { login: tally },
+    });
     expect(calls).toHaveLength(3);
   });
 
@@ -316,7 +327,7 @@ describe('ghCaller: counts per route and the quota of a wait (#1800)', () => {
     const call = ghCaller({
       repo: 'o/r',
       gh,
-      budget: ghBudget((kind, route) => addCount(counts, kind, route)),
+      budget: ghBudget((kind, route, token) => addCount(counts, kind, route, token)),
       log: (line) => lines.push(line),
       sleep: async () => {},
     });

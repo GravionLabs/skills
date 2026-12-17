@@ -11,7 +11,10 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { generateKeyPairSync } from 'node:crypto';
 import { getEventListeners } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -91,6 +94,7 @@ function loop(
     config?: Record<string, unknown>;
     /** The script to start: `loop/main.mts` unless a case starts `deliver-loop.mts` (#1772). */
     script?: string;
+    env?: Record<string, string>;
     /** Called once the loop runs: it awaits its moment and sends SIGTERM through `stop`. */
     stopWhen?: (dir: string, stop: () => void) => Promise<void>;
   } = {},
@@ -122,6 +126,12 @@ function loop(
     XDG_CONFIG_HOME: path.join(dir, 'config'),
     AGENT_EVENTS_DIR: path.join(dir, 'events'),
     DELIVER_STATE_DIR: path.join(dir, 'state'),
+    // no GitHub App of the machine that runs the tests
+    DELIVER_APP_ID: '',
+    DELIVER_APP_KEY_FILE: '',
+    DELIVER_APP_KEY_COMMAND: '',
+    DELIVER_APP_API_URL: '',
+    ...options.env,
   };
   return new Promise((done) => {
     const child = spawn(process.execPath, [options.script ?? mainScript, ...args], {
@@ -365,6 +375,8 @@ describe('loop/main.mts', () => {
     expect(o.stderr).toBe('');
     expect(o.status).toBe(0);
     expect(o.stdout.trimEnd().split('\n')).toEqual([
+      // without app settings the run says once that it reads with the login (#1825)
+      'gh: no GitHub App is set up (DELIVER_APP_ID): reads with the login',
       'base: develop',
       '#12 start  [PBI] feat(x): thing 12',
       '#13 waits: not ready: changed since its acceptance  [PBI] feat(x): thing 13',
@@ -404,6 +416,59 @@ describe('loop/main.mts', () => {
       end: 'needs you',
       reason: 'the worker asks: which colour?',
     });
+  });
+
+  it('reads with the token of the GitHub App and leaves neither it nor the key in the output, the log or the events (#1825)', async () => {
+    const token = 'ghs_runToken0123456789abcdef';
+    const pem = String(
+      generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({
+        type: 'pkcs1',
+        format: 'pem',
+      }),
+    );
+    const keyFile = path.join(root, `app-${++count}.pem`);
+    writeFileSync(keyFile, pem);
+    const server = createServer((request, response) => {
+      response.setHeader('content-type', 'application/json');
+      response.end(
+        JSON.stringify(
+          request.url?.endsWith('/installation')
+            ? { id: 5, permissions: { issues: 'write', metadata: 'read' } }
+            : { token, expires_at: '2099-01-01T00:00:00Z' },
+        ),
+      );
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as AddressInfo;
+    const app = { DELIVER_APP_ID: '9', DELIVER_APP_KEY_FILE: keyFile };
+    try {
+      const o = await loop({ issues: [issue(13, { ready: undefined })] }, ['13'], {
+        env: { ...app, DELIVER_APP_API_URL: `http://127.0.0.1:${port}` },
+      });
+      expect(o.status).toBe(2);
+      expect(o.stdout.split('\n')[0]).toBe(
+        'gh: reads o/r with the installation token of the GitHub App 9',
+      );
+      const files = readdirSync(o.dir, { recursive: true, withFileTypes: true })
+        .filter((f) => f.isFile())
+        .map((f) => readFileSync(path.join(f.parentPath, f.name), 'utf8'));
+      const keyLine = pem.split('\n')[1]!;
+      for (const text of [o.stdout, o.stderr, ...files]) {
+        expect(text).not.toContain(token);
+        expect(text).not.toContain(keyLine);
+      }
+      expect(files.some((text) => text.includes('"run.finished"'))).toBe(true);
+    } finally {
+      server.close();
+    }
+    // a key that cannot be read: one line, and the run reads with the login
+    const unreadable = await loop({ issues: [issue(12)] }, ['12', '--dry-run'], {
+      env: { ...app, DELIVER_APP_KEY_FILE: path.join(root, 'missing.pem') },
+    });
+    expect(unreadable.stdout.split('\n').slice(0, 2)).toEqual([
+      'gh: no GitHub App token (the app key cannot be read or signed with): reads with the login',
+      'base: main',
+    ]);
   });
 
   it('ends the run with exit 1 after three sessions in a row without a result', async () => {

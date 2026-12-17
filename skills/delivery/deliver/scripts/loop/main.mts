@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util';
 import { eventsDirectory, pruneRuns, runOrigin } from '../event-dir.mts';
 import { type Emit, openEvents, type Tone as EventTone, uuid7 } from '../events.mts';
 import { readMachineConfig } from '../machine-config.mts';
+import { type AppReads, appKeyOf, appReads, mintReadToken } from './app-token.mts';
 import { MachineSlots, slotsDirectory } from '../machine-slots.mts';
 import { readConfiguredBase } from '../project-config.mts';
 import { type ConfigLayer, readLayers, resolveModel, type Tier } from '../resolve-model.mts';
@@ -173,10 +174,10 @@ type GhTally = {
 function ghTally(): GhTally {
   const issue = new AsyncLocalStorage<GhCounts>();
   const total = noCounts();
-  const budget = ghBudget((kind, route) => {
-    addCount(total, kind, route);
+  const budget = ghBudget((kind, route, token) => {
+    addCount(total, kind, route, token);
     const own = issue.getStore();
-    if (own) addCount(own, kind, route);
+    if (own) addCount(own, kind, route, token);
   });
   return { issue, total, budget, log: (text) => console.log(text) };
 }
@@ -485,7 +486,8 @@ export function summary(ledger: Pick<Ledger, 'merged' | 'needsYou' | 'waiting'>)
 }
 
 /** The five most expensive routes of the run: the most calls GitHub did not answer 304. */
-export function routeSummary({ byRoute }: GhCounts): string[] {
+export function routeSummary({ byRoute, byToken }: GhCounts): string[] {
+  const tokens = Object.entries(byToken).map(([token, c]) => `${token} ${c.calls}`);
   const cost = (c: (typeof byRoute)[string]) => c.calls - c.notModified;
   const top = Object.entries(byRoute).sort(
     ([, a], [, b]) => cost(b) - cost(a) || b.calls - a.calls,
@@ -493,7 +495,7 @@ export function routeSummary({ byRoute }: GhCounts): string[] {
   const lines = top.slice(0, 5).map(([route, c]) => {
     return `  ${route}: ${c.calls} calls, ${c.notModified} not modified, ${c.limitWaits} waits`;
   });
-  return ['top gh routes:', ...lines];
+  return [`gh calls per token: ${tokens.join(', ') || 'none'}`, 'top gh routes:', ...lines];
 }
 
 /** The exit code of a run that was not stopped by a signal. */
@@ -522,6 +524,18 @@ const gitRoot = (cwd: string): string | undefined => {
   }
 };
 
+/** The token of the GitHub App for the reads (#1825); the run says in one line whether it reads with it. */
+async function appOf(repo: string, log: (text: string) => void): Promise<AppReads | undefined> {
+  const key = appKeyOf(process.env, readMachineConfig()?.app);
+  const apiUrl = process.env.DELIVER_APP_API_URL || undefined;
+  const reads = key && appReads(() => mintReadToken(key, repo, { apiUrl }), Date.now, log);
+  if (!key) log('gh: no GitHub App is set up (DELIVER_APP_ID): reads with the login');
+  if (await reads?.token())
+    log(`gh: reads ${repo} with the installation token of the GitHub App ${key!.appId}`);
+  else return undefined;
+  return reads;
+}
+
 /**
  * The world of the run: GitHub over `gh` and the worktrees of `root`; `DELIVER_LOOP_FAKES` names a test module. Both
  * GitHubs share `budget` (quota and counts); their waits for a quota end when the run is stopped.
@@ -533,6 +547,7 @@ async function worldOf(
   signal: AbortSignal,
 ): Promise<World> {
   const { budget } = tally;
+  const app = await appOf(repo, tally.log);
   const fakes = process.env.DELIVER_LOOP_FAKES;
   if (fakes) {
     const real = (p: string) => realpathSync(path.resolve(p));
@@ -547,6 +562,7 @@ async function worldOf(
   const gh = {
     repo,
     budget,
+    app,
     sleep: (ms: number) => clock.sleep(ms),
     now: () => clock.now(),
     log: (text: string) => tally.log(text),
