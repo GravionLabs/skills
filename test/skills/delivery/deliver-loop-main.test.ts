@@ -249,6 +249,13 @@ describe('loop/main.mts', () => {
     });
     const total = (o.events.at(-1)!.deliver as { gh: Counts }).gh;
     expect(total.calls).toBeGreaterThan(gh12!.calls + gh13!.calls);
+    // per route, the fake counting each method as one; an event of a run before #1800 has no byRoute
+    expect(total).toMatchObject({ byRoute: { merge: { calls: 2 } } });
+    expect(ends[0]!.gh).toMatchObject({ byRoute: { merge: { calls: 1 } } });
+    expect(o.stdout).toContain('top gh routes:');
+    const older = structuredClone(o.events.at(-1)!);
+    delete (older.deliver!.gh as { byRoute?: unknown }).byRoute;
+    expect(validate(older)).toBe(true);
     const invalid = o.events.filter((e) => !validate(e));
     expect(invalid).toEqual([]);
   });

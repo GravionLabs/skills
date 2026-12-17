@@ -64,10 +64,10 @@ Sessions and GitHub calls use your `gh` login. Print a model: `node scripts/reso
 
 - Needs you: the label `agent:handover` and one comment of the day on the issue (`<!-- deliver-handover: <date> -->`) with the reason. The issue is not started again in this run; the next run starts it again and removes the label.
 - The last lines list merged, needs you with its reason and waiting with its blocker.
-- Rate limit: reads wait for the reset; 5xx: reads are repeated, writes never.
+- Rate limit: reads wait for the reset and the line names the quota (`X-RateLimit-Resource`); 5xx: reads are repeated, writes never.
 
 ## Output and events
 
 Console (`loop/output.mts`): status lines with the time (`#<nr> start: <title> (<n> open)`, `#<nr> waits for #<blocker>: <reason>`, the result of each session, `#<nr> merged: <url>`), the progress bar when an issue starts, and the text and tool calls (`· Bash <command>`, dimmed) of every running session, indented with `#<nr>`. Colour only on a terminal without `NO_COLOR`.
 
-Run folder `${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`): `loop.log` (the console lines without colour) and the session logs. Agent-events `<run>.jsonl` in `AGENT_EVENTS_DIR`, profile `deliver@3` (`schema/deliver-profile-3.schema.json`): one task `issue-<nr>`, steps `work-<n>` (`deliver.cause`: new, review, check, conflict, no-result), `review-<n>` (`deliver.verdict`) and `merge`; `deliver.worker` and `deliver.session` name each session; `task.finished` carries `deliver.end` and `deliver.gh` (the issue's `gh` calls: `calls`, `notModified`, `limitWaits`), `run.finished` the run's `deliver.gh`. Events are a report: the loop reads none.
+Run folder `${XDG_STATE_HOME:-~/.local/state}/gravionlabs/deliver/<owner>/<repo>/<run>/` (`DELIVER_STATE_DIR`): `loop.log` (the console lines without colour) and the session logs. Agent-events `<run>.jsonl` in `AGENT_EVENTS_DIR`, profile `deliver@3` (`schema/deliver-profile-3.schema.json`): one task `issue-<nr>`, steps `work-<n>` (`deliver.cause`: new, review, check, conflict, no-result), `review-<n>` (`deliver.verdict`) and `merge`; `deliver.worker` and `deliver.session` name each session; `task.finished` carries `deliver.end` and `deliver.gh` (the issue's `gh` calls: `calls`, `notModified`, `limitWaits`, and the same three per route key in `byRoute`), `run.finished` the run's `deliver.gh`; the end of a run prints its five most expensive routes (most calls not answered 304). Events are a report: the loop reads none.

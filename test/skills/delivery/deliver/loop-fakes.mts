@@ -54,13 +54,16 @@ const dir = process.env.FAKE_DIR as string;
 const sha = (n: number) => n.toString(16).padStart(40, '0');
 
 /** `target` whose every method counts one `gh` call first. */
-function counted<T extends object>(target: T, budget?: { count(kind: 'calls'): void }): T {
+function counted<T extends object>(
+  target: T,
+  budget?: { count(kind: 'calls', route: string): void },
+): T {
   return new Proxy(target, {
     get(object, prop, receiver) {
       const value = Reflect.get(object, prop, receiver);
       if (typeof value !== 'function') return value;
       return (...args: unknown[]) => {
-        budget?.count('calls');
+        budget?.count('calls', String(prop));
         return (value as (...a: unknown[]) => unknown).apply(object, args);
       };
     },
@@ -73,7 +76,7 @@ export function create({
 }: {
   repo: string;
   root: string;
-  budget?: { count(kind: 'calls'): void };
+  budget?: { count(kind: 'calls', route: string): void };
 }) {
   const world = JSON.parse(readFileSync(path.join(dir, 'world.json'), 'utf8')) as World;
   const issues = new Map(world.issues.map((i) => [i.number, { state: 'open' as const, ...i }]));

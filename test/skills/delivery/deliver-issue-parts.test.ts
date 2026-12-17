@@ -8,11 +8,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type GhCounts,
   type GhRun,
+  addCount,
   createGitHub,
   ghBudget,
   ghCaller,
   newestChecks,
   noCounts,
+  routeKey,
 } from '../../../skills/delivery/deliver/scripts/loop/github.mts';
 import { issueWorktrees } from '../../../skills/delivery/deliver/scripts/loop/worktree.mts';
 
@@ -93,7 +95,7 @@ const ifNoneMatch = (args: string[]) =>
 describe('ghCaller: conditional reads and the headroom (#1792)', () => {
   const counter = () => {
     const counts: GhCounts = noCounts();
-    return { counts, budget: ghBudget((kind) => counts[kind]++) };
+    return { counts, budget: ghBudget((kind, route) => addCount(counts, kind, route)) };
   };
 
   it('sends the ETag of the last answer again and answers a 304 from the cache', async () => {
@@ -112,7 +114,8 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
       ['api', 'repos/o/r/issues/12', '-i', '-H', 'If-None-Match: W/"e1"'],
       ['api', 'repos/o/r/issues/12', '-i', '-H', 'If-None-Match: W/"e1"'],
     ]);
-    expect(counts).toEqual({ calls: 3, notModified: 1, limitWaits: 0 });
+    const tally = { calls: 3, notModified: 1, limitWaits: 0 };
+    expect(counts).toEqual({ ...tally, byRoute: { 'repos/{repo}/issues/N': tally } });
   });
 
   it('a write drops the entries of the issue and pull request it names and never caches', async () => {
@@ -229,7 +232,8 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
     await call('api', 'repos/o/r/issues/3');
     expect(waited).toEqual([120_000]);
     expect(lines).toEqual([expect.stringMatching(/999 calls left .* waits until 08:02:00 UTC/)]);
-    expect(counts).toEqual({ calls: 3, notModified: 0, limitWaits: 1 });
+    const tally = { calls: 3, notModified: 0, limitWaits: 1 };
+    expect(counts).toEqual({ ...tally, byRoute: { 'repos/{repo}/issues/N': tally } });
     expect(calls).toHaveLength(3);
   });
 
@@ -258,6 +262,72 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
       expect(waited).toEqual(waits);
     },
   );
+});
+
+describe('ghCaller: counts per route and the quota of a wait (#1800)', () => {
+  const sha = '0123456789abcdef0123456789abcdef01234567';
+
+  it.each([
+    [['api', 'repos/o/secret-repo'], 'repos/{repo}'],
+    [['api', 'repos/o/r/pulls/12/commits'], 'repos/{repo}/pulls/N/commits'],
+    [['api', 'repos/o/r/issues/comments/99'], 'repos/{repo}/issues/comments/N'],
+    [
+      ['api', `repos/o/r/commits/${sha}/check-runs?filter=all`],
+      'repos/{repo}/commits/*/check-runs',
+    ],
+    [['api', 'repos/o/r/commits/release/next'], 'repos/{repo}/commits/*'],
+    [['api', 'repos/o/r/rules/branches/release/next'], 'repos/{repo}/rules/branches/*'],
+    [['api', 'repos/o/r/compare/v1.2.3...abc?per_page=1'], 'repos/{repo}/compare/*'],
+    [['api', 'repos/o/r/git/ref/tags/v1.2.3'], 'repos/{repo}/git/ref/tags/*'],
+    [['api', 'repos/o/r/tags?per_page=100'], 'repos/{repo}/tags'],
+    [
+      ['api', 'repos/o/r/collaborators/octocat/permission'],
+      'repos/{repo}/collaborators/*/permission',
+    ],
+    [
+      ['api', '-X', 'DELETE', 'repos/o/r/issues/12/labels/agent%3Ax'],
+      'repos/{repo}/issues/N/labels/*',
+    ],
+    [['api', 'repos/o/r/actions/runs?head_sha=abc'], 'repos/{repo}/actions/runs'],
+    [['api', 'user', '--jq', '.login'], 'user'],
+    [['api', 'graphql', '-f', 'query=query($n:Int!){repository(n:$n){id}}'], 'graphql:repository'],
+    [['pr', 'view', '12', '--repo', 'o/r'], 'pr view'],
+  ])('%j is counted as %s', (args, key) => {
+    expect(routeKey(args)).toBe(key);
+  });
+
+  it.each([
+    ['the header of the refusal', { 'X-RateLimit-Resource': 'graphql' }, '{}', 'graphql '],
+    [
+      'the exhausted quota of rate_limit without one',
+      {},
+      JSON.stringify({ resources: { core: { remaining: 0, reset: 0 } } }),
+      'core ',
+    ],
+    ['nothing when neither says it', {}, '{}', ''],
+  ])('the wait line names %s', async (_, headers, limits, named) => {
+    const refused = Object.assign(new Error('gh failed'), {
+      stderr: 'gh: API rate limit exceeded (HTTP 403)',
+      stdout: included('403 Forbidden', headers),
+    });
+    const { gh } = fakeGh([refused, limits, '{}']);
+    const lines: string[] = [];
+    const counts = noCounts();
+    const call = ghCaller({
+      repo: 'o/r',
+      gh,
+      budget: ghBudget((kind, route) => addCount(counts, kind, route)),
+      log: (line) => lines.push(line),
+      sleep: async () => {},
+    });
+    await call('api', 'repos/o/r/issues/1');
+    expect(lines).toEqual([expect.stringMatching(`^gh api: ${named}rate limit, waits \\d+ s$`)]);
+    expect(counts.byRoute['repos/{repo}/issues/N']).toEqual({
+      calls: 2,
+      notModified: 0,
+      limitWaits: 1,
+    });
+  });
 });
 
 describe('createGitHub: the required checks of the base (#1805)', () => {
