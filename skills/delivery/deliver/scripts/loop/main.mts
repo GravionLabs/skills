@@ -9,13 +9,14 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { eventsDirectory, pruneRuns, runOrigin } from '../event-dir.mts';
-import { type Emit, openEvents, uuid7 } from '../events.mts';
+import { type Emit, openEvents, type Tone as EventTone, uuid7 } from '../events.mts';
 import { readMachineConfig } from '../machine-config.mts';
 import { MachineSlots, slotsDirectory } from '../machine-slots.mts';
 import { readConfiguredBase } from '../project-config.mts';
 import { type ConfigLayer, readLayers, resolveModel, type Tier } from '../resolve-model.mts';
 import { repositoryRuns, repositorySlug } from '../state-dir.mts';
 import {
+  addCount,
   createGitHub,
   type GhBudget,
   type GhCounts,
@@ -172,10 +173,10 @@ type GhTally = {
 function ghTally(): GhTally {
   const issue = new AsyncLocalStorage<GhCounts>();
   const total = noCounts();
-  const budget = ghBudget((kind) => {
-    total[kind]++;
+  const budget = ghBudget((kind, route) => {
+    addCount(total, kind, route);
     const own = issue.getStore();
-    if (own) own[kind]++;
+    if (own) addCount(own, kind, route);
   });
   return { issue, total, budget, log: (text) => console.log(text) };
 }
@@ -326,13 +327,7 @@ function oneMergeAtATime(ctx: Context, nr: number): IssueGitHub {
       );
       return answer;
     });
-  return new Proxy(github, {
-    get(target, prop, receiver) {
-      if (prop === 'merge') return merge;
-      const value = Reflect.get(target, prop, receiver);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
+  return { ...github, merge };
 }
 
 /** Starts one issue; its end goes into the ledger. An error ends this issue as needs you, the others go on. */
@@ -397,55 +392,28 @@ async function errorEnd(ctx: Context, nr: number, error: string): Promise<string
 }
 
 function finish(ctx: Context, ledger: Ledger, nr: number, end: IssueEnd | 'stopped', gh: GhCounts) {
-  if (end === 'stopped') {
-    ctx.emit('task.finished', {
+  const finished = (outcome: string, text: string, deliver: object = {}, tone?: EventTone) => {
+    const body = {
       task: task(nr),
-      outcome: 'cancelled',
-      text: 'stopped',
-      deliver: { gh },
-    });
-    return;
-  }
+      outcome,
+      text: text.slice(0, 1000),
+      deliver: { ...deliver, gh },
+    };
+    ctx.emit('task.finished', body, tone);
+  };
+  if (end === 'stopped') return finished('cancelled', 'stopped');
   if (end.end === 'merged') {
     ledger.merged.set(nr, `pull request #${end.pull}`);
-    ctx.emit(
-      'task.finished',
-      {
-        task: task(nr),
-        outcome: 'succeeded',
-        text: `merged #${end.pull}`,
-        deliver: { end: 'merged', pull: end.pull, gh },
-      },
-      'success',
-    );
-    ctx.emit('progress', {
-      done: ledger.merged.size,
-      total: ledger.seen.size,
-      label: 'issues',
-    });
+    finished('succeeded', `merged #${end.pull}`, { end: 'merged', pull: end.pull }, 'success');
+    ctx.emit('progress', { done: ledger.merged.size, total: ledger.seen.size, label: 'issues' });
     return;
   }
   ledger.needsYou.set(nr, end.reason);
-  ctx.emit(
-    'attention',
-    {
-      id: `needs-you-${nr}`,
-      reason: 'deliver.needs-you',
-      text: `#${nr} needs you: ${end.reason}`.slice(0, 1000),
-      needsYou: true,
-    },
-    'warning',
-  );
-  ctx.emit(
-    'task.finished',
-    {
-      task: task(nr),
-      outcome: 'failed',
-      text: `needs you: ${end.reason}`.slice(0, 1000),
-      deliver: { end: 'needs you', reason: end.reason.slice(0, 1000), gh },
-    },
-    'warning',
-  );
+  const text = `#${nr} needs you: ${end.reason}`.slice(0, 1000);
+  const attention = { id: `needs-you-${nr}`, reason: 'deliver.needs-you', text, needsYou: true };
+  ctx.emit('attention', attention, 'warning');
+  const deliver = { end: 'needs you', reason: end.reason.slice(0, 1000) };
+  finished('failed', `needs you: ${end.reason}`, deliver, 'warning');
 }
 
 const heldBy = (issue: TrackedIssue, select: SelectGitHub) =>
@@ -514,6 +482,18 @@ export function summary(ledger: Pick<Ledger, 'merged' | 'needsYou' | 'waiting'>)
     ...list('needs you', ledger.needsYou),
     ...list('waiting', ledger.waiting),
   ];
+}
+
+/** The five most expensive routes of the run: the most calls GitHub did not answer 304. */
+export function routeSummary({ byRoute }: GhCounts): string[] {
+  const cost = (c: (typeof byRoute)[string]) => c.calls - c.notModified;
+  const top = Object.entries(byRoute).sort(
+    ([, a], [, b]) => cost(b) - cost(a) || b.calls - a.calls,
+  );
+  const lines = top.slice(0, 5).map(([route, c]) => {
+    return `  ${route}: ${c.calls} calls, ${c.notModified} not modified, ${c.limitWaits} waits`;
+  });
+  return ['top gh routes:', ...lines];
 }
 
 /** The exit code of a run that was not stopped by a signal. */
@@ -751,7 +731,7 @@ async function run(input: {
   );
   if (ledger.failed) out.say(`failed: ${ledger.failed}`, 'bad');
   if (signalled) out.say('stopped', 'warn');
-  for (const line of summary(ledger)) out.say(line);
+  for (const line of [...routeSummary(gh.total), ...summary(ledger)]) out.say(line);
   return code;
 }
 
