@@ -7,7 +7,7 @@ metadata:
   opencode/autoinvoke: 'false'
 ---
 
-Plans the releases of a repository. Reads the open Epics, Features, PBIs and Bugs, proposes which `M<nnn>` milestone each Feature belongs to (PBIs and Bugs count towards their Feature and are never assigned: their milestone is set at merge, ADR 0010), asks the open decisions, sets the milestones after approval and keeps `ROADMAP.md` current. `planner` stays free of milestones; milestones are the releases (`github-milestone`).
+Plans the releases of a repository. Reads the open Epics, Features, PBIs and Bugs, proposes which `M<nnn>` milestone each Feature belongs to (PBIs and Bugs count towards their Feature and are never proposed: their milestone is set at merge, ADR 0010; one without a Feature that already has a milestone is shown in it), asks the open decisions, sets the milestones after approval and keeps `ROADMAP.md` current. `planner` stays free of milestones; milestones are the releases (`github-milestone`).
 
 ## Input
 

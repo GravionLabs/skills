@@ -73,8 +73,17 @@ const pbi = (milestone: string, parent?: number | string, ...extra: string[]): I
   milestone,
   parent,
 });
-const feature = (milestone: string | null = null): Issue => ({ labels: ['feature'], milestone });
-const empty = { features: [], cleared: [], unplanned: [], skipped: [], errors: [] };
+const feature = (milestone: string | null = null): Issue => ({
+  labels: ['feature'],
+  milestone,
+});
+const empty = {
+  features: [],
+  cleared: [],
+  unplanned: [],
+  skipped: [],
+  errors: [],
+};
 
 describe('Get-Milestones.ps1 -Mode migrate', () => {
   let worker: PwshWorker;
@@ -115,8 +124,10 @@ describe('Get-Milestones.ps1 -Mode migrate', () => {
       1: feature(),
       2: pbi('M038', 1),
       3: pbi('M039 Next', 1),
+      // no parent issue: planned itself, keeps its milestone
       4: { labels: ['bug'], milestone: 'M038' },
       5: pbi('M038', undefined, 'release-test'),
+      15: pbi('M039 Next'),
       // keeps its later milestone
       6: feature('M040'),
       7: pbi('M038', 6),
@@ -143,7 +154,6 @@ describe('Get-Milestones.ps1 -Mode migrate', () => {
       { number: 9, from: 'M039 Next', feature: 8 },
     ],
     unplanned: [
-      { number: 4, from: 'M038' },
       { number: 10, from: 'M038' },
       { number: 11, from: 'M039 Next' },
     ],
@@ -165,8 +175,12 @@ describe('Get-Milestones.ps1 -Mode migrate', () => {
     expect(real.writes).toEqual([
       '1 M039 Next',
       '8 M039 Next',
-      ...[2, 3, 4, 7, 9, 10, 11].map((n) => `${n} none`),
+      ...[2, 3, 7, 9, 10, 11].map((n) => `${n} none`),
     ]);
+
+    // a Bug or PBI without a parent issue keeps its milestone and is in no list
+    expect(real.writes.join()).not.toMatch(/(^|,)(4|15) /);
+    expect(JSON.stringify(real.out)).not.toMatch(/"number":(4|15)[,}]/);
 
     const again = await run();
     expect(again.out).toEqual({ repo: 'o/r', dryRun: false, ...empty });
@@ -197,9 +211,10 @@ describe('Get-Milestones.ps1 -Mode migrate', () => {
           // below the Feature that would move into the in-flight milestone: stays for a later run
           2: pbi('M038', 1),
           3: { ...pbi('M039 Next', 1), ...change },
-          4: { labels: ['bug'], milestone: 'M038' },
+          4: { labels: ['bug'], milestone: 'M038', parent: 7 },
           5: feature('M040'),
           6: pbi('M038', 5),
+          7: { labels: ['epic'] },
         },
       },
     });
@@ -207,7 +222,10 @@ describe('Get-Milestones.ps1 -Mode migrate', () => {
     expect(r.status).toBe(0);
     expect(out.skipped).toEqual([
       { milestone: 'M039 Next', reason: expect.stringMatching(reason) },
-      { milestone: 'M038', reason: expect.stringMatching(/#2 stays: .* M039 Next/) },
+      {
+        milestone: 'M038',
+        reason: expect.stringMatching(/#2 stays: .* M039 Next/),
+      },
     ]);
     expect(writes).toEqual(['4 none', '6 none']);
     expect(valid(out)).toBe(true);
@@ -215,11 +233,11 @@ describe('Get-Milestones.ps1 -Mode migrate', () => {
 
   it('a Feature that cannot be moved keeps its PBIs; errors[] and exit 1', async () => {
     load({ 'o/r': base });
-    const { r, out, writes } = await run(['-Repo', 'o/r'], '1,4');
+    const { r, out, writes } = await run(['-Repo', 'o/r'], '1,10');
     expect(r.status).toBe(1);
     expect(out.errors).toEqual([
       expect.stringContaining('Feature #1'),
-      expect.stringContaining('#4'),
+      expect.stringContaining('#10'),
     ]);
     expect(out.cleared.map((x: { number: number }) => x.number)).toEqual([7, 9]);
     expect(writes).not.toContain('2 none');
@@ -235,9 +253,15 @@ describe('Get-Milestones.ps1 -Mode migrate', () => {
   });
 
   it('-AllRepos: one result per non-archived repository with open milestones, a failing one does not stop the others', async () => {
-    const one = (): Repo => ({ milestones, issues: { 1: pbi('M038') } });
+    const one = (): Repo => ({
+      milestones,
+      issues: { 1: pbi('M038', 3), 3: { labels: ['epic'] } },
+    });
     load({
-      'o/bad': { milestones, issues: { 2: pbi('M038') } },
+      'o/bad': {
+        milestones,
+        issues: { 2: pbi('M038', 3), 3: { labels: ['epic'] } },
+      },
       'o/r': one(),
       'o/old': { ...one(), archived: true },
       'o/none': { milestones: [], issues: {} },

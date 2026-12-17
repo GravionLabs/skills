@@ -33,15 +33,15 @@
   then creates M<n>. Closed milestones are never touched; a closed or unmoved milestone that would collide exits 1 before the first write. -DryRun only lists
   the renames. Result: renames[], references[] (what is not rewritten: issue bodies of the shifted milestones, ROADMAP.md, release-review-<M<n>>.json state files).
   assign: `assign -Name <M<n>|none> -Issues 1,2,3` sets the milestone of the issues (found as in show; open only; a missing one is never created: exit 1, with -DryRun the plan is made against it (state `missing`) so the rules can be checked first) or clears it (`none`, every level).
-  Everything is checked before the first write (exit 1, nothing changed; ADR 0010): an Objective or an Epic never gets a milestone; a PBI or Bug gets its own at merge and is refused,
-  except a release-test and except -Force (repairs). A Feature is set without looking at its PBIs. An issue already in the target is `unchanged`. -DryRun writes nothing.
+  Everything is checked before the first write (exit 1, nothing changed; ADR 0010): an Objective or an Epic never gets a milestone; a PBI or Bug without a parent issue is planned itself (decision 11), one with a parent issue (any level) is planned through its Feature and is refused
+  except -Force (repairs); the parent is read with `issues/<n>/parent`, a 404 means none, another read error exits 1; a release-test is never checked. A Feature is set without looking at its PBIs. An issue already in the target is `unchanged`. -DryRun writes nothing.
   Result: assigned[] (number, previous, milestone, status set|forced|unchanged).
   renumber: migrates the titles of every numbered milestone, open and closed, to the padded form (`M1 (0.2.0)` -> `M001 (0.2.0)`, `M11.1` -> `M011.1`, `M12 Terminal` -> `M012 Terminal`; topic and version kept; legacy x.y.z and other titles untouched).
   A target title that exists already (also two milestones with the same number) exits 1 before the first write; a number above 999 or a sub-number above 9 is reported in skipped[] and left as it is. A second run plans nothing.
   -DryRun prints the plan (renames[]: number, state, old, new; skipped[]; summary) and writes nothing. -AllRepos: one result per repository in repos[].
-  migrate: moves the open milestones of a non-archived repository to the ADR 0010 form, Features in, open PBIs and Bugs out. A PBI or Bug with an open parent Feature of the
-  same repository: the Feature gets the latest milestone among its open PBIs and Bugs (a Feature in a later one keeps it) and the PBI or Bug is cleared (cleared[]); without
-  such a Feature it is cleared and listed in unplanned[]. release-test issues, closed issues and closed milestones are never touched. A milestone with an open issue labeled agent:*
+  migrate: moves the open milestones of a non-archived repository to the ADR 0010 form, Features in, open PBIs and Bugs out. A PBI or Bug without a parent issue keeps its milestone (not cleared, not in unplanned[]). A PBI or Bug with an open parent Feature of the
+  same repository: the Feature gets the latest milestone among its open PBIs and Bugs (a Feature in a later one keeps it) and the PBI or Bug is cleared (cleared[]); with a
+  parent that is no such Feature it is cleared and listed in unplanned[]. release-test issues, closed issues and closed milestones are never touched. A milestone with an open issue labeled agent:*
   or with an open PR into release/next that closes one of its issues is skipped (skipped[]), and so are the PBIs of a Feature that would move out of or into such a milestone;
   a later run handles them. A Feature that cannot be moved keeps its PBIs; failed reads and writes are in errors[] (exit 1). -DryRun writes nothing.
   Result per repository: repo, dryRun, features[] (number, from, to), cleared[] (number, from, feature), unplanned[] (number, from), skipped[] (milestone, reason), errors[].
@@ -51,7 +51,7 @@
 .PARAMETER Issues
   assign: issue numbers, comma or space separated, `#` allowed (`1,2,#3`).
 .PARAMETER Force
-  assign: set the milestone of a PBI or Bug anyway (repairs); its status is `forced`.
+  assign: set the milestone of a PBI or Bug with a parent issue anyway (repairs); its status is `forced`.
 .PARAMETER NoReleaseTest
   create, insert: skip the release-test issue (New-ReleaseTestIssue.ps1 makes it only when .agents/config.json has release.test, never twice per milestone; result key releaseTest).
 .PARAMETER DryRun
@@ -249,6 +249,8 @@ function Invoke-Migration([string]$repo, $open, $res) {
       $labels = @($i.labels | ForEach-Object { $_.name })
       if (($labels -notcontains 'pbi' -and $labels -notcontains 'bug') -or $labels -contains 'release-test') { continue }
       if (@($labels | Where-Object { $_ -in 'feature', 'epic', 'objective' }).Count) { continue }
+      # without a parent issue it is planned itself and keeps its milestone (ADR 0010, decision 11)
+      if (-not "$($i.parent_issue_url)") { continue }
       $work.Add([pscustomobject]@{ number = [int]$i.number; milestone = $m.title; parentUrl = "$($i.parent_issue_url)"; repoUrl = "$($i.repository_url)"; feature = $null })
     }
   }
@@ -559,7 +561,13 @@ if ($Mode -eq 'assign') {
       if ($i.labels -contains 'epic') { Fail "issue #$n is an Epic: an Epic never has a milestone, nothing was changed" }
       $level = if ($i.labels -contains 'bug') { 'Bug' } elseif ($i.labels -contains 'pbi') { 'PBI' }
       if (-not $level -or $i.labels -contains 'release-test') { continue }
-      if (-not $Force) { Fail "#$n is a ${level}: its milestone is set at merge (ADR 0010); nothing was changed" }
+      # a PBI or Bug without a parent issue may be planned; one with a parent is planned through its Feature
+      $out = & gh api "repos/$Repo/issues/$n/parent" 2>&1 | Out-String
+      if ($LASTEXITCODE -eq 0) { $hasParent = $true }
+      elseif ($out -match '404|Not Found') { $hasParent = $false }
+      else { Fail "reading the parent of #$n failed: nothing was changed" }
+      if (-not $hasParent) { continue }
+      if (-not $Force) { Fail "#$n is a ${level} with a parent issue: plan its Feature instead (ADR 0010); nothing was changed" }
       $i.forced = $true
     }
   }

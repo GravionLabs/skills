@@ -4,7 +4,7 @@ Used by `/roadmap` steps Propose, Decide and Set. State comes from `scripts/Get-
 
 ## Propose
 
-Only Features are planned (`github-issue` `references/milestones.md`, ADR 0010): an Epic never has one, a PBI or Bug is never assigned.
+Only Features are planned (`github-issue` `references/milestones.md`, ADR 0010): an Epic never has one, a PBI or Bug is never proposed (one without a Feature that already has a milestone keeps it and is shown in it, ADR 0010 decision 11).
 
 1. Take `issues[]` and `milestones[]`. Candidates are the Features without a milestone; a Feature already in an open milestone keeps it unless the user asks to move it.
 2. Put every open PBI and Bug under its Feature (`parent`, up the chain). Its size and blockers count towards that Feature; a blocker below another Feature blocks as that Feature, one below the same Feature is ignored.
@@ -17,7 +17,7 @@ Only Features are planned (`github-issue` `references/milestones.md`, ADR 0010):
 | Feature | Title | Open PBIs and Bugs | Size | Blockers | Proposed M<nnn> |
 | :------ | :---- | :----------------- | :--- | :------- | :-------------- |
 
-Mark new milestones as `M004 (new)`. Below the table list every PBI and Bug without a Feature as `unplanned, ships at merge`.
+Mark new milestones as `M004 (new)`. Below the table list every PBI and Bug without a Feature and without a milestone as `unplanned, ships at merge`.
 
 ## Decide
 
@@ -38,7 +38,7 @@ pwsh <skill-dir>/scripts/Set-IssueMilestones.ps1 -Assignment '[{ "issue": 12, "m
 - An issue already in the target milestone is skipped, so a re-run is safe.
 - Output follows `schema/set-issue-milestones.schema.json`: `created[]` and `results[]` (`issue`, `milestone`, `status` `set` or `unchanged`).
 
-- An Epic, or a PBI or Bug (its milestone is set at merge; a `release-test` is allowed), exits 1 and changes nothing.
+- An Epic, or a PBI or Bug with a parent issue (planned through its Feature; a PBI or Bug without a parent issue and a `release-test` are allowed), exits 1 and changes nothing.
 - A Feature is set whatever the milestones of its PBIs.
 
 `planner` asks for a milestone only for the Features it creates; this step assigns the rest.

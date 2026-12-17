@@ -8,8 +8,10 @@ const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
 describe('milestone rule (#327)', () => {
   it('github-issue states the rule in references/milestones.md and links it from SKILL.md', () => {
     const ref = read('skills/github/github-issue/references/milestones.md');
-    expect(ref).toMatch(/\| PBI\s+\| Not planned\. Set at merge into `release\/next`/);
-    expect(ref).toMatch(/\| Bug\s+\| Not planned/);
+    expect(ref).toMatch(
+      /\| PBI\s+\| With a parent issue: not planned\. Set at merge into `release\/next`/,
+    );
+    expect(ref).toMatch(/\| Bug\s+\| Like a PBI: without a parent issue it may be planned/);
     expect(ref).toMatch(/\| Feature\s+\| Planned/);
     expect(ref).toContain('release-branch.yml');
     expect(ref).toMatch(/`release-test` .* stays there/);
@@ -42,7 +44,9 @@ describe('milestone rule (#327)', () => {
     const ready = read('skills/delivery/planner/references/ready.md');
     const section = (name: string) =>
       ready.split(/^## /m).find((s) => s.startsWith(`${name}\n`)) ?? '';
-    expect(section('PBI')).toContain('No milestone (set at merge).');
+    expect(section('PBI')).toContain(
+      'No milestone (set at merge); a PBI without a parent issue may have a planned one',
+    );
     expect(section('Feature')).toContain('Milestone: the release it is planned for, or none.');
     expect(section('Objective')).toContain('Requires: <owner>/<repo>#<feature>');
     expect(section('Bug')).toContain('milestone');
@@ -89,6 +93,45 @@ describe('milestone rule (#327)', () => {
       'github-milestone assign',
     );
     expect(read('site/guides/release.md')).toContain('/github-milestone assign');
+  });
+});
+
+// #1816: a PBI or Bug without a parent issue may be planned; one with a parent is planned through its Feature.
+describe('milestone rule: PBI or Bug without a parent issue (#1816)', () => {
+  it('ADR 0010 amends decision 9 with decision 11', () => {
+    const adr = read(
+      'docs/adr/0010-milestones-hold-features-as-a-roadmap-and-record-what-a-release-shipped.md',
+    );
+    expect(adr).toMatch(/^## Amendment \(#1816\)/m);
+    expect(adr).toMatch(
+      /^11\. A PBI or Bug \*\*without a parent issue\*\* may get a planned milestone/m,
+    );
+    expect(adr).toContain('replaces decision 9');
+    expect(adr).toContain('2026-12-17');
+  });
+
+  it('the rule reads the same in assign, migrate, planner, roadmap and the site', () => {
+    const files = [
+      'skills/github/github-milestone/references/assign.md',
+      'skills/github/github-milestone/references/migrate.md',
+      'skills/delivery/planner/references/interactive.md',
+      'skills/delivery/planner/references/help.md',
+      'skills/delivery/roadmap/references/proposal.md',
+      'skills/delivery/roadmap/references/roadmap-md.md',
+      'skills/delivery/roadmap/references/help.md',
+      'skills/delivery/roadmap/SKILL.md',
+      'skills/github/github-milestone/scripts/Get-Milestones.ps1',
+      'site/delivery/model.md',
+      'site/guides/release.md',
+      'site/guides/roadmap.md',
+      'docs/agents-md-refs/github.md',
+    ];
+    const missing = files.filter(
+      (f) => !/without a parent issue|already has a milestone|that has a milestone/.test(read(f)),
+    );
+    expect(missing).toEqual([]);
+    const stale = files.filter((f) => /gets its own at merge and is refused/.test(read(f)));
+    expect(stale).toEqual([]);
   });
 });
 

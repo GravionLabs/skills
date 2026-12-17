@@ -18,6 +18,12 @@ const handler = `(call) => {
   if (a.includes('-X')) throw new Error('unexpected write: ' + a.join(' '));
   const sub = /issues\\/(\\d+)\\/sub_issues/.exec(p);
   if (sub) return { rest: env('FAKE_SUBS', '{}')[sub[1]] || [] };
+  const par = /issues\\/(\\d+)\\/parent$/.exec(p);
+  if (par) {
+    const parent = env('FAKE_PARENTS', '{}')[par[1]];
+    if (!parent) throw new Error('gh: Not Found (HTTP 404)');
+    return { rest: { number: parent } };
+  }
   const m = /issues\\/(\\d+)$/.exec(p);
   if (m) {
     const cur = env('FAKE_CURRENT', '{}')[m[1]];
@@ -164,7 +170,10 @@ describe('Set-IssueMilestones.ps1', () => {
         { issue: 1, milestone: 'M2' },
         { issue: 2, milestone: 'M5' },
       ],
-      { FAKE_MILESTONES: [ms(1, 'M2 (1.0.0)', 'closed')], FAKE_CURRENT: { 1: null, 2: null } },
+      {
+        FAKE_MILESTONES: [ms(1, 'M2 (1.0.0)', 'closed')],
+        FAKE_CURRENT: { 1: null, 2: null },
+      },
     );
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('closed');
@@ -184,7 +193,10 @@ describe('Set-IssueMilestones.ps1', () => {
     ],
     ['an unknown issue', [{ issue: 7, milestone: 'M1' }], 'not found'],
   ])('exits 1 without writes for %s', async (_n, assignment, msg) => {
-    const r = await run(assignment, { FAKE_MILESTONES: [ms(1, 'M1')], FAKE_CURRENT: { 1: null } });
+    const r = await run(assignment, {
+      FAKE_MILESTONES: [ms(1, 'M1')],
+      FAKE_CURRENT: { 1: null },
+    });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain(msg);
     expect(writes(r.calls)).toEqual([]);
@@ -207,33 +219,50 @@ describe('Set-IssueMilestones.ps1', () => {
         ],
       ],
     ])('refuses an Epic for %s without writes', async (_n, assignment) => {
-      const r = await run(assignment, { ...base, FAKE_LABELS: { 1: ['epic'] } });
+      const r = await run(assignment, {
+        ...base,
+        FAKE_LABELS: { 1: ['epic'] },
+      });
       expect(r.status).toBe(1);
       expect(r.stderr).toContain('Epic never has a milestone');
       expect(writes(r.calls)).toEqual([]);
     });
 
-    it('refuses a PBI without writes, also next to a Feature', async () => {
+    it('refuses a PBI with a parent issue without writes, also next to a Feature', async () => {
       const r = await run(
         [
           { issue: 1, milestone: 'M1' },
           { issue: 3, milestone: 'M2' },
         ],
-        { ...base, FAKE_LABELS: { 1: ['feature'], 3: ['pbi'] } },
+        {
+          ...base,
+          FAKE_LABELS: { 1: ['feature'], 3: ['pbi'] },
+          FAKE_PARENTS: { 3: 1 },
+        },
       );
       expect(r.status).toBe(1);
-      expect(r.stderr).toContain('#3 is a PBI: its milestone is set at merge');
+      expect(r.stderr).toContain('#3 is a PBI with a parent issue');
       expect(writes(r.calls)).toEqual([]);
     });
 
-    it('refuses a Bug without writes', async () => {
+    it('refuses a Bug with a parent issue without writes', async () => {
+      const r = await run([{ issue: 3, milestone: 'M2' }], {
+        ...base,
+        FAKE_LABELS: { 3: ['bug'] },
+        FAKE_PARENTS: { 3: 1 },
+      });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('#3 is a Bug with a parent issue');
+      expect(writes(r.calls)).toEqual([]);
+    });
+
+    it('sets a Bug without a parent issue', async () => {
       const r = await run([{ issue: 3, milestone: 'M2' }], {
         ...base,
         FAKE_LABELS: { 3: ['bug'] },
       });
-      expect(r.status).toBe(1);
-      expect(r.stderr).toContain('#3 is a Bug: its milestone is set at merge');
-      expect(writes(r.calls)).toEqual([]);
+      expect(r.status).toBe(0);
+      expect(writes(r.calls).map((a) => a[2])).toEqual(['3']);
     });
 
     it.each(['M1000', 'M1.10'])('refuses %s up front, before anything is created', async (name) => {
@@ -247,7 +276,9 @@ describe('Set-IssueMilestones.ps1', () => {
       const r = await run([{ issue: 1, milestone: 'M1' }], {
         ...base,
         FAKE_LABELS: { 1: ['feature'] },
-        FAKE_SUBS: { 1: [{ number: 3, state: 'open', milestone: { title: 'M2' } }] },
+        FAKE_SUBS: {
+          1: [{ number: 3, state: 'open', milestone: { title: 'M2' } }],
+        },
       });
       expect(r.status).toBe(0);
       expect(writes(r.calls).map((a) => a[2])).toEqual(['1']);

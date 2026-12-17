@@ -23,15 +23,15 @@ Three repositories make up the model:
 
 ## Issue levels and milestones
 
-| Level     | What it names                        | Milestone                                                |
-| :-------- | :----------------------------------- | :------------------------------------------------------- |
-| Objective | An outcome across repositories       | Never                                                    |
-| Epic      | A large outcome, split into Features | Never                                                    |
-| Feature   | A capability, split into PBIs        | Planned: the release it is meant to ship in, or none     |
-| PBI       | One pull request                     | Not planned: set when it is merged into `release/next`   |
-| Bug       | A symptom to fix, one pull request   | Not planned: set at merge, also without a parent Feature |
+| Level     | What it names                        | Milestone                                                                                                                         |
+| :-------- | :----------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| Objective | An outcome across repositories       | Never                                                                                                                             |
+| Epic      | A large outcome, split into Features | Never                                                                                                                             |
+| Feature   | A capability, split into PBIs        | Planned: the release it is meant to ship in, or none                                                                              |
+| PBI       | One pull request                     | Not planned: set when it is merged into `release/next`; without a parent issue it may be planned when the owner names a milestone |
+| Bug       | A symptom to fix, one pull request   | Like a PBI: planned only without a parent issue and when the owner names a milestone, else set at merge                           |
 
-A milestone is a roadmap entry of Features and the record of what a release shipped ([ADR 0010](https://github.com/GravionLabs/skills/blob/main/docs/adr/0010-milestones-hold-features-as-a-roadmap-and-record-what-a-release-shipped.md)). The `release-branch.yml` workflow of GravionLabs/ci sets the milestone at merge, so merges by hand are recorded too. A `release-test` issue is the exception: it is created in its milestone and stays there. Titles, labels and links: [issue model](../concepts/issue-model.md).
+A milestone is a roadmap entry of Features and the record of what a release shipped ([ADR 0010](https://github.com/GravionLabs/skills/blob/main/docs/adr/0010-milestones-hold-features-as-a-roadmap-and-record-what-a-release-shipped.md)). The `release-branch.yml` workflow of GravionLabs/ci sets the milestone at merge, so merges by hand are recorded too; the release milestone replaces a planned one, so the milestone still records what shipped. A `release-test` issue is the exception: it is created in its milestone and stays there. Titles, labels and links: [issue model](../concepts/issue-model.md).
 
 Order between repositories is written as `Requires:` lines on an Objective, a Feature or an issue:
 

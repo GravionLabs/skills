@@ -7,8 +7,8 @@
   `<!-- roadmap:begin <key> -->` and `<!-- roadmap:end -->` is replaced (keys: intro, where, later, plan <M>, done <M>); everything
   else is hand-written and kept. A plan block of a milestone that is no longer open is removed, and the milestone's done block is
   inserted at `<!-- roadmap:slot done -->` (no slot: before `## Later`, else at the end). New plan blocks go to `<!-- roadmap:slot plan -->`.
-  Plan blocks list Features only (ADR 0010); their open PBIs and Bugs add size, `needs-decision` and blockers to the Feature row.
-  `later` lists the Features without milestone and the PBIs and Bugs without an open Feature ("unplanned, ships at merge").
+  Plan blocks list Features (ADR 0010); their open PBIs and Bugs add size, `needs-decision` and blockers to the Feature row. A PBI or Bug without a Feature that has the milestone is listed below the Features.
+  `later` lists the Features without milestone and the PBIs and Bugs without an open Feature and without a milestone ("unplanned, ships at merge"); one with a milestone is listed in that milestone's plan block.
   A PBI with a `decision:<type>` label is in neither; the `where` row of its parent counts it (`2 decisions open`).
   Output: the unified diff on stdout; the file is written only with -Write. Details: references/roadmap-md.md.
 .PARAMETER State
@@ -137,13 +137,13 @@ $rows = @(foreach ($i in ($issues | Where-Object { $_.level -in 'epic', 'feature
 })
 $blocks['where'] = if ($rows.Count) { Get-Table @('Epic / Feature', 'State', 'Milestone') $rows } else { 'No open Epic or Feature.' }
 
-# Features without a milestone, then the PBIs and Bugs without a Feature (a release-test in its milestone stays there)
+# Features without a milestone, then the PBIs and Bugs without a Feature and without a milestone (one with a milestone is listed in it)
 $later = @(
   foreach ($f in ($features | Where-Object { -not $_.milestone })) {
     $why = Get-Why $f
     , @("#$($f.number)", $f.title, $(if ($why) { $why } else { 'no milestone' }))
   }
-  foreach ($i in ($issues | Where-Object { $_.level -in 'pbi', 'bug' -and -not (Test-Decision $_) -and -not $featureOf.ContainsKey([int]$_.number) -and -not ($_.milestone -and @($_.labels) -contains 'release-test') })) {
+  foreach ($i in ($issues | Where-Object { $_.level -in 'pbi', 'bug' -and -not (Test-Decision $_) -and -not $featureOf.ContainsKey([int]$_.number) -and -not $_.milestone })) {
     , @("#$($i.number)", $i.title, ((@('unplanned, ships at merge', (Get-Why $i)) | Where-Object { $_ }) -join '; '))
   }
 )
@@ -182,6 +182,10 @@ foreach ($m in ($milestones | Sort-Object { Get-Num $_.title }, { $_.title })) {
     })
     $prog = "Progress: $($m.progress) % ($($m.closed) of $($m.open + $m.closed) issues closed)."
     $body = if ($plan.Count) { Get-Table @('Order', 'Feature', 'Title', 'Size', 'Open PBIs and Bugs', 'Depends on / decision') $plan } else { 'No open Features.' }
+    # a PBI or Bug without a Feature that is planned into this milestone (ADR 0010, decision 11); a release-test is not listed
+    $own = @($issues | Where-Object { $_.level -in 'pbi', 'bug' -and -not (Test-Decision $_) -and -not $featureOf.ContainsKey([int]$_.number) -and $_.milestone -eq $m.title -and @($_.labels) -notcontains 'release-test' } | Sort-Object number |
+        ForEach-Object { , @("#$($_.number)", $_.title, $(if ($_.size) { $_.size } else { '?' }), (Get-Why $_)) })
+    if ($own.Count) { $body += "`n`nPBIs and Bugs without a Feature:`n`n" + (Get-Table @('Issue', 'Title', 'Size', 'Depends on / decision') $own) }
     $blocks["plan $key"] = "## $($m.title)`n`n$prog`n`n$body"
   }
 }
