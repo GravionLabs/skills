@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.38.0] — 2026-12-17
+
+### Features
+- **deliver**: The new loop reads with the GitHub App's installation token (#1825) (#1830)
+
+
 ## [6.37.0] — 2026-12-17
 
 ### Features
