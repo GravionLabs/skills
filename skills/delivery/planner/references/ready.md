@@ -34,7 +34,7 @@ Milestone points follow [ADR 0010](https://github.com/GravionLabs/skills/blob/ma
 
 ## PBI
 
-- No milestone (set at merge).
+- No milestone (set at merge); a PBI without a parent issue may have a planned one, only when the owner named it.
 - Testable acceptance criteria.
 - `## Current behavior` and `## Desired behavior`, stated as behavior (not as steps).
 - Files and symbols named, never line numbers (the body must stay valid while the code moves).

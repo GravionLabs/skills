@@ -55,14 +55,26 @@ describe('New-Roadmap.ps1', () => {
       issue(2, 'feature', { parent: 1, milestone: 'M3 Roadmap' }),
       issue(3, 'feature', { parent: 1, milestone: 'M3 Roadmap', size: 'L' }),
       // below Feature 2: still in an older milestone, without size, blocked by a PBI of Feature 3
-      issue(4, 'pbi', { parent: 2, milestone: 'M2', size: null, blockedBy: [6] }),
-      issue(5, 'pbi', { parent: 2, blockedBy: [4], labels: ['pbi', 'needs-decision'] }),
+      issue(4, 'pbi', {
+        parent: 2,
+        milestone: 'M2',
+        size: null,
+        blockedBy: [6],
+      }),
+      issue(5, 'pbi', {
+        parent: 2,
+        blockedBy: [4],
+        labels: ['pbi', 'needs-decision'],
+      }),
       issue(6, 'pbi', { parent: 3, size: 'S' }),
       issue(7, 'feature'),
       issue(8, 'bug', { parent: 7, blockedBy: [2] }),
       issue(9, 'pbi', { labels: ['pbi', 'needs-decision'] }),
       issue(10, 'bug', { milestone: 'M3 Roadmap' }),
-      issue(11, 'pbi', { milestone: 'M3 Roadmap', labels: ['pbi', 'release-test'] }),
+      issue(11, 'pbi', {
+        milestone: 'M3 Roadmap',
+        labels: ['pbi', 'release-test'],
+      }),
     ],
     milestones: [ms(3, 'M3 Roadmap')],
   };
@@ -86,7 +98,11 @@ describe('New-Roadmap.ps1', () => {
     // later: the unscheduled Feature and the PBIs and Bugs without a Feature
     expect(text).toContain('| #7 | [feature] title 7 | blocked by #2 |');
     expect(text).toContain('| #9 | [pbi] title 9 | unplanned, ships at merge; `needs-decision` |');
-    expect(text).toContain('| #10 | [bug] title 10 | unplanned, ships at merge |');
+    // a Bug without a Feature that has the milestone is listed in it, not under later
+    expect(text).toContain('PBIs and Bugs without a Feature:');
+    expect(text).toContain('| Issue | Title | Size | Depends on / decision |');
+    expect(text).toContain('| #10 | [bug] title 10 | M | |');
+    expect(text.slice(text.indexOf('roadmap:begin later'))).not.toContain('| #10 |');
     expect(text).not.toContain('| #8 | [bug]');
     expect(text).not.toContain('| #11 |');
     expect(text).toContain('## Risks');
@@ -190,7 +206,9 @@ describe('New-Roadmap.ps1', () => {
   });
 
   it('rejects state that is not JSON', async () => {
-    const r = await worker.run(['-State', 'not json', '-Path', 'ROADMAP.md'], { cwd: dir });
+    const r = await worker.run(['-State', 'not json', '-Path', 'ROADMAP.md'], {
+      cwd: dir,
+    });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('not valid JSON');
   });

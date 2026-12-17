@@ -2,13 +2,13 @@
 
 A milestone is a roadmap entry of Features and the record of what a release shipped ([ADR 0010](https://github.com/GravionLabs/skills/blob/main/docs/adr/0010-milestones-hold-features-as-a-roadmap-and-record-what-a-release-shipped.md)). The rule is written here once; `planner`, `roadmap`, `deliver` and `github-milestone` follow and check it. Its title is `M<nnn>` (three digits, `M001` to `M999`; the lookup accepts `M11` for `M011`), see `github-milestone`. How milestones fit the path from Objective to release: [delivery model](https://gravionlabs.github.io/skills/delivery/model).
 
-| Level     | Milestone                                                                                                        |
-| :-------- | :--------------------------------------------------------------------------------------------------------------- |
-| Objective | Never (it spans repos and releases).                                                                             |
-| Epic      | Never.                                                                                                           |
-| Feature   | Planned: the release it is meant to ship in (rough roadmap), or none. Moves when its last PBI ships later.       |
-| PBI       | Not planned. Set at merge into `release/next` by GravionLabs/ci `release-branch.yml`: the milestone it ships in. |
-| Bug       | Not planned, also without a parent Feature (urgency is a label). Set at merge, like a PBI.                       |
+| Level     | Milestone                                                                                                                                                                                                                                   |
+| :-------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Objective | Never (it spans repos and releases).                                                                                                                                                                                                        |
+| Epic      | Never.                                                                                                                                                                                                                                      |
+| Feature   | Planned: the release it is meant to ship in (rough roadmap), or none. Moves when its last PBI ships later.                                                                                                                                  |
+| PBI       | With a parent issue: not planned. Set at merge into `release/next` by GravionLabs/ci `release-branch.yml`: the milestone it ships in. Without a parent issue: may be planned, only when the owner names a milestone (decision 11).          |
+| Bug       | Like a PBI: without a parent issue it may be planned when the owner names a milestone (urgency is otherwise a label); with a parent issue it is planned through its Feature. The merge sets the release milestone, replacing a planned one. |
 
 A `release-test` is the exception: it is created in its milestone and stays there.
 
@@ -16,7 +16,7 @@ Why: planning the work is the job of Objectives and Features, and what a release
 
 ## Setting a milestone
 
-Only `github-milestone assign M<nnn>|none #<nr> …` sets or clears the milestone of issues (`scripts/Get-Milestones.ps1 -Mode assign`; `-DryRun` writes nothing). Never set one by hand: the milestone flags of the `gh` issue-edit call (`--milestone`, `--remove-milestone`) are not used in any skill, because they skip the checks below and the report. `assign` takes an open milestone only (a missing `M<nnn>` is not created: `create` first), refuses an Epic or an Objective, and a PBI or Bug that is no `release-test` (except `none`; `-Force` sets a PBI or Bug for repairs), and reports each change as `set`, `forced` or `unchanged`. A Feature created by `github-issue` `references/create-from-plan.md` gets its milestone this way; a PBI or Bug created there gets none.
+Only `github-milestone assign M<nnn>|none #<nr> …` sets or clears the milestone of issues (`scripts/Get-Milestones.ps1 -Mode assign`; `-DryRun` writes nothing). Never set one by hand: the milestone flags of the `gh` issue-edit call (`--milestone`, `--remove-milestone`) are not used in any skill, because they skip the checks below and the report. `assign` takes an open milestone only (a missing `M<nnn>` is not created: `create` first), refuses an Epic or an Objective, and a PBI or Bug with a parent issue of any level (`GET issues/<nr>/parent`; a 404 means none, another read error exits 1; except `none`; `-Force` sets it for repairs), and sets a PBI or Bug without a parent issue like a Feature, and reports each change as `set`, `forced` or `unchanged`. A Feature created by `github-issue` `references/create-from-plan.md` gets its milestone this way; a PBI or Bug created there gets none unless the owner names a milestone for one without a parent issue.
 
 ## Release test
 
@@ -31,6 +31,6 @@ An issue closes when its PR is merged into `release/next` (comment "ships with <
 ## Checks
 
 - An Epic or an Objective in a milestone breaks the rule: `github-milestone assign` refuses both (except `none`), `roadmap` (`Set-IssueMilestones.ps1`) assigns through it. Fix it by clearing the milestone.
-- A Feature whose PBIs sit in other milestones or in none is the normal case, no warning. A PBI or Bug without a milestone is normal until it is merged.
+- A Feature whose PBIs sit in other milestones or in none is the normal case, no warning. A PBI or Bug without a milestone is normal until it is merged. One with a parent issue and a planned milestone is a repair case (`migrate` clears it).
 - An open PBI or Bug still in a milestone from before the migration is allowed; it stays workable until the migration (`github-milestone migrate`) clears it.
 - GravionLabs/ci: `project-needs.yml` (nightly, mode `project`) and `issue-events.yml` (on milestoned and demilestoned events) run `Sync-ProjectNeeds.ps1`, which checks the Current and Milestones fields of the project against the issues' milestones; it does not check the milestone rule itself.

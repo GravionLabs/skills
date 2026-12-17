@@ -55,3 +55,9 @@ Owner decisions (2026-11-27):
 - **Keep the rule as it is.** Rejected: the run showed the overhead above, and the rule is already not kept.
 - **Drop milestones; tags and changelogs only.** Rejected: loses the roadmap view the owner wants and the GitHub view of what shipped in a release.
 - **Milestones only as a release record, no roadmap.** Rejected: nothing shows roughly what comes next per repository; Objectives span repositories and do not show a per-repository order.
+
+## Amendment (#1816): a PBI or Bug without a parent issue may be planned
+
+Owner decision (2026-12-17):
+
+11. A PBI or Bug **without a parent issue** may get a planned milestone, which replaces decision 9. `github-milestone assign` sets it without `-Force`; `migrate` keeps it; `planner` accepts it only when the owner names a milestone; `roadmap` still proposes milestones for Features only and lists such an item in the section of the milestone it already has. A PBI or Bug **with** a parent issue (any level) is planned through its Feature as before: `assign` refuses it, `-Force` repairs it. The parent is read with `GET repos/{owner}/{repo}/issues/<nr>/parent`; a 404 means none. At the merge the release milestone replaces a planned one, so the milestone still records what shipped (GravionLabs/ci#362, a separate change).

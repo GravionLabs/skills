@@ -17,7 +17,7 @@ describe('roadmap help', () => {
   });
 
   it('plans Features only (ADR 0010)', () => {
-    expect(help).toMatch(/PBIs and Bugs are never assigned/);
+    expect(help).toMatch(/PBIs and Bugs are never proposed/);
     expect(help).toContain('unplanned, ships at merge');
     const proposal = fs.readFileSync(path.join(dir, 'references/proposal.md'), 'utf-8');
     expect(proposal).toMatch(/with several for the latest of them/);

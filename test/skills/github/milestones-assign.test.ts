@@ -17,6 +17,13 @@ const handler = `(call) => {
   const p = a[1];
   const sub = /issues\\/(\\d+)\\/sub_issues/.exec(p);
   if (sub) return { rest: env('FAKE_SUBS', '{}')[sub[1]] || [] };
+  const par = /issues\\/(\\d+)\\/parent$/.exec(p);
+  if (par) {
+    if (process.env.FAKE_PARENT_FAIL) throw new Error('HTTP 502 Bad Gateway');
+    const i = env('FAKE_ISSUES', '{}')[par[1]];
+    if (!i || !i.parent) throw new Error('gh: Not Found (HTTP 404)');
+    return { rest: { number: i.parent } };
+  }
   const m = /issues\\/(\\d+)$/.exec(p);
   if (m) {
     const i = env('FAKE_ISSUES', '{}')[m[1]];
@@ -55,6 +62,7 @@ describe('Get-Milestones.ps1 -Mode assign', () => {
     issueData: Record<string, unknown>,
     subs: Record<string, unknown> = {},
     extra: string[] = [],
+    envExtra: Record<string, string> = {},
   ) => {
     const before = fake.calls().length;
     const r = await worker.run(['-Mode', 'assign', '-Name', name, '-Issues', issues, ...extra], {
@@ -64,6 +72,7 @@ describe('Get-Milestones.ps1 -Mode assign', () => {
         FAKE_MILESTONES: JSON.stringify(milestones),
         FAKE_ISSUES: JSON.stringify(issueData),
         FAKE_SUBS: JSON.stringify(subs),
+        ...envExtra,
       },
     });
     const calls = fake.calls().slice(before);
@@ -77,11 +86,20 @@ describe('Get-Milestones.ps1 -Mode assign', () => {
       out: r.status === 0 ? JSON.parse(r.stdout) : null,
     };
   };
-  const pbi = (milestone: string | null = null) => ({ labels: ['pbi'], milestone });
-  const feature = (milestone: string | null = null) => ({ labels: ['feature'], milestone });
+  const pbi = (milestone: string | null = null) => ({
+    labels: ['pbi'],
+    milestone,
+  });
+  const feature = (milestone: string | null = null) => ({
+    labels: ['feature'],
+    milestone,
+  });
 
   it('sets M<n> (numeric lookup finds the padded title with topic) and reports previous', async () => {
-    const { out, writes } = await assign('M3', '1,#2', { 1: feature(), 2: feature('M004') });
+    const { out, writes } = await assign('M3', '1,#2', {
+      1: feature(),
+      2: feature('M004'),
+    });
     expect(out.milestone).toMatchObject({ number: 1, title: 'M003 Market' });
     expect(out.assigned).toEqual([
       { number: 1, previous: null, milestone: 'M003 Market', status: 'set' },
@@ -94,9 +112,16 @@ describe('Get-Milestones.ps1 -Mode assign', () => {
   });
 
   it('a re-run changes nothing (unchanged)', async () => {
-    const { out, writes } = await assign('M003', '1', { 1: feature('M003 Market') });
+    const { out, writes } = await assign('M003', '1', {
+      1: feature('M003 Market'),
+    });
     expect(out.assigned).toEqual([
-      { number: 1, previous: 'M003 Market', milestone: 'M003 Market', status: 'unchanged' },
+      {
+        number: 1,
+        previous: 'M003 Market',
+        milestone: 'M003 Market',
+        status: 'unchanged',
+      },
     ]);
     expect(writes).toEqual([]);
   });
@@ -122,7 +147,12 @@ describe('Get-Milestones.ps1 -Mode assign', () => {
   it('-DryRun against a missing milestone validates against the schema (number null, state missing)', async () => {
     const { r, out } = await assign('M9', '1', { 1: feature() }, {}, ['-DryRun']);
     expect(r.status).toBe(0);
-    expect(out.milestone).toEqual({ number: null, title: 'M9', state: 'missing', url: null });
+    expect(out.milestone).toEqual({
+      number: null,
+      title: 'M9',
+      state: 'missing',
+      url: null,
+    });
     const schema = JSON.parse(
       fs.readFileSync(
         path.join(root, 'skills/github/github-milestone/schema/milestones.schema.json'),
@@ -153,21 +183,29 @@ describe('Get-Milestones.ps1 -Mode assign', () => {
   });
 
   it('refuses an Epic, nothing written', async () => {
-    const { r, writes } = await assign('M3', '1,2', { 1: feature(), 2: { labels: ['epic'] } });
+    const { r, writes } = await assign('M3', '1,2', {
+      1: feature(),
+      2: { labels: ['epic'] },
+    });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('Epic never has a milestone');
     expect(writes).toEqual([]);
   });
 
   it('refuses an Objective, nothing written', async () => {
-    const { r, writes } = await assign('M3', '1,2', { 1: feature(), 2: { labels: ['objective'] } });
+    const { r, writes } = await assign('M3', '1,2', {
+      1: feature(),
+      2: { labels: ['objective'] },
+    });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('Objective never has a milestone');
     expect(writes).toEqual([]);
   });
 
   it('none clears an Epic', async () => {
-    const { out } = await assign('none', '2', { 2: { labels: ['epic'], milestone: 'M004' } });
+    const { out } = await assign('none', '2', {
+      2: { labels: ['epic'], milestone: 'M004' },
+    });
     expect(out.milestone).toBeNull();
     expect(out.assigned).toEqual([{ number: 2, previous: 'M004', milestone: null, status: 'set' }]);
   });
@@ -202,19 +240,57 @@ describe('Get-Milestones.ps1 -Mode assign', () => {
     it.each([
       ['pbi', 'PBI'],
       ['bug', 'Bug'],
-    ])('refuses a %s, also on -DryRun: nothing written', async (label, level) => {
-      for (const extra of [[], ['-DryRun']]) {
-        const { r, writes } = await assign(
-          'M3',
-          '5,1',
-          { 5: { labels: ['feature'] }, 1: { labels: [label] } },
-          {},
-          extra,
-        );
-        expect(r.status).toBe(1);
-        expect(r.stderr).toContain(`#1 is a ${level}: its milestone is set at merge (ADR 0010)`);
-        expect(writes).toEqual([]);
-      }
+    ])('sets a %s without a parent issue and reports set, also on -DryRun', async (label) => {
+      const { out, writes } = await assign('M3', '1', {
+        1: { labels: [label] },
+      });
+      expect(out.assigned).toEqual([
+        {
+          number: 1,
+          previous: null,
+          milestone: 'M003 Market',
+          status: 'set',
+        },
+      ]);
+      expect(writes).toEqual([['issue', 'edit', '1', '--milestone', 'M003 Market']]);
+      const dry = await assign('M3', '1', { 1: { labels: [label] } }, {}, ['-DryRun']);
+      expect(dry.out.assigned[0].status).toBe('set');
+      expect(dry.writes).toEqual([]);
+    });
+
+    it.each([
+      ['pbi', 'PBI'],
+      ['bug', 'Bug'],
+    ])(
+      'refuses a %s with a parent issue, also on -DryRun: nothing written',
+      async (label, level) => {
+        for (const extra of [[], ['-DryRun']]) {
+          const { r, writes } = await assign(
+            'M3',
+            '5,1',
+            { 5: { labels: ['feature'] }, 1: { labels: [label], parent: 5 } },
+            {},
+            extra,
+          );
+          expect(r.status).toBe(1);
+          expect(r.stderr).toContain(`#1 is a ${level} with a parent issue`);
+          expect(writes).toEqual([]);
+        }
+      },
+    );
+
+    it('a failing parent read exits 1 and changes nothing, also for the issues before it', async () => {
+      const { r, writes } = await assign(
+        'M3',
+        '5,1',
+        { 5: { labels: ['pbi'] }, 1: { labels: ['pbi'] } },
+        {},
+        [],
+        { FAKE_PARENT_FAIL: '1' },
+      );
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('reading the parent of #5 failed');
+      expect(writes).toEqual([]);
     });
 
     it('sets a release-test', async () => {
@@ -229,7 +305,11 @@ describe('Get-Milestones.ps1 -Mode assign', () => {
       const { out, writes } = await assign(
         'M3',
         '1,2,5',
-        { 1: pbi(), 2: pbi('M003 Market'), 5: { labels: ['feature'] } },
+        {
+          1: { ...pbi(), parent: 5 },
+          2: { ...pbi('M003 Market'), parent: 5 },
+          5: { labels: ['feature'] },
+        },
         {},
         ['-Force'],
       );
