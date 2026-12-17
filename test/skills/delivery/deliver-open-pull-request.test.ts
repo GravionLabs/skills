@@ -35,6 +35,13 @@ describe('open-pull-request', () => {
     expect(pullRequestTitle(issueText, 7)).toBe('feat(deliver): a script opens it (#7)');
   });
 
+  it('drops the issue number of the issue file and the level prefix (#1819)', () => {
+    expect(pullRequestTitle('# #7 [PBI] feat(deliver): a script opens it\n\nbody', 7)).toBe(
+      'feat(deliver): a script opens it (#7)',
+    );
+    expect(pullRequestTitle('# #7 [Bug] fix: a title\n\nbody', 7)).toBe('fix: a title (#7)');
+  });
+
   it('creates a pull request with the title, Closes and the run', () => {
     const f = fake([]);
     const out = openPullRequest(f.gh, input('Level: medium. Touches the loop.', 'run-1'), f.write);
