@@ -49,15 +49,16 @@ export function markComment(hash: string, date: string): string {
   return `${markerOf(hash)}\nReady: checked on ${date}, accepted by the owner.`;
 }
 
+export const hasReadyLabel = (labels: string[]): boolean =>
+  labels.some((l) => l.toLowerCase() === READY);
+
+/** Whether the comment is a mark if its author may write: the only authors whose permission is worth a read. */
+export const isMarkCandidate = (c: Comment): c is Comment & { author: string } =>
+  MARKER.test(c.body) && TRUSTED.includes(c.authorAssociation) && !!c.author;
+
 // only the marker of an author with write access counts; the association saves the read for anyone else
 const markers = (port: MarkPort, comments: Comment[]) =>
-  comments.filter(
-    (c) =>
-      MARKER.test(c.body) &&
-      TRUSTED.includes(c.authorAssociation) &&
-      !!c.author &&
-      port.canWrite(c.author) === true,
-  );
+  comments.filter((c) => isMarkCandidate(c) && port.canWrite(c.author) === true);
 
 /** `pass` when the label is present and the last marker of an author with write access holds the current hash. */
 export function verifyMark(port: MarkPort, nr: number): GateResult {
@@ -65,7 +66,7 @@ export function verifyMark(port: MarkPort, nr: number): GateResult {
   const state = port.issue(nr);
   const hash = bodyHash(state.body);
   evidence.hash = hash;
-  if (!state.labels.some((l) => l.toLowerCase() === READY))
+  if (!hasReadyLabel(state.labels))
     return { result: 'fail', reason: `#${nr} has no label ${READY}`, evidence };
   const last = markers(port, state.comments).at(-1);
   if (!last) return { result: 'fail', reason: `#${nr} has no ready marker comment`, evidence };
@@ -84,7 +85,7 @@ export function setMark(port: MarkPort, nr: number, date: string): GateResult {
   const state = port.issue(nr);
   const hash = bodyHash(state.body);
   const changed: string[] = [];
-  if (!state.labels.some((l) => l.toLowerCase() === READY)) {
+  if (!hasReadyLabel(state.labels)) {
     port.addLabel(nr, READY);
     changed.push('label');
   }

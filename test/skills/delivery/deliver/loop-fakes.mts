@@ -132,6 +132,11 @@ export function create({
     ...(i.stateReason && { stateReason: i.stateReason }),
     ...(i.milestone && { milestone: i.milestone }),
   });
+  /** An issue as the selection reads it: a marked one carries the label `ready`. */
+  const selected = (i: Issue) => ({
+    ...tracked(i),
+    labels: [...(i.labels ?? []), ...(i.ready ? ['ready'] : [])],
+  });
   const find = (ref: { repo: string; number: number }) =>
     ref.repo === repo
       ? issues.get(ref.number)
@@ -221,14 +226,14 @@ export function create({
     repo,
     async issue(ref: { repo: string; number: number }) {
       const issue = find(ref);
-      return issue && tracked(issue);
+      return issue && selected(issue);
     },
     async parent(ref: { repo: string; number: number }) {
       const parent = find(ref)?.parent;
-      return parent ? tracked(issues.get(parent)!) : undefined;
+      return parent ? selected(issues.get(parent)!) : undefined;
     },
     async subIssues(ref: { repo: string; number: number }) {
-      return [...issues.values()].filter((i) => i.parent === ref.number).map(tracked);
+      return [...issues.values()].filter((i) => i.parent === ref.number).map(selected);
     },
     async milestones() {
       return (world.milestones ?? []).map((m) => ({
@@ -258,10 +263,10 @@ export function create({
       if (!(world.milestones ?? []).some((m) => m.title.startsWith(key))) return undefined;
       return [...issues.values()]
         .filter((i) => i.milestone === key && i.state === 'open')
-        .map(tracked);
+        .map(selected);
     },
-    async readyReason(nr: number) {
-      const ready = issues.get(nr)?.ready;
+    async readyReason({ number }: { number: number }) {
+      const ready = issues.get(number)?.ready;
       if (ready === true) return undefined;
       return ready === 'changed' ? 'not ready: changed since its acceptance' : 'not ready';
     },
