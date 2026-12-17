@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.36.5] — 2026-12-17
+
+### Bug Fixes
+- **github-milestone**: A PBI or Bug without a parent Feature cannot be planned into a milestone (#1816) (#1817)
+
+
 ## [6.36.4] — 2026-12-16
 
 ### Performance
