@@ -27,7 +27,7 @@ const REQUIRED = ['Summary', 'Changes', 'Verification', 'Risk', 'Visual proof'];
 
 /** The title of the pull request: the issue title without its `[Level]` prefix, then ` (#<nr>)`. */
 export function pullRequestTitle(issueText: string, issue: number): string {
-  const first = /^#\s+(.+?)\s*$/m.exec(issueText)?.[1] ?? '';
+  const first = (/^#\s+(.+?)\s*$/m.exec(issueText)?.[1] ?? '').replace(/^#\d+\s+/, '');
   const summary = first.replace(LEVEL_PREFIX, '').replace(/\s*\(#\d+\)$/, '');
   if (!summary) throw new Error(`the issue #${issue} has no title`);
   return `${summary} (#${issue})`;
