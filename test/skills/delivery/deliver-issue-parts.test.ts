@@ -405,6 +405,73 @@ describe('newestChecks', () => {
       'deploy:pass',
     ]);
   });
+
+  /** A check run of job `id` in workflow run `of`. */
+  const job = (of: number, id: number, name: string, conclusion: string) => ({
+    ...run(id, name, 'completed', conclusion),
+    html_url: `https://github.com/o/r/actions/runs/${of}/job/${id}`,
+  });
+  const workflow = (id: number, status = 'completed', workflow_id = 7) => ({
+    id,
+    workflow_id,
+    status,
+  });
+  const replaced = [
+    job(100, 1, 'Title', 'failure'),
+    job(100, 2, 'PR checks passed', 'failure'),
+    job(200, 3, 'Title', 'success'),
+  ];
+  const states = (...args: Parameters<typeof newestChecks>) =>
+    newestChecks(...args).map((c) => `${c.name}:${c.state}`);
+
+  it.each([
+    ['is pending while the newer run is running', 'in_progress', ['PR checks passed:pending']],
+    ['is dropped once the newer run is completed', 'completed', []],
+  ])('a job only the replaced run has %s', (_name, status, missing) => {
+    expect(states(replaced, [], [workflow(200, status), workflow(100)])).toEqual([
+      'Title:pass',
+      ...missing,
+    ]);
+  });
+
+  it('keeps a failed job of the newest run of each workflow', () => {
+    const runs = [job(100, 1, 'test', 'failure'), job(300, 4, 'lint', 'success')];
+    const workflows = [workflow(100), workflow(300, 'completed', 8)];
+    expect(states(runs, [], workflows)).toEqual(['test:fail', 'lint:pass']);
+  });
+
+  it('keeps a status and the check run of another app', () => {
+    const other = { ...job(100, 1, 'snyk', 'failure'), app: { slug: 'snyk' } };
+    const status = {
+      context: 'deploy',
+      state: 'failure',
+      target_url: null,
+      updated_at: '2026-12-15T08:00:00Z',
+    };
+    expect(states([other], [status], [workflow(100), workflow(200)])).toEqual([
+      'snyk:fail',
+      'deploy:fail',
+    ]);
+  });
+
+  it('reads the workflow runs of the commit with one more call', async () => {
+    const routes: string[] = [];
+    const gh: GhRun = async (args) => {
+      const route = args[1]!;
+      routes.push(route);
+      if (route.includes('/actions/runs'))
+        return JSON.stringify({ workflow_runs: [workflow(100), workflow(200, 'queued')] });
+      if (route.includes('/check-runs')) return JSON.stringify({ check_runs: replaced });
+      return '[]';
+    };
+    const checks = await createGitHub({ repo: 'o/r', gh }).checks('abc');
+    expect(checks.map((c) => c.state)).toEqual(['pass', 'pending']);
+    expect(routes).toEqual([
+      'repos/o/r/actions/runs?head_sha=abc&per_page=100',
+      'repos/o/r/commits/abc/check-runs?filter=all&per_page=100',
+      'repos/o/r/commits/abc/statuses?per_page=100',
+    ]);
+  });
 });
 
 describe('issueWorktrees', () => {
