@@ -13,6 +13,7 @@ import {
 } from '../../../skills/delivery/deliver/scripts/loop/requires.mts';
 import {
   createSelectGitHub,
+  holdReason,
   resolveBase,
   type SelectGitHub,
   selection,
@@ -212,11 +213,10 @@ describe('createSelectGitHub: the ready mark', () => {
   const body = 'the text';
   const mark = markComment(bodyHash(body), '2026-12-15');
   const ghOf =
-    (comments: { login: string; association: string; body: string }[], issueBody = body) =>
+    (comments: { login: string; association: string; body: string }[], routes: string[] = []) =>
     async (args: string[]) => {
       const route = args[1] ?? '';
-      if (route === 'repos/o/r/issues/12')
-        return JSON.stringify({ body: issueBody, labels: [{ name: 'ready' }] });
+      routes.push(route);
       if (route.startsWith('repos/o/r/issues/12/comments')) {
         const page = comments.map((c, id) => ({
           id,
@@ -254,7 +254,37 @@ describe('createSelectGitHub: the ready mark', () => {
     ],
     ['no mark', [], body, 'not ready'],
   ])('%s', async (_case, comments, issueBody, reason) => {
-    const github = createSelectGitHub({ repo: 'o/r', gh: ghOf(comments, issueBody) });
-    expect(await github.readyReason(12)).toBe(reason);
+    const github = createSelectGitHub({ repo: 'o/r', gh: ghOf(comments) });
+    const issue = tracked(12, { body: issueBody, labels: ['pbi', 'ready'] });
+    expect(await github.readyReason(issue)).toBe(reason);
+  });
+
+  it('reads the comments, not the issue, and the permission of marker authors only', async () => {
+    const chatter = Array.from({ length: 10 }, (_, i) => ({
+      login: `member${i}`,
+      association: 'MEMBER',
+      body: 'a remark',
+    }));
+    const routes: string[] = [];
+    const comments = [...chatter, { login: 'owner', association: 'OWNER', body: mark }];
+    const github = createSelectGitHub({ repo: 'o/r', gh: ghOf(comments, routes) });
+    const issue = tracked(12, { body, labels: ['pbi', 'Ready'] });
+
+    expect(await github.readyReason(issue)).toBeUndefined();
+
+    expect(routes.filter((r) => r === 'repos/o/r/issues/12')).toEqual([]);
+    expect(routes.filter((r) => r.includes('/collaborators/'))).toEqual([
+      'repos/o/r/collaborators/owner/permission',
+    ]);
+  });
+
+  it('holds an issue without the label ready as not ready, without any read', async () => {
+    const github = createSelectGitHub({
+      repo: 'o/r',
+      gh: async (args) => {
+        throw new Error(`unexpected read ${args.join(' ')}`);
+      },
+    });
+    expect(await holdReason(tracked(12), github)).toBe('not ready');
   });
 });
