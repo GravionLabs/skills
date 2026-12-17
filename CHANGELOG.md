@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.37.0] — 2026-12-17
+
+### Features
+- **deliver**: The loop counts its GitHub calls per route and names the quota it waits for (#1800) (#1828)
+
+
 ## [6.36.8] — 2026-12-17
 
 ### Bug Fixes
