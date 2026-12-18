@@ -18,9 +18,21 @@ export function mergeMethodFor(base: string, defaultBranch: string): 'merge' | '
 export const MERGE_COMMITS_QUERY =
   'query($owner:String!,$name:String!,$number:Int!,$search:String!){repository(owner:$owner,name:$name){issue(number:$number){closedByPullRequestsReferences(includeClosedPrs:true,first:50){nodes{merged mergeCommit{oid} repository{nameWithOwner}}}}}search(query:$search,type:ISSUE,first:100){nodes{... on PullRequest{title mergeCommit{oid}}}}}';
 
+const repository = (repo: string) => `repository(owner:"${repo.replace('/', '",name:"')}")`;
 /** The `query=` field of the combined check state of a commit; the alias names its route key (`graphql:checkState`). */
 export const checkStateQuery = (repo: string, commit: string) =>
-  `query={checkState:repository(owner:"${repo.split('/')[0]}",name:"${repo.split('/')[1]}"){object(oid:"${commit}"){... on Commit{statusCheckRollup{state}}}}}`;
+  `query={checkState:${repository(repo)}{object(oid:"${commit}"){... on Commit{statusCheckRollup{state}}}} rateLimit{cost}}`;
+
+/** Reads of `pull` this close together are answered together, two or more by one GraphQL query (#1835)... */
+export const BATCH_WINDOW_MS = 2000;
+/** ...whose checks of a head serve the check reads of the same turn this long. */
+export const BATCH_KEEP_MS = 10_000;
+// a pull request, and the check suites, check runs and statuses of its head named as their REST reads name them
+const PULL =
+  'state headRefOid mergeable autoMergeRequest{enabledAt} commits(last:1){nodes{commit{oid committedDate statusCheckRollup{state} status{contexts{context state target_url:targetUrl updated_at:createdAt}} checkSuites(first:20){totalCount nodes{status app{slug} workflowRun{id:databaseId workflow{databaseId}} checkRuns(first:100,filterBy:{checkType:ALL}){totalCount nodes{id:databaseId name status conclusion html_url:permalink}}}}}}}';
+/** The `query=` field of the batched read of pull requests (`graphql:pulls`), with its cost. */
+export const pullsQuery = (repo: string, numbers: number[]) =>
+  `query={pulls:${repository(repo)}{${numbers.map((n) => `p${n}:pullRequest(number:${n}){${PULL}}`).join(' ')}} rateLimit{cost}}`;
 
 type MergedNode = {
   merged?: boolean;
@@ -92,6 +104,8 @@ export function passingFailure(stderr: string): string | undefined {
     ?.trim();
 }
 
+// The repository a route or a GraphQL query names: owner and name.
+const REPO_OF = /(?:^repos\/|repository\(owner:")([^/?"\n]+)(?:\/|",name:")([^/?"\n]+)/m;
 // Flags that make `gh api` write (a field turns the default method into POST).
 const WRITE_FLAGS = ['-X', '--method', '-f', '-F', '--field', '--raw-field', '--input'];
 const writes = (args: string[]): boolean =>
@@ -141,7 +155,7 @@ export type CheckState = {
 export type MergeAnswer = { ok: true } | { ok: false; reason: string };
 const OK: MergeAnswer = { ok: true };
 /** A refused merge or auto-merge: the first line of what `gh` said. */
-const refusal = (error: unknown): MergeAnswer => {
+const refusal = (error: unknown): { ok: false; reason: string } => {
   const why = stderrOf(error).trim() || (error as Error).message;
   return { ok: false, reason: why.split('\n')[0] ?? why };
 };
@@ -210,18 +224,22 @@ const ghProcess: GhRun = (args, env) =>
   });
 
 export const stderrOf = (error: unknown) => String((error as { stderr?: string }).stderr ?? '');
+/** A failed call whose stderr names `status` (`/HTTP 404/`) answers undefined; any other failure is thrown. */
+export const missing = (status: RegExp) => (error: unknown) => {
+  if (status.test(stderrOf(error))) return undefined;
+  throw error;
+};
 const stdoutOf = (error: unknown) => String((error as { stdout?: string }).stdout ?? '');
 
-/** What a run counts of its `gh` calls (#1792): every call, the reads GitHub answered 304, the waits for a quota. */
-type Tally = { calls: number; notModified: number; limitWaits: number };
+/** What a run counts of its `gh` calls (#1792): every call, the reads GitHub answered 304, the waits for a quota, and the points GraphQL queries cost (#1835). */
+type Tally = { calls: number; notModified: number; limitWaits: number; points?: number };
 /** The totals and their parts per `routeKey` (#1800) and per token, `app` or `login` (#1825). */
 export type GhCounts = Tally & { byRoute: Record<string, Tally>; byToken: Record<string, Tally> };
 const zero = (): Tally => ({ calls: 0, notModified: 0, limitWaits: 0 });
 export const noCounts = (): GhCounts => ({ ...zero(), byRoute: {}, byToken: {} });
-export function addCount(counts: GhCounts, kind: keyof Tally, route: string, token: string): void {
-  counts[kind]++;
-  (counts.byRoute[route] ??= zero())[kind]++;
-  (counts.byToken[token] ??= zero())[kind]++;
+export function addCount(counts: GhCounts, kind: keyof Tally, route: string, token: string, n = 1) {
+  const tallies = [counts, (counts.byRoute[route] ??= zero()), (counts.byToken[token] ??= zero())];
+  for (const tally of tallies) tally[kind] = (tally[kind] ?? 0) + n;
 }
 
 // the parts of a route that name a thing (a ref, tag, label or login), which may hold slashes
@@ -248,7 +266,7 @@ export function routeKey(args: string[]): string {
  * reset under way per token, and where the counts go.
  */
 export type GhBudget = {
-  count(kind: keyof Tally, route: string, token: string): void;
+  count(kind: keyof Tally, route: string, token: string, n?: number): void;
   quota: Map<string, { remaining: number; reset: number }>;
   waits: Map<string, Promise<void>>;
 };
@@ -376,7 +394,10 @@ export function ghCaller({
     if (!read) {
       if (!reads)
         for (const nr of numbersOf(args.find((a) => a.startsWith('repos/')) ?? '')) forget(nr);
-      return gh(args, env);
+      const out = await gh(args, env);
+      const cost = Number(/"rateLimit":\s*\{\s*"cost":\s*(\d+)/.exec(out)?.[1]);
+      if (cost) budget.count('points', counted, token, cost);
+      return out;
     }
     const key = `${token} ${read.route}`;
     const held = cache.get(key);
@@ -416,11 +437,11 @@ export function ghCaller({
     let repeats = 0;
     let limits = 0;
     const route = routeKey(args);
-    const named = /^repos\/([^/?]+\/[^/?]+)/.exec(args.find((a) => a.startsWith('repos/')) ?? '');
-    // a read of the run's repository goes with the app, unless the app may not read its route
+    const named = REPO_OF.exec(args.join('\n'))?.slice(1).join('/');
+    // a read of the run's repository (a GraphQL query of it too) goes with the app, unless the app may not read its route
     let viaApp =
       isRead(args) &&
-      (named?.[1] ?? args[args.indexOf('--repo') + 1])?.toLowerCase() === repo.toLowerCase() &&
+      (named ?? args[args.indexOf('--repo') + 1])?.toLowerCase() === repo.toLowerCase() &&
       !app?.denied.has(route);
     let renewed = false;
     let stale = false;
@@ -450,6 +471,8 @@ export function ghCaller({
           app!.denied.add(route);
           continue;
         }
+        // the batched read neither waits nor repeats: REST reads its pull requests at once (#1835)
+        if (route === 'graphql:pulls') throw error;
         if (isRateLimit(stderr)) {
           // the quota of the token that was refused: the app's own for the app
           const wait = await limitWait((a) => gh(a, env), limits, now);
@@ -534,6 +557,16 @@ type PullView = {
 };
 type Rule = { parameters?: { required_status_checks?: { context: string }[] } };
 type Status = { context: string; state: string; target_url: string | null; updated_at: string };
+type Nodes<T> = { totalCount: number; nodes: T[] };
+type GraphPull = Omit<PullView, 'commits'> & { commits: Nodes<{ commit: GraphCommit }> };
+type Suite = Pick<WorkflowRun, 'status'> & { app: CheckRun['app']; checkRuns: Nodes<CheckRun> };
+type Run = { id: number; workflow: { databaseId: number } };
+/** The head of a pull request in the answer of `pullsQuery`. */
+type GraphCommit = PullView['commits'][number] & {
+  statusCheckRollup: { state: string } | null;
+  status: { contexts: Status[] } | null;
+  checkSuites: Nodes<Suite & { workflowRun: Run | null }>;
+};
 type Comment = { id: number; body: string | null; user: { login?: string } | null };
 
 const text = (issue: RestIssue): IssueText => ({
@@ -591,11 +624,41 @@ export function newestChecks(
   return [...fromRuns, ...fromStatuses];
 }
 
+/** The checks of a head of `pullsQuery` as `checks` reads them with REST (#1835); undefined when a list was cut. */
+export function graphChecks({ checkSuites: suites, status }: GraphCommit) {
+  const lists = [suites, ...suites.nodes.map((s) => s.checkRuns)];
+  if (lists.some((list) => list.totalCount !== list.nodes.length)) return undefined;
+  return newestChecks(
+    suites.nodes.flatMap((s) => s.checkRuns.nodes.map((run) => ({ ...run, app: s.app }))),
+    status?.contexts ?? [],
+    suites.nodes.flatMap(({ workflowRun: w, status }) =>
+      w ? [{ id: w.id, workflow_id: w.workflow.databaseId, status }] : [],
+    ),
+  );
+}
+
+/** The state of a pull request from `gh pr view --json` or the batched query: the last change is its head's commit. */
+function pullState(view: PullView): PullState {
+  const head = view.commits.find((c) => c.oid === view.headRefOid) ?? view.commits.at(-1);
+  const [state, mergeable] = [view.state.toLowerCase(), view.mergeable as PullState['mergeable']];
+  return {
+    state: state === 'merged' || state === 'open' ? state : 'closed',
+    head: view.headRefOid,
+    mergeable: /^(MERGEABLE|CONFLICTING)$/.test(mergeable) ? mergeable : 'UNKNOWN',
+    changedAt: Date.parse(head?.committedDate ?? ''),
+    autoMerge: Boolean(view.autoMergeRequest),
+  };
+}
+
 const branchOfIssue = (nr: number) => new RegExp(`^[a-z]+/${nr}-`);
+/** A GraphQL answer with its states in lower case, as REST writes them (#1835). */
+export const restCase = (out: string) =>
+  out.replace(/"(state|status|conclusion)":\s*"\w+"/g, (value) => value.toLowerCase());
 
 /** The GitHub of the flow over `gh`. */
 export function createGitHub(options: GitHubOptions): IssueGitHub {
-  const { repo } = options;
+  const { repo, log, sleep = (ms) => new Promise((done) => setTimeout(done, ms)) } = options;
+  const { now = Date.now } = options;
   const gh = ghCaller(options);
   const api = async <T,>(route: string): Promise<T> => JSON.parse(await gh('api', route)) as T;
   const pages = async <T,>(route: string): Promise<T[]> =>
@@ -612,6 +675,42 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
   /** The issue of each pull request `pulls` read: a merge drops the cached reads of the issue it closes too. */
   const issueOf = new Map<number, number>();
 
+  /** The reads of `pull` of the open window, per pull request (#1835): nothing is kept past its query. */
+  let window: Map<number, ((state?: PullState) => void)[]> | undefined;
+  /** The heads the last query saw: their checks serve the check reads of the same turn. */
+  let heads = new Map<string, { at: number; rollup: string; checks?: CheckState[] }>();
+  const fresh = (commit: string) =>
+    [heads.get(commit)].find((held) => held && now() - held.at <= BATCH_KEEP_MS);
+  /** The reads of one window: two or more pull requests in one GraphQL query; one, or a failed query, with REST. */
+  const readTogether = async () => {
+    const asked = window ?? new Map<number, never>();
+    window = undefined;
+    heads = new Map();
+    const states = new Map<number, PullState>();
+    try {
+      const query = pullsQuery(repo, [...asked.keys()]);
+      const out = asked.size > 1 ? restCase(await gh('api', 'graphql', '-f', query)) : '{}';
+      for (const [key, view] of Object.entries<GraphPull>(JSON.parse(out).data?.pulls ?? {})) {
+        const commits = view.commits.nodes.map((node) => node.commit);
+        for (const c of commits) {
+          const rollup = c.statusCheckRollup?.state.toUpperCase() ?? '';
+          heads.set(c.oid, { at: now(), rollup, checks: graphChecks(c) });
+        }
+        states.set(Number(key.slice(1)), pullState({ ...view, commits }));
+      }
+    } catch (error) {
+      states.clear();
+      const { reason } = refusal(error);
+      log?.(`gh: the query of ${asked.size} pull requests failed, REST reads them: ${reason}`);
+    }
+    for (const [nr, reads] of asked) for (const read of reads) read(states.get(nr));
+  };
+  const together = (number: number) =>
+    new Promise<PullState | undefined>((read) => {
+      if (!window) void sleep(BATCH_WINDOW_MS).then(readTogether, readTogether);
+      (window ??= new Map()).set(number, [...(window.get(number) ?? []), read]);
+    });
+
   const pullOf = (p: RestPull, nr: number): PullOfIssue => ({
     number: p.number,
     url: p.html_url,
@@ -626,13 +725,8 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
       return text(await api<RestIssue>(`repos/${repo}/issues/${nr}`));
     },
 
-    async parent(nr) {
-      try {
-        return text(await api<RestIssue>(`repos/${repo}/issues/${nr}/parent`));
-      } catch (error) {
-        if (/HTTP 404/.test(stderrOf(error))) return undefined;
-        throw error;
-      }
+    parent(nr) {
+      return api<RestIssue>(`repos/${repo}/issues/${nr}/parent`).then(text, missing(/HTTP 404/));
     },
 
     async pulls(nr, base) {
@@ -667,28 +761,25 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
 
     async pull(number) {
       const fields = 'state,headRefOid,mergeable,commits,autoMergeRequest';
-      const view = JSON.parse(await pr('view', number, '--json', fields)) as PullView;
-      const mergeable = ['MERGEABLE', 'CONFLICTING'].includes(view.mergeable)
-        ? (view.mergeable as PullState['mergeable'])
-        : 'UNKNOWN';
-      const state = view.state === 'MERGED' ? 'merged' : view.state === 'OPEN' ? 'open' : 'closed';
-      const head = view.commits.find((c) => c.oid === view.headRefOid) ?? view.commits.at(-1);
-      return {
-        state,
-        head: view.headRefOid,
-        mergeable,
-        changedAt: Date.parse(head?.committedDate ?? ''),
-        autoMerge: Boolean(view.autoMergeRequest),
-      };
+      return (
+        (await together(number)) ??
+        pullState(JSON.parse(await pr('view', number, '--json', fields)) as PullView)
+      );
     },
 
     async checkState(commit) {
-      const answer = JSON.parse(await gh('api', 'graphql', '-f', checkStateQuery(repo, commit)));
-      const state: string = answer.data.checkState.object?.statusCheckRollup?.state ?? '';
+      const state =
+        fresh(commit)?.rollup ??
+        JSON.parse(await gh('api', 'graphql', '-f', checkStateQuery(repo, commit))).data.checkState
+          .object?.statusCheckRollup?.state ??
+        '';
       return state === 'SUCCESS' ? 'success' : /FAILURE|ERROR/.test(state) ? 'failure' : 'pending';
     },
 
     async checks(commit) {
+      // a red check is read with REST: the worker gets its job and log from there
+      const held = fresh(commit)?.checks;
+      if (held?.every((c) => c.state !== 'fail')) return held;
       // read before the check runs: a run completed here has all its jobs in the next answer
       const workflowRuns = (
         await pages<{ workflow_runs: WorkflowRun[] }>(
@@ -758,11 +849,8 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     },
 
     async removeLabel(nr, label) {
-      try {
-        await write('DELETE', `issues/${nr}/labels/${encodeURIComponent(label)}`);
-      } catch (error) {
-        if (!/HTTP 404/.test(stderrOf(error))) throw error;
-      }
+      const route = `issues/${nr}/labels/${encodeURIComponent(label)}`;
+      await write('DELETE', route).catch(missing(/HTTP 404/));
     },
 
     async upsertComment(nr, marker, body) {

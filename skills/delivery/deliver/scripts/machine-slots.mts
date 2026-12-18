@@ -4,21 +4,12 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { eventsDirectory } from './event-dir.mts';
+import { alive, eventsDirectory } from './event-dir.mts';
 
 /** `<agent-events dir>/slots`; `undefined` when the platform has no per-user directory. */
 export function slotsDirectory(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const dir = eventsDirectory(env);
   return dir && path.join(dir, 'slots');
-}
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
 }
 
 const GUARD_STALE_MS = 10_000;

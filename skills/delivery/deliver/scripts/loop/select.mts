@@ -1,26 +1,11 @@
 // The selection of the loop (#1771): which issues a run delivers, and whether one may start (the rules are in
 // `references/loop.md`). Reads only; the text of an issue is data.
-import {
-  hasReadyLabel,
-  isMarkCandidate,
-  verifyMark,
-} from '../../../planner/scripts/ready-mark.mts';
-import {
-  type GitHubOptions,
-  MERGE_COMMITS_QUERY,
-  ghCaller,
-  mergeCommitsOf,
-  newestRelease,
-  stderrOf,
-} from './github.mts';
-import {
-  type RequiresReader,
-  type TrackedIssue,
-  holdLabel,
-  isKind,
-  milestoneKey,
-  waitReason,
-} from './requires.mts';
+import { hasReadyLabel, isMarkCandidate } from '../../../planner/scripts/ready-mark.mts';
+import { verifyMark } from '../../../planner/scripts/ready-mark.mts';
+import { type GitHubOptions, MERGE_COMMITS_QUERY, ghCaller, mergeCommitsOf } from './github.mts';
+import { missing, newestRelease, stderrOf } from './github.mts';
+import { type RequiresReader, type TrackedIssue, holdLabel, isKind } from './requires.mts';
+import { milestoneKey, waitReason } from './requires.mts';
 
 export type Target = { kind: 'issue'; number: number } | { kind: 'milestone'; key: string };
 
@@ -147,14 +132,8 @@ export function createSelectGitHub(options: GitHubOptions): SelectGitHub {
   const pages = async <T,>(route: string): Promise<T[]> =>
     (JSON.parse(await gh('api', route, '--paginate', '--slurp')) as T[][]).flat();
   /** `undefined` for HTTP 404 (and 410, a deleted issue). */
-  const found = async <T,>(route: string): Promise<T | undefined> => {
-    try {
-      return await api<T>(route);
-    } catch (error) {
-      if (/HTTP (404|410)/.test(stderrOf(error))) return undefined;
-      throw error;
-    }
-  };
+  const found = <T,>(route: string): Promise<T | undefined> =>
+    api<T>(route).catch(missing(/HTTP (404|410)/));
   const access = new Map<string, boolean>();
   const mayWrite = async (login: string): Promise<boolean | undefined> => {
     const key = login.toLowerCase();

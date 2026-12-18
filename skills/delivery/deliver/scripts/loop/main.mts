@@ -16,44 +16,16 @@ import { MachineSlots, slotsDirectory } from '../machine-slots.mts';
 import { readConfiguredBase } from '../project-config.mts';
 import { type ConfigLayer, readLayers, resolveModel, type Tier } from '../resolve-model.mts';
 import { repositoryRuns, repositorySlug } from '../state-dir.mts';
-import {
-  addCount,
-  createGitHub,
-  type GhBudget,
-  type GhCounts,
-  ghBudget,
-  type IssueGitHub,
-  noCounts,
-} from './github.mts';
+import { addCount, createGitHub, ghBudget, noCounts } from './github.mts';
+import type { GhBudget, GhCounts, IssueGitHub } from './github.mts';
 import { DEFAULT_HARNESS } from './harness/index.mts';
 import type { TrackedIssue } from './requires.mts';
-import {
-  type Clock,
-  realClock,
-  deliverIssue,
-  HANDOVER_LABEL,
-  handoverMarker,
-  type IssueEnd,
-  type RunSession,
-} from './issue.mts';
-import {
-  createSelectGitHub,
-  holdReason,
-  parseTargets,
-  resolveBase,
-  type SelectGitHub,
-  SelectionError,
-  selection,
-  type Target,
-} from './select.mts';
-import {
-  colourOn,
-  type Console,
-  createConsole,
-  resultLine,
-  type Tone,
-  waitLine,
-} from './output.mts';
+import { realClock, deliverIssue, HANDOVER_LABEL, handoverMarker } from './issue.mts';
+import type { Clock, IssueEnd, RunSession } from './issue.mts';
+import { createSelectGitHub, holdReason, parseTargets, resolveBase } from './select.mts';
+import { type SelectGitHub, SelectionError, selection, type Target } from './select.mts';
+import { colourOn, type Console, createConsole, resultLine, type Tone } from './output.mts';
+import { waitLine } from './output.mts';
 import { runSession } from './session.mts';
 import { overlaps, parseTouches } from '../touches.mts';
 import { type IssueWorktrees, issueWorktrees } from './worktree.mts';
@@ -68,12 +40,7 @@ export const NO_RESULT_LIMIT = 3;
 export const DEFAULT_SESSIONS = 4;
 export const PROFILE = 'deliver@3';
 
-export type Options = {
-  targets: Target[];
-  base?: string;
-  watch: boolean;
-  dryRun: boolean;
-};
+export type Options = { targets: Target[]; base?: string; watch: boolean; dryRun: boolean };
 
 /** What the loop reads and writes outside this process. Tests replace it (`DELIVER_LOOP_FAKES`). */
 export type World = {
@@ -168,10 +135,9 @@ type GhTally = {
 function ghTally(): GhTally {
   const issue = new AsyncLocalStorage<GhCounts>();
   const total = noCounts();
-  const budget = ghBudget((kind, route, token) => {
-    addCount(total, kind, route, token);
-    const own = issue.getStore();
-    if (own) addCount(own, kind, route, token);
+  const budget = ghBudget((kind, route, token, n) => {
+    for (const counts of [total, issue.getStore()])
+      if (counts) addCount(counts, kind, route, token, n);
   });
   return { issue, total, budget, log: (text) => console.log(text) };
 }
@@ -462,17 +428,21 @@ export function summary(ledger: Pick<Ledger, 'merged' | 'needsYou' | 'waiting'>)
   ];
 }
 
-/** The five most expensive routes of the run: the most calls GitHub did not answer 304. */
+/** The five most expensive routes of the run (the most calls GitHub did not answer 304), and its GraphQL queries with their points (#1835). */
 export function routeSummary({ byRoute, byToken }: GhCounts): string[] {
   const tokens = Object.entries(byToken).map(([token, c]) => `${token} ${c.calls}`);
   const cost = (c: (typeof byRoute)[string]) => c.calls - c.notModified;
   const top = Object.entries(byRoute).sort(
     ([, a], [, b]) => cost(b) - cost(a) || b.calls - a.calls,
   );
+  const graphql = top.filter(([route]) => route.startsWith('graphql:'));
+  const sum = (key: 'calls' | 'points') => graphql.reduce((n, [, c]) => n + (c[key] ?? 0), 0);
   const lines = top.slice(0, 5).map(([route, c]) => {
-    return `  ${route}: ${c.calls} calls, ${c.notModified} not modified, ${c.limitWaits} waits`;
+    const points = c.points ? `, ${c.points} points` : '';
+    return `  ${route}: ${c.calls} calls, ${c.notModified} not modified, ${c.limitWaits} waits${points}`;
   });
-  return [`gh calls per token: ${tokens.join(', ') || 'none'}`, 'top gh routes:', ...lines];
+  const total = `graphql: ${sum('calls')} calls, ${sum('points')} points`;
+  return [`gh calls per token: ${tokens.join(', ') || 'none'}`, total, 'top gh routes:', ...lines];
 }
 
 /** The exit code of a run that was not stopped by a signal. */

@@ -45,6 +45,120 @@ const refuse = (gh: FakeGitHub) =>
 const flag = (prompt: string, name: string) =>
   new RegExp(`--${name} ([^\\s\`]+)`).exec(/`(\/deliver[^`]*)`/.exec(prompt)?.[1] ?? '')?.[1];
 
+const headOf = (nr: number) => String(nr).padStart(40, 'c');
+
+/**
+ * `deliverIssue` of `issues` at once over `createGitHub` and a fake `gh`: each has the open pull request `nr + 88` at
+ * `headOf(nr)`, its review approves, auto-merge goes on, and GitHub merges it after the third read of its pending checks.
+ */
+async function autoMergeOverGh(issues: number[]) {
+  const at = '2026-12-15T08:00:00Z';
+  const of = issues.map((nr) => ({
+    nr,
+    pull: nr + 88,
+    head: headOf(nr),
+    auto: false,
+    merged: false,
+    polls: 0,
+  }));
+  const merges: string[][] = [];
+  const poll = (p: (typeof of)[number]) => ((p.merged = ++p.polls === 3), { state: 'PENDING' });
+  const view = (p: (typeof of)[number]) => ({
+    state: p.merged ? 'MERGED' : 'OPEN',
+    headRefOid: p.head,
+    mergeable: 'MERGEABLE',
+    autoMergeRequest: p.auto ? { enabledAt: at } : null,
+  });
+  const rest = (p: (typeof of)[number]) => ({
+    number: p.pull,
+    html_url: `u/${p.pull}`,
+    state: p.merged ? 'closed' : 'open',
+    merged_at: p.merged ? at : null,
+    closed_at: p.merged ? at : null,
+    body: `Closes #${p.nr}`,
+    head: { ref: `feat/${p.nr}-t`, sha: p.head, repo: { full_name: 'o/r' } },
+  });
+  const gh: GhRun = async (args) => {
+    const [command, route = '', number] = args;
+    const query = args.at(-1)!;
+    const pull = of.find((p) => String(p.pull) === number);
+    if (command === 'pr' && route === 'view')
+      return JSON.stringify({ ...view(pull!), commits: [{ oid: pull!.head, committedDate: at }] });
+    if (command === 'pr' && route === 'merge') {
+      merges.push(args);
+      pull!.auto = true;
+      return '';
+    }
+    if (route === 'graphql' && query.includes('checkState')) {
+      const rollup = poll(of.find((p) => query.includes(p.head))!);
+      return JSON.stringify({ data: { checkState: { object: { statusCheckRollup: rollup } } } });
+    }
+    if (route === 'graphql') {
+      const asked = of.filter((p) => query.includes(`p${p.pull}:`));
+      const commit = (p: (typeof of)[number]) => ({
+        oid: p.head,
+        committedDate: at,
+        statusCheckRollup: poll(p),
+        status: null,
+        checkSuites: { totalCount: 0, nodes: [] },
+      });
+      const pulls = asked.map((p) => [
+        `p${p.pull}`,
+        { ...view(p), commits: { nodes: [{ commit: commit(p) }] } },
+      ]);
+      return JSON.stringify({ data: { pulls: Object.fromEntries(pulls), rateLimit: { cost: 1 } } });
+    }
+    if (route.endsWith('/parent'))
+      throw Object.assign(new Error('gh'), { stderr: 'gh: Not Found (HTTP 404)' });
+    const issue = of.find((p) => route.endsWith(`/issues/${p.nr}`));
+    if (issue)
+      return JSON.stringify({
+        number: issue.nr,
+        title: '[PBI] feat(x): t',
+        body: '- [ ] it works',
+        state: 'open',
+        labels: [],
+        created_at: at,
+      });
+    if (route.includes('pulls?state=open'))
+      return JSON.stringify(of.filter((p) => !p.merged).map(rest));
+    if (route.includes('pulls?state=closed'))
+      return JSON.stringify(of.filter((p) => p.merged).map(rest));
+    if (route.includes('/events')) return '[]';
+    if (route.includes('/rules/branches/'))
+      return JSON.stringify([
+        {
+          type: 'required_status_checks',
+          parameters: { required_status_checks: [{ context: 'ci' }] },
+        },
+      ]);
+    if (route === 'repos/o/r') return JSON.stringify({ default_branch: 'main' });
+    return '';
+  };
+  const counts = noCounts();
+  const github = createGitHub({
+    repo: 'o/r',
+    gh,
+    budget: ghBudget((kind, route, token, n) => addCount(counts, kind, route, token, n)),
+    // the window ends once every issue has gone as far as it can
+    sleep: () => new Promise((done) => setImmediate(done)),
+  });
+  const ends = await Promise.all(
+    issues.map((nr) => {
+      const approve = {
+        verdict: 'approve',
+        findings: [],
+        unmet: [],
+        head: headOf(nr),
+        comment: 'ok',
+      };
+      const session = (async () => ({ ok: true, value: approve })) as RunSession;
+      return deliverIssue({ ...fresh().input, issue: nr, github, session });
+    }),
+  );
+  return { counts, merges, ends };
+}
+
 describe('deliverIssue: the state table', () => {
   it('ready -> working -> reviewing -> merging -> merged: merges exactly the reviewed commit', async () => {
     const { gh, sessions, worktrees, input } = fresh();
@@ -528,87 +642,39 @@ describe('deliverIssue: auto-merge (#1834)', () => {
   });
 
   it('counts no check-run, status or workflow-run route while auto-merge waits, over a fake gh', async () => {
-    const head = 'c'.repeat(40);
-    let auto = false;
-    let merged = false;
-    let polls = 0;
-    const merges: string[][] = [];
-    const at = '2026-12-15T08:00:00Z';
-    const pr = () => ({
-      number: 100,
-      html_url: 'u/100',
-      state: merged ? 'closed' : 'open',
-      merged_at: merged ? at : null,
-      closed_at: merged ? at : null,
-      body: 'Closes #12',
-      head: { ref: 'feat/12-t', sha: head, repo: { full_name: 'o/r' } },
-    });
-    const gh: GhRun = async (args) => {
-      const [command, route = ''] = args;
-      if (command === 'pr' && route === 'view')
-        return JSON.stringify({
-          state: merged ? 'MERGED' : 'OPEN',
-          headRefOid: head,
-          mergeable: 'MERGEABLE',
-          commits: [{ oid: head, committedDate: at }],
-          autoMergeRequest: auto ? { enabledAt: at } : null,
-        });
-      if (command === 'pr' && route === 'merge') {
-        merges.push(args);
-        auto = true;
-        return '';
-      }
-      if (route === 'graphql') {
-        // GitHub merges after the third read of a pending state
-        merged = ++polls === 3;
-        return JSON.stringify({
-          data: { checkState: { object: { statusCheckRollup: { state: 'PENDING' } } } },
-        });
-      }
-      if (route.endsWith('/parent'))
-        throw Object.assign(new Error('gh'), { stderr: 'gh: Not Found (HTTP 404)' });
-      if (route.endsWith('/issues/12'))
-        return JSON.stringify({
-          number: 12,
-          title: '[PBI] feat(x): t',
-          body: '- [ ] it works',
-          state: 'open',
-          labels: [],
-          created_at: at,
-        });
-      if (route.includes('pulls?state=open')) return JSON.stringify(merged ? [] : [pr()]);
-      if (route.includes('pulls?state=closed')) return JSON.stringify(merged ? [pr()] : []);
-      if (route.includes('/events')) return '[]';
-      if (route.includes('/rules/branches/'))
-        return JSON.stringify([
-          {
-            type: 'required_status_checks',
-            parameters: { required_status_checks: [{ context: 'ci' }] },
-          },
-        ]);
-      if (route === 'repos/o/r') return JSON.stringify({ default_branch: 'main' });
-      return '';
-    };
-    const counts = noCounts();
-    const github = createGitHub({
-      repo: 'o/r',
-      gh,
-      budget: ghBudget((kind, route, token) => addCount(counts, kind, route, token)),
-    });
-    const approve = { verdict: 'approve', findings: [], unmet: [], head, comment: 'approve' };
-    const end = await deliverIssue({
-      ...fresh().input,
-      github,
-      session: (async () => ({ ok: true, value: approve })) as RunSession,
-    });
-    expect(end).toEqual({ end: 'merged', pull: 100 });
+    const { counts, merges, ends } = await autoMergeOverGh([12]);
+    expect(ends).toEqual([{ end: 'merged', pull: 100 }]);
     expect(merges).toEqual([
-      ['pr', 'merge', '100', '--repo', 'o/r', '--auto', '--squash', '--match-head-commit', head],
+      [
+        'pr',
+        'merge',
+        '100',
+        '--repo',
+        'o/r',
+        '--auto',
+        '--squash',
+        '--match-head-commit',
+        headOf(12),
+      ],
     ]);
     expect(
       Object.keys(counts.byRoute).filter((k) => /check-runs|statuses|actions/.test(k)),
     ).toEqual([]);
     expect(counts.byRoute['graphql:checkState']?.calls).toBe(3);
+    // one waiting issue reads its pull request alone, as before (#1835)
+    expect(counts.byRoute['graphql:pulls']).toBeUndefined();
+    expect(counts.byRoute['pr view']?.calls).toBe(4);
+  });
+
+  it('reads the pull requests of issues waiting at once in one GraphQL query per round, not one read each (#1835)', async () => {
+    const { counts, merges, ends } = await autoMergeOverGh([12, 13, 14]);
+    expect(ends).toEqual([100, 101, 102].map((pull) => ({ end: 'merged', pull })));
+    expect(merges.map((m) => m[2])).toEqual(['100', '101', '102']);
+    // each round one query for all three: the read before the review, then the waits until GitHub merges
+    expect(counts.byRoute['graphql:pulls']?.calls).toBe(3);
+    expect(counts.byRoute['graphql:pulls']?.points).toBe(3);
+    expect(counts.byRoute['pr view']).toBeUndefined();
+    expect(counts.byRoute['graphql:checkState']).toBeUndefined();
   });
 
   it.each([
