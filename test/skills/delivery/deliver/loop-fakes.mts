@@ -175,8 +175,17 @@ export function create({
         head: p.head,
         mergeable: 'MERGEABLE' as const,
         changedAt: p.changedAt,
+        autoMerge: false,
       };
     },
+    // no required checks: the loop merges by itself and never hands the merge to auto-merge
+    async checkState() {
+      return 'pending' as const;
+    },
+    async enableAutoMerge() {
+      return { ok: false as const, reason: 'no auto-merge in the loop fakes' };
+    },
+    async disableAutoMerge() {},
     async checks(commit: string) {
       const pull = headOf(commit);
       const state = pull && issues.get(pull.issue)?.checks === 'fail' ? 'fail' : 'pass';

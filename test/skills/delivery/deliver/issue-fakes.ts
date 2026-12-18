@@ -34,7 +34,12 @@ export const fail = (name = 'ci'): CheckState => ({
   job: 7,
 });
 
-type Pull = PullOfIssue & { mergeable: PullState['mergeable']; changedAt: number };
+/** `autoMerge`: the method of the auto-merge that is on; like GitHub it stays on after a push. */
+type Pull = PullOfIssue & {
+  mergeable: PullState['mergeable'];
+  changedAt: number;
+  autoMerge?: string;
+};
 
 /** Thrown by a fake to end the function in the middle, like a crash. */
 export class Crash extends Error {}
@@ -63,6 +68,12 @@ export class FakeGitHub implements IssueGitHub {
   /** Answers of merge calls, used first; then a merge succeeds. */
   mergeAnswers: MergeAnswer[] = [];
   merges: { number: number; commit: string; method: string }[] = [];
+  /** Answers of enable calls, used first; then auto-merge goes on when the head is the commit. */
+  autoMergeAnswers: MergeAnswer[] = [];
+  /** The enable and disable calls, in order. */
+  autoMergeCalls: string[] = [];
+  /** What GitHub's auto-merge merged: the head when its checks were green, whatever commit it was enabled for. */
+  autoMerged: { number: number; commit: string; method: string }[] = [];
   comments: { id: number; body: string }[] = [];
   pullComments: { number: number; body: string }[] = [];
   closedIssue = false;
@@ -112,18 +123,60 @@ export class FakeGitHub implements IssueGitHub {
     this.call('parent');
     return this.feature;
   }
+  /** GitHub's auto-merge: merges an open pull request with it on as soon as its head is green and mergeable. */
+  private autoMerge() {
+    for (const p of this.prs)
+      if (p.state === 'open' && p.autoMerge && p.mergeable === 'MERGEABLE')
+        if (this.rollup(p.head) === 'success') {
+          p.state = 'merged';
+          this.autoMerged.push({ number: p.number, commit: p.head, method: p.autoMerge });
+        }
+  }
+  private rollup(commit: string) {
+    const checks = this.checksOf.get(commit) ?? [pass()];
+    if (checks.some((c) => c.state === 'fail')) return 'failure' as const;
+    return checks.length > 0 && checks.every((c) => c.state === 'pass') ? 'success' : 'pending';
+  }
+
   async pulls() {
     this.call('pulls');
-    return this.prs.map(({ mergeable: _, changedAt: __, ...p }) => ({ ...p }));
+    this.autoMerge();
+    return this.prs.map(({ mergeable: _, changedAt: __, autoMerge: ___, ...p }) => ({ ...p }));
   }
   async pull(number: number): Promise<PullState> {
     this.call('pull');
+    this.autoMerge();
     const p = this.prs.find((x) => x.number === number)!;
-    return { state: p.state, head: p.head, mergeable: p.mergeable, changedAt: p.changedAt };
+    return {
+      state: p.state,
+      head: p.head,
+      mergeable: p.mergeable,
+      changedAt: p.changedAt,
+      autoMerge: p.autoMerge !== undefined,
+    };
   }
   async checks(commit: string) {
     this.call('checks');
     return this.checksOf.get(commit) ?? [pass()];
+  }
+  async checkState(commit: string) {
+    this.call('checkState');
+    return this.rollup(commit);
+  }
+  async enableAutoMerge(number: number, commit: string, method: 'merge' | 'squash') {
+    this.call('enableAutoMerge');
+    this.autoMergeCalls.push(`enable ${commit}`);
+    const answer = this.autoMergeAnswers.shift();
+    if (answer) return answer;
+    const p = this.prs.find((x) => x.number === number)!;
+    if (p.head !== commit) return { ok: false as const, reason: 'Head branch was modified' };
+    p.autoMerge = method;
+    return { ok: true as const };
+  }
+  async disableAutoMerge(number: number) {
+    this.call('disableAutoMerge');
+    this.autoMergeCalls.push('disable');
+    delete this.prs.find((x) => x.number === number)!.autoMerge;
   }
   async requiredChecks() {
     return this.required;
