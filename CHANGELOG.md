@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.38.5] — 2026-12-18
+
+### Bug Fixes
+- **deliver**: A write refused by a rate limit waits for the reset and is sent again (#1832) (#1847)
+
+
 ## [6.38.4] — 2026-12-18
 
 ### Documentation
