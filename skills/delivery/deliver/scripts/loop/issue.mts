@@ -11,6 +11,7 @@ import {
   type IssueGitHub,
   type IssueText,
   type PullOfIssue,
+  type PullState,
   mergeMethodFor,
 } from './github.mts';
 import {
@@ -109,6 +110,8 @@ type Run = DeliverIssueInput & {
   checks?: CheckState[];
   /** What the last read of `merging` saw and the pause after it. */
   poll?: { seen: string; ms: number };
+  /** The approved commit the merge was handed to GitHub for, once (#1834); a refusal leaves the merge to the loop. */
+  handedOff?: string;
 };
 
 /** Delivers one issue: a worker, the review, the merge, until it is merged or needs a person. */
@@ -163,7 +166,7 @@ const issueDocument = (issue: IssueText) => `# #${issue.number} ${issue.title}\n
 async function step(run: Run): Promise<IssueEnd | undefined> {
   const pulls = await run.github.pulls(run.issue, run.base);
   const merged = pulls.find((p) => p.state === 'merged' && p.closes);
-  if (merged) return finish(run, merged, false);
+  if (merged) return finish(run, merged, run.handedOff === merged.head);
   const open = pulls.filter((p) => p.state === 'open');
   if (open.length > 1)
     return needsYou(
@@ -213,12 +216,8 @@ async function worker(
     reviewFile = path.join(run.dir, `cause-${n}.md`);
     writeFileSync(reviewFile, cause);
   }
-  const command = [
-    `/deliver ${run.issue} --base ${run.base} --issue-file ${run.issueFile}`,
-    reviewFile && `--review-file ${reviewFile}`,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const reviewArg = reviewFile ? ` --review-file ${reviewFile}` : '';
+  const command = `/deliver ${run.issue} --base ${run.base} --issue-file ${run.issueFile}${reviewArg}`;
   const { model, effort } = run.model('implement', tier);
   run.log?.(`#${run.issue} worker session ${n} of ${BUDGET} (${tier}, ${model})`);
   const result = await run.session<WorkerResult>(
@@ -254,6 +253,8 @@ async function worker(
 
 /** Reviews the head of the pull request on the strong tier; a review without a valid verdict is repeated once. */
 async function review(run: Run, pull: PullOfIssue): Promise<IssueEnd | undefined> {
+  // no approval in this process for this head: auto-merge, from before a push or a restart, goes off (#1834)
+  await disarm(run, pull.number, (await run.github.pull(pull.number)).autoMerge);
   const placed = await run.worktrees.place(run.issue, pull.branch, pull.head);
   if ('needsYou' in placed) return needsYou(run, placed.needsYou);
   const approved = run.conflictOf;
@@ -333,7 +334,9 @@ async function merging(
   const state = await github.pull(pull.number);
   if (state.state !== 'open' || state.head !== approval.commit) return undefined;
   // counted from the last change of the pull request, as GitHub records it: a restart counts the same
-  if (!(clock.now() - state.changedAt < MERGE_LIMIT_MS))
+  const late = !(clock.now() - state.changedAt < MERGE_LIMIT_MS);
+  if (late || state.mergeable === 'CONFLICTING') await disarm(run, pull.number, state.autoMerge);
+  if (late)
     return needsYou(
       run,
       `no merge of #${pull.number} within ${MERGE_LIMIT_MS / 60_000} minutes after its last change`,
@@ -345,6 +348,16 @@ async function merging(
       `# Conflict\n\nThe branch ${pull.branch} of #${pull.number} conflicts with ${run.base}: merge origin/${run.base} into it.\n`,
       'conflict',
     );
+  const method = mergeMethodFor(run.base, await github.defaultBranch());
+  // once per approval, and only with required checks: without them GitHub would merge before any check ran
+  const handOff = !state.autoMerge && run.handedOff !== approval.commit;
+  if (handOff && (await github.requiredChecks(run.base)).length > 0) {
+    run.handedOff = approval.commit;
+    const answer = await github.enableAutoMerge(pull.number, approval.commit, method);
+    if (!answer.ok) run.log?.(`#${run.issue} auto-merge refused: ${answer.reason}`, 'warn');
+    state.autoMerge = answer.ok;
+  }
+  if (state.autoMerge) return autoMerging(run, pull, approval.commit, state);
   // checks settled for this head (required ones green, or green twice): they are not read again
   const settled = run.green?.commit === approval.commit && run.green.confirmed && run.checks;
   const checks = settled || (await github.checks(approval.commit));
@@ -362,7 +375,6 @@ async function merging(
   if (run.green && (enough || now - run.green.at >= GREEN_SPAN_MS)) {
     run.green.confirmed = true;
     if (state.mergeable === 'MERGEABLE') {
-      const method = mergeMethodFor(run.base, await github.defaultBranch());
       const answer = await github.merge(pull.number, approval.commit, method);
       if (answer.ok) return finish(run, pull, true);
       // a check may have been run again and turned red: the next turn reads the checks again
@@ -374,11 +386,16 @@ async function merging(
       );
     }
   }
-  const seen = JSON.stringify([state.state, state.head, state.mergeable, checks]);
-  const left = MERGE_LIMIT_MS - (now - state.changedAt);
   // no backoff while checks run; an unchanged refused merge keeps it
-  const pause = green || refused ? nextPoll(run, seen) : (run.poll = { seen, ms: POLL_MS }).ms;
-  await clock.sleep(Math.max(1000, Math.min(pause, left)));
+  const seen = JSON.stringify([state.state, state.head, state.mergeable, checks]);
+  return pause(run, state, seen, Boolean(green) || refused);
+}
+
+/** Sleeps `POLL_MS`, with `backoff` longer while `seen` stays unchanged; never past the merge limit. */
+async function pause(run: Run, state: PullState, seen: string, backoff: boolean) {
+  const ms = backoff ? nextPoll(run, seen) : (run.poll = { seen, ms: POLL_MS }).ms;
+  const left = MERGE_LIMIT_MS - (run.clock.now() - state.changedAt);
+  await run.clock.sleep(Math.max(1000, Math.min(ms, left)));
   return undefined;
 }
 
@@ -387,6 +404,29 @@ function nextPoll(run: Run, seen: string): number {
   const ms = run.poll?.seen === seen ? Math.min(run.poll.ms + POLL_MS, POLL_MAX_MS) : POLL_MS;
   run.poll = { seen, ms };
   return ms;
+}
+
+/**
+ * Auto-merge is on for the approved head (#1834): GitHub merges, the loop reads only the combined state of the checks,
+ * and the single checks only when it is failure, for the worker. A red check turns auto-merge off before that worker.
+ */
+async function autoMerging(run: Run, pull: PullOfIssue, commit: string, state: PullState) {
+  const rollup = await run.github.checkState(commit);
+  const red =
+    rollup === 'failure' ? (await run.github.checks(commit)).filter((c) => c.state === 'fail') : [];
+  if (red.length > 0) {
+    await disarm(run, pull.number, true);
+    return redChecks(run, pull, red);
+  }
+  const seen = JSON.stringify([state.head, state.mergeable, rollup]);
+  return pause(run, state, seen, rollup !== 'pending');
+}
+
+/** Turns auto-merge off when it is on: before a session that may push, a review, or a needs you. */
+async function disarm(run: Run, number: number, on: boolean): Promise<void> {
+  if (!on) return;
+  await run.github.disableAutoMerge(number);
+  run.log?.(`#${run.issue} auto-merge of #${number} off`);
 }
 
 /** A check red on the tip of the base too needs a person; otherwise a worker gets the log tail. */
