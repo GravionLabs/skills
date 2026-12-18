@@ -1,0 +1,3 @@
+#!/bin/sh
+# The opt-in gh wrapper (#1565): link this file as `gh` into a directory on PATH before the real gh.
+exec node "$(dirname "$(readlink -f "$0")")/../scripts/gh-wrapper.mts" "$@"

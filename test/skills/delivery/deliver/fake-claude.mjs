@@ -16,6 +16,7 @@ writeFileSync(
     tmpdir: process.env.TMPDIR ?? null,
     tmpdirExists: !!process.env.TMPDIR && existsSync(process.env.TMPDIR),
     hidden: Object.keys(process.env).filter((name) => /^DELIVER_(SESSION_TOKEN|APP_)/.test(name)),
+    ghWrapper: process.env.DELIVER_GH_WRAPPER ?? null,
   }),
 );
 if (process.env.TMPDIR) writeFileSync(path.join(process.env.TMPDIR, 'left'), 'x');

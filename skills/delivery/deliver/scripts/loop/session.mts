@@ -180,7 +180,12 @@ async function run<T>(input: SessionInput<T>): Promise<SessionResult<T>> {
     if (!file) return { ok: false, cause: 'failed', detail: 'the harness built no command' };
     const child = spawn(file, args, {
       cwd: input.cwd,
-      env: { ...withoutHidden(input.env ?? process.env), ...scratch.env },
+      // the `gh` wrapper (#1565) stays off: a session reads with the login
+      env: {
+        ...withoutHidden(input.env ?? process.env),
+        ...scratch.env,
+        DELIVER_GH_WRAPPER: 'off',
+      },
       // a process group of its own: its end takes everything the session started
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
