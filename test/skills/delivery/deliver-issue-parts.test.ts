@@ -16,6 +16,7 @@ import {
   noCounts,
   routeKey,
 } from '../../../skills/delivery/deliver/scripts/loop/github.mts';
+import { createSelectGitHub } from '../../../skills/delivery/deliver/scripts/loop/select.mts';
 import { issueWorktrees } from '../../../skills/delivery/deliver/scripts/loop/worktree.mts';
 
 const failure = (stderr: string) => Object.assign(new Error('gh failed'), { stderr });
@@ -341,6 +342,22 @@ describe('ghCaller: counts per route and the quota of a wait (#1800)', () => {
   });
 });
 
+describe('a missing issue, parent or label', () => {
+  const gone = (status: string) => failure(`gh: Not Found (HTTP ${status})`);
+
+  it('answers none for HTTP 404 (and 410 for an issue of the selection), and throws any other failure', async () => {
+    const issues = createGitHub({ repo: 'o/r', gh: fakeGh([gone('404'), gone('404')]).gh });
+    expect(await issues.parent(12)).toBeUndefined();
+    await expect(issues.removeLabel(12, 'agent:handover')).resolves.toBeUndefined();
+    const denied = createGitHub({ repo: 'o/r', gh: fakeGh([gone('403'), gone('403')]).gh });
+    await expect(denied.parent(12)).rejects.toThrow('gh failed');
+    await expect(denied.removeLabel(12, 'x')).rejects.toThrow('gh failed');
+    const select = createSelectGitHub({ repo: 'o/r', gh: fakeGh([gone('410'), gone('403')]).gh });
+    expect(await select.issue({ repo: 'o/r', number: 12 })).toBeUndefined();
+    await expect(select.issue({ repo: 'o/r', number: 12 })).rejects.toThrow('gh failed');
+  });
+});
+
 describe('createGitHub: the required checks of the base (#1805)', () => {
   it.each([
     [
@@ -424,7 +441,7 @@ describe('createGitHub: the pull requests of the issue', () => {
         ],
       }),
     ]);
-    expect(await createGitHub({ repo: 'o/r', gh }).pull(9)).toEqual({
+    expect(await createGitHub({ repo: 'o/r', gh, sleep: async () => {} }).pull(9)).toEqual({
       state: 'open',
       head: 'b',
       mergeable: 'UNKNOWN',
@@ -503,7 +520,9 @@ describe('createGitHub: auto-merge (#1834)', () => {
         autoMergeRequest: { enabledAt: '2026-12-15T08:01:00Z', mergeMethod: 'SQUASH' },
       }),
     ]);
-    expect(await createGitHub({ repo: 'o/r', gh }).pull(9)).toMatchObject({ autoMerge: true });
+    expect(await createGitHub({ repo: 'o/r', gh, sleep: async () => {} }).pull(9)).toMatchObject({
+      autoMerge: true,
+    });
     expect(calls[0]!.args.at(-1)).toContain('autoMergeRequest');
   });
 });

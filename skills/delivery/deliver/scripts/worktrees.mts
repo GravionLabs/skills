@@ -9,11 +9,7 @@ import path from 'node:path';
 export type Removal = { dir: string; removed: boolean; reason?: string };
 
 const git = (cwd: string, ...args: string[]): string =>
-  execFileSync('git', args, {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
+  execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 /**
  * A squash merge leaves local commits that no remote ref contains (and a pruned branch leaves none to compare).

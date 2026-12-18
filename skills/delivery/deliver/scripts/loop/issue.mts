@@ -6,20 +6,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Tier, TIERS } from '../resolve-model.mts';
 import { SKILL_DIR, skillBrief } from '../skill-path.mts';
-import {
-  type CheckState,
-  type IssueGitHub,
-  type IssueText,
-  type PullOfIssue,
-  type PullState,
-  mergeMethodFor,
-} from './github.mts';
-import {
-  type ReviewVerdict,
-  type WorkerResult,
-  parseReviewVerdict,
-  parseWorkerResult,
-} from './results.mts';
+import type { CheckState, IssueGitHub, IssueText, PullOfIssue, PullState } from './github.mts';
+import { mergeMethodFor } from './github.mts';
+import { type ReviewVerdict, type WorkerResult, parseReviewVerdict } from './results.mts';
+import { parseWorkerResult } from './results.mts';
 import { reviewBrief } from './review-brief.mts';
 import { type SessionInput, type SessionResult, runSession } from './session.mts';
 import type { Tone } from './output.mts';

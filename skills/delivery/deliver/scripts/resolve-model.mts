@@ -28,11 +28,7 @@ export type RoleTier = (typeof ROLE_TIERS)[number];
 
 export const DEFAULT_TIERS: Record<HarnessName, Record<Tier, string>> = {
   claude: { fast: 'haiku', standard: 'sonnet', strong: 'opus' },
-  copilot: {
-    fast: 'claude-haiku-5.5',
-    standard: 'claude-sonnet-5.5',
-    strong: 'claude-opus-5.5',
-  },
+  copilot: { fast: 'claude-haiku-5.5', standard: 'claude-sonnet-5.5', strong: 'claude-opus-5.5' },
 };
 
 export const DEFAULT_ROLES = {

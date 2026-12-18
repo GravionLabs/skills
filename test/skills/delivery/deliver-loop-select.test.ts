@@ -209,24 +209,26 @@ describe('the command line', () => {
     expect(exitOf({ ...ledger, failed: 'x' })).toBe(1);
   });
 
-  it('names the five routes with the most calls that were not answered 304', () => {
+  it('names the five routes with the most calls that were not answered 304, and the GraphQL calls with their points (#1835)', () => {
     const route = (calls: number, notModified = 0) => ({ calls, notModified, limitWaits: 0 });
     const byRoute = {
       cached: route(50, 49),
       a: route(9),
       b: route(8),
       c: route(7),
-      d: route(6),
+      'graphql:pulls': { ...route(6), points: 12 },
       e: route(5),
+      'graphql:checkState': route(1),
     };
     const byToken = { app: route(80, 49), login: route(5) };
     expect(routeSummary({ ...route(85, 49), byRoute, byToken })).toEqual([
       'gh calls per token: app 80, login 5',
+      'graphql: 7 calls, 12 points',
       'top gh routes:',
       '  a: 9 calls, 0 not modified, 0 waits',
       '  b: 8 calls, 0 not modified, 0 waits',
       '  c: 7 calls, 0 not modified, 0 waits',
-      '  d: 6 calls, 0 not modified, 0 waits',
+      '  graphql:pulls: 6 calls, 0 not modified, 0 waits, 12 points',
       '  e: 5 calls, 0 not modified, 0 waits',
     ]);
   });

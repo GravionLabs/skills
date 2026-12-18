@@ -1,0 +1,3680 @@
+{
+  "batch": {
+    "data": {
+      "pulls": {
+        "p1836": {
+          "state": "MERGED",
+          "headRefOid": "e2eb99a48b2457d3615175d178f534e0a190de1f",
+          "mergeable": "UNKNOWN",
+          "autoMergeRequest": null,
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "oid": "e2eb99a48b2457d3615175d178f534e0a190de1f",
+                  "committedDate": "2026-12-18T05:49:56Z",
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  },
+                  "status": null,
+                  "checkSuites": {
+                    "totalCount": 7,
+                    "nodes": [
+                      {
+                        "status": "QUEUED",
+                        "app": {
+                          "slug": "azure-pipelines"
+                        },
+                        "workflowRun": null,
+                        "checkRuns": {
+                          "totalCount": 0,
+                          "nodes": []
+                        }
+                      },
+                      {
+                        "status": "QUEUED",
+                        "app": {
+                          "slug": "renovate"
+                        },
+                        "workflowRun": null,
+                        "checkRuns": {
+                          "totalCount": 0,
+                          "nodes": []
+                        }
+                      },
+                      {
+                        "status": "QUEUED",
+                        "app": {
+                          "slug": "claude"
+                        },
+                        "workflowRun": null,
+                        "checkRuns": {
+                          "totalCount": 0,
+                          "nodes": []
+                        }
+                      },
+                      {
+                        "status": "COMPLETED",
+                        "app": {
+                          "slug": "github-actions"
+                        },
+                        "workflowRun": {
+                          "id": 50235221611,
+                          "workflow": {
+                            "databaseId": 401816288
+                          }
+                        },
+                        "checkRuns": {
+                          "totalCount": 19,
+                          "nodes": [
+                            {
+                              "id": 154935334883,
+                              "name": "Release",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154935334883"
+                            },
+                            {
+                              "id": 154935333856,
+                              "name": "PR checks passed",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154935333856"
+                            },
+                            {
+                              "id": 154935171696,
+                              "name": "Test",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154935171696"
+                            },
+                            {
+                              "id": 154934611174,
+                              "name": "pr-checks / PR checks",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934611174"
+                            },
+                            {
+                              "id": 154934515262,
+                              "name": "Determine Version",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934515262"
+                            },
+                            {
+                              "id": 154934515138,
+                              "name": "pr-checks / Workflows",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934515138"
+                            },
+                            {
+                              "id": 154934515136,
+                              "name": "pr-checks / Changed files",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934515136"
+                            },
+                            {
+                              "id": 154934513210,
+                              "name": "pr-checks / Persistence",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934513210"
+                            },
+                            {
+                              "id": 154934513179,
+                              "name": "pr-checks / Title",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934513179"
+                            },
+                            {
+                              "id": 154934513099,
+                              "name": "pr-checks / ADR",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934513099"
+                            },
+                            {
+                              "id": 154934512990,
+                              "name": "Test (1/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512990"
+                            },
+                            {
+                              "id": 154934512967,
+                              "name": "Test (2/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512967"
+                            },
+                            {
+                              "id": 154934512891,
+                              "name": "pr-checks / Spec",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512891"
+                            },
+                            {
+                              "id": 154934512884,
+                              "name": "Test (4/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512884"
+                            },
+                            {
+                              "id": 154934512821,
+                              "name": "Checks",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512821"
+                            },
+                            {
+                              "id": 154934512779,
+                              "name": "pr-checks / Readiness",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512779"
+                            },
+                            {
+                              "id": 154934512712,
+                              "name": "Test (3/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512712"
+                            },
+                            {
+                              "id": 154934512663,
+                              "name": "Test deliver (windows)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512663"
+                            },
+                            {
+                              "id": 154934512407,
+                              "name": "Build & Test",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512407"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "status": "COMPLETED",
+                        "app": {
+                          "slug": "github-actions"
+                        },
+                        "workflowRun": {
+                          "id": 50235222174,
+                          "workflow": {
+                            "databaseId": 401816298
+                          }
+                        },
+                        "checkRuns": {
+                          "totalCount": 2,
+                          "nodes": [
+                            {
+                              "id": 154934777580,
+                              "name": "pages / Deploy",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235222174/job/154934777580"
+                            },
+                            {
+                              "id": 154934514554,
+                              "name": "pages / Build the site",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235222174/job/154934514554"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "status": "COMPLETED",
+                        "app": {
+                          "slug": "github-actions"
+                        },
+                        "workflowRun": {
+                          "id": 50235258790,
+                          "workflow": {
+                            "databaseId": 401816288
+                          }
+                        },
+                        "checkRuns": {
+                          "totalCount": 19,
+                          "nodes": [
+                            {
+                              "id": 154935527697,
+                              "name": "Release",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154935527697"
+                            },
+                            {
+                              "id": 154935526260,
+                              "name": "PR checks passed",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154935526260"
+                            },
+                            {
+                              "id": 154935470299,
+                              "name": "Test",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154935470299"
+                            },
+                            {
+                              "id": 154934935113,
+                              "name": "pr-checks / PR checks",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934935113"
+                            },
+                            {
+                              "id": 154934632264,
+                              "name": "pr-checks / Changed files",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934632264"
+                            },
+                            {
+                              "id": 154934631894,
+                              "name": "pr-checks / Workflows",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934631894"
+                            },
+                            {
+                              "id": 154934631602,
+                              "name": "Determine Version",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934631602"
+                            },
+                            {
+                              "id": 154934630635,
+                              "name": "Test deliver (windows)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630635"
+                            },
+                            {
+                              "id": 154934630236,
+                              "name": "Test (2/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630236"
+                            },
+                            {
+                              "id": 154934630215,
+                              "name": "Test (1/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630215"
+                            },
+                            {
+                              "id": 154934630195,
+                              "name": "Test (4/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630195"
+                            },
+                            {
+                              "id": 154934630007,
+                              "name": "pr-checks / ADR",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630007"
+                            },
+                            {
+                              "id": 154934629998,
+                              "name": "pr-checks / Spec",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629998"
+                            },
+                            {
+                              "id": 154934629990,
+                              "name": "pr-checks / Title",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629990"
+                            },
+                            {
+                              "id": 154934629855,
+                              "name": "pr-checks / Readiness",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629855"
+                            },
+                            {
+                              "id": 154934629814,
+                              "name": "pr-checks / Persistence",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629814"
+                            },
+                            {
+                              "id": 154934629801,
+                              "name": "Checks",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629801"
+                            },
+                            {
+                              "id": 154934629756,
+                              "name": "Test (3/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629756"
+                            },
+                            {
+                              "id": 154934629534,
+                              "name": "Build & Test",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629534"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "status": "COMPLETED",
+                        "app": {
+                          "slug": "github-actions"
+                        },
+                        "workflowRun": {
+                          "id": 50235600390,
+                          "workflow": {
+                            "databaseId": 401816294
+                          }
+                        },
+                        "checkRuns": {
+                          "totalCount": 4,
+                          "nodes": [
+                            {
+                              "id": 154935734945,
+                              "name": "issues / Add to project",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935734945"
+                            },
+                            {
+                              "id": 154935734693,
+                              "name": "issues / Issue conventions",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935734693"
+                            },
+                            {
+                              "id": 154935734402,
+                              "name": "issues / Reopened issue Status",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935734402"
+                            },
+                            {
+                              "id": 154935732819,
+                              "name": "issues / Project Needs",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935732819"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "p1830": {
+          "state": "MERGED",
+          "headRefOid": "d27fafe2d02f917ff2555f95eb9160a9e99cae64",
+          "mergeable": "UNKNOWN",
+          "autoMergeRequest": null,
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "oid": "d27fafe2d02f917ff2555f95eb9160a9e99cae64",
+                  "committedDate": "2026-12-17T16:51:14Z",
+                  "statusCheckRollup": {
+                    "state": "FAILURE"
+                  },
+                  "status": null,
+                  "checkSuites": {
+                    "totalCount": 7,
+                    "nodes": [
+                      {
+                        "status": "QUEUED",
+                        "app": {
+                          "slug": "azure-pipelines"
+                        },
+                        "workflowRun": null,
+                        "checkRuns": {
+                          "totalCount": 0,
+                          "nodes": []
+                        }
+                      },
+                      {
+                        "status": "QUEUED",
+                        "app": {
+                          "slug": "renovate"
+                        },
+                        "workflowRun": null,
+                        "checkRuns": {
+                          "totalCount": 0,
+                          "nodes": []
+                        }
+                      },
+                      {
+                        "status": "QUEUED",
+                        "app": {
+                          "slug": "claude"
+                        },
+                        "workflowRun": null,
+                        "checkRuns": {
+                          "totalCount": 0,
+                          "nodes": []
+                        }
+                      },
+                      {
+                        "status": "COMPLETED",
+                        "app": {
+                          "slug": "github-actions"
+                        },
+                        "workflowRun": {
+                          "id": 50106289696,
+                          "workflow": {
+                            "databaseId": 401816298
+                          }
+                        },
+                        "checkRuns": {
+                          "totalCount": 2,
+                          "nodes": [
+                            {
+                              "id": 154491325379,
+                              "name": "pages / Deploy",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289696/job/154491325379"
+                            },
+                            {
+                              "id": 154491006872,
+                              "name": "pages / Build the site",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289696/job/154491006872"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "status": "COMPLETED",
+                        "app": {
+                          "slug": "github-actions"
+                        },
+                        "workflowRun": {
+                          "id": 50106289927,
+                          "workflow": {
+                            "databaseId": 401816294
+                          }
+                        },
+                        "checkRuns": {
+                          "totalCount": 4,
+                          "nodes": [
+                            {
+                              "id": 154491009649,
+                              "name": "issues / Reopened issue Status",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491009649"
+                            },
+                            {
+                              "id": 154491008841,
+                              "name": "issues / Issue conventions",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491008841"
+                            },
+                            {
+                              "id": 154491005947,
+                              "name": "issues / Project Needs",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491005947"
+                            },
+                            {
+                              "id": 154491005391,
+                              "name": "issues / Add to project",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491005391"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "status": "COMPLETED",
+                        "app": {
+                          "slug": "github-actions"
+                        },
+                        "workflowRun": {
+                          "id": 50106290141,
+                          "workflow": {
+                            "databaseId": 401816288
+                          }
+                        },
+                        "checkRuns": {
+                          "totalCount": 19,
+                          "nodes": [
+                            {
+                              "id": 154492680167,
+                              "name": "Release",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154492680167"
+                            },
+                            {
+                              "id": 154492677932,
+                              "name": "PR checks passed",
+                              "status": "COMPLETED",
+                              "conclusion": "FAILURE",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154492677932"
+                            },
+                            {
+                              "id": 154492377773,
+                              "name": "Test",
+                              "status": "COMPLETED",
+                              "conclusion": "FAILURE",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154492377773"
+                            },
+                            {
+                              "id": 154491335418,
+                              "name": "pr-checks / PR checks",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491335418"
+                            },
+                            {
+                              "id": 154491014116,
+                              "name": "pr-checks / Workflows",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491014116"
+                            },
+                            {
+                              "id": 154491011635,
+                              "name": "pr-checks / Changed files",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491011635"
+                            },
+                            {
+                              "id": 154491011043,
+                              "name": "Determine Version",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491011043"
+                            },
+                            {
+                              "id": 154491008795,
+                              "name": "pr-checks / Persistence",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008795"
+                            },
+                            {
+                              "id": 154491008614,
+                              "name": "pr-checks / Title",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008614"
+                            },
+                            {
+                              "id": 154491008612,
+                              "name": "pr-checks / ADR",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008612"
+                            },
+                            {
+                              "id": 154491008372,
+                              "name": "pr-checks / Spec",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008372"
+                            },
+                            {
+                              "id": 154491008063,
+                              "name": "Test (3/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008063"
+                            },
+                            {
+                              "id": 154491008042,
+                              "name": "Test (1/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008042"
+                            },
+                            {
+                              "id": 154491008036,
+                              "name": "Test (4/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "FAILURE",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008036"
+                            },
+                            {
+                              "id": 154491007795,
+                              "name": "Test (2/4)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007795"
+                            },
+                            {
+                              "id": 154491007756,
+                              "name": "pr-checks / Readiness",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007756"
+                            },
+                            {
+                              "id": 154491007712,
+                              "name": "Checks",
+                              "status": "COMPLETED",
+                              "conclusion": "FAILURE",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007712"
+                            },
+                            {
+                              "id": 154491007538,
+                              "name": "Build & Test",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007538"
+                            },
+                            {
+                              "id": 154491006939,
+                              "name": "Test deliver (windows)",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491006939"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "status": "COMPLETED",
+                        "app": {
+                          "slug": "github-actions"
+                        },
+                        "workflowRun": {
+                          "id": 50136632955,
+                          "workflow": {
+                            "databaseId": 401816294
+                          }
+                        },
+                        "checkRuns": {
+                          "totalCount": 4,
+                          "nodes": [
+                            {
+                              "id": 154597933334,
+                              "name": "issues / Add to project",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597933334"
+                            },
+                            {
+                              "id": 154597831238,
+                              "name": "issues / Reopened issue Status",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597831238"
+                            },
+                            {
+                              "id": 154597830006,
+                              "name": "issues / Issue conventions",
+                              "status": "COMPLETED",
+                              "conclusion": "SKIPPED",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597830006"
+                            },
+                            {
+                              "id": 154597827807,
+                              "name": "issues / Project Needs",
+                              "status": "COMPLETED",
+                              "conclusion": "SUCCESS",
+                              "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597827807"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "rateLimit": {
+        "cost": 1
+      }
+    }
+  },
+  "view": {
+    "1830": {
+      "autoMergeRequest": null,
+      "commits": [
+        {
+          "oid": "d27fafe2d02f917ff2555f95eb9160a9e99cae64",
+          "committedDate": "2026-12-17T16:51:14Z"
+        }
+      ],
+      "headRefOid": "d27fafe2d02f917ff2555f95eb9160a9e99cae64",
+      "mergeable": "UNKNOWN",
+      "state": "MERGED"
+    },
+    "1836": {
+      "autoMergeRequest": null,
+      "commits": [
+        {
+          "oid": "121dd9f40f690b6d35a6d811077308d4509865a5",
+          "committedDate": "2026-12-18T05:42:04Z"
+        },
+        {
+          "oid": "e2eb99a48b2457d3615175d178f534e0a190de1f",
+          "committedDate": "2026-12-18T05:49:56Z"
+        }
+      ],
+      "headRefOid": "e2eb99a48b2457d3615175d178f534e0a190de1f",
+      "mergeable": "UNKNOWN",
+      "state": "MERGED"
+    }
+  },
+  "commits": {
+    "e2eb99a48b2457d3615175d178f534e0a190de1f": {
+      "graphql": {
+        "oid": "e2eb99a48b2457d3615175d178f534e0a190de1f",
+        "committedDate": "2026-12-18T05:49:56Z",
+        "statusCheckRollup": {
+          "state": "SUCCESS"
+        },
+        "status": null,
+        "checkSuites": {
+          "totalCount": 7,
+          "nodes": [
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "azure-pipelines"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "renovate"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "claude"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50235221611,
+                "workflow": {
+                  "databaseId": 401816288
+                }
+              },
+              "checkRuns": {
+                "totalCount": 19,
+                "nodes": [
+                  {
+                    "id": 154935334883,
+                    "name": "Release",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154935334883"
+                  },
+                  {
+                    "id": 154935333856,
+                    "name": "PR checks passed",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154935333856"
+                  },
+                  {
+                    "id": 154935171696,
+                    "name": "Test",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154935171696"
+                  },
+                  {
+                    "id": 154934611174,
+                    "name": "pr-checks / PR checks",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934611174"
+                  },
+                  {
+                    "id": 154934515262,
+                    "name": "Determine Version",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934515262"
+                  },
+                  {
+                    "id": 154934515138,
+                    "name": "pr-checks / Workflows",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934515138"
+                  },
+                  {
+                    "id": 154934515136,
+                    "name": "pr-checks / Changed files",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934515136"
+                  },
+                  {
+                    "id": 154934513210,
+                    "name": "pr-checks / Persistence",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934513210"
+                  },
+                  {
+                    "id": 154934513179,
+                    "name": "pr-checks / Title",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934513179"
+                  },
+                  {
+                    "id": 154934513099,
+                    "name": "pr-checks / ADR",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934513099"
+                  },
+                  {
+                    "id": 154934512990,
+                    "name": "Test (1/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512990"
+                  },
+                  {
+                    "id": 154934512967,
+                    "name": "Test (2/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512967"
+                  },
+                  {
+                    "id": 154934512891,
+                    "name": "pr-checks / Spec",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512891"
+                  },
+                  {
+                    "id": 154934512884,
+                    "name": "Test (4/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512884"
+                  },
+                  {
+                    "id": 154934512821,
+                    "name": "Checks",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512821"
+                  },
+                  {
+                    "id": 154934512779,
+                    "name": "pr-checks / Readiness",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512779"
+                  },
+                  {
+                    "id": 154934512712,
+                    "name": "Test (3/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512712"
+                  },
+                  {
+                    "id": 154934512663,
+                    "name": "Test deliver (windows)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512663"
+                  },
+                  {
+                    "id": 154934512407,
+                    "name": "Build & Test",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512407"
+                  }
+                ]
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50235222174,
+                "workflow": {
+                  "databaseId": 401816298
+                }
+              },
+              "checkRuns": {
+                "totalCount": 2,
+                "nodes": [
+                  {
+                    "id": 154934777580,
+                    "name": "pages / Deploy",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235222174/job/154934777580"
+                  },
+                  {
+                    "id": 154934514554,
+                    "name": "pages / Build the site",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235222174/job/154934514554"
+                  }
+                ]
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50235258790,
+                "workflow": {
+                  "databaseId": 401816288
+                }
+              },
+              "checkRuns": {
+                "totalCount": 19,
+                "nodes": [
+                  {
+                    "id": 154935527697,
+                    "name": "Release",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154935527697"
+                  },
+                  {
+                    "id": 154935526260,
+                    "name": "PR checks passed",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154935526260"
+                  },
+                  {
+                    "id": 154935470299,
+                    "name": "Test",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154935470299"
+                  },
+                  {
+                    "id": 154934935113,
+                    "name": "pr-checks / PR checks",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934935113"
+                  },
+                  {
+                    "id": 154934632264,
+                    "name": "pr-checks / Changed files",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934632264"
+                  },
+                  {
+                    "id": 154934631894,
+                    "name": "pr-checks / Workflows",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934631894"
+                  },
+                  {
+                    "id": 154934631602,
+                    "name": "Determine Version",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934631602"
+                  },
+                  {
+                    "id": 154934630635,
+                    "name": "Test deliver (windows)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630635"
+                  },
+                  {
+                    "id": 154934630236,
+                    "name": "Test (2/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630236"
+                  },
+                  {
+                    "id": 154934630215,
+                    "name": "Test (1/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630215"
+                  },
+                  {
+                    "id": 154934630195,
+                    "name": "Test (4/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630195"
+                  },
+                  {
+                    "id": 154934630007,
+                    "name": "pr-checks / ADR",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630007"
+                  },
+                  {
+                    "id": 154934629998,
+                    "name": "pr-checks / Spec",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629998"
+                  },
+                  {
+                    "id": 154934629990,
+                    "name": "pr-checks / Title",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629990"
+                  },
+                  {
+                    "id": 154934629855,
+                    "name": "pr-checks / Readiness",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629855"
+                  },
+                  {
+                    "id": 154934629814,
+                    "name": "pr-checks / Persistence",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629814"
+                  },
+                  {
+                    "id": 154934629801,
+                    "name": "Checks",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629801"
+                  },
+                  {
+                    "id": 154934629756,
+                    "name": "Test (3/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629756"
+                  },
+                  {
+                    "id": 154934629534,
+                    "name": "Build & Test",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629534"
+                  }
+                ]
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50235600390,
+                "workflow": {
+                  "databaseId": 401816294
+                }
+              },
+              "checkRuns": {
+                "totalCount": 4,
+                "nodes": [
+                  {
+                    "id": 154935734945,
+                    "name": "issues / Add to project",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935734945"
+                  },
+                  {
+                    "id": 154935734693,
+                    "name": "issues / Issue conventions",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935734693"
+                  },
+                  {
+                    "id": 154935734402,
+                    "name": "issues / Reopened issue Status",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935734402"
+                  },
+                  {
+                    "id": 154935732819,
+                    "name": "issues / Project Needs",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935732819"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "rest": {
+        "runs": [
+          {
+            "id": 50235600390,
+            "workflow_id": 401816294,
+            "status": "completed"
+          },
+          {
+            "id": 50235258790,
+            "workflow_id": 401816288,
+            "status": "completed"
+          },
+          {
+            "id": 50235222174,
+            "workflow_id": 401816298,
+            "status": "completed"
+          },
+          {
+            "id": 50235221611,
+            "workflow_id": 401816288,
+            "status": "completed"
+          }
+        ],
+        "checkRuns": [
+          {
+            "id": 154935734945,
+            "name": "issues / Add to project",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935734945",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154935734693,
+            "name": "issues / Issue conventions",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935734693",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154935734402,
+            "name": "issues / Reopened issue Status",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935734402",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154935732819,
+            "name": "issues / Project Needs",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235600390/job/154935732819",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154935527697,
+            "name": "Release",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154935527697",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154935526260,
+            "name": "PR checks passed",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154935526260",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154935470299,
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154935470299",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154935334883,
+            "name": "Release",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154935334883",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154935333856,
+            "name": "PR checks passed",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154935333856",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154935171696,
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154935171696",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934935113,
+            "name": "pr-checks / PR checks",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934935113",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934777580,
+            "name": "pages / Deploy",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235222174/job/154934777580",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934632264,
+            "name": "pr-checks / Changed files",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934632264",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934631894,
+            "name": "pr-checks / Workflows",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934631894",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934631602,
+            "name": "Determine Version",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934631602",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934630635,
+            "name": "Test deliver (windows)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630635",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934630236,
+            "name": "Test (2/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630236",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934630215,
+            "name": "Test (1/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630215",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934630195,
+            "name": "Test (4/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630195",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934630007,
+            "name": "pr-checks / ADR",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934630007",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934629998,
+            "name": "pr-checks / Spec",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629998",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934629990,
+            "name": "pr-checks / Title",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629990",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934629855,
+            "name": "pr-checks / Readiness",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629855",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934629814,
+            "name": "pr-checks / Persistence",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629814",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934629801,
+            "name": "Checks",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629801",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934629756,
+            "name": "Test (3/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629756",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934629534,
+            "name": "Build & Test",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235258790/job/154934629534",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934611174,
+            "name": "pr-checks / PR checks",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934611174",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934515262,
+            "name": "Determine Version",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934515262",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934515138,
+            "name": "pr-checks / Workflows",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934515138",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934515136,
+            "name": "pr-checks / Changed files",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934515136",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934514554,
+            "name": "pages / Build the site",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235222174/job/154934514554",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934513210,
+            "name": "pr-checks / Persistence",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934513210",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934513179,
+            "name": "pr-checks / Title",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934513179",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934513099,
+            "name": "pr-checks / ADR",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934513099",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934512990,
+            "name": "Test (1/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512990",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934512967,
+            "name": "Test (2/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512967",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934512891,
+            "name": "pr-checks / Spec",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512891",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934512884,
+            "name": "Test (4/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512884",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934512821,
+            "name": "Checks",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512821",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934512779,
+            "name": "pr-checks / Readiness",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512779",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934512712,
+            "name": "Test (3/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512712",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934512663,
+            "name": "Test deliver (windows)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512663",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154934512407,
+            "name": "Build & Test",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50235221611/job/154934512407",
+            "app": {
+              "slug": "github-actions"
+            }
+          }
+        ],
+        "statuses": []
+      }
+    },
+    "d27fafe2d02f917ff2555f95eb9160a9e99cae64": {
+      "graphql": {
+        "oid": "d27fafe2d02f917ff2555f95eb9160a9e99cae64",
+        "committedDate": "2026-12-17T16:51:14Z",
+        "statusCheckRollup": {
+          "state": "FAILURE"
+        },
+        "status": null,
+        "checkSuites": {
+          "totalCount": 7,
+          "nodes": [
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "azure-pipelines"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "renovate"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "claude"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50106289696,
+                "workflow": {
+                  "databaseId": 401816298
+                }
+              },
+              "checkRuns": {
+                "totalCount": 2,
+                "nodes": [
+                  {
+                    "id": 154491325379,
+                    "name": "pages / Deploy",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289696/job/154491325379"
+                  },
+                  {
+                    "id": 154491006872,
+                    "name": "pages / Build the site",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289696/job/154491006872"
+                  }
+                ]
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50106289927,
+                "workflow": {
+                  "databaseId": 401816294
+                }
+              },
+              "checkRuns": {
+                "totalCount": 4,
+                "nodes": [
+                  {
+                    "id": 154491009649,
+                    "name": "issues / Reopened issue Status",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491009649"
+                  },
+                  {
+                    "id": 154491008841,
+                    "name": "issues / Issue conventions",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491008841"
+                  },
+                  {
+                    "id": 154491005947,
+                    "name": "issues / Project Needs",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491005947"
+                  },
+                  {
+                    "id": 154491005391,
+                    "name": "issues / Add to project",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491005391"
+                  }
+                ]
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50106290141,
+                "workflow": {
+                  "databaseId": 401816288
+                }
+              },
+              "checkRuns": {
+                "totalCount": 19,
+                "nodes": [
+                  {
+                    "id": 154492680167,
+                    "name": "Release",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154492680167"
+                  },
+                  {
+                    "id": 154492677932,
+                    "name": "PR checks passed",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154492677932"
+                  },
+                  {
+                    "id": 154492377773,
+                    "name": "Test",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154492377773"
+                  },
+                  {
+                    "id": 154491335418,
+                    "name": "pr-checks / PR checks",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491335418"
+                  },
+                  {
+                    "id": 154491014116,
+                    "name": "pr-checks / Workflows",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491014116"
+                  },
+                  {
+                    "id": 154491011635,
+                    "name": "pr-checks / Changed files",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491011635"
+                  },
+                  {
+                    "id": 154491011043,
+                    "name": "Determine Version",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491011043"
+                  },
+                  {
+                    "id": 154491008795,
+                    "name": "pr-checks / Persistence",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008795"
+                  },
+                  {
+                    "id": 154491008614,
+                    "name": "pr-checks / Title",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008614"
+                  },
+                  {
+                    "id": 154491008612,
+                    "name": "pr-checks / ADR",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008612"
+                  },
+                  {
+                    "id": 154491008372,
+                    "name": "pr-checks / Spec",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008372"
+                  },
+                  {
+                    "id": 154491008063,
+                    "name": "Test (3/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008063"
+                  },
+                  {
+                    "id": 154491008042,
+                    "name": "Test (1/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008042"
+                  },
+                  {
+                    "id": 154491008036,
+                    "name": "Test (4/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008036"
+                  },
+                  {
+                    "id": 154491007795,
+                    "name": "Test (2/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007795"
+                  },
+                  {
+                    "id": 154491007756,
+                    "name": "pr-checks / Readiness",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007756"
+                  },
+                  {
+                    "id": 154491007712,
+                    "name": "Checks",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007712"
+                  },
+                  {
+                    "id": 154491007538,
+                    "name": "Build & Test",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007538"
+                  },
+                  {
+                    "id": 154491006939,
+                    "name": "Test deliver (windows)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491006939"
+                  }
+                ]
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50136632955,
+                "workflow": {
+                  "databaseId": 401816294
+                }
+              },
+              "checkRuns": {
+                "totalCount": 4,
+                "nodes": [
+                  {
+                    "id": 154597933334,
+                    "name": "issues / Add to project",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597933334"
+                  },
+                  {
+                    "id": 154597831238,
+                    "name": "issues / Reopened issue Status",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597831238"
+                  },
+                  {
+                    "id": 154597830006,
+                    "name": "issues / Issue conventions",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597830006"
+                  },
+                  {
+                    "id": 154597827807,
+                    "name": "issues / Project Needs",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597827807"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "rest": {
+        "runs": [
+          {
+            "id": 50136632955,
+            "workflow_id": 401816294,
+            "status": "completed"
+          },
+          {
+            "id": 50106289927,
+            "workflow_id": 401816294,
+            "status": "completed"
+          },
+          {
+            "id": 50106290141,
+            "workflow_id": 401816288,
+            "status": "completed"
+          },
+          {
+            "id": 50106289696,
+            "workflow_id": 401816298,
+            "status": "completed"
+          }
+        ],
+        "checkRuns": [
+          {
+            "id": 154597933334,
+            "name": "issues / Add to project",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597933334",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154597831238,
+            "name": "issues / Reopened issue Status",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597831238",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154597830006,
+            "name": "issues / Issue conventions",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597830006",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154597827807,
+            "name": "issues / Project Needs",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50136632955/job/154597827807",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154492680167,
+            "name": "Release",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154492680167",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154492677932,
+            "name": "PR checks passed",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154492677932",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154492377773,
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154492377773",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491335418,
+            "name": "pr-checks / PR checks",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491335418",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491325379,
+            "name": "pages / Deploy",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289696/job/154491325379",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491014116,
+            "name": "pr-checks / Workflows",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491014116",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491011635,
+            "name": "pr-checks / Changed files",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491011635",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491011043,
+            "name": "Determine Version",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491011043",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491009649,
+            "name": "issues / Reopened issue Status",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491009649",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491008841,
+            "name": "issues / Issue conventions",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491008841",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491008795,
+            "name": "pr-checks / Persistence",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008795",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491008614,
+            "name": "pr-checks / Title",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008614",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491008612,
+            "name": "pr-checks / ADR",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008612",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491008372,
+            "name": "pr-checks / Spec",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008372",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491008063,
+            "name": "Test (3/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008063",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491008042,
+            "name": "Test (1/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008042",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491008036,
+            "name": "Test (4/4)",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491008036",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491007795,
+            "name": "Test (2/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007795",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491007756,
+            "name": "pr-checks / Readiness",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007756",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491007712,
+            "name": "Checks",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007712",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491007538,
+            "name": "Build & Test",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491007538",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491006939,
+            "name": "Test deliver (windows)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106290141/job/154491006939",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491006872,
+            "name": "pages / Build the site",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289696/job/154491006872",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491005947,
+            "name": "issues / Project Needs",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491005947",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154491005391,
+            "name": "issues / Add to project",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50106289927/job/154491005391",
+            "app": {
+              "slug": "github-actions"
+            }
+          }
+        ],
+        "statuses": []
+      }
+    },
+    "121dd9f40f690b6d35a6d811077308d4509865a5": {
+      "graphql": {
+        "oid": "121dd9f40f690b6d35a6d811077308d4509865a5",
+        "committedDate": "2026-12-18T05:42:04Z",
+        "statusCheckRollup": {
+          "state": "FAILURE"
+        },
+        "status": null,
+        "checkSuites": {
+          "totalCount": 6,
+          "nodes": [
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "azure-pipelines"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "renovate"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "claude"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50234298569,
+                "workflow": {
+                  "databaseId": 401816294
+                }
+              },
+              "checkRuns": {
+                "totalCount": 4,
+                "nodes": [
+                  {
+                    "id": 154931517148,
+                    "name": "issues / Reopened issue Status",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298569/job/154931517148"
+                  },
+                  {
+                    "id": 154931469914,
+                    "name": "issues / Issue conventions",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298569/job/154931469914"
+                  },
+                  {
+                    "id": 154931468888,
+                    "name": "issues / Project Needs",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298569/job/154931468888"
+                  },
+                  {
+                    "id": 154931468583,
+                    "name": "issues / Add to project",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298569/job/154931468583"
+                  }
+                ]
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50234298625,
+                "workflow": {
+                  "databaseId": 401816288
+                }
+              },
+              "checkRuns": {
+                "totalCount": 19,
+                "nodes": [
+                  {
+                    "id": 154932114521,
+                    "name": "Release",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154932114521"
+                  },
+                  {
+                    "id": 154932112593,
+                    "name": "PR checks passed",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154932112593"
+                  },
+                  {
+                    "id": 154932047782,
+                    "name": "Test",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154932047782"
+                  },
+                  {
+                    "id": 154931563789,
+                    "name": "pr-checks / PR checks",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931563789"
+                  },
+                  {
+                    "id": 154931470855,
+                    "name": "pr-checks / Workflows",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931470855"
+                  },
+                  {
+                    "id": 154931470338,
+                    "name": "pr-checks / Changed files",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931470338"
+                  },
+                  {
+                    "id": 154931470106,
+                    "name": "Determine Version",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931470106"
+                  },
+                  {
+                    "id": 154931469041,
+                    "name": "pr-checks / Persistence",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931469041"
+                  },
+                  {
+                    "id": 154931468959,
+                    "name": "Test (4/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468959"
+                  },
+                  {
+                    "id": 154931468948,
+                    "name": "Test (1/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468948"
+                  },
+                  {
+                    "id": 154931468939,
+                    "name": "pr-checks / Title",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468939"
+                  },
+                  {
+                    "id": 154931468886,
+                    "name": "pr-checks / Spec",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468886"
+                  },
+                  {
+                    "id": 154931468875,
+                    "name": "Test (2/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468875"
+                  },
+                  {
+                    "id": 154931468843,
+                    "name": "pr-checks / ADR",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468843"
+                  },
+                  {
+                    "id": 154931468816,
+                    "name": "Build & Test",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468816"
+                  },
+                  {
+                    "id": 154931468807,
+                    "name": "Test (3/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468807"
+                  },
+                  {
+                    "id": 154931468766,
+                    "name": "pr-checks / Readiness",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468766"
+                  },
+                  {
+                    "id": 154931468755,
+                    "name": "Test deliver (windows)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468755"
+                  },
+                  {
+                    "id": 154931468478,
+                    "name": "Checks",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468478"
+                  }
+                ]
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 50234298642,
+                "workflow": {
+                  "databaseId": 401816298
+                }
+              },
+              "checkRuns": {
+                "totalCount": 2,
+                "nodes": [
+                  {
+                    "id": 154931676941,
+                    "name": "pages / Deploy",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298642/job/154931676941"
+                  },
+                  {
+                    "id": 154931469145,
+                    "name": "pages / Build the site",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298642/job/154931469145"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "rest": {
+        "runs": [
+          {
+            "id": 50234298625,
+            "workflow_id": 401816288,
+            "status": "completed"
+          },
+          {
+            "id": 50234298642,
+            "workflow_id": 401816298,
+            "status": "completed"
+          },
+          {
+            "id": 50234298569,
+            "workflow_id": 401816294,
+            "status": "completed"
+          }
+        ],
+        "checkRuns": [
+          {
+            "id": 154932114521,
+            "name": "Release",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154932114521",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154932112593,
+            "name": "PR checks passed",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154932112593",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154932047782,
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154932047782",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931676941,
+            "name": "pages / Deploy",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298642/job/154931676941",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931563789,
+            "name": "pr-checks / PR checks",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931563789",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931517148,
+            "name": "issues / Reopened issue Status",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298569/job/154931517148",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931470855,
+            "name": "pr-checks / Workflows",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931470855",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931470338,
+            "name": "pr-checks / Changed files",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931470338",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931470106,
+            "name": "Determine Version",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931470106",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931469914,
+            "name": "issues / Issue conventions",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298569/job/154931469914",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931469145,
+            "name": "pages / Build the site",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298642/job/154931469145",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931469041,
+            "name": "pr-checks / Persistence",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931469041",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468959,
+            "name": "Test (4/4)",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468959",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468948,
+            "name": "Test (1/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468948",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468939,
+            "name": "pr-checks / Title",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468939",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468888,
+            "name": "issues / Project Needs",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298569/job/154931468888",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468886,
+            "name": "pr-checks / Spec",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468886",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468875,
+            "name": "Test (2/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468875",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468843,
+            "name": "pr-checks / ADR",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468843",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468816,
+            "name": "Build & Test",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468816",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468807,
+            "name": "Test (3/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468807",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468766,
+            "name": "pr-checks / Readiness",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468766",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468755,
+            "name": "Test deliver (windows)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468755",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468583,
+            "name": "issues / Add to project",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298569/job/154931468583",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 154931468478,
+            "name": "Checks",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/50234298625/job/154931468478",
+            "app": {
+              "slug": "github-actions"
+            }
+          }
+        ],
+        "statuses": []
+      }
+    },
+    "aadf9f32cf6a69ed75e106d9a16045f269f25a2f": {
+      "graphql": {
+        "oid": "aadf9f32cf6a69ed75e106d9a16045f269f25a2f",
+        "committedDate": "2026-12-16T16:42:45Z",
+        "statusCheckRollup": {
+          "state": "FAILURE"
+        },
+        "status": null,
+        "checkSuites": {
+          "totalCount": 6,
+          "nodes": [
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "azure-pipelines"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "renovate"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "QUEUED",
+              "app": {
+                "slug": "claude"
+              },
+              "workflowRun": null,
+              "checkRuns": {
+                "totalCount": 0,
+                "nodes": []
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 49849602920,
+                "workflow": {
+                  "databaseId": 401816298
+                }
+              },
+              "checkRuns": {
+                "totalCount": 2,
+                "nodes": [
+                  {
+                    "id": 153605362710,
+                    "name": "pages / Deploy",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849602920/job/153605362710"
+                  },
+                  {
+                    "id": 153604930370,
+                    "name": "pages / Build the site",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849602920/job/153604930370"
+                  }
+                ]
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 49849603087,
+                "workflow": {
+                  "databaseId": 401816288
+                }
+              },
+              "checkRuns": {
+                "totalCount": 19,
+                "nodes": [
+                  {
+                    "id": 153606067146,
+                    "name": "Release",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153606067146"
+                  },
+                  {
+                    "id": 153606064824,
+                    "name": "PR checks passed",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153606064824"
+                  },
+                  {
+                    "id": 153605971892,
+                    "name": "Test",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153605971892"
+                  },
+                  {
+                    "id": 153605076183,
+                    "name": "pr-checks / PR checks",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153605076183"
+                  },
+                  {
+                    "id": 153604947685,
+                    "name": "pr-checks / Workflows",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604947685"
+                  },
+                  {
+                    "id": 153604944079,
+                    "name": "pr-checks / Changed files",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604944079"
+                  },
+                  {
+                    "id": 153604941574,
+                    "name": "Determine Version",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941574"
+                  },
+                  {
+                    "id": 153604941495,
+                    "name": "pr-checks / ADR",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941495"
+                  },
+                  {
+                    "id": 153604941325,
+                    "name": "pr-checks / Persistence",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941325"
+                  },
+                  {
+                    "id": 153604941319,
+                    "name": "pr-checks / Spec",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941319"
+                  },
+                  {
+                    "id": 153604941310,
+                    "name": "pr-checks / Title",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941310"
+                  },
+                  {
+                    "id": 153604941137,
+                    "name": "pr-checks / Readiness",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941137"
+                  },
+                  {
+                    "id": 153604940415,
+                    "name": "Test (1/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604940415"
+                  },
+                  {
+                    "id": 153604940279,
+                    "name": "Test (4/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604940279"
+                  },
+                  {
+                    "id": 153604940234,
+                    "name": "Test (2/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604940234"
+                  },
+                  {
+                    "id": 153604939970,
+                    "name": "Test deliver (windows)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604939970"
+                  },
+                  {
+                    "id": 153604939924,
+                    "name": "Checks",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604939924"
+                  },
+                  {
+                    "id": 153604939842,
+                    "name": "Build & Test",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604939842"
+                  },
+                  {
+                    "id": 153604939839,
+                    "name": "Test (3/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604939839"
+                  }
+                ]
+              }
+            },
+            {
+              "status": "COMPLETED",
+              "app": {
+                "slug": "github-actions"
+              },
+              "workflowRun": {
+                "id": 49849646542,
+                "workflow": {
+                  "databaseId": 401816288
+                }
+              },
+              "checkRuns": {
+                "totalCount": 19,
+                "nodes": [
+                  {
+                    "id": 153606091571,
+                    "name": "Release",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153606091571"
+                  },
+                  {
+                    "id": 153606089354,
+                    "name": "PR checks passed",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153606089354"
+                  },
+                  {
+                    "id": 153605925151,
+                    "name": "Test",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605925151"
+                  },
+                  {
+                    "id": 153605265167,
+                    "name": "pr-checks / PR checks",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605265167"
+                  },
+                  {
+                    "id": 153605091004,
+                    "name": "pr-checks / Workflows",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605091004"
+                  },
+                  {
+                    "id": 153605090966,
+                    "name": "Determine Version",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605090966"
+                  },
+                  {
+                    "id": 153605090737,
+                    "name": "pr-checks / Changed files",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605090737"
+                  },
+                  {
+                    "id": 153605086948,
+                    "name": "pr-checks / Readiness",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086948"
+                  },
+                  {
+                    "id": 153605086903,
+                    "name": "pr-checks / Persistence",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086903"
+                  },
+                  {
+                    "id": 153605086644,
+                    "name": "pr-checks / Spec",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086644"
+                  },
+                  {
+                    "id": 153605086519,
+                    "name": "pr-checks / Title",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086519"
+                  },
+                  {
+                    "id": 153605086507,
+                    "name": "Test (2/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086507"
+                  },
+                  {
+                    "id": 153605086318,
+                    "name": "Test (4/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086318"
+                  },
+                  {
+                    "id": 153605086265,
+                    "name": "Test (3/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086265"
+                  },
+                  {
+                    "id": 153605086184,
+                    "name": "Test (1/4)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086184"
+                  },
+                  {
+                    "id": 153605085951,
+                    "name": "pr-checks / ADR",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605085951"
+                  },
+                  {
+                    "id": 153605085933,
+                    "name": "Checks",
+                    "status": "COMPLETED",
+                    "conclusion": "FAILURE",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605085933"
+                  },
+                  {
+                    "id": 153605085840,
+                    "name": "Build & Test",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605085840"
+                  },
+                  {
+                    "id": 153605085241,
+                    "name": "Test deliver (windows)",
+                    "status": "COMPLETED",
+                    "conclusion": "SUCCESS",
+                    "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605085241"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "rest": {
+        "runs": [
+          {
+            "id": 49849646542,
+            "workflow_id": 401816288,
+            "status": "completed"
+          },
+          {
+            "id": 49849602920,
+            "workflow_id": 401816298,
+            "status": "completed"
+          },
+          {
+            "id": 49849603087,
+            "workflow_id": 401816288,
+            "status": "completed"
+          }
+        ],
+        "checkRuns": [
+          {
+            "id": 153606091571,
+            "name": "Release",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153606091571",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153606089354,
+            "name": "PR checks passed",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153606089354",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153606067146,
+            "name": "Release",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153606067146",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153606064824,
+            "name": "PR checks passed",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153606064824",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605971892,
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153605971892",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605925151,
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605925151",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605362710,
+            "name": "pages / Deploy",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849602920/job/153605362710",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605265167,
+            "name": "pr-checks / PR checks",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605265167",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605091004,
+            "name": "pr-checks / Workflows",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605091004",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605090966,
+            "name": "Determine Version",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605090966",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605090737,
+            "name": "pr-checks / Changed files",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605090737",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605086948,
+            "name": "pr-checks / Readiness",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086948",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605086903,
+            "name": "pr-checks / Persistence",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086903",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605086644,
+            "name": "pr-checks / Spec",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086644",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605086519,
+            "name": "pr-checks / Title",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086519",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605086507,
+            "name": "Test (2/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086507",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605086318,
+            "name": "Test (4/4)",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086318",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605086265,
+            "name": "Test (3/4)",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086265",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605086184,
+            "name": "Test (1/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605086184",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605085951,
+            "name": "pr-checks / ADR",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605085951",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605085933,
+            "name": "Checks",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605085933",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605085840,
+            "name": "Build & Test",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605085840",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605085241,
+            "name": "Test deliver (windows)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849646542/job/153605085241",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153605076183,
+            "name": "pr-checks / PR checks",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153605076183",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604947685,
+            "name": "pr-checks / Workflows",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604947685",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604944079,
+            "name": "pr-checks / Changed files",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604944079",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604941574,
+            "name": "Determine Version",
+            "status": "completed",
+            "conclusion": "skipped",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941574",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604941495,
+            "name": "pr-checks / ADR",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941495",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604941325,
+            "name": "pr-checks / Persistence",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941325",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604941319,
+            "name": "pr-checks / Spec",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941319",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604941310,
+            "name": "pr-checks / Title",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941310",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604941137,
+            "name": "pr-checks / Readiness",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604941137",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604940415,
+            "name": "Test (1/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604940415",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604940279,
+            "name": "Test (4/4)",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604940279",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604940234,
+            "name": "Test (2/4)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604940234",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604939970,
+            "name": "Test deliver (windows)",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604939970",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604939924,
+            "name": "Checks",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604939924",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604939842,
+            "name": "Build & Test",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604939842",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604939839,
+            "name": "Test (3/4)",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849603087/job/153604939839",
+            "app": {
+              "slug": "github-actions"
+            }
+          },
+          {
+            "id": 153604930370,
+            "name": "pages / Build the site",
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/GravionLabs/skills/actions/runs/49849602920/job/153604930370",
+            "app": {
+              "slug": "github-actions"
+            }
+          }
+        ],
+        "statuses": []
+      }
+    }
+  }
+}
