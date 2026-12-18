@@ -67,7 +67,7 @@ Sessions and GitHub calls use your `gh` login. Print a model: `node scripts/reso
 
 - Needs you: the label `agent:handover` and one comment of the day on the issue (`<!-- deliver-handover: <date> -->`) with the reason. The issue is not started again in this run; the next run starts it again and removes the label.
 - The last lines list merged, needs you with its reason and waiting with its blocker.
-- Rate limit: reads wait for the reset and the line names the quota (`X-RateLimit-Resource`); 5xx: reads are repeated, writes never.
+- Rate limit: reads and writes wait for the reset and the line names the quota (`X-RateLimit-Resource`); a refused write is then sent again. 5xx or network error: reads are repeated, writes never.
 
 ## Output and events
 
