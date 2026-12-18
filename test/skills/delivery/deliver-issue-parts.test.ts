@@ -342,6 +342,68 @@ describe('ghCaller: counts per route and the quota of a wait (#1800)', () => {
   });
 });
 
+describe('ghCaller: a write refused by a rate limit (#1832)', () => {
+  const now = Date.parse('2026-12-18T08:00:00Z');
+  const refused = () => failure('gh: API rate limit exceeded for user ID 1. (HTTP 403)');
+  const spent = JSON.stringify({ resources: { core: { remaining: 0, reset: now / 1000 + 90 } } });
+  const sha = 'a'.repeat(40);
+  const waiting = (answers: (string | Error)[]) => {
+    const { gh, calls } = fakeGh(answers);
+    const waited: number[] = [];
+    const counts = noCounts();
+    const options = {
+      repo: 'o/r',
+      gh,
+      now: () => now,
+      budget: ghBudget((kind, route, token) => addCount(counts, kind, route, token)),
+      sleep: async (ms: number) => {
+        waited.push(ms);
+      },
+    };
+    return { options, calls, waited, counts };
+  };
+
+  it.each<[string, (github: ReturnType<typeof createGitHub>) => Promise<unknown>]>([
+    ['a label added', (g) => g.addLabel(1, 'x')],
+    ['a label removed', (g) => g.removeLabel(1, 'x')],
+    ['a comment', (g) => g.comment(1, 'text')],
+    ['a close', (g) => g.closeIssue(1)],
+    ['a merge', (g) => g.merge(4, sha, 'squash')],
+    ['auto-merge on', (g) => g.enableAutoMerge(4, sha, 'squash')],
+    ['auto-merge off', (g) => g.disableAutoMerge(4)],
+  ])('%s waits until the reset and is sent again', async (_, write) => {
+    const { options, calls, waited } = waiting([refused(), spent, '']);
+    await write(createGitHub(options));
+    expect(waited).toEqual([90_000]);
+    expect(calls).toHaveLength(3);
+    expect(calls[2]!.args).toEqual(calls[0]!.args);
+  });
+
+  it.each([
+    'gh: Validation Failed (HTTP 422)',
+    'gh: Bad Gateway (HTTP 502)',
+    'error connecting to api.github.com',
+  ])('calls a write that failed with %s once', async (stderr) => {
+    const { options, calls, waited } = waiting([failure(stderr)]);
+    await expect(createGitHub(options).comment(1, 'text')).rejects.toThrow();
+    expect(calls).toHaveLength(1);
+    expect(waited).toEqual([]);
+  });
+
+  it('gives up after the waits a read gets in a row and counts them per route', async () => {
+    const answers = [refused(), '{}', refused(), '{}', refused(), '{}', refused()];
+    const { options, calls, waited, counts } = waiting(answers);
+    await expect(createGitHub(options).addLabel(1, 'x')).rejects.toThrow();
+    expect(waited).toEqual([60_000, 120_000, 300_000]);
+    expect(calls.filter((c) => c.args.includes('POST'))).toHaveLength(4);
+    expect(counts.byRoute['repos/{repo}/issues/N/labels']).toEqual({
+      calls: 4,
+      notModified: 0,
+      limitWaits: 3,
+    });
+  });
+});
+
 describe('a missing issue, parent or label', () => {
   const gone = (status: string) => failure(`gh: Not Found (HTTP ${status})`);
 
