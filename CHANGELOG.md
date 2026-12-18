@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.38.2] — 2026-12-18
+
+### Performance
+- **deliver**: One GraphQL query per round reads all waiting pull requests of a run (#1835) (#1838)
+
+
 ## [6.38.1] — 2026-12-18
 
 ### Performance
