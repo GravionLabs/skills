@@ -11,16 +11,35 @@ import {
   MERGE_LIMIT_MS,
   POLL_MAX_MS,
   POLL_MS,
+  type RunSession,
   deliverIssue,
 } from '../../../skills/delivery/deliver/scripts/loop/issue.mts';
+import {
+  type GhRun,
+  addCount,
+  createGitHub,
+  ghBudget,
+  noCounts,
+} from '../../../skills/delivery/deliver/scripts/loop/github.mts';
 import { SKILL_DIR } from '../../../skills/delivery/deliver/scripts/skill-path.mts';
-import { BASE, Crash, FakeSessions, fail, pass, world } from './deliver/issue-fakes.ts';
+import {
+  BASE,
+  Crash,
+  type FakeGitHub,
+  FakeSessions,
+  fail,
+  pass,
+  world,
+} from './deliver/issue-fakes.ts';
 
 const root = mkdtempSync(path.join(tmpdir(), 'deliver-issue-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 let runs = 0;
 const running = (name: string) => ({ name, state: 'pending' as const, url: 'u' });
 const fresh = () => world(path.join(root, String(++runs)));
+/** GitHub refuses to enable auto-merge: the loop merges by itself (#1834). */
+const refuse = (gh: FakeGitHub) =>
+  gh.autoMergeAnswers.push({ ok: false, reason: 'Auto merge is not allowed for this repository' });
 
 /** The value of `--<flag> <path>` in the prompt of a session. */
 const flag = (prompt: string, name: string) =>
@@ -240,6 +259,7 @@ describe('deliverIssue: checks and merge', () => {
   ])('merges at the first read when %s (#1805)', async (_name, checks) => {
     const { gh, clock, input } = fresh();
     gh.required = ['ci', 'lint'];
+    refuse(gh);
     gh.checksOf.set(gh.push().head, checks);
     const start = clock.now();
     let reads = 0;
@@ -257,6 +277,7 @@ describe('deliverIssue: checks and merge', () => {
   ])('keeps the two reads when a required check %s (#1805)', async (_name, checks) => {
     const { gh, clock, input } = fresh();
     gh.required = ['ci', 'lint'];
+    refuse(gh);
     gh.checksOf.set(gh.push().head, checks);
     const start = clock.now();
     expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
@@ -266,6 +287,7 @@ describe('deliverIssue: checks and merge', () => {
   it('waits for a required check that runs and merges at the read that finds it passed (#1805)', async () => {
     const { gh, clock, input } = fresh();
     gh.required = ['ci'];
+    refuse(gh);
     const head = gh.push().head;
     gh.checksOf.set(head, [running('ci')]);
     const start = clock.now();
@@ -279,6 +301,7 @@ describe('deliverIssue: checks and merge', () => {
   it('backs off to 180 s while a refused merge stays unchanged', async () => {
     const { gh, clock, input } = fresh();
     gh.required = ['ci'];
+    refuse(gh);
     gh.push();
     gh.mergeAnswers.push(...Array(4).fill({ ok: false, reason: 'review required' }));
     const sleeps: number[] = [];
@@ -384,6 +407,224 @@ describe('deliverIssue: checks and merge', () => {
     expect(clock.now() - changed).toBeLessThan(MERGE_LIMIT_MS + 60_000);
     expect(worktrees.removed).toBe(0);
     expect(gh.issueText.labels).toContain('agent:handover');
+  });
+});
+
+describe('deliverIssue: auto-merge (#1834)', () => {
+  /** A world with a required check on the base and the order of sessions and auto-merge calls. */
+  const armed = () => {
+    const w = fresh();
+    w.gh.required = ['ci'];
+    const order: string[] = [];
+    w.gh.onCall = (name) => {
+      if (/AutoMerge|^merge$|^checks$/.test(name)) order.push(name);
+    };
+    w.sessions.onCall = (kind) => order.push(kind);
+    return { ...w, order };
+  };
+
+  it('hands the approved commit to auto-merge once and reads only the combined state while it runs', async () => {
+    const { gh, clock, order, input } = armed();
+    const head = gh.push().head;
+    gh.checksOf.set(head, [running('ci')]);
+    let sleeps = 0;
+    clock.onSleep = () => {
+      if (++sleeps === 3) gh.checksOf.set(head, [pass('ci')]);
+    };
+    expect(await deliverIssue(input)).toEqual({ end: 'merged', pull: 100 });
+    expect(gh.autoMergeCalls).toEqual([`enable ${head}`]);
+    expect(gh.autoMerged).toEqual([{ number: 100, commit: head, method: 'squash' }]);
+    expect(gh.merges).toEqual([]);
+    expect(order).toEqual(['review', 'enableAutoMerge']);
+    expect(gh.closedIssue).toBe(true);
+  });
+
+  it.each([
+    ['a red check', 'red'],
+    ['a conflict', 'conflict'],
+  ])('%s turns auto-merge off before the worker and a new approval on again', async (_n, kind) => {
+    const { gh, sessions, clock, order, input } = armed();
+    const first = gh.push();
+    const approved = first.head;
+    gh.checksOf.set(approved, [running('ci')]);
+    let sleeps = 0;
+    clock.onSleep = () => {
+      if (++sleeps > 1) return;
+      if (kind === 'red') gh.checksOf.set(approved, [pass('lint'), fail('ci')]);
+      else first.mergeable = 'CONFLICTING';
+    };
+    sessions.workers.push((g) => {
+      first.mergeable = 'MERGEABLE';
+      return FakeSessions.pr(g);
+    });
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    // red: the single checks once, then those of the base after auto-merge is off
+    const red = kind === 'red' ? ['checks', 'disableAutoMerge', 'checks'] : ['disableAutoMerge'];
+    expect(order).toEqual([
+      'review',
+      'enableAutoMerge',
+      ...red,
+      'worker',
+      'review',
+      'enableAutoMerge',
+    ]);
+    expect(gh.autoMergeCalls).toEqual([`enable ${approved}`, 'disable', `enable ${first.head}`]);
+    expect(gh.autoMerged).toEqual([expect.objectContaining({ commit: first.head })]);
+    const cause = readFileSync(
+      flag(sessions.of('worker')[0]!.input.prompt, 'review-file')!,
+      'utf8',
+    );
+    expect(cause).toContain(kind === 'red' ? 'log of ci: error TS2322' : 'conflicts with');
+  });
+
+  it('turns auto-merge off for a head that is not the approved commit and reviews it', async () => {
+    const { gh, sessions, clock, order, input } = armed();
+    const approved = gh.push().head;
+    gh.checksOf.set(approved, [running('ci')]);
+    let foreign = '';
+    clock.onSleep = () => {
+      if (foreign) return;
+      // a person pushes while auto-merge waits; the new head is still unchecked
+      foreign = gh.push().head;
+      gh.checksOf.set(foreign, [running('ci')]);
+    };
+    sessions.reviews.push(FakeSessions.approve, (g) => {
+      // the review sees auto-merge off: the green head is not merged before it approves
+      gh.checksOf.set(foreign, [pass('ci')]);
+      expect(gh.prs[0]!.state).toBe('open');
+      return FakeSessions.approve(g);
+    });
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(order).toEqual([
+      'review',
+      'enableAutoMerge',
+      'disableAutoMerge',
+      'review',
+      'enableAutoMerge',
+    ]);
+    expect(gh.autoMerged).toEqual([expect.objectContaining({ commit: foreign })]);
+  });
+
+  it('a restart turns an auto-merge it finds off, reviews and enables it again', async () => {
+    const { gh, order, input } = armed();
+    const pull = gh.push();
+    pull.autoMerge = 'squash';
+    gh.checksOf.set(pull.head, [running('ci')]);
+    gh.onCall = (name) => {
+      if (/AutoMerge/.test(name)) order.push(name);
+      if (name === 'enableAutoMerge') gh.checksOf.set(pull.head, [pass('ci')]);
+    };
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(order).toEqual(['disableAutoMerge', 'review', 'enableAutoMerge']);
+  });
+
+  it('turns auto-merge off when it needs you 60 minutes after the last change', async () => {
+    const { gh, input } = armed();
+    gh.checksOf.set(gh.push().head, [running('ci')]);
+    const end = await deliverIssue(input);
+    expect((end as { reason: string }).reason).toMatch(/no merge of #100 within 60 minutes/);
+    expect(gh.autoMergeCalls).toEqual([`enable ${gh.prs[0]!.head}`, 'disable']);
+    expect(gh.prs[0]!.state).toBe('open');
+  });
+
+  it('counts no check-run, status or workflow-run route while auto-merge waits, over a fake gh', async () => {
+    const head = 'c'.repeat(40);
+    let auto = false;
+    let merged = false;
+    let polls = 0;
+    const merges: string[][] = [];
+    const at = '2026-12-15T08:00:00Z';
+    const pr = () => ({
+      number: 100,
+      html_url: 'u/100',
+      state: merged ? 'closed' : 'open',
+      merged_at: merged ? at : null,
+      closed_at: merged ? at : null,
+      body: 'Closes #12',
+      head: { ref: 'feat/12-t', sha: head, repo: { full_name: 'o/r' } },
+    });
+    const gh: GhRun = async (args) => {
+      const [command, route = ''] = args;
+      if (command === 'pr' && route === 'view')
+        return JSON.stringify({
+          state: merged ? 'MERGED' : 'OPEN',
+          headRefOid: head,
+          mergeable: 'MERGEABLE',
+          commits: [{ oid: head, committedDate: at }],
+          autoMergeRequest: auto ? { enabledAt: at } : null,
+        });
+      if (command === 'pr' && route === 'merge') {
+        merges.push(args);
+        auto = true;
+        return '';
+      }
+      if (route === 'graphql') {
+        // GitHub merges after the third read of a pending state
+        merged = ++polls === 3;
+        return JSON.stringify({
+          data: { checkState: { object: { statusCheckRollup: { state: 'PENDING' } } } },
+        });
+      }
+      if (route.endsWith('/parent'))
+        throw Object.assign(new Error('gh'), { stderr: 'gh: Not Found (HTTP 404)' });
+      if (route.endsWith('/issues/12'))
+        return JSON.stringify({
+          number: 12,
+          title: '[PBI] feat(x): t',
+          body: '- [ ] it works',
+          state: 'open',
+          labels: [],
+          created_at: at,
+        });
+      if (route.includes('pulls?state=open')) return JSON.stringify(merged ? [] : [pr()]);
+      if (route.includes('pulls?state=closed')) return JSON.stringify(merged ? [pr()] : []);
+      if (route.includes('/events')) return '[]';
+      if (route.includes('/rules/branches/'))
+        return JSON.stringify([
+          {
+            type: 'required_status_checks',
+            parameters: { required_status_checks: [{ context: 'ci' }] },
+          },
+        ]);
+      if (route === 'repos/o/r') return JSON.stringify({ default_branch: 'main' });
+      return '';
+    };
+    const counts = noCounts();
+    const github = createGitHub({
+      repo: 'o/r',
+      gh,
+      budget: ghBudget((kind, route, token) => addCount(counts, kind, route, token)),
+    });
+    const approve = { verdict: 'approve', findings: [], unmet: [], head, comment: 'approve' };
+    const end = await deliverIssue({
+      ...fresh().input,
+      github,
+      session: (async () => ({ ok: true, value: approve })) as RunSession,
+    });
+    expect(end).toEqual({ end: 'merged', pull: 100 });
+    expect(merges).toEqual([
+      ['pr', 'merge', '100', '--repo', 'o/r', '--auto', '--squash', '--match-head-commit', head],
+    ]);
+    expect(
+      Object.keys(counts.byRoute).filter((k) => /check-runs|statuses|actions/.test(k)),
+    ).toEqual([]);
+    expect(counts.byRoute['graphql:checkState']?.calls).toBe(3);
+  });
+
+  it.each([
+    ['no required check', false],
+    ['a refused auto-merge', true],
+  ])('with %s, the loop merges the approved commit by itself', async (_n, required) => {
+    const { gh, input } = fresh();
+    if (required) {
+      gh.required = ['ci'];
+      refuse(gh);
+    }
+    const head = gh.push().head;
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(gh.merges).toEqual([{ number: 100, commit: head, method: 'squash' }]);
+    expect(gh.autoMergeCalls).toEqual(required ? [`enable ${head}`] : []);
+    expect(gh.autoMerged).toEqual([]);
   });
 });
 

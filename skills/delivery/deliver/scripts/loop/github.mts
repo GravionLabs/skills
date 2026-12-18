@@ -20,6 +20,10 @@ export function mergeMethodFor(base: string, defaultBranch: string): 'merge' | '
 export const MERGE_COMMITS_QUERY =
   'query($owner:String!,$name:String!,$number:Int!,$search:String!){repository(owner:$owner,name:$name){issue(number:$number){closedByPullRequestsReferences(includeClosedPrs:true,first:50){nodes{merged mergeCommit{oid} repository{nameWithOwner}}}}}search(query:$search,type:ISSUE,first:100){nodes{... on PullRequest{title mergeCommit{oid}}}}}';
 
+/** The `query=` field of the combined check state of a commit; the alias names its route key (`graphql:checkState`). */
+export const checkStateQuery = (repo: string, commit: string) =>
+  `query={checkState:repository(owner:"${repo.split('/')[0]}",name:"${repo.split('/')[1]}"){object(oid:"${commit}"){... on Commit{statusCheckRollup{state}}}}}`;
+
 type MergedNode = {
   merged?: boolean;
   title?: string;
@@ -69,6 +73,8 @@ const READ_COMMANDS =
  * (`WRITE_FLAGS`), or a reading subcommand. Anything else counts as a write.
  */
 export function isRead(args: string[]): boolean {
+  if (args[0] === 'api' && args[1] === 'graphql')
+    return args.some((a) => /^query=\s*(query\b|\{)/.test(a));
   if (args[0] === 'api') return !writes(args);
   return READ_COMMANDS.test(`${args[0]} ${args[1]}`);
 }
@@ -123,6 +129,8 @@ export type PullState = {
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
   /** The last change of the pull request: when its head commit was committed (ms). */
   changedAt: number;
+  /** Auto-merge is on (`autoMergeRequest`); GitHub does not say for which commit. */
+  autoMerge: boolean;
 };
 
 /** The newest run of one check name (a check run or a commit status). */
@@ -135,6 +143,12 @@ export type CheckState = {
 };
 
 export type MergeAnswer = { ok: true } | { ok: false; reason: string };
+const OK: MergeAnswer = { ok: true };
+/** A refused merge or auto-merge: the first line of what `gh` said. */
+const refusal = (error: unknown): MergeAnswer => {
+  const why = stderrOf(error).trim() || (error as Error).message;
+  return { ok: false, reason: why.split('\n')[0] ?? why };
+};
 
 /** What the flow of one issue asks of GitHub. */
 export type IssueGitHub = {
@@ -146,6 +160,8 @@ export type IssueGitHub = {
   pull(number: number): Promise<PullState>;
   /** The newest run of every check of `commit`. */
   checks(commit: string): Promise<CheckState[]>;
+  /** The combined state of the checks of `commit` in one GraphQL read (#1834): pending while one runs or none reported. */
+  checkState(commit: string): Promise<'pending' | 'success' | 'failure'>;
   /** The required status checks of the rulesets of `branch`, read once per run; none when they cannot be read. */
   requiredChecks(branch: string): Promise<string[]>;
   /** The commit at the tip of `branch`. */
@@ -155,6 +171,9 @@ export type IssueGitHub = {
   defaultBranch(): Promise<string>;
   /** Merges exactly `commit`: GitHub refuses when the head moved. */
   merge(number: number, commit: string, method: 'merge' | 'squash'): Promise<MergeAnswer>;
+  /** Hands the merge to GitHub (#1834): auto-merge pinned to `commit`; GitHub refuses when the head moved. */
+  enableAutoMerge(number: number, commit: string, method: 'merge' | 'squash'): Promise<MergeAnswer>;
+  disableAutoMerge(number: number): Promise<void>;
   closeIssue(nr: number): Promise<void>;
   addLabel(nr: number, label: string): Promise<void>;
   /** Removes a label; one the issue does not carry is no error. */
@@ -656,13 +675,14 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
           '--repo',
           repo,
           '--json',
-          'state,headRefOid,mergeable,commits',
+          'state,headRefOid,mergeable,commits,autoMergeRequest',
         ),
       ) as {
         state: string;
         headRefOid: string;
         mergeable: string;
         commits: { oid: string; committedDate: string }[];
+        autoMergeRequest?: object | null;
       };
       const mergeable = ['MERGEABLE', 'CONFLICTING'].includes(view.mergeable)
         ? (view.mergeable as PullState['mergeable'])
@@ -674,7 +694,14 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
         head: view.headRefOid,
         mergeable,
         changedAt: Date.parse(head?.committedDate ?? ''),
+        autoMerge: Boolean(view.autoMergeRequest),
       };
+    },
+
+    async checkState(commit) {
+      const answer = JSON.parse(await gh('api', 'graphql', '-f', checkStateQuery(repo, commit)));
+      const state: string = answer.data.checkState.object?.statusCheckRollup?.state ?? '';
+      return state === 'SUCCESS' ? 'success' : /FAILURE|ERROR/.test(state) ? 'failure' : 'pending';
     },
 
     async checks(commit) {
@@ -725,13 +752,17 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
       // the route names the pull request only: the issue it closes changes too
       const issue = issueOf.get(number);
       if (issue !== undefined) gh.forget(issue);
-      try {
-        await write('PUT', `pulls/${number}/merge`, `sha=${commit}`, `merge_method=${method}`);
-        return { ok: true };
-      } catch (error) {
-        const why = stderrOf(error).trim() || (error as Error).message;
-        return { ok: false, reason: why.split('\n')[0] ?? why };
-      }
+      const fields = [`sha=${commit}`, `merge_method=${method}`];
+      return write('PUT', `pulls/${number}/merge`, ...fields).then(() => OK, refusal);
+    },
+
+    async enableAutoMerge(number, commit, method) {
+      const pin = `--auto --${method} --match-head-commit ${commit}`.split(' ');
+      return gh('pr', 'merge', String(number), '--repo', repo, ...pin).then(() => OK, refusal);
+    },
+
+    async disableAutoMerge(number) {
+      await gh('pr', 'merge', String(number), '--repo', repo, '--disable-auto');
     },
 
     async closeIssue(nr) {

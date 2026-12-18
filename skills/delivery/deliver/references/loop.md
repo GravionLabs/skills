@@ -28,7 +28,7 @@ An issue starts with a valid ready mark, no hold label (`interactive`, `needs-de
 | reviewing -> merging | approved, for exactly the reviewed commit                             |
 | merging -> working   | a check is red (log tail) or the branch conflicts with the base       |
 | merging -> reviewing | a new commit after the approval                                       |
-| merging -> merged    | the checks are green (see below): the approved commit is merged       |
+| merging -> merged    | GitHub's auto-merge, or the loop when the checks are green (below)    |
 | any -> needs you     | budget used, a question of the worker, red on the base too, see below |
 
 - Budget: 5 worker sessions per issue and run, whatever starts them; reviews are not counted. The sixth is never started.
@@ -37,8 +37,10 @@ An issue starts with a valid ready mark, no hold label (`interactive`, `needs-de
 - Approval: kept in memory, bound to the reviewed commit; no label or comment approves. A restart reviews again.
 - Needs you also: a pull request a person closed, no merge 60 minutes after the last change, worktree work that a checkout would lose, an error.
 - The merge closes the issue and removes `.worktrees/wt-<nr>` (never with unpushed work).
-- Green: one read in which every required status check of the base's rulesets is present and passed. Without required checks, or while one is missing: every check passed in two reads 60 s apart.
-- While checks run, the loop reads every 60 s; while a refused merge or anything else stays unchanged after green checks, up to every 180 s. It reads the checks again only for a new head, a pending or missing check, the second green read, or after a refused merge. Its REST reads are conditional (ETag): an unchanged answer (304) costs no quota. Below 1000 calls left of the token's quota it waits for the reset and says so in one line.
+- Hand-off: when the base's rulesets have required status checks, the loop enables auto-merge once per approval, pinned to the approved commit (`gh pr merge --auto --match-head-commit`), with the merge method of the base. GitHub merges when the required checks passed. While it waits, the loop reads the pull request (with `autoMergeRequest`) and the combined check state of the head (one GraphQL query); the single checks only when that state is failure, for the worker's log tail.
+- Auto-merge goes off before every worker on the pull request (red check, conflict), before every review (a new head, a restart) and before a needs you. A new approval enables it again for its commit. Without required checks (GitHub would merge before any check ran), or when GitHub refuses auto-merge, the loop merges by itself as below.
+- Green (the loop merges): one read in which every required status check of the base's rulesets is present and passed. Without required checks, or while one is missing: every check passed in two reads 60 s apart.
+- While checks run, the loop reads every 60 s; while a refused merge, a waiting auto-merge or anything else stays unchanged after green checks, up to every 180 s. It reads the checks again only for a new head, a pending or missing check, the second green read, or after a refused merge. Its REST reads are conditional (ETag): an unchanged answer (304) costs no quota. Below 1000 calls left of the token's quota it waits for the reset and says so in one line.
 
 ## Settings
 

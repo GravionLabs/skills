@@ -429,7 +429,82 @@ describe('createGitHub: the pull requests of the issue', () => {
       head: 'b',
       mergeable: 'UNKNOWN',
       changedAt: Date.parse('2026-12-15T08:00:00Z'),
+      autoMerge: false,
     });
+  });
+});
+
+describe('createGitHub: auto-merge (#1834)', () => {
+  const head = 'a'.repeat(40);
+  const rollup = (state: string | null) =>
+    JSON.stringify({
+      data: { checkState: { object: { statusCheckRollup: state && { state } } } },
+    });
+
+  it.each([
+    ['SUCCESS', 'success'],
+    ['FAILURE', 'failure'],
+    ['ERROR', 'failure'],
+    ['PENDING', 'pending'],
+    ['EXPECTED', 'pending'],
+    [null, 'pending'],
+  ])(
+    'reads the combined state %s as %s with one GraphQL query of the commit',
+    async (state, expected) => {
+      const { gh, calls } = fakeGh([rollup(state)]);
+      expect(await createGitHub({ repo: 'o/r', gh }).checkState(head)).toBe(expected);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.args.at(-1)).toMatch(`repository(owner:"o",name:"r"){object(oid:"${head}")`);
+      expect(routeKey(calls[0]!.args)).toBe('graphql:checkState');
+    },
+  );
+
+  it('repeats the GraphQL read of the state on HTTP 502, never a GraphQL mutation', async () => {
+    const read = fakeGh([failure('HTTP 502: Bad Gateway'), rollup('SUCCESS')]);
+    expect(
+      await createGitHub({ repo: 'o/r', gh: read.gh, sleep: async () => {} }).checkState(head),
+    ).toBe('success');
+    expect(read.calls).toHaveLength(2);
+    const write = fakeGh([failure('HTTP 502: Bad Gateway')]);
+    const call = ghCaller({ repo: 'o/r', gh: write.gh, sleep: async () => {} });
+    await expect(call('api', 'graphql', '-f', 'query=mutation{x}')).rejects.toThrow();
+    expect(write.calls).toHaveLength(1);
+  });
+
+  it('enables auto-merge pinned to the commit, reports a refusal and disables it', async () => {
+    const { gh, calls } = fakeGh([
+      '',
+      failure(
+        'GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)',
+      ),
+      '',
+    ]);
+    const github = createGitHub({ repo: 'o/r', gh });
+    expect(await github.enableAutoMerge(4, head, 'merge')).toEqual({ ok: true });
+    expect(await github.enableAutoMerge(4, head, 'squash')).toEqual({
+      ok: false,
+      reason: 'GraphQL: Auto merge is not allowed for this repository (enablePullRequestAutoMerge)',
+    });
+    await github.disableAutoMerge(4);
+    expect(calls.map((c) => c.args.join(' '))).toEqual([
+      `pr merge 4 --repo o/r --auto --merge --match-head-commit ${head}`,
+      `pr merge 4 --repo o/r --auto --squash --match-head-commit ${head}`,
+      'pr merge 4 --repo o/r --disable-auto',
+    ]);
+  });
+
+  it('reads whether auto-merge is on with the pull request', async () => {
+    const { gh, calls } = fakeGh([
+      JSON.stringify({
+        state: 'OPEN',
+        headRefOid: 'b',
+        mergeable: 'MERGEABLE',
+        commits: [{ oid: 'b', committedDate: '2026-12-15T08:00:00Z' }],
+        autoMergeRequest: { enabledAt: '2026-12-15T08:01:00Z', mergeMethod: 'SQUASH' },
+      }),
+    ]);
+    expect(await createGitHub({ repo: 'o/r', gh }).pull(9)).toMatchObject({ autoMerge: true });
+    expect(calls[0]!.args.at(-1)).toContain('autoMergeRequest');
   });
 });
 
