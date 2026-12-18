@@ -85,5 +85,5 @@ Active when the head matches `^release/(next|[0-9]+\.[0-9]+)$` and `<base>` is t
 
 - Never create an empty PR (no commits in `origin/<base>..<head>`, also in release mode); diff, commits and tests come from `<head>`, never from the local working tree
 - Branch must be pushed: if `<head>` is `HEAD` and `git log origin/<branch>..HEAD` is non-empty, run `git push -u origin HEAD` first; with `<head>` = `origin/<branch>` the caller has pushed; a missing `origin/<branch>` is the only reason to stop
-- Never write `Closes` for an issue with an undelivered acceptance criterion; that is `Refs` plus `## Not delivered`
 - Never claim verification that was not run; if nothing was run, say so in the body
+- The caller never polls the checks (REST quota): `auto_merge`, or `gh pr checks <pr> --watch --interval 60`
