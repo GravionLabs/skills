@@ -1,5 +1,5 @@
 // The GitHub calls of the flow of one issue (`issue.mts`, #1770), and nothing else. Every `gh` call has a timeout. A
-// read is repeated on HTTP 5xx or a network error and waits on a rate limit; a write is never repeated. Plain `api`
+// read is repeated on HTTP 5xx or a network error; a write only after a rate-limit refusal; both wait for it. Plain `api`
 // reads are conditional (ETag) and keep a headroom of the quota (#1792).
 import { execFile } from 'node:child_process';
 import type { AppReads } from './app-token.mts';
@@ -328,7 +328,7 @@ const numbersOf = (route: string) =>
   [...route.matchAll(/\/(?:issues|pulls)\/(\d+)(?=[/?]|$)/g)].map((m) => Number(m[1]));
 
 /**
- * `gh` with the repeat rules of the tracker: reads are repeated on 5xx and wait on a rate limit, writes are not. A read
+ * `gh` with the repeat rules of the tracker: reads are repeated on 5xx, reads and writes wait on a rate limit. A read
  * `api <route>` is conditional (#1792): it sends the ETag of the last answer for this route and token, and a 304 (which
  * does not count against the quota) returns that answer. A write drops the entries of the issues and pull requests its
  * route names and the lists of pull requests, and is never cached. Below `headroom` calls left of a token, its next
@@ -454,7 +454,7 @@ export function ghCaller({
         return await once(args, who, env);
       } catch (error) {
         const stderr = stderrOf(error);
-        if (!isRead(args)) throw error;
+        if (!isRead(args) && !isRateLimit(stderr)) throw error;
         if (token && /HTTP 401/.test(stderr)) {
           // the token is renewed once per call; a second 401 reads with the login
           viaApp = !renewed;
