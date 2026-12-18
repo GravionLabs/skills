@@ -82,7 +82,8 @@ const RUN_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.jsonl$/;
 type Started = { origin?: Origin; host?: Record<string, unknown> };
 type RunFile = { file: string; age: number; started: Started | undefined; done: boolean };
 
-function alive(pid: number): boolean {
+/** The process `pid` runs (a process of another user too). */
+export function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;

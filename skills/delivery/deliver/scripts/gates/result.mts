@@ -5,11 +5,7 @@ import { spawn } from 'node:child_process';
 export const EXIT = { pass: 0, fail: 1, usage: 64, retry: 75, owner: 77 } as const;
 
 export type ResultWord = keyof typeof EXIT;
-export type GateResult = {
-  result: ResultWord;
-  reason: string;
-  evidence: Record<string, unknown>;
-};
+export type GateResult = { result: ResultWord; reason: string; evidence: Record<string, unknown> };
 
 /** Wrong arguments or config: `gateMain` reports it as `usage`. */
 export class UsageError extends Error {

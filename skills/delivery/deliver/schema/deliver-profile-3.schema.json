@@ -122,6 +122,7 @@
         "calls": { "$ref": "#/$defs/count" },
         "notModified": { "$ref": "#/$defs/count" },
         "limitWaits": { "$ref": "#/$defs/count" },
+        "points": { "$ref": "#/$defs/count" },
         "byRoute": {
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/tally" }
@@ -140,7 +141,8 @@
       "properties": {
         "calls": { "$ref": "#/$defs/count" },
         "notModified": { "$ref": "#/$defs/count" },
-        "limitWaits": { "$ref": "#/$defs/count" }
+        "limitWaits": { "$ref": "#/$defs/count" },
+        "points": { "$ref": "#/$defs/count" }
       }
     },
     "worker": {
