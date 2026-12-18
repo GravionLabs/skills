@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.38.3] — 2026-12-18
+
+### Bug Fixes
+- **ci**: Run Renovate with a scoped app token, a result check and two grouped pull requests (#1842)
+
+
 ## [6.38.2] — 2026-12-18
 
 ### Performance
