@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.38.1] — 2026-12-18
+
+### Performance
+- **deliver**: The loop hands the merge to GitHub auto-merge pinned to the approved commit (#1834) (#1836)
+
+
 ## [6.38.0] — 2026-12-17
 
 ### Features
