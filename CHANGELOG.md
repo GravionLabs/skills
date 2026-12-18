@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.38.4] — 2026-12-18
+
+### Documentation
+- **github-pull-request**: The caller never polls the checks of a pull request (#1845)
+
+
 ## [6.38.3] — 2026-12-18
 
 ### Bug Fixes
