@@ -6,10 +6,8 @@ import type { AppReads } from './app-token.mts';
 
 /** The body of a pull request closes issue `id` with a closing keyword (`Closes #12`, `fixes #12`, `Resolved #12`). */
 export function closesIssue(body: string | null | undefined, id: number): boolean {
-  return new RegExp(
-    `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*:?\\s+#${id}(?!\\d)`,
-    'i',
-  ).test(body ?? '');
+  const keyword = `\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*:?\\s+#${id}(?!\\d)`;
+  return new RegExp(keyword, 'i').test(body ?? '');
 }
 
 /** The default branch takes merge commits (its ruleset allows only those, and the Conventional Commits stay visible); every other base takes squash. */
@@ -88,12 +86,10 @@ export function passingFailure(stderr: string): string | undefined {
   const status = /HTTP (\d{3})/.exec(stderr)?.[1];
   // an answer with a status is judged by it alone: the message of a 4xx may name a timeout
   if (status) return /^50[0234]$/.test(status) ? `HTTP ${status}` : undefined;
-  return NETWORK_ERROR.test(stderr)
-    ? stderr
-        .split('\n')
-        .find((line) => NETWORK_ERROR.test(line))
-        ?.trim()
-    : undefined;
+  return stderr
+    .split('\n')
+    .find((line) => NETWORK_ERROR.test(line))
+    ?.trim();
 }
 
 // Flags that make `gh api` write (a field turns the default method into POST).
@@ -365,11 +361,8 @@ export function ghCaller({
   const note = (token: string, headers: Map<string, string>) => {
     const remaining = Number(headers.get('x-ratelimit-remaining') ?? NaN);
     const reset = Number(headers.get('x-ratelimit-reset'));
-    if (
-      headers.get('x-ratelimit-resource') === 'core' &&
-      Number.isFinite(remaining) &&
-      Number.isFinite(reset)
-    )
+    const core = headers.get('x-ratelimit-resource') === 'core';
+    if (core && Number.isFinite(remaining) && Number.isFinite(reset))
       budget.quota.set(token, { remaining, reset });
   };
 
@@ -532,13 +525,16 @@ type CheckRun = {
   app?: { slug?: string } | null;
 };
 type WorkflowRun = { id: number; workflow_id: number; status: string };
-type Rule = { parameters?: { required_status_checks?: { context: string }[] } };
-type Status = {
-  context: string;
+type PullView = {
   state: string;
-  target_url: string | null;
-  updated_at: string;
+  headRefOid: string;
+  mergeable: string;
+  commits: { oid: string; committedDate: string }[];
+  autoMergeRequest?: object | null;
 };
+type Rule = { parameters?: { required_status_checks?: { context: string }[] } };
+type Status = { context: string; state: string; target_url: string | null; updated_at: string };
+type Comment = { id: number; body: string | null; user: { login?: string } | null };
 
 const text = (issue: RestIssue): IssueText => ({
   number: issue.number,
@@ -607,6 +603,9 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
   /** A write on a route of the repository with its fields. */
   const write = (method: string, route: string, ...fields: string[]) =>
     gh('api', '-X', method, `repos/${repo}/${route}`, ...fields.flatMap((f) => ['-f', f]));
+  /** `gh pr <command> <number>` of the repository. */
+  const pr = (command: string, number: number, ...rest: string[]) =>
+    gh('pr', command, String(number), '--repo', repo, ...rest);
   let login: string | undefined;
   let defaultBranch: string | undefined;
   let required: Promise<string[]> | undefined;
@@ -667,23 +666,8 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     },
 
     async pull(number) {
-      const view = JSON.parse(
-        await gh(
-          'pr',
-          'view',
-          String(number),
-          '--repo',
-          repo,
-          '--json',
-          'state,headRefOid,mergeable,commits,autoMergeRequest',
-        ),
-      ) as {
-        state: string;
-        headRefOid: string;
-        mergeable: string;
-        commits: { oid: string; committedDate: string }[];
-        autoMergeRequest?: object | null;
-      };
+      const fields = 'state,headRefOid,mergeable,commits,autoMergeRequest';
+      const view = JSON.parse(await pr('view', number, '--json', fields)) as PullView;
       const mergeable = ['MERGEABLE', 'CONFLICTING'].includes(view.mergeable)
         ? (view.mergeable as PullState['mergeable'])
         : 'UNKNOWN';
@@ -758,11 +742,11 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
 
     async enableAutoMerge(number, commit, method) {
       const pin = `--auto --${method} --match-head-commit ${commit}`.split(' ');
-      return gh('pr', 'merge', String(number), '--repo', repo, ...pin).then(() => OK, refusal);
+      return pr('merge', number, ...pin).then(() => OK, refusal);
     },
 
     async disableAutoMerge(number) {
-      await gh('pr', 'merge', String(number), '--repo', repo, '--disable-auto');
+      await pr('merge', number, '--disable-auto');
     },
 
     async closeIssue(nr) {
@@ -775,12 +759,7 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
 
     async removeLabel(nr, label) {
       try {
-        await gh(
-          'api',
-          '-X',
-          'DELETE',
-          `repos/${repo}/issues/${nr}/labels/${encodeURIComponent(label)}`,
-        );
+        await write('DELETE', `issues/${nr}/labels/${encodeURIComponent(label)}`);
       } catch (error) {
         if (!/HTTP 404/.test(stderrOf(error))) throw error;
       }
@@ -788,11 +767,7 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
 
     async upsertComment(nr, marker, body) {
       login ??= await gh('api', 'user', '--jq', '.login');
-      const comments = await pages<{
-        id: number;
-        body: string | null;
-        user: { login?: string } | null;
-      }>(`repos/${repo}/issues/${nr}/comments?per_page=100`);
+      const comments = await pages<Comment>(`repos/${repo}/issues/${nr}/comments?per_page=100`);
       // anyone can write the marker: only a comment of the user's login is edited
       const own = comments.find(
         (c) => c.user?.login === login && (c.body ?? '').split('\n')[0] === marker,

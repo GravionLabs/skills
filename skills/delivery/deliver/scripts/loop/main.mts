@@ -60,13 +60,7 @@ import { type IssueWorktrees, issueWorktrees } from './worktree.mts';
 
 export const USAGE =
   'usage: deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]';
-export const EXIT = {
-  done: 0,
-  failed: 1,
-  needsYou: 2,
-  usage: 64,
-  stopped: 130,
-} as const;
+export const EXIT = { done: 0, failed: 1, needsYou: 2, usage: 64, stopped: 130 } as const;
 /** How often `--watch` reads the selection again. */
 export const WATCH_MS = 60_000;
 /** Sessions in a row, over all issues, that end without a result before the run ends. */
@@ -225,11 +219,7 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
     );
     try {
       if (ctx.controller.signal.aborted)
-        return {
-          ok: false,
-          cause: 'stopped',
-          detail: 'stopped before the session started',
-        };
+        return { ok: false, cause: 'stopped', detail: 'stopped before the session started' };
       const handle = `${task(step.issue)}-${name}`;
       const role = step.kind === 'work' ? 'implementer' : 'reviewer';
       ctx.emit('step.started', {
@@ -255,10 +245,7 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
         ...input,
         onSessionId: (id) => {
           ctx.emit('deliver.session', {
-            deliver: {
-              handle,
-              session: { harness: DEFAULT_HARNESS.name, id, cwd: input.cwd },
-            },
+            deliver: { handle, session: { harness: DEFAULT_HARNESS.name, id, cwd: input.cwd } },
           });
           input.onSessionId?.(id);
         },
@@ -277,12 +264,8 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
           task: task(step.issue),
           step: { name, n: step.n },
           outcome: result.ok ? 'succeeded' : result.cause === 'stopped' ? 'cancelled' : 'failed',
-          ...(!result.ok && {
-            text: `${result.cause}: ${result.detail}`.slice(0, 1000),
-          }),
-          ...(review && {
-            deliver: { verdict: review.verdict, head: review.head },
-          }),
+          ...(!result.ok && { text: `${result.cause}: ${result.detail}`.slice(0, 1000) }),
+          ...(review && { deliver: { verdict: review.verdict, head: review.head } }),
         },
         result.ok ? 'neutral' : 'warning',
       );
@@ -310,10 +293,7 @@ function oneMergeAtATime(ctx: Context, nr: number): IssueGitHub {
     ctx.oneMerge(async () => {
       ctx.emit('step.started', {
         task: task(nr),
-        step: {
-          name: 'merge',
-          text: `merge #${number} at ${commit.slice(0, 7)}`,
-        },
+        step: { name: 'merge', text: `merge #${number} at ${commit.slice(0, 7)}` },
       });
       const answer = await github.merge(number, commit, method);
       ctx.emit(
@@ -367,10 +347,7 @@ function start(
     })
       .catch(async (error): Promise<IssueEnd | 'stopped'> => {
         if (ctx.controller.signal.aborted) return 'stopped';
-        return {
-          end: 'needs you',
-          reason: await errorEnd(ctx, nr, message(error)),
-        };
+        return { end: 'needs you', reason: await errorEnd(ctx, nr, message(error)) };
       })
       .then((end) => finish(ctx, ledger, nr, end, counts))
       .finally(() => ledger.running.delete(nr)),
@@ -514,11 +491,8 @@ async function dryRun(options: Options, select: SelectGitHub, print: (line: stri
 
 const gitRoot = (cwd: string): string | undefined => {
   try {
-    return execFileSync('git', ['rev-parse', '--show-toplevel'], {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
+    const options = { cwd, encoding: 'utf8', stdio: 'pipe' } as const;
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], options).trim();
   } catch {
     return undefined;
   }
@@ -530,9 +504,8 @@ async function appOf(repo: string, log: (text: string) => void): Promise<AppRead
   const apiUrl = process.env.DELIVER_APP_API_URL || undefined;
   const reads = key && appReads(() => mintReadToken(key, repo, { apiUrl }), Date.now, log);
   if (!key) log('gh: no GitHub App is set up (DELIVER_APP_ID): reads with the login');
-  if (await reads?.token())
-    log(`gh: reads ${repo} with the installation token of the GitHub App ${key!.appId}`);
-  else return undefined;
+  if (!(await reads?.token())) return undefined;
+  log(`gh: reads ${repo} with the installation token of the GitHub App ${key!.appId}`);
   return reads;
 }
 
@@ -618,18 +591,7 @@ export async function main(
     console.error(message(error));
     return EXIT.failed;
   }
-  return run({
-    options,
-    root,
-    repo,
-    world,
-    base,
-    layers,
-    sessions,
-    print,
-    controller,
-    gh,
-  });
+  return run({ options, root, repo, world, base, layers, sessions, print, controller, gh });
 }
 
 async function run(input: {
@@ -674,10 +636,7 @@ async function run(input: {
     options,
     base,
     repo,
-    world: {
-      ...world,
-      clock: stoppable(world.clock ?? realClock, controller.signal),
-    },
+    world: { ...world, clock: stoppable(world.clock ?? realClock, controller.signal) },
     runDir,
     emit,
     log,
@@ -707,14 +666,9 @@ async function run(input: {
     origin: runOrigin(root),
     host: {
       'jsonl-file.pid': String(process.pid),
-      ...(process.env.POIMEN_TERMINAL_ID && {
-        'poimen.terminal': process.env.POIMEN_TERMINAL_ID,
-      }),
+      ...(process.env.POIMEN_TERMINAL_ID && { 'poimen.terminal': process.env.POIMEN_TERMINAL_ID }),
     },
-    agent: {
-      harness: DEFAULT_HARNESS.name,
-      model: modelOf(layers, 'implement', 'standard').model,
-    },
+    agent: { harness: DEFAULT_HARNESS.name, model: modelOf(layers, 'implement', 'standard').model },
     subject: {
       kind: 'github.repository',
       id: repo,
@@ -736,15 +690,9 @@ async function run(input: {
   const code = signalled ? EXIT.stopped : exitOf(ledger);
   const outcome =
     code === EXIT.stopped ? 'cancelled' : code === EXIT.failed ? 'failed' : 'succeeded';
-  emit(
-    'run.finished',
-    {
-      outcome,
-      text: ledger.failed ?? (signalled ? 'stopped' : `exit ${code}`),
-      deliver: { gh: gh.total },
-    },
-    code === EXIT.done ? 'success' : code === EXIT.stopped ? 'neutral' : 'warning',
-  );
+  const text = ledger.failed ?? (signalled ? 'stopped' : `exit ${code}`);
+  const tone = code === EXIT.done ? 'success' : code === EXIT.stopped ? 'neutral' : 'warning';
+  emit('run.finished', { outcome, text, deliver: { gh: gh.total } }, tone);
   if (ledger.failed) out.say(`failed: ${ledger.failed}`, 'bad');
   if (signalled) out.say('stopped', 'warn');
   for (const line of [...routeSummary(gh.total), ...summary(ledger)]) out.say(line);

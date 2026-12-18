@@ -216,12 +216,8 @@ async function worker(
     reviewFile = path.join(run.dir, `cause-${n}.md`);
     writeFileSync(reviewFile, cause);
   }
-  const command = [
-    `/deliver ${run.issue} --base ${run.base} --issue-file ${run.issueFile}`,
-    reviewFile && `--review-file ${reviewFile}`,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const reviewArg = reviewFile ? ` --review-file ${reviewFile}` : '';
+  const command = `/deliver ${run.issue} --base ${run.base} --issue-file ${run.issueFile}${reviewArg}`;
   const { model, effort } = run.model('implement', tier);
   run.log?.(`#${run.issue} worker session ${n} of ${BUDGET} (${tier}, ${model})`);
   const result = await run.session<WorkerResult>(
