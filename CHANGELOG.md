@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.43.0] — 2026-12-19
+
+### Features
+- **implementation**: Ktlint and swift-format for format and lint, gradlew test and swift test as test runners (#1858) (#1870)
+
+
 ## [6.42.0] — 2026-12-19
 
 ### Features
