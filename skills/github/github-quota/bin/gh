@@ -4,13 +4,19 @@
 # Log: ${XDG_STATE_HOME:-$HOME/.local/state}/gh-calls/<UTC day>.tsv, columns and call classes in scripts/log-format.mts.
 # Logs no token, header or field value: only the command words, the api route and the kind of token. A log that
 # cannot be written is skipped silently. POSIX sh on purpose: it sits in front of every gh call.
+# A plain REST read (see cacheable below) goes to scripts/etag-cache.mts, which revalidates it with an ETag cache;
+# every other call is exec'ed unchanged. GITHUB_QUOTA_CACHE=off turns the cache off.
 marker='# github-quota gh wrapper: logs one line per call, then runs the next gh on PATH unchanged'
+# setup.mts writes the absolute path of scripts/etag-cache.mts here; empty: next to this file in the skill.
+cache_script=
 
 case $0 in
   */*) self_dir=${0%/*} ;;
   *) self_dir=. ;;
 esac
 self_dir=$(cd "$self_dir" 2>/dev/null && pwd -P)
+[ -n "$cache_script" ] || cache_script=$self_dir/../scripts/etag-cache.mts
+unset GH_QUOTA_LOG_LINE GH_QUOTA_LOG_FILE
 
 predecessor='# gh wrapper: writes one line per call to ~/.local/state/gh-calls/<day>.tsv, then runs the real gh.'
 
@@ -137,13 +143,68 @@ quota_log() {
 
   log_dir=${XDG_STATE_HOME:-$HOME/.local/state}/gh-calls
   ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  mkdir -p "$log_dir" &&
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$ts" "${parent:--}" "${gparent:--}" "${cwd:--}" "${run:--}" \
-      "$agent" "$token" "$method" "${call:--}" >>"$log_dir/${ts%%T*}.tsv"
+  # The last column (cache: hit, miss or pass) is added by whoever ends the call: below, or etag-cache.mts.
+  log_line=$(printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s' "$ts" "${parent:--}" "${gparent:--}" "${cwd:--}" \
+    "${run:--}" "$agent" "$token" "$method" "${call:--}")
+  log_file=$log_dir/${ts%%T*}.tsv
+  mkdir -p "$log_dir"
 }
 
+# Cacheable: `gh api <route>` with method GET, no field, --input, --paginate, --template, -i or other flag (an
+# allow-list: -X GET, -H, --jq with jq on PATH, --silent), no own If-* header, no {placeholder} and no GraphQL;
+# stdout not a terminal (gh formats for a terminal), node on PATH and the cache script present.
+cacheable() {
+  [ "${GITHUB_QUOTA_CACHE-}" != off ] && [ "${1-}" = api ] && [ -z "${GH_FORCE_TTY-}" ] || return 1
+  [ -t 1 ] && return 1
+  shift
+  c_route=
+  c_jq=
+  while [ $# -gt 0 ]; do
+    case $1 in
+      -X | --method)
+        [ "${2-}" = GET ] || return 1
+        shift
+        ;;
+      -XGET | --method=GET) ;;
+      -H | --header)
+        [ $# -ge 2 ] || return 1
+        case $2 in [Ii][Ff]-*) return 1 ;; esac
+        shift
+        ;;
+      --header=*) case ${1#--header=} in [Ii][Ff]-*) return 1 ;; esac ;;
+      -H*) case ${1#-H} in [Ii][Ff]-*) return 1 ;; esac ;;
+      -q | --jq)
+        [ -n "${2-}" ] || return 1
+        c_jq=1
+        shift
+        ;;
+      --jq=?* | -q?*) c_jq=1 ;;
+      --silent) ;;
+      -*) return 1 ;;
+      *)
+        [ -z "$c_route" ] || return 1
+        c_route=$1
+        ;;
+    esac
+    shift
+  done
+  case $c_route in '' | graphql | *[{}]* | *://*) return 1 ;; esac
+  [ -z "$c_jq" ] || command -v jq >/dev/null 2>&1 || return 1
+  [ -f "$cache_script" ] && command -v node >/dev/null 2>&1
+}
+
+log_line=
 [ -n "$reentered" ] || quota_log "$@" </dev/null >/dev/null 2>&1
 GH_QUOTA_PID=$$
 GH_QUOTA_SKIP=$skip:$real
 export GH_QUOTA_PID GH_QUOTA_SKIP
+if cacheable "$@"; then
+  if [ -n "$log_line" ]; then
+    GH_QUOTA_LOG_LINE=$log_line
+    GH_QUOTA_LOG_FILE=$log_file
+    export GH_QUOTA_LOG_LINE GH_QUOTA_LOG_FILE
+  fi
+  exec node "$cache_script" "$real" "$@"
+fi
+[ -z "$log_line" ] || { printf '%s\tpass\n' "$log_line" >>"$log_file"; } 2>/dev/null
 exec "$real" "$@"

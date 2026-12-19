@@ -6,14 +6,24 @@ import * as path from 'node:path';
 const skill = path.resolve(__dirname, '../../../skills/github/github-quota');
 const REPORT = path.join(skill, 'scripts/report.mts');
 
-const line = (time: string, cwd: string, agent: string, method: string, call: string) =>
-  [time, 'node', 'zsh', cwd, '-', agent, 'login', method, call].join('\t');
+const line = (
+  time: string,
+  cwd: string,
+  agent: string,
+  method: string,
+  call: string,
+  cache?: string,
+) =>
+  [time, 'node', 'zsh', cwd, '-', agent, 'login', method, call, ...(cache ? [cache] : [])].join(
+    '\t',
+  );
 
 const LOG = [
   line('2026-12-19T07:00:00Z', '/w/a', 'claude', '-', 'pr checks'),
-  line('2026-12-19T07:00:30Z', '/w/a', 'claude', '-', 'pr checks'),
+  line('2026-12-19T07:00:30Z', '/w/a', 'claude', '-', 'pr checks', 'pass'),
   line('2026-12-19T07:01:40Z', '/w/a', 'claude', '-', 'pr checks'),
-  line('2026-12-19T07:10:00Z', '/w/a', 'claude', 'GET', 'api repos/o/r/pulls'),
+  line('2026-12-19T07:10:00Z', '/w/a', 'claude', 'GET', 'api repos/o/r/pulls', 'hit'),
+  line('2026-12-19T07:11:00Z', '/w/a', 'claude', 'GET', 'api repos/o/r/pulls', 'miss'),
   line('2026-12-19T07:20:00Z', '/w/b', '-', 'POST', 'api graphql'),
   line('2026-12-19T07:30:00Z', '/w/b', '-', '-', 'run watch'),
   'a broken line',
@@ -21,19 +31,20 @@ const LOG = [
   '',
 ].join('\n');
 
-const EXPECTED = `2026-12-19 (UTC): 7 calls: REST 2, GraphQL 4, other 1
+const EXPECTED = `2026-12-19 (UTC): 8 calls: REST 3, GraphQL 4, other 1; cache: hit 1, miss 1, pass 1
 
-07:00 UTC: 6 calls: REST 2, GraphQL 4, other 0
+07:00 UTC: 7 calls: REST 3, GraphQL 4, other 0; cache: hit 1, miss 1, pass 1
   by directory and agent:
-     4  /w/a  claude
+     5  /w/a  claude
      2  /w/b  -
   by call:
      3  graphql  pr checks
+     2  rest     api repos/o/r/pulls
      1  graphql  api graphql
-     1  rest     api repos/o/r/pulls
      1  rest     run watch
   polls (same call, same directory):
      3  pr checks  /w/a  shortest gap 30 s
+     2  api repos/o/r/pulls  /w/a  shortest gap 60 s
 
 09:00 UTC: 1 call: REST 0, GraphQL 0, other 1
   by directory and agent:

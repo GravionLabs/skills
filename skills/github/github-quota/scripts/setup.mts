@@ -10,14 +10,15 @@ import {
   chmodSync,
   closeSync,
   constants,
-  copyFileSync,
   existsSync,
   mkdirSync,
   openSync,
+  readFileSync,
   readSync,
   realpathSync,
   statSync,
   unlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
@@ -27,6 +28,13 @@ import { logDir, PREDECESSOR_MARKER, pruneLogs, SHIM_MARKER } from './log-format
 const USAGE = 'usage: node setup.mts setup|remove|status [--dir <dir>]';
 const SHIM = fileURLToPath(new URL('../bin/gh', import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
+const CACHE_SCRIPT = fileURLToPath(new URL('./etag-cache.mts', import.meta.url));
+
+/** bin/gh with the absolute path of the ETag cache script in its `cache_script=` line (a copy lives outside the skill). */
+export function shimText(cacheScript = CACHE_SCRIPT): string {
+  const quoted = `'${cacheScript.replaceAll("'", `'\\''`)}'`;
+  return readFileSync(SHIM, 'utf8').replace(/^cache_script=$/m, () => `cache_script=${quoted}`);
+}
 
 /** 'shim' for a copy of the wrapper, 'predecessor' for the hand-made one it replaces (by line 2), else undefined. */
 export function wrapperKind(file: string): 'shim' | 'predecessor' | undefined {
@@ -98,7 +106,7 @@ function setup(dir: string, target: string) {
   const state = pathState(process.env.PATH ?? '', dir);
   if (!state.realGh) fail('no gh on PATH: install the GitHub CLI first');
   mkdirSync(dir, { recursive: true });
-  copyFileSync(SHIM, target);
+  writeFileSync(target, shimText());
   chmodSync(target, 0o755);
   const check = spawnSync(target, ['--version'], {
     encoding: 'utf8',

@@ -23,6 +23,7 @@ export const COLUMNS = [
   'token', // app (GH_TOKEN or GITHUB_TOKEN starts with ghs_), login-env (another token in the env), login
   'method', // api calls: GET, POST, ...; other calls: -
   'call', // command words (`pr checks`) or `api <route>` without the query string
+  'cache', // hit (304 from the ETag cache), miss (stored a new answer) or pass (not cached); - in older lines
 ] as const;
 
 export type LogEntry = Record<(typeof COLUMNS)[number], string>;
@@ -35,8 +36,10 @@ export function logDir(env: NodeJS.ProcessEnv = process.env): string {
   return join(state, 'gh-calls');
 }
 
+/** A line of COLUMNS, or of the older form without the last column `cache` (read as `-`). */
 export function parseLine(line: string): LogEntry | undefined {
   const values = line.split('\t');
+  if (values.length === COLUMNS.length - 1) values.push('-');
   if (values.length !== COLUMNS.length || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(values[0]))
     return undefined;
   return Object.fromEntries(COLUMNS.map((c, i) => [c, values[i]])) as LogEntry;

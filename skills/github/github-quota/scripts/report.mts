@@ -1,5 +1,6 @@
 // Reports one day of the github-quota log: per UTC hour the calls split into REST and GraphQL, per working
-// directory and agent, per call, and the polls (the same call from the same directory, with the shortest gap).
+// directory and agent, per call, and the polls (the same call from the same directory, with the shortest gap), and
+// the cache results (hit, miss, pass) of the ETag cache.
 // Then removes log files older than 14 days.
 // Usage: node report.mts [--day <YYYY-MM-DD>]   (default: today, UTC)
 // Exit 0 ok (also without a log for the day), 2 usage error. Node >= 22.18 (erasable TypeScript, no dependencies).
@@ -20,8 +21,15 @@ function tally<T>(items: T[], key: (item: T) => string): [string, number][] {
 
 function split(entries: LogEntry[]): string {
   const c = { rest: 0, graphql: 0, other: 0 };
-  for (const e of entries) c[classify(e.call)]++;
-  return `${entries.length} call${entries.length === 1 ? '' : 's'}: REST ${c.rest}, GraphQL ${c.graphql}, other ${c.other}`;
+  const cache = { hit: 0, miss: 0, pass: 0 };
+  for (const e of entries) {
+    c[classify(e.call)]++;
+    if (e.cache in cache) cache[e.cache as keyof typeof cache]++;
+  }
+  const cached = cache.hit + cache.miss + cache.pass;
+  return `${entries.length} call${entries.length === 1 ? '' : 's'}: REST ${c.rest}, GraphQL ${c.graphql}, other ${c.other}${
+    cached ? `; cache: hit ${cache.hit}, miss ${cache.miss}, pass ${cache.pass}` : ''
+  }`;
 }
 
 type Poll = { call: string; cwd: string; calls: number; gap: number };
