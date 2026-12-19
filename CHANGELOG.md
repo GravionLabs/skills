@@ -5,6 +5,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.40.0] — 2026-12-19
+
+### Documentation
+- **rust**: Tauri.md covers Tauri mobile (gen/ layout, Kotlin and Swift plugins, mobile entry point) (#1854) (#1861)
+
+
+### Features
+- **kotlin**: Group kotlin with kotlin-implementation and kotlin-test (#1855) (#1864)
+
+
 ## [6.39.0] — 2026-12-19
 
 ### Features
