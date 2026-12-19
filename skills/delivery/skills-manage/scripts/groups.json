@@ -31,6 +31,10 @@
     "go-implementation",
     "go-test"
   ],
+  "kotlin": [
+    "kotlin-implementation",
+    "kotlin-test"
+  ],
   "ng": [
     "ng-ag-grid",
     "ng-create-project",
