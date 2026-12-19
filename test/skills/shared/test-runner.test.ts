@@ -189,6 +189,27 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Invoke-Tests.ps1', ()
     ]);
   });
 
+  it('a Gradle wrapper root runs ./gradlew test, a Package.swift root swift test', async () => {
+    const d = mkRepo({ 'build.gradle.kts': '', 'Package.swift': '' });
+    const stub = (rel: string, name: string) =>
+      fs.writeFileSync(rel, `#!/bin/sh\necho "${name} $*" >> "$FAKE_LOG"\n`, { mode: 0o755 });
+    stub(path.join(d, 'gradlew'), './gradlew');
+    stub(path.join(bin, 'swift'), 'swift');
+    const r = await go(d);
+    expect(r.status, r.stderr).toBe(0);
+    expect(calls()).toEqual(['./gradlew test', 'swift test']);
+  });
+
+  it('kotlin without the wrapper and swift without a package fail: no guess', async () => {
+    const d = mkRepo({ 'build.gradle': '' });
+    for (const lang of ['kotlin', 'swift']) {
+      const r = await go(d, ['-Language', lang]);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain(`no test command for '${lang}'`);
+    }
+    expect(calls()).toEqual([]);
+  });
+
   it('without -Language each detected language runs', async () => {
     const d = mkRepo({
       'package.json': JSON.stringify({ devDependencies: { vitest: '1' } }),

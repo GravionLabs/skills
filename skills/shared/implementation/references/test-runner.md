@@ -9,7 +9,7 @@ pwsh scripts/Invoke-Tests.ps1 -Language ts -Targeted -Files a.test.ts,b.test.ts
 pwsh scripts/Invoke-Tests.ps1 -WhatIf                           # the resolved plan as JSON, runs nothing
 ```
 
-Precedence per language: the `test.<lang>` entry of `.agents/config.json`, then `scripts.test` of `package.json` (ts, ng: `npm test`), then the default of the detected tool: vitest `npx vitest run`, jest `npx jest` (the tool comes from `package.json` dependencies or `vitest.config.*` / `jest.config.*`; the `tools` of `detect-techstack` report the same), py `uv run pytest`, rust `cargo test`, go `go test ./...`, dotnet `dotnet test`. Nothing configured and no tool found: exit 1 with the hint to set the key; no guess.
+Precedence per language: the `test.<lang>` entry of `.agents/config.json`, then `scripts.test` of `package.json` (ts, ng: `npm test`), then the default of the detected tool: vitest `npx vitest run`, jest `npx jest` (the tool comes from `package.json` dependencies or `vitest.config.*` / `jest.config.*`; the `tools` of `detect-techstack` report the same), py `uv run pytest`, rust `cargo test`, go `go test ./...`, dotnet `dotnet test`, kotlin `./gradlew test` (`./gradlew.bat test` on Windows; needs `build.gradle(.kts)` and the wrapper in the repository root), swift `swift test` (needs a root `Package.swift`). Nothing configured and no tool found: exit 1 with the hint to set the key; no guess.
 
 `-Targeted` with `-Files` runs the `targeted` command (`{files}` replaced); the tool defaults have one for vitest, jest and pytest. Without `-Files` or without such a command the full command runs, so use the `<lang>-test` skill's targeted mapping for the rest.
 

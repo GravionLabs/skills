@@ -3,10 +3,11 @@
   Runs the tests of the project with the configured command, never with a guessed tool.
   Precedence per language: the `test.<Language>` entry of `.agents/config.json` (`"test": false` disables), then `scripts.test` of
   package.json (ts, ng: `npm test`), then the default of the detected test tool (vitest: `npx vitest run`, jest: `npx jest`;
-  py: `uv run pytest`; rust: `cargo test`; go: `go test ./...`; dotnet: `dotnet test`). Without a source and without a detectable tool the run fails: no guess.
-  Without -Language every language found in the repository root runs (package.json: ts, or ng with angular.json; pyproject.toml, pytest.ini or setup.py: py; Cargo.toml: rust; go.mod: go; *.sln, *.slnx, *.csproj: dotnet).
+  py: `uv run pytest`; rust: `cargo test`; go: `go test ./...`; dotnet: `dotnet test`; kotlin: `./gradlew test` (Windows: `./gradlew.bat test`) when
+  build.gradle[.kts] and the wrapper are in the root; swift: `swift test` with a root Package.swift). Without a source and without a detectable tool the run fails: no guess.
+  Without -Language every language found in the repository root runs (package.json: ts, or ng with angular.json; pyproject.toml, pytest.ini or setup.py: py; Cargo.toml: rust; go.mod: go; *.sln, *.slnx, *.csproj: dotnet; build.gradle[.kts] with the Gradle wrapper: kotlin; Package.swift: swift).
 .PARAMETER Language
-  Key into `test` of `<repo>/.agents/config.json` (ts, ng, py, dotnet, rust, go).
+  Key into `test` of `<repo>/.agents/config.json` (ts, ng, py, dotnet, rust, go, kotlin, swift).
 .PARAMETER Targeted
   The targeted run of a commit: the `targeted` command of the entry (or of the tool default: vitest, jest, pytest) with {files} replaced by -Files;
   without -Files or without such a command the full command runs.
@@ -55,6 +56,9 @@ if (Test-Path -LiteralPath $configFile -PathType Leaf) {
 if ($haveCfg -and $testCfg -is [bool]) { if ($WhatIf) { ConvertTo-Json -InputObject @() } else { Write-Output 'skipped: disabled' }; exit 0 }
 
 # --- languages
+$gradlew = if ($IsWindows) { 'gradlew.bat' } else { 'gradlew' }
+$hasGradle = ((Test-RootFile 'build.gradle') -or (Test-RootFile 'build.gradle.kts')) -and (Test-RootFile $gradlew)
+$hasSwiftPackage = Test-RootFile 'Package.swift'
 $languages = @()
 if ($Language) { $languages = @($Language) }
 else {
@@ -64,6 +68,8 @@ else {
   if (Test-RootFile 'Cargo.toml') { $languages += 'rust' }
   if (Test-RootFile 'go.mod') { $languages += 'go' }
   if ((Test-RootFile '*.sln') -or (Test-RootFile '*.slnx') -or (Test-RootFile '*.csproj')) { $languages += 'dotnet' }
+  if ($hasGradle) { $languages += 'kotlin' }
+  if ($hasSwiftPackage) { $languages += 'swift' }
   if ($languages.Count -eq 0) {
     if ($WhatIf) { ConvertTo-Json -InputObject @() } else { Write-Output 'skipped: no test command (no language detected)' }
     exit 0
@@ -98,6 +104,8 @@ $toolDefaults = @{
   cargo  = @{ Full = 'cargo test'; Targeted = $null }
   go     = @{ Full = 'go test ./...'; Targeted = $null }
   dotnet = @{ Full = 'dotnet test'; Targeted = $null }
+  gradle = @{ Full = "./$gradlew test"; Targeted = $null }
+  swift  = @{ Full = 'swift test'; Targeted = $null }
 }
 
 $fileList = @($Files | ForEach-Object { $_ -split ',' } | Where-Object { $_ -and $_.Trim() } | ForEach-Object { $_.Trim() })
@@ -130,9 +138,18 @@ function Resolve-Plan([string]$Lang) {
       'rust' { $full = @($toolDefaults.cargo.Full); $source = 'default' }
       'go' { $full = @($toolDefaults.go.Full); $source = 'default' }
       'dotnet' { $full = @($toolDefaults.dotnet.Full); $source = 'default' }
-      default { Stop-Fail "unknown language '$Lang' (ts, ng, py, dotnet, rust, go)" }
+      'kotlin' { if ($hasGradle) { $full = @($toolDefaults.gradle.Full); $source = 'default' } }
+      'swift' { if ($hasSwiftPackage) { $full = @($toolDefaults.swift.Full); $source = 'default' } }
+      default { Stop-Fail "unknown language '$Lang' (ts, ng, py, dotnet, rust, go, kotlin, swift)" }
     }
-    if (-not $full) { Stop-Fail "no test command for '$Lang': set test.$Lang in .agents/config.json, add scripts.test to package.json or install a test tool (vitest, jest)" }
+    if (-not $full) {
+      $hint = switch ($Lang) {
+        'kotlin' { "add build.gradle(.kts) and $gradlew to the repository root" }
+        'swift' { 'add Package.swift to the repository root' }
+        default { 'add scripts.test to package.json or install a test tool (vitest, jest)' }
+      }
+      Stop-Fail "no test command for '$Lang': set test.$Lang in .agents/config.json or $hint"
+    }
   }
   $commands = @($full)
   if ($Targeted -and $fileList.Count -gt 0 -and $targeted) { $commands = @($targeted.Replace('{files}', ($fileList -join ' '))) }
