@@ -69,3 +69,5 @@ swift-implementation: swift-format-ignore
 swift-implementation: swift-tools-version
 # swift-format is the formatter tool that the script reports, not a skill
 detect-techstack: swift-format
+# swift-format is the formatter tool that references/format.md names, not a skill
+implementation: swift-format

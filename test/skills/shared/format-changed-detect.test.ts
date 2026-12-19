@@ -48,7 +48,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 de
     worker = new PwshWorker(SCRIPT);
     tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fmtd-')));
     bin = fs.mkdtempSync(path.join(tmp, 'bin-'));
-    for (const name of ['npx', 'uv', 'fmt'])
+    for (const name of ['npx', 'uv', 'fmt', 'ktlint', 'swift'])
       fs.writeFileSync(
         path.join(bin, name),
         `#!/bin/sh\ncase "$*" in *--version*) exit 0;; esac\n{ printf '%s' ${name}; for a in "$@"; do printf '\\t%s' "$a"; done; echo; } >> "$FAKE_LOG"\n`,
@@ -115,6 +115,8 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 de
     dotnet: 'dotnet',
     cargo: 'rust',
     gofmt: 'go',
+    ktlint: 'kotlin',
+    'swift-format': 'swift',
   };
   it.each([
     ['a.ts', 'ts'],
@@ -133,12 +135,40 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 de
     ['c.slnx', 'dotnet'],
     ['d.rs', 'rust'],
     ['e.go', 'go'],
+    ['f.kt', 'kotlin'],
+    ['f.kts', 'kotlin'],
+    ['g.swift', 'swift'],
   ])('maps %s to the %s language', async (file, language) => {
     const dir = mkRepo(`ext-${path.extname(file).slice(1)}`, [file]);
     const r = await go(dir, ['-WhatIf']);
     expect(r.status).toBe(0);
     const tools: string[] = JSON.parse(r.stdout).map((s: { tool: string }) => s.tool);
     expect([...new Set(tools.map((t) => toLanguage[t]))]).toEqual([language]);
+    expect(calls()).toEqual([]);
+  });
+
+  it('a changed .kt file runs ktlint and a .swift file swift format, with that file', async () => {
+    const dir = mkRepo('mobile', ['A.kt', 'B.swift']);
+    expect((await go(dir, [])).status).toBe(0);
+    expect(calls()).toEqual(['ktlint --format A.kt', 'swift format --in-place B.swift']);
+    fs.rmSync(log(), { force: true });
+    await go(dir, ['-Check']);
+    expect(calls()).toEqual(['ktlint A.kt', 'swift format lint B.swift']);
+    fs.rmSync(log(), { force: true });
+    await go(dir, ['-Lint']);
+    expect(calls()).toEqual(['ktlint A.kt', 'swift format lint B.swift']);
+  });
+
+  it('files under src-tauri/gen/ run nothing, also with an explicit -Command', async () => {
+    const dir = mkRepo('gen', [
+      'src-tauri/gen/android/app/Main.kt',
+      'src-tauri/gen/android/build.gradle.kts',
+      'src-tauri/gen/apple/App.swift',
+    ]);
+    const r = await go(dir, []);
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim()).toBe('skipped: no changed files');
+    await go(dir, ['-Language', 'kotlin', '-Extensions', '.kt', '-Command', 'ktlint {files}']);
     expect(calls()).toEqual([]);
   });
 
