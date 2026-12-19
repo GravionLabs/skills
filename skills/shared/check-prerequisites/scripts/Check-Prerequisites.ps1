@@ -14,6 +14,11 @@
     they are not checked.
     gitleaks is required, even without -Full, when the git toplevel (or the working
     directory) has a .gitleaks.toml; otherwise it is optional (-Full).
+    An Android project (the git toplevel or the working directory has
+    src-tauri/gen/android/, or a build.gradle(.kts) up to depth 3 that applies
+    com.android.application or com.android.library) requires, even without -Full, a
+    JDK 17 or newer and the Android SDK; with src-tauri/gen/android also the NDK and
+    the four Android targets of rustup. -AutoInstall does not install them.
     Can auto-install missing tools using platform-specific package managers.
 
 .PARAMETER Full
@@ -261,6 +266,132 @@ if ($gitleaksRequired) {
     }
 }
 
+# ===== Android toolchain: required for an Android project =====
+# src-tauri/gen/android (Tauri, then NDK and Rust targets too) or a build.gradle(.kts) up to depth 3 applying an Android plugin
+$androidRustTargets = @('aarch64-linux-android', 'armv7-linux-androideabi', 'i686-linux-android', 'x86_64-linux-android')
+
+function Test-AndroidGradleFile {
+    param([string]$Directory, [int]$Depth = 1)
+
+    $pluginPattern = 'com\.android\.(application|library)(?![\w.-])|alias\(\s*libs\.plugins\.android\.?([Aa]pplication|[Ll]ibrary)\s*\)'
+    foreach ($file in @(Get-ChildItem -LiteralPath $Directory -File -ErrorAction SilentlyContinue | Where-Object Name -In 'build.gradle', 'build.gradle.kts')) {
+        foreach ($line in @(Get-Content -LiteralPath $file.FullName)) {
+            # comments and `apply false` (a version declaration in the root build file) apply nothing
+            $code = $line -replace '//.*$', ''
+            if ($code -match $pluginPattern -and $code -notmatch '\bapply\s*\(?\s*false\b') { return $true }
+        }
+    }
+    if ($Depth -ge 3) { return $false }
+    foreach ($child in @(Get-ChildItem -LiteralPath $Directory -Directory -ErrorAction SilentlyContinue | Where-Object Name -NE 'node_modules')) {
+        if (Test-AndroidGradleFile $child.FullName ($Depth + 1)) { return $true }
+    }
+    return $false
+}
+
+# names of the subdirectories, newest version last
+function Get-VersionedDirectory {
+    param([string]$Directory, [string]$Filter = '*')
+
+    Get-ChildItem -LiteralPath $Directory -Directory -Filter $Filter -ErrorAction SilentlyContinue |
+        Sort-Object { $v = [version]'0.0'; $null = [version]::TryParse(($_.Name -replace '^\D+' -replace '-.*$' -replace '^(\d+)$', '$1.0'), [ref]$v); $v } |
+        ForEach-Object Name
+}
+
+# the SDK path and the parts it lacks
+function Get-AndroidSdk {
+    $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT }
+        elseif ($OS_Windows) { Join-Path "$env:LOCALAPPDATA" 'Android\Sdk' }
+        elseif ($OS_MacOS) { Join-Path "$env:HOME" 'Library/Android/sdk' }
+        else { Join-Path "$env:HOME" 'Android/Sdk' }
+
+    $sdkManager = $OS_Windows ? 'cmdline-tools/latest/bin/sdkmanager.bat' : 'cmdline-tools/latest/bin/sdkmanager'
+    $platforms = @(Get-VersionedDirectory (Join-Path $sdk 'platforms') 'android-*')
+    $buildTools = @(Get-VersionedDirectory (Join-Path $sdk 'build-tools'))
+    $missing = @()
+    if (-not (Test-Path -LiteralPath (Join-Path $sdk $sdkManager) -PathType Leaf)) { $missing += $sdkManager }
+    if (-not (Test-Path -LiteralPath (Join-Path $sdk 'platform-tools') -PathType Container)) { $missing += 'platform-tools' }
+    if (-not $platforms) { $missing += 'platforms/android-*' }
+    if (-not $buildTools) { $missing += 'build-tools/*' }
+
+    return [pscustomobject]@{ Path = $sdk; Missing = $missing; Platforms = $platforms; BuildTools = $buildTools }
+}
+
+$tauriAndroid = $false
+$androidProject = $false
+foreach ($root in @($repoRoot, (Get-Location).Path)) {
+    if (-not $root) { continue }
+    if (Test-Path -LiteralPath (Join-Path $root 'src-tauri/gen/android') -PathType Container) { $tauriAndroid = $true; $androidProject = $true; break }
+    if (-not $androidProject -and (Test-AndroidGradleFile $root)) { $androidProject = $true }
+}
+
+# what the summary says about a missing entry instead of NOT FOUND
+$missingNotes = @{}
+
+if ($androidProject) {
+    # JDK: the version goes to stderr, and `1.8` means 8
+    $javaLines = @(if (Test-Tool 'java') { & java -version 2>&1 | ForEach-Object { "$_" } })
+    $javaLine = $javaLines | Where-Object { $_ -match 'version "' } | Select-Object -First 1
+    $javaMajor = 0
+    if ($javaLine -match 'version "(1\.)?(\d+)') { $javaMajor = [int]$Matches[2] }
+    $javaHome = "JAVA_HOME: $($env:JAVA_HOME ? $env:JAVA_HOME : 'not set')"
+    if ($javaMajor -ge 17) {
+        $results.runtime['JDK'] = "✓ $javaLine"
+        Write-Host "  ✓ JDK (Android project): $javaLine ($javaHome)" -ForegroundColor Green
+    } else {
+        $javaState = $javaMajor ? "too old, need 17+: $javaLine" : 'NOT FOUND'
+        if ($javaMajor) { $missingNotes['JDK'] = $javaState }
+        $results.runtime['JDK'] = "✗ $javaState"
+        Write-Host "  ✗ JDK (required, Android project): $javaState ($javaHome)" -ForegroundColor Red
+        $results.missing += 'JDK'
+    }
+
+    $androidSdk = Get-AndroidSdk
+    if (-not $androidSdk.Missing) {
+        $sdkFound = "$($androidSdk.Path) ($($androidSdk.Platforms[-1]), build-tools $($androidSdk.BuildTools[-1]))"
+        $results.runtime['Android SDK'] = "✓ $sdkFound"
+        Write-Host "  ✓ Android SDK (Android project): $sdkFound" -ForegroundColor Green
+    } else {
+        $sdkState = "missing $($androidSdk.Missing -join ', ') in $($androidSdk.Path)"
+        $missingNotes['Android SDK'] = $sdkState
+        $results.runtime['Android SDK'] = "✗ $sdkState"
+        Write-Host "  ✗ Android SDK (required, Android project): $sdkState" -ForegroundColor Red
+        $results.missing += 'Android SDK'
+    }
+}
+
+# Tauri builds Rust for Android
+if ($tauriAndroid) {
+    $ndk = $env:NDK_HOME
+    if (-not $ndk) {
+        $ndkVersion = Get-VersionedDirectory (Join-Path $androidSdk.Path 'ndk') | Select-Object -Last 1
+        if ($ndkVersion) { $ndk = Join-Path $androidSdk.Path "ndk/$ndkVersion" }
+    }
+    if ($ndk -and (Test-Path -LiteralPath $ndk -PathType Container)) {
+        # source.properties names the revision; NDK_HOME may point at a folder with any name
+        $ndkProperties = Join-Path $ndk 'source.properties'
+        $ndkRevision = if (Test-Path -LiteralPath $ndkProperties) { [regex]::Match((Get-Content -LiteralPath $ndkProperties -Raw), 'Pkg\.Revision\s*=\s*(\S+)').Groups[1].Value }
+        if (-not $ndkRevision) { $ndkRevision = Split-Path $ndk -Leaf }
+        $results.runtime['Android NDK'] = "✓ $ndkRevision"
+        Write-Host "  ✓ Android NDK (src-tauri/gen/android found): $ndkRevision ($ndk)" -ForegroundColor Green
+    } else {
+        $results.runtime['Android NDK'] = "✗ NOT FOUND"
+        Write-Host "  ✗ Android NDK (required, src-tauri/gen/android found): NOT FOUND" -ForegroundColor Red
+        $results.missing += 'Android NDK'
+    }
+
+    $installedTargets = @(if (Test-Tool 'rustup') { & rustup target list --installed 2>$null | ForEach-Object { "$_".Trim() } })
+    foreach ($target in $androidRustTargets) {
+        if ($installedTargets -contains $target) {
+            $results.runtime[$target] = '✓ installed'
+            Write-Host "  ✓ Rust target (src-tauri/gen/android found): $target" -ForegroundColor Green
+        } else {
+            $results.runtime[$target] = "✗ NOT FOUND"
+            Write-Host "  ✗ Rust target (required, src-tauri/gen/android found): $target NOT FOUND, run: rustup target add $target" -ForegroundColor Red
+            $results.missing += $target
+        }
+    }
+}
+
 # ===== OPTIONAL Prerequisites =====
 if ($Full) {
     Write-Host "`n=== OPTIONAL Prerequisites ===" -ForegroundColor Cyan
@@ -307,6 +438,13 @@ if ($results.missing.Count -eq 0) {
         'zizmor'     = @{ windows = 'pipx install zizmor';                 macos = 'brew install zizmor';     linux = 'pipx install zizmor' }
         'shellcheck' = @{ windows = 'winget install koalaman.shellcheck';  macos = 'brew install shellcheck'; linux = 'sudo apt-get install shellcheck' }
         'gitleaks'   = @{ windows = 'winget install Gitleaks.Gitleaks';    macos = 'brew install gitleaks';   linux = 'download a release from https://github.com/gitleaks/gitleaks/releases and put gitleaks on PATH' }
+        'JDK'        = @{ windows = 'winget install EclipseAdoptium.Temurin.17.JDK'; macos = 'brew install --cask temurin@17'; linux = 'sudo apt-get install openjdk-17-jdk' }
+        'Android SDK' = @{ windows = 'winget install Google.AndroidStudio, then sdkmanager "cmdline-tools;latest" "platform-tools" "platforms;android-35" "build-tools;35.0.0"'; macos = 'brew install --cask android-studio, then sdkmanager "cmdline-tools;latest" "platform-tools" "platforms;android-35" "build-tools;35.0.0"'; linux = 'unpack the command line tools from https://developer.android.com/studio#command-tools into <sdk>/cmdline-tools/latest, then sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"' }
+        'Android NDK' = @{ windows = 'sdkmanager "ndk;27.2.12479018"'; macos = 'sdkmanager "ndk;27.2.12479018"'; linux = 'sdkmanager "ndk;27.2.12479018"' }
+    }
+    foreach ($target in $androidRustTargets) {
+        $command = "rustup target add $target"
+        $installHints[$target] = @{ windows = $command; macos = $command; linux = $command }
     }
 
     $installers = @{
@@ -325,7 +463,7 @@ if ($results.missing.Count -eq 0) {
     Write-Host ""
     foreach ($tool in $results.missing) {
         $hints = $installHints[$tool]
-        Write-Host "  • $tool : NOT FOUND" -ForegroundColor Red
+        Write-Host "  • $tool : $($missingNotes[$tool] ?? 'NOT FOUND')" -ForegroundColor Red
         if ($hints) {
             Write-Host "    → Windows: $($hints.windows)" -ForegroundColor Yellow
             Write-Host "    → macOS:   $($hints.macos)" -ForegroundColor Yellow
