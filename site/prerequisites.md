@@ -35,6 +35,8 @@ brew install powershell/tap/powershell     # macOS
 | `ng`                      | Node.js 26 LTS, Angular CLI 21+ (`npm i -g @angular/cli`)                                                                                                                                 |
 | `py`                      | Python 3.14, [uv](https://docs.astral.sh/uv/)                                                                                                                                             |
 | `dotnet`                  | .NET SDK 10 (libraries multi-target `net10.0;net9.0;net8.0`)                                                                                                                              |
+| `rust`                    | [Rust](https://rustup.rs/) through `rustup` (`cargo`, `clippy`, `rustfmt`)                                                                                                                |
+| `go`                      | [Go](https://go.dev/dl/) matching the `go` directive of `go.mod`; [golangci-lint](https://golangci-lint.run/) when the project has a `.golangci.y*ml`                                     |
 | `shared`, `skill-tooling` | PowerShell and Git only                                                                                                                                                                   |
 
 Install the runtimes with your platform's package manager, for example:
@@ -43,6 +45,19 @@ Install the runtimes with your platform's package manager, for example:
 winget install OpenJS.NodeJS.LTS GitHub.cli Microsoft.DotNet.SDK.10 Python.Python.3.14 astral-sh.uv   # Windows
 brew install node gh dotnet-sdk python@3.14 uv                                                        # macOS
 ```
+
+## Android projects
+
+Required when the repository (or the working directory) has `src-tauri/gen/android/`, or a `build.gradle(.kts)` up to depth 3 that applies `com.android.application` or `com.android.library`. `check-prerequisites` then fails on a missing tool; `-AutoInstall` does not install these.
+
+| Tool                                                                                                          | Needed with              | Install                                                                                             |
+| :------------------------------------------------------------------------------------------------------------ | :----------------------- | :-------------------------------------------------------------------------------------------------- |
+| JDK 17+ (`java` on `PATH`)                                                                                    | every Android project    | `winget install EclipseAdoptium.Temurin.17.JDK`, `brew install --cask temurin@17`, `openjdk-17-jdk` |
+| [Android SDK](https://developer.android.com/studio#command-tools)                                             | every Android project    | `sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"`                           |
+| Android NDK (`NDK_HOME` or `<sdk>/ndk/<version>`)                                                             | `src-tauri/gen/android/` | `sdkmanager "ndk;27.2.12479018"`                                                                    |
+| Rust targets `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, `x86_64-linux-android` | `src-tauri/gen/android/` | `rustup target add <target>`                                                                        |
+
+The SDK is `ANDROID_HOME`, else `ANDROID_SDK_ROOT`, else `~/Android/Sdk` (Linux), `~/Library/Android/sdk` (macOS) or `%LOCALAPPDATA%\Android\Sdk` (Windows). It must hold `cmdline-tools/latest/bin/sdkmanager`, `platform-tools`, one `platforms/android-*` and one `build-tools/*`.
 
 ## Optional
 
