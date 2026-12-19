@@ -42,6 +42,6 @@ node scripts/report.mts [--day <YYYY-MM-DD>]  # default today (UTC)
 
 ## Gotchas
 
-- The wrapper finds the real `gh` as the next `gh` on `PATH` after its own directory; it skips its own directory however often `PATH` names it, other copies of itself, and (by `GH_QUOTA_PID`) a wrapper behind it that runs it again.
+- The wrapper finds the real `gh` as the next `gh` on `PATH` after its own directory; it skips its own directory however often `PATH` names it, other copies of itself, and (by `GH_QUOTA_PID`) a wrapper behind it that runs it again. A `gh` the real `gh` starts in a child shell (a `gh` shell alias) runs the first `gh` again and is logged.
 - It never changes a call: arguments, stdin, stdout, stderr and the exit code are those of the real `gh`.
 - Guide: `site/guides/github-quota.md` of GravionLabs/skills.

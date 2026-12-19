@@ -23,25 +23,37 @@ if [ "${GH_QUOTA_PID-}" = "$$" ] || [ "${GH_QUOTA_PID-}" = "$PPID" ]; then
   reentered=1
 fi
 
-# The next gh on PATH: never this directory (also when PATH names it twice), never another copy of this wrapper.
-real=
-old_ifs=$IFS
-IFS=:
-set -f
-for dir in $PATH; do
-  [ -n "$dir" ] || continue
-  [ -f "$dir/gh" ] && [ -x "$dir/gh" ] || continue
-  case ":$skip:" in *":$dir/gh:"*) continue ;; esac
-  [ "$(cd "$dir" 2>/dev/null && pwd -P)" = "$self_dir" ] && continue
-  line1=
-  line2=
-  [ -r "$dir/gh" ] && { read -r line1 && [ "$line1" = '#!/bin/sh' ] && read -r line2; } 2>/dev/null <"$dir/gh"
-  [ "$line2" = "$marker" ] || [ "$line2" = "$predecessor" ] && continue
-  real=$dir/gh
-  break
-done
-set +f
-IFS=$old_ifs
+# The next gh on PATH: never this directory (also when PATH names it twice), never another copy of this wrapper,
+# never a gh file named in $1.
+find_real() {
+  real=
+  old_ifs=$IFS
+  IFS=:
+  set -f
+  for dir in $PATH; do
+    [ -n "$dir" ] || continue
+    [ -f "$dir/gh" ] && [ -x "$dir/gh" ] || continue
+    case ":$1:" in *":$dir/gh:"*) continue ;; esac
+    [ "$(cd "$dir" 2>/dev/null && pwd -P)" = "$self_dir" ] && continue
+    line1=
+    line2=
+    [ -r "$dir/gh" ] && { read -r line1 && [ "$line1" = '#!/bin/sh' ] && read -r line2; } 2>/dev/null <"$dir/gh"
+    [ "$line2" = "$marker" ] || [ "$line2" = "$predecessor" ] && continue
+    real=$dir/gh
+    break
+  done
+  set +f
+  IFS=$old_ifs
+}
+
+find_real "$skip"
+# A child of the real gh itself (a gh shell alias runs `sh -c 'gh …'`) also has GH_QUOTA_PID as its parent. With
+# nothing after the gh files skipped, it is such a new call: run the first gh again and log it.
+if [ -z "$real" ] && [ -n "$skip" ]; then
+  skip=
+  reentered=
+  find_real ''
+fi
 
 if [ -z "$real" ]; then
   echo "gh: no gh on PATH after the github-quota wrapper in $self_dir" >&2

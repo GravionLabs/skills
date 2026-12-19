@@ -137,6 +137,31 @@ describe.skipIf(process.platform === 'win32')('github-quota gh wrapper', () => {
     expect(JSON.parse(r.stdout)).toEqual({ args: ['repo', 'view'] });
   });
 
+  it('runs and logs a gh that the real gh starts in a child shell (a gh shell alias)', () => {
+    // The real gh is the last gh on PATH and runs `sh -c 'gh pr view 1'` as its child, like `gh alias set --shell`.
+    const aliasDir = path.join(tmp, 'alias');
+    fs.mkdirSync(aliasDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(aliasDir, 'gh'),
+      `#!/bin/sh\n# a real gh with a shell alias co\nif [ "$1" = co ]; then sh -c 'gh pr view 1'; exit $?; fi\nexec "${path.join(fake.bin, 'gh')}" "$@"\n`,
+      { mode: 0o755 },
+    );
+    const before = logLines().length;
+    const r = spawnSync('gh', ['co'], {
+      cwd: tmp,
+      encoding: 'utf8',
+      ...limit,
+      env: { ...baseEnv(), PATH: [shimDir, aliasDir, nodeDir, '/usr/bin', '/bin'].join(':') },
+    });
+    expect({ status: r.status, err: r.stderr }).toEqual({ status: 0, err: '' });
+    expect(JSON.parse(r.stdout)).toEqual({ args: ['pr', 'view', '1'] });
+    expect(
+      logLines()
+        .slice(before)
+        .map((l) => l[8]),
+    ).toEqual(['co', 'pr view']);
+  });
+
   it.each([
     [
       'api fields, headers and the query string',
