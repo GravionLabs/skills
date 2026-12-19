@@ -12,6 +12,7 @@ A group is a plugin in `.claude-plugin/marketplace.json` of GravionLabs/skills; 
 | `rust`       | `rust-implementation`, `rust-test`                                                                      | per project     |
 | `go`         | `go-implementation`, `go-test`                                                                          | per project     |
 | `kotlin`     | `kotlin-implementation`, `kotlin-test`                                                                  | per project     |
+| `swift`      | `swift-implementation`, `swift-test`                                                                    | per project     |
 | `ng`         | Angular skills, plus `angular/skills` (`angular-developer`)                                             | per project     |
 | `vault`      | external: notes vault skills of GravionLabs/nixe (`vault-inbox`, ...), through `vault-setup`            | per vault       |
 | `school`     | external: school vault skills of GravionLabs/nixe (`school-summary`, `school-exam`, ...)                | per vault       |

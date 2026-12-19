@@ -79,6 +79,10 @@
   "statusline": [
     "context-statusline"
   ],
+  "swift": [
+    "swift-implementation",
+    "swift-test"
+  ],
   "ts": [
     "setup-oxc-husky",
     "ts-create-project",
