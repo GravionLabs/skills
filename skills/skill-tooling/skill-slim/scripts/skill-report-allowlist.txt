@@ -67,3 +67,5 @@ swift-implementation: swift-format
 swift-implementation: swift-format-ignore
 # swift-tools-version is the first-line directive of Package.swift, not a skill
 swift-implementation: swift-tools-version
+# swift-format is the formatter tool that the script reports, not a skill
+detect-techstack: swift-format
