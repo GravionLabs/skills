@@ -162,6 +162,30 @@
     ]
   },
   {
+    "skill": "kotlin-implementation",
+    "shouldTrigger": [
+      "Add a Tauri Android plugin command in Kotlin that resolves the invoke with the battery level",
+      "Model the screen state of my Android module as a sealed interface with coroutines in Kotlin"
+    ],
+    "shouldNotTrigger": [
+      "Write MockK tests for this Kotlin repository class",
+      "Implement a Rust Tauri command with serde arguments",
+      "Implement a Java service class with Spring"
+    ]
+  },
+  {
+    "skill": "kotlin-test",
+    "shouldTrigger": [
+      "Write JUnit 5 tests with MockK and runTest for this Kotlin view model",
+      "Add an instrumented test under src/androidTest for my Android module"
+    ],
+    "shouldNotTrigger": [
+      "Implement a new Kotlin data layer with a version catalog entry",
+      "Write Vitest tests for this TypeScript service",
+      "Write cargo tests for this Rust crate"
+    ]
+  },
+  {
     "skill": "code-review",
     "shouldTrigger": [
       "Review this code and rate findings by severity",
