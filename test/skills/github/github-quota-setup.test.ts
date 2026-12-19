@@ -108,7 +108,12 @@ describe.skipIf(process.platform === 'win32')('github-quota setup.mts', () => {
     fs.writeFileSync(path.join(bin, 'gh'), hand, { mode: 0o755 });
     expect(setup([bin, fake.bin], 'setup').status).toBe(0);
     expect(fs.readFileSync(path.join(bin, 'gh'), 'utf8')).toBe(
-      fs.readFileSync(path.join(skill, 'bin/gh'), 'utf8'),
+      fs
+        .readFileSync(path.join(skill, 'bin/gh'), 'utf8')
+        .replace(
+          /^cache_script=$/m,
+          `cache_script='${path.join(skill, 'scripts/etag-cache.mts')}'`,
+        ),
     );
   });
 
