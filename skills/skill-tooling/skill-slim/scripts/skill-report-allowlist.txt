@@ -62,3 +62,8 @@ deliver: scripts/ratchets/baselines/
 # site/src/ is the site the script scaffolds in the target repository (templates/site/src/ in the skill), not a path of the skill
 github-pages: site/src/content/docs/spec.mdx
 github-pages: site/src/lib/
+# swift-format is the formatter binary and its `swift-format-ignore` comment, not skills
+swift-implementation: swift-format
+swift-implementation: swift-format-ignore
+# swift-tools-version is the first-line directive of Package.swift, not a skill
+swift-implementation: swift-tools-version

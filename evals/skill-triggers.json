@@ -186,6 +186,30 @@
     ]
   },
   {
+    "skill": "swift-implementation",
+    "shouldTrigger": [
+      "Add a Tauri iOS plugin command in Swift that resolves the invoke with the battery level",
+      "Make this Swift package compile under Swift 6 strict concurrency with an actor for the cache"
+    ],
+    "shouldNotTrigger": [
+      "Write Swift Testing tests with #expect for this Swift parser",
+      "Implement the Rust side of my Tauri mobile plugin",
+      "Add a Tauri Android plugin command in Kotlin"
+    ]
+  },
+  {
+    "skill": "swift-test",
+    "shouldTrigger": [
+      "Write Swift Testing tests with #expect and a hand-written fake for this Swift package",
+      "Run swift test and add a parameterized @Test for the date parser"
+    ],
+    "shouldNotTrigger": [
+      "Implement a new Swift actor in Sources for the download queue",
+      "Write JUnit 5 tests with MockK for this Kotlin view model",
+      "Write cargo tests for the Rust side of my Tauri mobile plugin"
+    ]
+  },
+  {
     "skill": "code-review",
     "shouldTrigger": [
       "Review this code and rate findings by severity",
