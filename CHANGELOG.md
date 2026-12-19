@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.39.0] — 2026-12-19
+
+### Features
+- **check-prerequisites**: JDK, Android SDK and NDK and the Rust Android targets are required for an Android project (#1851) (#1859)
+
+
 ## [6.38.5] — 2026-12-18
 
 ### Bug Fixes
