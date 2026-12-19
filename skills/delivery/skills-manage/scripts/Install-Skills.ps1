@@ -31,8 +31,8 @@
   npx output goes to stderr, so stdout is pure JSON.
 
 .PARAMETER Groups
-  Comma-separated groups or presets: shared, github, delivery, statusline, ts, py, ng, dotnet, rust, go, vault, school,
-  teacher, core, all (vault, school and teacher are not part of either preset). Skips detection.
+  Comma-separated groups or presets: shared, github, delivery, statusline, ts, py, ng, dotnet, rust, go, kotlin, vault,
+  school, teacher, core, all (vault, school and teacher are not part of either preset). Skips detection.
 
 .PARAMETER Global
   Install user-wide (skills -g) instead of into the project.
