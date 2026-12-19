@@ -10,6 +10,10 @@ What the machine that runs [`deliver-loop`](deliver.md) needs besides the skills
 { "sessions": 2 }
 ```
 
+## GitHub quota
+
+All loops, sessions and terminals of all machines share the quota of your `gh` login. To see which of them uses it, install the `gh` wrapper of `github-quota` on each machine: [Measure the GitHub quota](github-quota.md).
+
 ## Shared Rust build cache
 
 sccache shares compiled crates between the worktrees of all loops.

@@ -23,6 +23,7 @@
     "github-pages",
     "github-project",
     "github-pull-request",
+    "github-quota",
     "github-release",
     "github-triage",
     "github-workflow-lint"
