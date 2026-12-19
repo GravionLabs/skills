@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.41.0] — 2026-12-19
+
+### Features
+- **swift**: Group swift with swift-implementation and swift-test (#1856) (#1866)
+
+
 ## [6.40.0] — 2026-12-19
 
 ### Documentation
