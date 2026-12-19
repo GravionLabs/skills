@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.42.0] — 2026-12-19
+
+### Features
+- **detect-techstack**: Kotlin and Swift outside src-tauri/gen/ are detected and mapped to their skills (#1857) (#1868)
+
+
 ## [6.41.0] — 2026-12-19
 
 ### Features
