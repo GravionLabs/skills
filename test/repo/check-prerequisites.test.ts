@@ -53,8 +53,8 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
     proj = fs.mkdtempSync(path.join(dir, 'proj-'));
   });
 
-  const run = async (pathDir: string) => {
-    const r = await worker.run([], { cwd: proj, env: { HOME: home, PATH: pathDir } });
+  const run = async (pathDir: string, env: Record<string, string> = {}) => {
+    const r = await worker.run([], { cwd: proj, env: { HOME: home, PATH: pathDir, ...env } });
     return { code: r.status, out: r.stdout };
   };
 
@@ -182,6 +182,126 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       }
       const r = await run(withTools);
       expect(r.code).toBe(0);
+    });
+  });
+
+  describe('Android toolchain with src-tauri/gen/android', () => {
+    const TARGETS = [
+      'aarch64-linux-android',
+      'armv7-linux-androideabi',
+      'i686-linux-android',
+      'x86_64-linux-android',
+    ];
+    let sdk: string;
+    let jdk17: string;
+    let jdk11: string;
+    let noX86: string;
+
+    const stub = (file: string, body: string) =>
+      fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+
+    // java prints its version on stderr, like the real one
+    const toolchain = (name: string, javaVersion: string, targets: string[]) => {
+      const bin = path.join(dir, name);
+      linkTools(bin, ['git', 'node', 'npm', 'uname', 'sh']);
+      stub(path.join(bin, 'java'), `echo 'openjdk version "${javaVersion}" 2024-01-16' >&2`);
+      stub(path.join(bin, 'rustup'), targets.map((t) => `echo ${t}`).join('\n'));
+      return bin;
+    };
+
+    beforeAll(() => {
+      jdk17 = toolchain('jdk17', '17.0.10', TARGETS);
+      jdk11 = toolchain('jdk11', '11.0.22', TARGETS);
+      noX86 = toolchain('no-x86', '21', TARGETS.slice(0, 3));
+      sdk = path.join(dir, 'sdk');
+      for (const part of [
+        'cmdline-tools/latest/bin',
+        'platform-tools',
+        'platforms/android-35',
+        'build-tools/35.0.0',
+        'ndk/27.2.12479018',
+      ]) {
+        fs.mkdirSync(path.join(sdk, part), { recursive: true });
+      }
+      stub(path.join(sdk, 'cmdline-tools/latest/bin/sdkmanager'), 'exit 0');
+    });
+
+    const tauri = () => fs.mkdirSync(path.join(proj, 'src-tauri/gen/android'), { recursive: true });
+    const gradle = (file: string, content: string) => {
+      fs.mkdirSync(path.dirname(path.join(proj, file)), { recursive: true });
+      fs.writeFileSync(path.join(proj, file), content);
+    };
+
+    it('fails and names the JDK with an install hint when java is missing', async () => {
+      tauri();
+      const r = await run(full, { ANDROID_HOME: sdk });
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('• JDK : NOT FOUND');
+      expect(r.out).toContain('openjdk-17-jdk');
+    });
+
+    it('passes with a JDK 17, the SDK, the NDK and the four targets', async () => {
+      tauri();
+      const r = await run(jdk17, { ANDROID_HOME: sdk, JAVA_HOME: '/opt/jdk17' });
+      expect(r.code).toBe(0);
+      expect(r.out).toContain('17.0.10');
+      expect(r.out).toContain('JAVA_HOME: /opt/jdk17');
+      expect(r.out).toContain('android-35, build-tools 35.0.0');
+      expect(r.out).toContain('27.2.12479018');
+    });
+
+    it('counts a JDK 11 as missing and says it is too old', async () => {
+      tauri();
+      const r = await run(jdk11, { ANDROID_HOME: sdk });
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('• JDK : too old, need 17+');
+    });
+
+    it('names a missing Rust target with the command that adds it', async () => {
+      tauri();
+      const r = await run(noX86, { ANDROID_HOME: sdk });
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('rustup target add x86_64-linux-android');
+      expect(r.out).not.toContain('rustup target add aarch64-linux-android');
+    });
+
+    it('names the missing SDK parts and the NDK of the default SDK folder', async () => {
+      tauri();
+      fs.mkdirSync(path.join(home, 'Android/Sdk/platform-tools'), { recursive: true });
+      // macOS has its own default folder
+      fs.mkdirSync(path.join(home, 'Library/Android/sdk/platform-tools'), { recursive: true });
+      const r = await run(jdk17);
+      expect(r.code).toBe(1);
+      expect(r.out).toContain(
+        'missing cmdline-tools/latest/bin/sdkmanager, platforms/android-*, build-tools/*',
+      );
+      expect(r.out).toContain('• Android NDK : NOT FOUND');
+    });
+
+    it.each([
+      ['app/build.gradle.kts', 'plugins {\n  id("com.android.application")\n}\n'],
+      ['android/lib/build.gradle', "apply plugin: 'com.android.library'\n"],
+      ['app/build.gradle.kts', 'plugins {\n  alias(libs.plugins.android.application)\n}\n'],
+    ])('requires JDK and SDK but no NDK or targets for %s', async (file, content) => {
+      gradle(file, content);
+      const r = await run(full, { ANDROID_SDK_ROOT: sdk });
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('• JDK : NOT FOUND');
+      expect(r.out).toContain('✓ Android SDK');
+      expect(r.out).not.toMatch(/NDK|rustup/);
+    });
+
+    it('checks nothing for a Gradle project without an applied Android plugin', async () => {
+      gradle('build.gradle', "plugins {\n  id 'java'\n}\n// id 'com.android.application'\n");
+      gradle(
+        'app/build.gradle.kts',
+        'plugins {\n  id("com.android.application") version "8.7.0" apply false\n}\n',
+      );
+      gradle('node_modules/lib/build.gradle', "apply plugin: 'com.android.library'\n");
+      gradle('a/b/c/build.gradle', "apply plugin: 'com.android.library'\n");
+      const r = await run(full);
+      expect(r.code).toBe(0);
+      expect(r.out).not.toMatch(/JDK|Android/);
     });
   });
 
