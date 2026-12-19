@@ -35,6 +35,10 @@
     "kotlin-implementation",
     "kotlin-test"
   ],
+  "swift": [
+    "swift-implementation",
+    "swift-test"
+  ],
   "ng": [
     "ng-ag-grid",
     "ng-create-project",

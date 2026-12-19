@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const packages = path.resolve(__dirname, '../../../skills');
-const langs = ['ts', 'py', 'dotnet', 'rust', 'ng', 'kotlin'];
+const langs = ['ts', 'py', 'dotnet', 'rust', 'ng', 'kotlin', 'swift'];
 const read = (rel: string) => fs.readFileSync(path.join(packages, rel), 'utf-8');
 const testSkill = (l: string) => read(`${l}/${l}-test/SKILL.md`);
 
