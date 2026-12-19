@@ -26,6 +26,7 @@ export const sidebar: SidebarGroup[] = [
       { label: 'Plan an issue', link: '/guides/plan-an-issue' },
       { label: 'Deliver issues', link: '/guides/deliver' },
       { label: 'Set up a machine for the loop', link: '/guides/machine-setup' },
+      { label: 'Measure the GitHub quota', link: '/guides/github-quota' },
       { label: 'Migrating from the PowerShell loop', link: '/guides/migrate-powershell-loop' },
       { label: 'Plan the roadmap', link: '/guides/roadmap' },
       { label: 'Release a milestone', link: '/guides/release' },
