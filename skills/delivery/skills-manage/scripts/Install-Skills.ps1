@@ -11,7 +11,8 @@
   is installed from there; `/vault-setup <profile>` (para, school, teacher) installs the skills of the profile.
 
   Without -Groups (project install) the installed detect-techstack script maps the stack to groups
-  (ts/js -> ts, py -> py, dotnet -> dotnet, rust -> rust, go -> go, angular -> ng). It is looked up in the
+  (ts/js -> ts, py -> py, dotnet -> dotnet, rust -> rust, go -> go, kotlin -> kotlin,
+  swift -> swift, angular -> ng). It is looked up in the
   user's own skill directories first; a copy that only exists in the project is repository code and runs
   only with -TrustProject. The base groups shared, github, delivery are added when their marker skill is
   missing from the user's skill directories. -Global without -Groups proposes only the base groups.
@@ -237,7 +238,7 @@ if ($Groups) {
     $notes.Add('Global install without -Groups proposes only the base groups (no stack detection). Pass -Groups (e.g. core, ts) for more.')
   } else {
     $detect = Find-Detect
-    $langMap = @{ ts = 'ts'; js = 'ts'; typescript = 'ts'; javascript = 'ts'; py = 'py'; python = 'py'; dotnet = 'dotnet'; csharp = 'dotnet'; rust = 'rust'; go = 'go' }
+    $langMap = @{ ts = 'ts'; js = 'ts'; typescript = 'ts'; javascript = 'ts'; py = 'py'; python = 'py'; dotnet = 'dotnet'; csharp = 'dotnet'; rust = 'rust'; go = 'go'; kotlin = 'kotlin'; swift = 'swift' }
     if ($detect) {
       try {
         $out = & pwsh -NoProfile -File $detect -ProjectRoot . 2>$null | Out-String
@@ -258,7 +259,7 @@ if ($Groups) {
   }
   # A notes vault: .nixe/ or .obsidian/ and no build file; school and teacher by their profile file
   if (-not $Global) {
-    $buildFiles = 'package.json', 'pyproject.toml', 'setup.py', 'requirements.txt', 'Cargo.toml', 'go.mod', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Gemfile', 'composer.json', 'CMakeLists.txt', 'Makefile'
+    $buildFiles = 'package.json', 'pyproject.toml', 'setup.py', 'requirements.txt', 'Cargo.toml', 'go.mod', 'Package.swift', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'Gemfile', 'composer.json', 'CMakeLists.txt', 'Makefile'
     $hasBuild = @($buildFiles | Where-Object { Test-Path -LiteralPath (Join-Path (Get-Location) $_) -PathType Leaf }).Count -gt 0 -or
       @(Get-ChildItem -LiteralPath (Get-Location) -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.sln', '.slnx', '.csproj', '.fsproj', '.vbproj' }).Count -gt 0
     $isVault = (Test-Path -LiteralPath (Join-Path (Get-Location) '.nixe') -PathType Container) -or (Test-Path -LiteralPath (Join-Path (Get-Location) '.obsidian') -PathType Container)

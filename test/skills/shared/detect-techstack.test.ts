@@ -215,6 +215,48 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
     expect(r.packageManager).toEqual(['cargo', 'go']);
   });
 
+  it('reports neither kotlin nor swift for what Tauri generates below src-tauri/gen/', async () => {
+    write('src-tauri/gen/android/build.gradle.kts');
+    write('src-tauri/gen/android/app/build.gradle.kts');
+    write('src-tauri/gen/android/app/src/main/java/com/x/MainActivity.kt');
+    write('src-tauri/gen/apple/Package.swift');
+    const r = await detect();
+    expect(r.languages).toEqual([]);
+    expect(r.packageManager).toEqual([]);
+    expect(r.tools).toEqual([]);
+  });
+
+  it('reports kotlin and swift with their skills for a Tauri plugin', async () => {
+    write('android/build.gradle.kts');
+    write('android/src/main/java/com/plugin/example/ExamplePlugin.kt');
+    write('ios/Package.swift');
+    const r = await detect();
+    expect(r.languages).toEqual(['kotlin', 'swift']);
+    expect(r.test).toEqual(['kotlin-test', 'swift-test']);
+    expect(r.implementation).toEqual(['kotlin-implementation', 'swift-implementation']);
+    expect(r.packageManager).toEqual(['gradle', 'swiftpm']);
+    expect(r.tools).toEqual(['gradle']);
+  });
+
+  it('reports kotlin for a plugin android/ without a build file, ktlint and swift-format by their config', async () => {
+    write('plugin/Cargo.toml', '[package]\n');
+    write('plugin/android/src/ExamplePlugin.kt');
+    write('Package.swift');
+    write('.editorconfig', '[*.kt]\nktlint_code_style = ktlint_official\n');
+    write('.swift-format', '{}');
+    const r = await detect();
+    expect(r.languages).toEqual(['rust', 'kotlin', 'swift']);
+    expect(r.tools).toEqual(['gradle', 'ktlint', 'swift-format']);
+  });
+
+  it('does not report kotlin for Kotlin build scripts without .kt sources', async () => {
+    write('build.gradle.kts');
+    write('src/main/java/App.java');
+    write('node_modules/dep/android/build.gradle');
+    write('node_modules/dep/android/src/Dep.kt');
+    expect((await detect()).languages).toEqual([]);
+  });
+
   it('reports governance as not configured for an invalid config.json without failing', async () => {
     write('.agents/config.json', '{"governance": ');
     write('docs/adr/0001-a.md');
