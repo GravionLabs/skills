@@ -48,16 +48,28 @@ brew install node gh dotnet-sdk python@3.14 uv                                  
 
 ## Android projects
 
-Required when the repository (or the working directory) has `src-tauri/gen/android/`, or a `build.gradle(.kts)` up to depth 3 that applies `com.android.application` or `com.android.library`. `check-prerequisites` then fails on a missing tool; `-AutoInstall` does not install these.
+Required when the repository (or the working directory) has `src-tauri/gen/android/`, or a `build.gradle(.kts)` up to depth 3 that applies `com.android.application` or `com.android.library`. `check-prerequisites` then fails on a missing tool; `-AutoInstall` installs it (see below).
 
-| Tool                                                                                                          | Needed with              | Install                                                                                             |
-| :------------------------------------------------------------------------------------------------------------ | :----------------------- | :-------------------------------------------------------------------------------------------------- |
-| JDK 17+ (`java` on `PATH`)                                                                                    | every Android project    | `winget install EclipseAdoptium.Temurin.17.JDK`, `brew install --cask temurin@17`, `openjdk-17-jdk` |
-| [Android SDK](https://developer.android.com/studio#command-tools)                                             | every Android project    | `sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"`                           |
-| Android NDK (`NDK_HOME` or `<sdk>/ndk/<version>`)                                                             | `src-tauri/gen/android/` | `sdkmanager "ndk;27.2.12479018"`                                                                    |
-| Rust targets `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, `x86_64-linux-android` | `src-tauri/gen/android/` | `rustup target add <target>`                                                                        |
+| Tool                                                                                                          | Needed with              | Install                                                                                   |
+| :------------------------------------------------------------------------------------------------------------ | :----------------------- | :---------------------------------------------------------------------------------------- |
+| JDK 17+ (`java` on `PATH`)                                                                                    | every Android project    | `winget install Microsoft.OpenJDK.17`, `brew install --cask temurin@17`, `openjdk-17-jdk` |
+| [Android SDK](https://developer.android.com/studio#command-tools)                                             | every Android project    | `sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"`                 |
+| Android NDK (`NDK_HOME` or `<sdk>/ndk/<version>`)                                                             | `src-tauri/gen/android/` | `sdkmanager "ndk;27.2.12479018"`                                                          |
+| Rust targets `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, `x86_64-linux-android` | `src-tauri/gen/android/` | `rustup target add <target>`                                                              |
 
 The SDK is `ANDROID_HOME`, else `ANDROID_SDK_ROOT`, else `~/Android/Sdk` (Linux), `~/Library/Android/sdk` (macOS) or `%LOCALAPPDATA%\Android\Sdk` (Windows). It must hold `cmdline-tools/latest/bin/sdkmanager`, `platform-tools`, one `platforms/android-*` and one `build-tools/*`.
+
+### What `-AutoInstall` installs for Android
+
+It downloads several GB and writes outside the repository:
+
+1. JDK 17: `winget install Microsoft.OpenJDK.17` (Windows), `brew install --cask temurin@17` (macOS), `sudo apt-get install openjdk-17-jdk` or `sudo dnf install java-17-openjdk-devel` (Linux).
+2. The command line tools into `<sdk>/cmdline-tools/latest`: on macOS `brew install --cask android-commandlinetools`, elsewhere the zip from `dl.google.com/android/repository` (about 170 MB), checked against a SHA-256 pinned in the script. A mismatch aborts the SDK install and leaves `<sdk>` unchanged.
+3. `sdkmanager --licenses`, answered with `y`: this accepts the Android SDK licenses for you.
+4. One `sdkmanager` call for the missing packages: `platform-tools`, `platforms;android-<api>` (`compileSdk` of the project's `app/build.gradle(.kts)`, else 36), `build-tools;36.0.0` and, with `src-tauri/gen/android/`, `ndk;27.2.12479018`.
+5. `rustup target add` for the missing Rust targets.
+
+`<sdk>` is the SDK folder above; the script refuses one inside the repository. Each step is checked again and a failed one is reported; the run still exits 1, so run it once more to confirm. At the end it prints the lines that set `ANDROID_HOME`, `NDK_HOME` and `JAVA_HOME` for your shell profile; it never edits a profile.
 
 ## Optional
 
