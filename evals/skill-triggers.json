@@ -170,7 +170,7 @@
     "shouldNotTrigger": [
       "Write MockK tests for this Kotlin repository class",
       "Implement a Rust Tauri command with serde arguments",
-      "Implement a Java service class with Spring"
+      "Implement a Java controller with Spring Boot for my backend"
     ]
   },
   {
@@ -181,8 +181,8 @@
     ],
     "shouldNotTrigger": [
       "Implement a new Kotlin data layer with a version catalog entry",
-      "Write Vitest tests for this TypeScript service",
-      "Write cargo tests for this Rust crate"
+      "Write Vitest tests for the TypeScript side of my Tauri app",
+      "Write cargo tests for the Rust core of my Tauri app"
     ]
   },
   {
