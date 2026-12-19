@@ -4,7 +4,7 @@
 
 ## Format override
 
-By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implementation` skill) runs the built-in commands of `ts`, `ng`, `py`, `dotnet`, `rust` and `go` (listed by `-WhatIf`). The `format` key replaces these commands per language, for example to use JetBrains tools.
+By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implementation` skill) runs the built-in commands of `ts`, `ng`, `py`, `dotnet`, `rust`, `go`, `kotlin` and `swift` (listed by `-WhatIf`). The `format` key replaces these commands per language, for example to use JetBrains tools.
 
 ## Deliver
 
@@ -112,7 +112,7 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 - `extensions`: files to keep (optional; absent needs `-Extensions` on the call).
 - `format` (entry): command for the format step; `check`: command for the read-only check (what CI or the caller runs). Each is a string or an array run in order; the first non-zero exit stops. `{files}` is replaced by the changed files, repo-relative, one argument each; inside a token (`--include={files}`) the files are joined by `;`.
 
-- `lint`: `false` skips every lint call (`skipped: disabled`), or a map keyed by language. An entry has `command` (string or array, run in order, `{files}` as for `format`; a command without `{files}` runs as it is) and optional `extensions` (absent: those of the built-in default). No `lint` key keeps the per-language default (`references/lint.md` of the `implementation` skill): eslint or biome lint (ts, ng), `ruff check` (py), `dotnet format analyzers` (dotnet), `cargo clippy` (rust), `golangci-lint` (go). `Format-Changed.ps1 -Lint` runs it on the changed files; `code-review` reports the findings.
+- `lint`: `false` skips every lint call (`skipped: disabled`), or a map keyed by language. An entry has `command` (string or array, run in order, `{files}` as for `format`; a command without `{files}` runs as it is) and optional `extensions` (absent: those of the built-in default). No `lint` key keeps the per-language default (`references/lint.md` of the `implementation` skill): eslint or biome lint (ts, ng), `ruff check` (py), `dotnet format analyzers` (dotnet), `cargo clippy` (rust), `golangci-lint` (go), `ktlint` (kotlin), `swift format lint` (swift). `Format-Changed.ps1 -Lint` runs it on the changed files; `code-review` reports the findings.
 
 ```json
 {
@@ -137,7 +137,7 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 { "gate": "pnpm check:changed" }
 ```
 
-- `test`: `false` skips every test run (`skipped: disabled`), or a map keyed by language. An entry has `command` (string or array, run in order, the first non-zero exit stops) and optional `targeted` (one string with `{files}`, the test files of a commit's changed paths). Precedence: this key, then `scripts.test` of `package.json` (ts, ng), then the default of the detected tool (vitest `npx vitest run`, jest `npx jest`, `uv run pytest`, `cargo test`, `go test ./...`, `dotnet test`); without any of them the run fails instead of guessing. `Invoke-Tests.ps1` of the `implementation` skill runs it; `implementation` and the `<lang>-test` skills point to it.
+- `test`: `false` skips every test run (`skipped: disabled`), or a map keyed by language. An entry has `command` (string or array, run in order, the first non-zero exit stops) and optional `targeted` (one string with `{files}`, the test files of a commit's changed paths). Precedence: this key, then `scripts.test` of `package.json` (ts, ng), then the default of the detected tool (vitest `npx vitest run`, jest `npx jest`, `uv run pytest`, `cargo test`, `go test ./...`, `dotnet test`, `./gradlew test`, `swift test`); without any of them the run fails instead of guessing. `Invoke-Tests.ps1` of the `implementation` skill runs it; `implementation` and the `<lang>-test` skills point to it.
 
 ```json
 {
