@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.44.0] — 2026-12-19
+
+### Features
+- **github-quota**: A skill installs a gh wrapper that logs every call and reports who uses the quota (#1872) (#1876)
+
+
 ## [6.43.0] — 2026-12-19
 
 ### Features
