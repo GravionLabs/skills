@@ -98,12 +98,12 @@ describe.skipIf(process.platform === 'win32')('github-quota gh wrapper', () => {
       err: real.stderr,
     });
     expect(logLines()).toHaveLength(before + 1);
-    const [time, parent, grandparent, cwd, runId, agent, token, m, c] = lastLog();
+    const [time, parent, grandparent, cwd, runId, agent, token, m, c, cache] = lastLog();
     expect(time).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
     expect(parent).toMatch(/^[^/\s]+$/);
     expect(grandparent).not.toBe('');
     expect(fs.realpathSync(cwd)).toBe(fs.realpathSync(tmp));
-    expect([runId, agent, token, m, c]).toEqual(['-', '-', 'login', method, call]);
+    expect([runId, agent, token, m, c, cache]).toEqual(['-', '-', 'login', method, call, 'pass']);
   });
 
   it('keeps the exit code and stderr of a failing call', () => {
@@ -194,7 +194,7 @@ describe.skipIf(process.platform === 'win32')('github-quota gh wrapper', () => {
     const r = run([shimDir], args, { input: 'stdin-secret', env: { GH_TOKEN: 'ghp_tok1' } });
     expect(r.status).toBe(0);
     const line = lastLog();
-    expect(line.slice(5)).toEqual(['-', 'login-env', method, call]);
+    expect(line.slice(5)).toEqual(['-', 'login-env', method, call, 'pass']);
     expect(line.join('\t')).not.toMatch(/ghp_tok1|stdin-secret|f1|f2|f3|h1|q1|Authorization/);
   });
 
