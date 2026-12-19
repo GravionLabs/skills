@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.45.0] — 2026-12-19
+
+### Features
+- **github-quota**: The gh wrapper revalidates plain REST reads with an ETag cache on disk (#1873) (#1878)
+
+
 ## [6.44.0] — 2026-12-19
 
 ### Features
