@@ -3,6 +3,7 @@
 // reads are conditional (ETag) and keep a headroom of the quota (#1792).
 import { execFile } from 'node:child_process';
 import type { AppReads } from './app-token.mts';
+import { isRead, REPO_OF } from './gh-reads.mts';
 
 /** The body of a pull request closes issue `id` with a closing keyword (`Closes #12`, `fixes #12`, `Resolved #12`). */
 export function closesIssue(body: string | null | undefined, id: number): boolean {
@@ -74,21 +75,6 @@ const MAX_PRIMARY_WAIT = 3600;
 export const isRateLimit = (text: string): boolean =>
   /rate limit|abuse detection|HTTP 429/i.test(text);
 
-/** The `gh` subcommands that only read. */
-const READ_COMMANDS =
-  /^(pr (view|list|checks|diff)|issue (view|list)|repo view|run (view|list)|label list|search \S+)$/;
-
-/**
- * Whether a `gh` call of the tracker only reads, so it may be repeated (#1617): `api` without a method or field flag
- * (`WRITE_FLAGS`), or a reading subcommand. Anything else counts as a write.
- */
-export function isRead(args: string[]): boolean {
-  if (args[0] === 'api' && args[1] === 'graphql')
-    return args.some((a) => /^query=\s*(query\b|\{)/.test(a));
-  if (args[0] === 'api') return !writes(args);
-  return READ_COMMANDS.test(`${args[0]} ${args[1]}`);
-}
-
 // no answer at all, as gh (Go's net/http) words it
 const NETWORK_ERROR =
   /error connecting to|connection (reset|refused|timed out|closed)|timeout|timed out|deadline exceeded|\bEOF\b|no such host|network is (unreachable|down)|no route to host|broken pipe|fetch failed|ECONN|ETIMEDOUT|EAI_AGAIN/i;
@@ -104,12 +90,6 @@ export function passingFailure(stderr: string): string | undefined {
     ?.trim();
 }
 
-// The repository a route or a GraphQL query names: owner and name.
-const REPO_OF = /(?:^repos\/|repository\(owner:")([^/?"\n]+)(?:\/|",name:")([^/?"\n]+)/m;
-// Flags that make `gh api` write (a field turns the default method into POST).
-const WRITE_FLAGS = ['-X', '--method', '-f', '-F', '--field', '--raw-field', '--input'];
-const writes = (args: string[]): boolean =>
-  args.some((a) => WRITE_FLAGS.includes(a) || a.startsWith('--method='));
 /** Seconds before each repeat of a read that failed for a passing reason (#1617). */
 const REPEAT_PAUSES = [5, 15, 30];
 

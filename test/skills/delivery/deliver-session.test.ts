@@ -106,6 +106,7 @@ describe.each(FIXTURES)(
       const seen = record();
       expect(seen.tmpdirExists).toBe(true);
       expect(seen.hidden).toEqual([]);
+      expect(seen.ghWrapper).toBe('off');
       expect(existsSync(seen.tmpdir)).toBe(false);
       const log = readFileSync(logFile, 'utf8');
       expect(log).toContain('"subtype":"init"');
