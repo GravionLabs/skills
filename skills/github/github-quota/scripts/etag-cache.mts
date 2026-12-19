@@ -191,7 +191,15 @@ function encode(v: unknown): string {
 
 /** Output of `gh api --jq <filter>` for a body, by the jq binary; undefined when jq fails. */
 export function applyJq(filter: string, body: Buffer, jq = 'jq'): string | undefined {
-  const r = spawnSync(jq, ['-c', filter], { input: body, encoding: 'utf8', maxBuffer: 1 << 30 });
+  // gh runs the filter with gojq, which keeps no key order: it walks an object's keys sorted (`.[]`, `to_entries`,
+  // `add`). jq keeps the order of the body, so the keys are sorted first.
+  const sorted = spawnSync(jq, ['-S', '-c', '.'], { input: body, maxBuffer: 1 << 30 });
+  if (sorted.error || sorted.status !== 0) return undefined;
+  const r = spawnSync(jq, ['-c', filter], {
+    input: sorted.stdout,
+    encoding: 'utf8',
+    maxBuffer: 1 << 30,
+  });
   if (r.error || r.status !== 0) return undefined;
   const lines = r.stdout.split('\n');
   if (lines.at(-1) === '') lines.pop();

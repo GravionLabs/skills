@@ -28,6 +28,9 @@ const JQ_CASES: [string, string, string][] = [
   ],
   ['.[] | .name', '.[] | .name', 'M1 <a&b>\nM2\n'],
   ['length', 'length', '2\n'],
+  // gh (gojq) walks an object's keys sorted, not in the order of the body
+  ['to_entries on an object', '.[0].labels | to_entries[0].key', '10\n'],
+  ['.[] on an object', '[.[0].labels[]]', '[0,0,[2,3],1]\n'],
   ['null', '.[0].due', '\n'],
 ];
 
