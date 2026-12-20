@@ -201,6 +201,18 @@ export class FakeGitHub implements IssueGitHub {
     p.state = 'merged';
     return { ok: true as const };
   }
+  /** Open pull requests that are not the issue's. */
+  others: { head?: string; base: string }[] = [];
+  deletedBranches: string[] = [];
+  async openBranches() {
+    this.call('openBranches');
+    const own = this.prs.filter((p) => p.state === 'open');
+    return [...own.map((p) => ({ head: p.branch, base: BASE })), ...this.others];
+  }
+  async deleteBranch(branch: string) {
+    this.call('deleteBranch');
+    this.deletedBranches.push(branch);
+  }
   async closeIssue() {
     this.call('closeIssue');
     this.closedIssue = true;

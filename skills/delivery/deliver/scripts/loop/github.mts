@@ -184,6 +184,10 @@ export type IssueGitHub = {
   /** Hands the merge to GitHub (#1834): auto-merge pinned to `commit`; GitHub refuses when the head moved. */
   enableAutoMerge(number: number, commit: string, method: 'merge' | 'squash'): Promise<MergeAnswer>;
   disableAutoMerge(number: number): Promise<void>;
+  /** The branches of every open pull request; `head` is undefined for one of another repository. */
+  openBranches(): Promise<{ head?: string; base: string }[]>;
+  /** Removes a branch of the repository. */
+  deleteBranch(branch: string): Promise<void>;
   closeIssue(nr: number): Promise<void>;
   addLabel(nr: number, label: string): Promise<void>;
   /** Removes a label; one the issue does not carry is no error. */
@@ -244,7 +248,7 @@ export function addCount(counts: GhCounts, kind: keyof Tally, route: string, tok
 
 // the parts of a route that name a thing (a ref, tag, label or login), which may hold slashes
 const NAMED =
-  /\/(commits|branches|compare|tags|labels|collaborators)\/.+?(?=\/(?:check-runs|statuses|permission)$|$)/;
+  /\/(commits|branches|compare|tags|labels|collaborators|refs)\/.+?(?=\/(?:check-runs|statuses|permission)$|$)/;
 
 /** The key a call is counted under: no repository, number, commit, name or query value (#1800). */
 export function routeKey(args: string[]): string {
@@ -538,6 +542,7 @@ type RestPull = {
   closed_at: string | null;
   body: string | null;
   head: { ref: string; sha: string; repo: { full_name: string } | null };
+  base: { ref: string };
 };
 type CheckRun = {
   id: number;
@@ -711,6 +716,8 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
       (window ??= new Map()).set(number, [...(window.get(number) ?? []), read]);
     });
 
+  const sameRepo = (p: RestPull) => p.head.repo?.full_name.toLowerCase() === repo.toLowerCase();
+
   const pullOf = (p: RestPull, nr: number): PullOfIssue => ({
     number: p.number,
     url: p.html_url,
@@ -730,9 +737,7 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     },
 
     async pulls(nr, base) {
-      const own = (p: RestPull) =>
-        p.head.repo?.full_name.toLowerCase() === repo.toLowerCase() &&
-        branchOfIssue(nr).test(p.head.ref);
+      const own = (p: RestPull) => sameRepo(p) && branchOfIssue(nr).test(p.head.ref);
       const open = await pages<RestPull>(
         `repos/${repo}/pulls?state=open&base=${base}&per_page=100`,
       );
@@ -838,6 +843,17 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
 
     async disableAutoMerge(number) {
       await pr('merge', number, '--disable-auto');
+    },
+
+    async openBranches() {
+      const open = await pages<RestPull>(`repos/${repo}/pulls?state=open&per_page=100`);
+      return open.map((p) => ({ ...(sameRepo(p) && { head: p.head.ref }), base: p.base.ref }));
+    },
+
+    async deleteBranch(branch) {
+      // a `#` or `?` of a name must not cut the route short: it would name another branch
+      const ref = branch.split('/').map(encodeURIComponent).join('/');
+      await write('DELETE', `git/refs/heads/${ref}`);
     },
 
     async closeIssue(nr) {

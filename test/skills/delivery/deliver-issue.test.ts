@@ -77,9 +77,12 @@ async function autoMergeOverGh(issues: number[]) {
     closed_at: p.merged ? at : null,
     body: `Closes #${p.nr}`,
     head: { ref: `feat/${p.nr}-t`, sha: p.head, repo: { full_name: 'o/r' } },
+    base: { ref: BASE },
   });
+  const deleted: string[] = [];
   const gh: GhRun = async (args) => {
     const [command, route = '', number] = args;
+    if (args[2] === 'DELETE' && args[3]!.includes('/git/refs/')) deleted.push(args[3]!);
     const query = args.at(-1)!;
     const pull = of.find((p) => String(p.pull) === number);
     if (command === 'pr' && route === 'view')
@@ -156,7 +159,7 @@ async function autoMergeOverGh(issues: number[]) {
       return deliverIssue({ ...fresh().input, issue: nr, github, session });
     }),
   );
-  return { counts, merges, ends };
+  return { counts, merges, ends, deleted };
 }
 
 describe('deliverIssue: the state table', () => {
@@ -642,8 +645,11 @@ describe('deliverIssue: auto-merge (#1834)', () => {
   });
 
   it('counts no check-run, status or workflow-run route while auto-merge waits, over a fake gh', async () => {
-    const { counts, merges, ends } = await autoMergeOverGh([12]);
+    const { counts, merges, ends, deleted } = await autoMergeOverGh([12]);
     expect(ends).toEqual([{ end: 'merged', pull: 100 }]);
+    expect(deleted).toEqual(['repos/o/r/git/refs/heads/feat/12-t']);
+    // the branch name is in no route key
+    expect(counts.byRoute['repos/{repo}/git/refs/*']?.calls).toBe(1);
     expect(merges).toEqual([
       [
         'pr',
@@ -691,6 +697,54 @@ describe('deliverIssue: auto-merge (#1834)', () => {
     expect(gh.merges).toEqual([{ number: 100, commit: head, method: 'squash' }]);
     expect(gh.autoMergeCalls).toEqual(required ? [`enable ${head}`] : []);
     expect(gh.autoMerged).toEqual([]);
+  });
+});
+
+describe('deliverIssue: the head branch after the merge (#1815)', () => {
+  const branch = 'feat/12-a-thing';
+
+  it.each([
+    ['the loop merged', false],
+    ['auto-merge merged', true],
+  ])('is deleted when %s', async (_n, required) => {
+    const { gh, input } = fresh();
+    if (required) gh.required = ['ci'];
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(gh.deletedBranches).toEqual([branch]);
+  });
+
+  it.each([
+    ['head', { head: branch, base: 'main' }],
+    ['base', { head: 'feat/13-on-top', base: branch }],
+  ])('is kept when another open pull request has it as %s', async (_n, other) => {
+    const { gh, input } = fresh();
+    gh.others.push(other);
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(gh.deletedBranches).toEqual([]);
+  });
+
+  it('is kept when the pull request is only found merged', async () => {
+    const { gh, input } = fresh();
+    gh.push().state = 'merged';
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(gh.deletedBranches).toEqual([]);
+  });
+
+  it('is one log line when the delete fails, never a needs you', async () => {
+    const { gh, input } = fresh();
+    gh.onCall = (name) => {
+      if (name === 'deleteBranch')
+        throw Object.assign(new Error('Command failed: gh'), {
+          stderr: 'gh: Reference does not exist (HTTP 422)\nmore',
+        });
+    };
+    const lines: string[] = [];
+    const end = await deliverIssue({ ...input, log: (text) => lines.push(text) });
+    expect(end).toEqual({ end: 'merged', pull: 100 });
+    expect(lines.filter((l) => l.includes(branch))).toEqual([
+      `#12 branch ${branch} not deleted: gh: Reference does not exist (HTTP 422)`,
+    ]);
+    expect(gh.comments).toEqual([]);
   });
 });
 
