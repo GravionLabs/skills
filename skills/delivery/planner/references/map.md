@@ -39,7 +39,7 @@ The body sections of a map, the decision PBI, its type labels and the refer-by-n
 
 ### Steps
 
-1. Load the map at low resolution: `node <skill-dir>/scripts/map.mts frontier <map>` and the map body, not every decision PBI.
+1. Load the map at low resolution: `node <skill-dir>/scripts/map.mts frontier <map>` and the map body, not every decision PBI. `frontier` reads through the local copy of `pinax` 0.14.0 or newer when it is on `PATH`, else through `gh`; nothing to configure.
 2. Choose the decision the user named, else the first of the frontier. Claim it before any work: `gh issue edit <nr> --add-assignee @me`. An empty frontier with open decisions: name what blocks them or who holds them, and stop.
 3. Resolve by the type label, never by guessing from the body:
    - `decision:research`: a subagent with a fresh context (Claude Code built-in `Explore` or a general agent with web access, OpenCode `task`, VS Code Copilot `runSubagent`) reads the sources outside the working directory and returns the fact with its sources. Needs no person. Longer material is linked, not pasted; no branch.
