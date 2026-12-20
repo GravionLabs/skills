@@ -1,8 +1,10 @@
 // The selection of the loop (#1771): which issues a run delivers, and whether one may start (the rules are in
 // `references/loop.md`). Reads only; the text of an issue is data.
+import { execFile } from 'node:child_process';
 import { hasReadyLabel, isMarkCandidate } from '../../../planner/scripts/ready-mark.mts';
 import { verifyMark } from '../../../planner/scripts/ready-mark.mts';
 import { type GitHubOptions, MERGE_COMMITS_QUERY, ghCaller, mergeCommitsOf } from './github.mts';
+import { GH_TIMEOUT_MS } from './github.mts';
 import { missing, newestRelease, stderrOf } from './github.mts';
 import { type RequiresReader, type TrackedIssue, holdLabel, isKind } from './requires.mts';
 import { milestoneKey, waitReason } from './requires.mts';
@@ -35,6 +37,10 @@ export type SelectGitHub = RequiresReader & {
   readyReason(issue: TrackedIssue): Promise<string | undefined>;
   branchExists(name: string): Promise<boolean>;
   defaultBranch(): Promise<string>;
+  /** A reader of a local copy: a round of the selection starts. */
+  round?(): Promise<void>;
+  /** The reader that reads GitHub, once this round has answered from a local copy. */
+  live?(): SelectGitHub | undefined;
 };
 
 const isWork = (issue: TrackedIssue) => isKind(issue, 'pbi') || isKind(issue, 'bug');
@@ -43,6 +49,7 @@ const own = (issue: TrackedIssue, repo: string) => issue.repo.toLowerCase() === 
 
 /** The open PBIs and Bugs of the targets, each once, by number. A target that is none of the kinds throws. */
 export async function selection(targets: Target[], github: SelectGitHub): Promise<TrackedIssue[]> {
+  await github.round?.();
   const found = new Map<number, TrackedIssue>();
   const add = (issue: TrackedIssue) => {
     if (issue.state === 'open' && isWork(issue) && own(issue, github.repo))
@@ -124,8 +131,18 @@ const tracked = (issue: RestIssue): TrackedIssue => ({
   ...(issue.milestone && { milestone: issue.milestone.title }),
 });
 
+type MarkComment = { id: number; body: string; authorAssociation: string; author?: string };
+
+/** `readyReason` can take the comments from elsewhere; the permission of their authors is read with `gh`. */
+type LiveSelectGitHub = SelectGitHub & {
+  readyReason(
+    issue: TrackedIssue,
+    comments?: () => Promise<MarkComment[]>,
+  ): Promise<string | undefined>;
+};
+
 /** The reads of the selection over `gh`, with the repeat rules of `ghCaller`. */
-export function createSelectGitHub(options: GitHubOptions): SelectGitHub {
+export function createSelectGitHub(options: GitHubOptions): LiveSelectGitHub {
   const { repo } = options;
   const gh = ghCaller(options);
   const api = async <T,>(route: string): Promise<T> => JSON.parse(await gh('api', route)) as T;
@@ -147,6 +164,20 @@ export function createSelectGitHub(options: GitHubOptions): SelectGitHub {
     return may;
   };
   let defaultBranch: string | undefined;
+  const commentsOf = async (nr: number): Promise<MarkComment[]> =>
+    (
+      await pages<{
+        id: number;
+        body: string | null;
+        author_association: string;
+        user?: { login?: string } | null;
+      }>(`repos/${repo}/issues/${nr}/comments?per_page=100`)
+    ).map((c) => ({
+      id: c.id,
+      body: c.body ?? '',
+      authorAssociation: c.author_association,
+      author: c.user?.login,
+    }));
 
   return {
     repo,
@@ -232,20 +263,11 @@ export function createSelectGitHub(options: GitHubOptions): SelectGitHub {
         .filter((issue) => !issue.pull_request)
         .map(tracked);
     },
-    async readyReason({ number: nr, body, labels }) {
-      const comments = (
-        await pages<{
-          id: number;
-          body: string | null;
-          author_association: string;
-          user?: { login?: string } | null;
-        }>(`repos/${repo}/issues/${nr}/comments?per_page=100`)
-      ).map((c) => ({
-        id: c.id,
-        body: c.body ?? '',
-        authorAssociation: c.author_association,
-        author: c.user?.login,
-      }));
+    async readyReason(
+      { number: nr, body, labels },
+      read: () => Promise<MarkComment[]> = () => commentsOf(nr),
+    ) {
+      const comments = await read();
       // `verifyMark` asks synchronously: the permission of every author who could count is read first
       const logins = new Map<string, boolean | undefined>();
       for (const c of comments.filter(isMarkCandidate))
@@ -274,5 +296,277 @@ export function createSelectGitHub(options: GitHubOptions): SelectGitHub {
       defaultBranch ??= (await api<{ default_branch: string }>(`repos/${repo}`)).default_branch;
       return defaultBranch;
     },
+  };
+}
+
+/** The first pinax with all reads used here (GravionLabs/pinax #34, #37, #42, #44 and #46). */
+export const MIN_PINAX = '0.14.0';
+// the one refresh of a round is its first call: no read after it refreshes again (a stale mark still does)
+const PINAX_MAX_AGE = '3600';
+
+export type PinaxRun = (args: string[], env?: Record<string, string>) => Promise<string>;
+
+/** Starts `pinax` without a shell; the error is the first line it wrote. */
+export const pinaxRun =
+  (file = 'pinax', timeout = GH_TIMEOUT_MS): PinaxRun =>
+  (args, env) =>
+    new Promise((resolve, reject) => {
+      const options = { encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 } as const;
+      execFile(
+        file,
+        args,
+        { ...options, ...(env && { env: { ...process.env, ...env } }) },
+        (error, stdout, stderr) => {
+          if (!error) return resolve(stdout);
+          const why = error.killed ? `timed out after ${timeout} ms` : stderr.trim().split('\n')[0];
+          reject(new Error(why || error.message));
+        },
+      );
+    });
+
+/** Every call of the loop reads with the token of the GitHub App when there is one, as `ghCaller` does. */
+const withToken =
+  ({ app }: GitHubOptions, pinax: PinaxRun): PinaxRun =>
+  async (args) => {
+    const token = await app?.token();
+    return pinax(args, token ? { GH_TOKEN: token } : undefined);
+  };
+
+/** The reader of the run: over pinax when `pinax --version` reports `MIN_PINAX` or newer, else over `gh`. */
+export async function createSelect(
+  options: GitHubOptions,
+  pinax: PinaxRun = pinaxRun(),
+): Promise<SelectGitHub> {
+  let why: string;
+  try {
+    const answer = (await withToken(options, pinax)(['--version'])).trim();
+    const version = /^pinax (\d+\.\d+\.\d+)/.exec(answer)?.[1];
+    if (version && version.localeCompare(MIN_PINAX, 'en', { numeric: true }) >= 0)
+      return createSelectPinax(options, pinax);
+    why = `${version ?? 'an unknown version'} is older than ${MIN_PINAX}`;
+  } catch (error) {
+    why = (error as Error).message;
+  }
+  const round = async () => options.log?.(`pinax not used: ${why}`);
+  return { ...createSelectGitHub(options), round };
+}
+
+type Link = { repo: string; number: number };
+type Shown = {
+  number: number;
+  title: string;
+  body: string;
+  state: 'open' | 'closed';
+  state_reason: string | null;
+  milestone: string | null;
+  labels: string[];
+  created_at: string;
+  closed_at: string | null;
+  parent: Link | null;
+  sub_issues: Link[];
+  blocked_by: Link[];
+  comments: { id: number; body: string; author_association: string; author: string | null }[];
+};
+type Listed = {
+  number: number;
+  state: 'open' | 'closed';
+  state_reason: string | null;
+  blocked_by: { issue: string; state: 'open' | 'closed' | null }[];
+};
+
+class PinaxError extends Error {}
+
+/**
+ * The reads of the run's own repository from the local copy of pinax (#1886), all else over `gh`. After a failed `pinax`
+ * call the rest of the round reads with `gh`.
+ */
+export function createSelectPinax(
+  options: GitHubOptions,
+  pinax: PinaxRun = pinaxRun(),
+): SelectGitHub {
+  const { repo, log } = options;
+  const live = createSelectGitHub(options);
+  const run = withToken(options, pinax);
+  const owner = repo.split('/')[0] as string;
+  const host = process.env.GH_HOST || 'github.com';
+  const target = ['--repo', process.env.GH_HOST ? `${host}/${repo}` : repo, '--json'];
+  const mine = (name: string) => name.toLowerCase() === repo.toLowerCase();
+  const nameOf = (link: Link) => (link.repo.includes('/') ? link.repo : `${owner}/${link.repo}`);
+  const fresh = () => ({
+    down: false,
+    used: false,
+    shows: new Map<number, Promise<Shown>>(),
+    list: undefined as Promise<Map<number, Listed>> | undefined,
+  });
+  let round = fresh();
+
+  const fail = (error: PinaxError) => {
+    if (!round.down) log?.(`pinax not used in this round: ${error.message}`);
+    round.down = true;
+  };
+  const call = async <T,>(args: string[]): Promise<T> => {
+    try {
+      return JSON.parse(await run([...args, ...target])) as T;
+    } catch (error) {
+      throw new PinaxError(`pinax ${args[0]}: ${(error as Error).message}`);
+    }
+  };
+  const query = async <T,>(...args: string[]): Promise<T> => {
+    const answer = await call<{ as_of: string | null; result?: T }>([
+      ...args,
+      '--max-age',
+      PINAX_MAX_AGE,
+    ]);
+    if (!answer?.result) throw new PinaxError(`pinax ${args[0]}: no result`);
+    if (!round.used) log?.(`pinax: ${repo} as of ${answer.as_of}`);
+    round.used = true;
+    return answer.result;
+  };
+  /** `copy` from pinax; `instead` from GitHub once pinax failed in this round. */
+  const read = async <T,>(copy: () => Promise<T>, instead: () => Promise<T>): Promise<T> => {
+    if (!round.down)
+      try {
+        return await copy();
+      } catch (error) {
+        if (!(error instanceof PinaxError)) throw error;
+        fail(error);
+      }
+    return instead();
+  };
+  const show = (nr: number): Promise<Shown> => {
+    const shown = round.shows.get(nr) ?? query<Shown>('show', String(nr));
+    round.shows.set(nr, shown);
+    return shown;
+  };
+  const trackedOf = (issue: Shown): TrackedIssue => ({
+    repo,
+    number: issue.number,
+    title: issue.title,
+    url: `https://${host}/${repo}/issues/${issue.number}`,
+    body: issue.body,
+    labels: issue.labels,
+    state: issue.state,
+    ...(issue.state_reason && { stateReason: issue.state_reason }),
+    ...(issue.closed_at && { closedAt: issue.closed_at }),
+    createdAt: issue.created_at,
+    ...(issue.milestone && { milestone: issue.milestone }),
+  });
+  /** A linked issue: of the own repository from pinax, of another one over `gh`. */
+  const linked = async (link: Link): Promise<TrackedIssue | undefined> =>
+    mine(nameOf(link))
+      ? trackedOf(await show(link.number))
+      : live.issue({ repo: nameOf(link), number: link.number });
+  const listed = () =>
+    (round.list ??= query<Listed[]>('list', '--state', 'all').then(
+      (issues) => new Map(issues.map((i) => [i.number, i])),
+    ));
+  const milestones = async () =>
+    (await query<{ title: string; state: string }[]>('milestone')).map((m) => ({
+      title: m.title,
+      closed: m.state === 'closed',
+    }));
+
+  return {
+    ...live,
+    async round() {
+      round = fresh();
+      await call(['refresh']).catch(fail);
+    },
+    live: () => (round.used ? live : undefined),
+    issue: (ref) =>
+      mine(ref.repo)
+        ? read(
+            async () => trackedOf(await show(ref.number)),
+            () => live.issue(ref),
+          )
+        : live.issue(ref),
+    parent: (ref) =>
+      mine(ref.repo)
+        ? read(
+            async () => {
+              const { parent } = await show(ref.number);
+              return parent ? linked(parent) : undefined;
+            },
+            () => live.parent(ref),
+          )
+        : live.parent(ref),
+    subIssues: (ref) =>
+      mine(ref.repo)
+        ? read(
+            async () => {
+              const below: TrackedIssue[] = [];
+              for (const link of (await show(ref.number)).sub_issues) {
+                const issue = await linked(link);
+                if (issue) below.push(issue);
+              }
+              return below;
+            },
+            () => live.subIssues(ref),
+          )
+        : live.subIssues(ref),
+    blockers: (ref) =>
+      mine(ref.repo)
+        ? read(
+            async () => {
+              const links = (await show(ref.number)).blocked_by;
+              if (links.length === 0) return [];
+              const all = await listed();
+              const found = links.map((link) => {
+                const name = nameOf(link);
+                const id = `${name}#${link.number}`.toLowerCase();
+                const known = mine(name) ? all.get(link.number) : undefined;
+                const state = mine(name)
+                  ? known?.state
+                  : all.get(ref.number)?.blocked_by.find((b) => b.issue.toLowerCase() === id)
+                      ?.state;
+                return { repo: name, number: link.number, state, reason: known?.state_reason };
+              });
+              // unknown, or closed without saying why: GitHub knows
+              if (found.some((b) => !b.state || (b.state === 'closed' && !b.reason)))
+                return live.blockers(ref);
+              return found.map(({ repo: name, number, state, reason }) => ({
+                repo: name,
+                number,
+                state: state as string,
+                ...(reason && { stateReason: reason }),
+              }));
+            },
+            () => live.blockers(ref),
+          )
+        : live.blockers(ref),
+    milestones: (name) =>
+      mine(name) ? read(milestones, () => live.milestones(name)) : live.milestones(name),
+    milestoneIssues: (key) =>
+      read(
+        async () => {
+          // by its title: an unknown milestone is none here, not a failed call
+          const found = (await milestones()).find(
+            (m) => milestoneKey(m.title) === milestoneKey(key),
+          );
+          if (!found) return undefined;
+          const { issues } = await query<{ issues: { number: number; state: string }[] }>(
+            'milestone',
+            found.title,
+          );
+          const open: TrackedIssue[] = [];
+          for (const issue of issues)
+            if (issue.state === 'open') open.push(trackedOf(await show(issue.number)));
+          return open;
+        },
+        () => live.milestoneIssues(key),
+      ),
+    readyReason: (issue) =>
+      read(
+        async () => {
+          const comments = (await show(issue.number)).comments.map((c) => ({
+            id: c.id,
+            body: c.body,
+            authorAssociation: c.author_association,
+            author: c.author ?? undefined,
+          }));
+          return live.readyReason(issue, async () => comments);
+        },
+        () => live.readyReason(issue),
+      ),
   };
 }
