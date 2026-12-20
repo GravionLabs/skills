@@ -44,7 +44,6 @@
   "test/skills/github/release-help.test.ts": 1,
   "test/skills/github/release-milestone-hint.test.ts": 4,
   "test/skills/github/release-publish-state.test.ts": 5,
-  "test/skills/github/release-risks-above-plan.test.ts": 3,
   "test/skills/github/release-state-actions.test.ts": 4,
   "test/skills/github/release-version-check.test.ts": 8,
   "test/skills/github/release-workflow.test.ts": 37,
