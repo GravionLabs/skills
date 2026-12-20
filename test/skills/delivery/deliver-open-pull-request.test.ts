@@ -64,12 +64,25 @@ describe('open-pull-request', () => {
   });
 
   it('updates the existing pull request of the branch and keeps one Closes line', () => {
-    const f = fake([{ number: 3, url: 'https://github.com/o/r/pull/3' }]);
+    const f = fake([
+      { number: 3, url: 'https://github.com/o/r/pull/3', baseRefName: 'release/next' },
+    ]);
     const text = `${body('Level: medium.')}\nCloses #7\n`;
     const out = openPullRequest(f.gh, { ...input('x'), body: text }, f.write);
     expect(out).toEqual({ url: 'https://github.com/o/r/pull/3', created: false });
     expect(f.calls.some((c) => c[1] === 'create')).toBe(false);
     expect(f.calls.find((c) => c[1] === 'edit')?.[2]).toBe('3');
     expect(f.bodies[0]?.match(/Closes #7/g)).toHaveLength(1);
+  });
+
+  it('refuses when the open pull request of the branch targets another base, and creates none (#1882)', () => {
+    const f = fake([{ number: 3, url: 'https://github.com/o/r/pull/3', baseRefName: 'feat/5-y' }]);
+    expect(() => openPullRequest(f.gh, input('Level: medium.'), f.write)).toThrow(
+      'the open pull request #3 of feat/7-x targets feat/5-y, not release/next',
+    );
+    const list = f.calls.find((c) => c[1] === 'list');
+    expect(list).toEqual(expect.arrayContaining(['--head', 'feat/7-x']));
+    expect(list).not.toContain('--base');
+    expect(f.calls.filter((c) => c[1] === 'create' || c[1] === 'edit')).toEqual([]);
   });
 });

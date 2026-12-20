@@ -70,21 +70,24 @@ export function openPullRequest(
   if (reason) throw new Error(`refused: ${reason}`);
   const title = pullRequestTitle(input.issueText, input.issue);
   const file = writeBody(pullRequestBody(input));
+  // by head alone: one into another base is refused, never a second one beside it (#1882)
   const open = JSON.parse(
     gh(
       'pr',
       'list',
       '--head',
       input.branch,
-      '--base',
-      input.base,
       '--state',
       'open',
       '--json',
-      'number,url',
+      'number,url,baseRefName',
     ) || '[]',
-  ) as { number: number; url: string }[];
+  ) as { number: number; url: string; baseRefName: string }[];
   const [existing] = open;
+  if (existing && existing.baseRefName !== input.base)
+    throw new Error(
+      `the open pull request #${existing.number} of ${input.branch} targets ${existing.baseRefName}, not ${input.base}`,
+    );
   if (existing) {
     gh('pr', 'edit', String(existing.number), '--title', title, '--body-file', file);
     return { url: existing.url, created: false };
