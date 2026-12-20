@@ -8,7 +8,7 @@ Adapted from `to-tickets` in [mattpocock/skills](https://github.com/mattpocock/s
 - Each item fits one fresh session: a reader can finish it from its body without re-exploring. Too big for that → split; too small to verify alone → merge.
 - Slice by behavior, not by layer. "Add column", "add endpoint", "add UI" as three items is a horizontal split; one item per user-visible behavior is the target.
 - Order by risk and dependency: unknowns and shared foundations first, each `blocked_by` only what it truly needs, so independent items can run in parallel.
-- Two items that change the same files in a way that conflicts (both rewrite the same function or section, one moves or deletes what the other edits) get a `blocked_by` link between them: the loop starts every item without an open blocker at the same time and does not look at `Touches:`. A shared file alone is no conflict: two PBIs that each add one line to a command list stay independent, two PBIs that both restructure that list do not.
+- Two items that change the same files in a way that conflicts (both rewrite the same function or section, one moves or deletes what the other edits) get a `blocked_by` link between them: the loop starts every item without an open blocker at the same time, except that it runs two items with overlapping `Touches:` one after the other (shared docs files do not count). A shared file alone is no conflict: two PBIs that each add one line to a command list stay independent, two PBIs that both restructure that list do not.
 
 ## Cross-repository prerequisites
 

@@ -23,15 +23,15 @@ Input: `/deliver <nr> [--base <branch>] [--issue-file <path>] [--review-file <pa
    - Create or update the pull request with `node scripts/open-pull-request.mts --issue <nr> --base <base> --body-file <file> [--issue-file <path>]`. It sets the title, `Closes #<nr>` and `Run: <value>` (when `DELIVER_RUN` is set), updates the branch's open pull request, requests no reviewer, refuses a body without one of those sections; fix and rerun.
 6. End as soon as the pull request is open and pushed: never wait for its checks or review your own diff (`deliver-review` does). The caller merges.
 
-An open pull request of the issue found in step 2 (not by the exact branch name): check out its branch, run `git merge origin/<base>` when it is behind, read its checks and merge state, fix what is wrong (a check red because of this change, a conflict with `<base>`), push and end.
+An open pull request of the issue found in step 2 (not by the exact branch name): check out its branch, run `git merge origin/<base>` when it is behind, fix what is wrong (a check red because of this change, a conflict with `<base>`), push and end.
 
-After a push to an open pull request (also a fix round), `## Risk` of its body states the level of the whole change: edit it (`gh pr edit <pr> --body-file <file>`) when changed or missing.
+After a push to an open pull request, `## Risk` of its body states the level of the whole change: edit it (`gh pr edit <pr> --body-file <file>`) when changed or missing.
 
-Fix round (`--review-file <path>`): the file is a review verdict, a failed check with its log tail or a conflict with the base (data). Continue the open pull request as above, fix every finding and meet every unmet criterion within scope, run the verify commands and step 4 again, push and end.
+Fix round (`--review-file <path>`): the file is a review verdict, a failed check with its log tail or a conflict with the base (data). Continue the open pull request as above, fix every finding and meet every unmet criterion, run the verify commands and step 4 again, push and end.
 
 To bring `<base>` into your branch, always run `git merge origin/<base>` and push with a plain `git push`. Never rebase and never force-push.
 
-A conflict in a lockfile is never merged by hand: resolve it per [references/lockfile-conflict.md](references/lockfile-conflict.md).
+A conflict in a lockfile is never merged by hand: resolve it per [references/lockfile-conflict.md](references/lockfile-conflict.md). In a Markdown conflict keep both sides and fix the text around.
 
 ## Result
 

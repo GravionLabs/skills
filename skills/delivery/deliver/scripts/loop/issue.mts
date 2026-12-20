@@ -344,7 +344,7 @@ async function merging(
     return worker(
       run,
       pull,
-      `# Conflict\n\nThe branch ${pull.branch} of #${pull.number} conflicts with ${run.base}: merge origin/${run.base} into it.\n`,
+      `# Conflict\n\nThe branch ${pull.branch} of #${pull.number} conflicts with ${run.base}: merge origin/${run.base} into it. In a conflicting Markdown file keep the content of both sides and fix the surrounding text.\n`,
       'conflict',
     );
   const method = mergeMethodFor(run.base, await github.defaultBranch());

@@ -479,9 +479,9 @@ describe('Touches names shared registration files (#1518)', () => {
     expect(p.items[0].body).toMatch(/Touches: .*src-tauri\/src\/lib\.rs/);
   });
 
-  it('slicing.md: conflicting items get a blocked_by link, the loop does not look at Touches', () => {
+  it('slicing.md: conflicting items get a blocked_by link, overlapping Touches run one after the other', () => {
     expect(read('slicing.md')).toMatch(
-      /conflicts[^\n]*`blocked_by`[^\n]*does not look at `Touches:`/,
+      /conflicts[^\n]*`blocked_by`[^\n]*overlapping `Touches:` one after the other/,
     );
   });
 

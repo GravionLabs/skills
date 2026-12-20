@@ -592,6 +592,8 @@ describe('deliverIssue: auto-merge (#1834)', () => {
       'utf8',
     );
     expect(cause).toContain(kind === 'red' ? 'log of ci: error TS2322' : 'conflicts with');
+    if (kind === 'conflict')
+      expect(cause).toContain('conflicting Markdown file keep the content of both sides');
   });
 
   it('turns auto-merge off for a head that is not the approved commit and reviews it', async () => {
