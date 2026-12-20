@@ -7,7 +7,7 @@ Traps and decisions of the loop (`skills/delivery/deliver/scripts/`, ADR 0029) a
 - `deliver-loop.mts` only starts `loop/main.mts` and ends a flag of the loop before ADR 0029 with exit 64; its process test is in `deliver-loop-main.test.ts`.
 - `deliver-loop` is the one executor for an issue, a Feature and a milestone. There is no lead skill (ADR 0023) and no second executor; do not bring one back.
 - Scripts run on Node with type stripping, without a build and without npm dependencies in the installed skill.
-- The size of `scripts/` is held by `scripts/ratchets/check-deliver-scripts-ratchet.mts`: a new rule pays with lines.
+- The size of `scripts/` is held by `scripts/ratchets/check-deliver-scripts-ratchet.mts`: a fixed ceiling of 5,700 lines, a constant of the script, without a baseline. At the ceiling a new rule pays with lines.
 
 ## Rules the code must keep
 

@@ -1,4 +1,4 @@
-// The ratchet on the size of the deliver scripts (#1774), against a fixture directory.
+// The ratchet on the size of the deliver scripts (#1774, ceiling #1894), against a fixture directory.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,32 +11,29 @@ describe('check-deliver-scripts-ratchet', () => {
   let dir: string;
   const write = (file: string, lines: number) =>
     writeFileSync(path.join(dir, 'skills/delivery/deliver/scripts', file), 'x\n'.repeat(lines));
-  const run = (...args: string[]) =>
-    spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8' });
+  const run = () => spawnSync(process.execPath, [script], { cwd: dir, encoding: 'utf8' });
 
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), 'deliver-scripts-ratchet-'));
     mkdirSync(path.join(dir, 'skills/delivery/deliver/scripts/loop'), { recursive: true });
-    mkdirSync(path.join(dir, 'scripts/ratchets'), { recursive: true });
-    write('a.mts', 10);
-    write('loop/b.mts', 5);
-    expect(run('--init').status).toBe(0);
+    write('a.mts', 5000);
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it('passes at the baseline', () => {
+  it('passes at the ceiling, counted over all subdirectories', () => {
+    write('loop/b.mts', 700);
     expect(run().status).toBe(0);
   });
 
-  it('fails when a file in a subdirectory grows', () => {
-    write('loop/b.mts', 6);
+  it('fails one line above the ceiling and names the count and the ceiling', () => {
+    write('loop/b.mts', 701);
     const out = run();
     expect(out.status).toBe(1);
-    expect(out.stdout + out.stderr).toContain('skills/delivery/deliver/scripts');
+    expect(out.stderr).toMatch(/5701\b.*\b5700\b/);
   });
 
-  it('fails when a file is added', () => {
-    write('new.mts', 1);
-    expect(run().status).toBe(1);
+  it('exits 2 without the directory', () => {
+    rmSync(path.join(dir, 'skills'), { recursive: true });
+    expect(run().status).toBe(2);
   });
 });
