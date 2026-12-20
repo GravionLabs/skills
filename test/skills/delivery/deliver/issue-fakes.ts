@@ -60,6 +60,8 @@ export class FakeGitHub implements IssueGitHub {
     labels: [],
   };
   prs: Pull[] = [];
+  /** The base of a new pull request: a stacked worker opens it into the predecessor's branch. */
+  newBase = BASE;
   /** The checks per commit; a commit without an entry has one green check. */
   checksOf = new Map<string, CheckState[]>();
   baseTip = sha(0xba5e);
@@ -105,7 +107,7 @@ export class FakeGitHub implements IssueGitHub {
       number,
       url: `https://github.test/o/r/pull/${number}`,
       state: 'open',
-      base: BASE,
+      base: this.newBase,
       branch: `feat/${NR}-a-thing`,
       head,
       closes: true,
@@ -243,7 +245,7 @@ export class FakeGitHub implements IssueGitHub {
   }
 }
 
-export type Call = { kind: 'worker' | 'review'; input: SessionInput<unknown> };
+export type Call = { kind: 'worker' | 'review'; input: SessionInput<unknown>; step: SessionStep };
 type Answer = (gh: FakeGitHub) => SessionResult<unknown>;
 
 const verdictOf = (gh: FakeGitHub, findings: string[] = []): ReviewVerdict => ({
@@ -282,7 +284,7 @@ export class FakeSessions {
   run = async <T>(input: SessionInput<T>, step: SessionStep): Promise<SessionResult<T>> => {
     const kind = step.kind === 'review' ? 'review' : 'worker';
     this.onCall(kind);
-    this.calls.push({ kind, input: input as SessionInput<unknown> });
+    this.calls.push({ kind, input: input as SessionInput<unknown>, step });
     const answer =
       (kind === 'worker' ? this.workers.shift() : this.reviews.shift()) ??
       (kind === 'worker' ? FakeSessions.pr : FakeSessions.approve);
@@ -310,17 +312,47 @@ export class FakeWorktrees implements IssueWorktrees {
   needsYou: string | undefined;
   /** The answer of `sameDiff`, and its calls. */
   same = false;
-  compared: { approved: string; head: string }[] = [];
-  async sameDiff(_dir: string, _base: string, approved: string, head: string) {
-    this.compared.push({ approved, head });
+  compared: { approved: string; head: string; base?: string; approvedBase?: string }[] = [];
+  async sameDiff(dir: string, base: string, approved: string, head: string, approvedBase?: string) {
+    // the bases only of a comparison across two bases (ADR 0030)
+    this.compared.push({ approved, head, ...(approvedBase !== base && { base, approvedBase }) });
     return this.same;
+  }
+  /** The bases the diffs of `changes` were read against. */
+  diffBases: string[] = [];
+  /** The pushes of the base merge go to this GitHub; `git` records each git command of it. */
+  gh: FakeGitHub | undefined;
+  git: string[] = [];
+  /** The answer of the next base merges: a conflict, used first. */
+  conflicts: boolean[] = [];
+  /** Heads that do not contain the base's tip; every other head does. */
+  lacking = new Set<string>();
+  onMergeBase: () => void = () => {};
+  async mergeBase(
+    _issue: number,
+    branch: string,
+    _head: string,
+    base: string,
+  ): ReturnType<IssueWorktrees['mergeBase']> {
+    this.onMergeBase();
+    this.git.push(`merge --no-ff --no-edit origin/${base}`);
+    if (this.conflicts.shift()) {
+      this.git.push('merge --abort');
+      return { conflict: `merging origin/${base} into ${branch} conflicts in: src/a.ts` };
+    }
+    this.git.push('push');
+    return { head: this.gh!.push().head };
+  }
+  async contains(_issue: number, head: string) {
+    return !this.lacking.has(head);
   }
   /** The answer of `changes`: undefined is a diff the loop could not read. */
   diff: { files: string; diff: string } | undefined = {
     files: 'M\tsrc/a.ts',
     diff: 'diff --git a/src/a.ts b/src/a.ts\n+export const a = 1;',
   };
-  async changes() {
+  async changes(_dir: string, base: string) {
+    this.diffBases.push(base);
     return this.diff;
   }
   async place(_issue: number, branch: string, commit?: string) {
@@ -340,6 +372,7 @@ export function world(runDir: string) {
   const clock = new FakeClock();
   gh.now = clock.now;
   const worktrees = new FakeWorktrees();
+  worktrees.gh = gh;
   const input: DeliverIssueInput = {
     issue: NR,
     base: BASE,
