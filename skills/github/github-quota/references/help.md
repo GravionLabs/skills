@@ -10,17 +10,21 @@
 /github-quota help
 ```
 
-Installs a `gh` wrapper that logs one line per `gh` call on this machine, revalidates plain `gh api` reads with an ETag cache (a 304 costs no quota) and reports from that log who uses the GitHub quota. macOS and Linux.
+Installs the `gh` wrapper of pinax, which logs one line per `gh` call on this machine and revalidates plain `gh api` reads with an ETag cache (a 304 costs no quota), and reports from that log who uses the GitHub quota. macOS, Linux and Windows. Needs `pinax` on `PATH`: a release archive of https://github.com/GravionLabs/pinax/releases/latest, or `cargo install --git https://github.com/GravionLabs/pinax --locked pinax-cli`.
 
 ## Arguments and flags
 
-- `setup`: installs the wrapper as `<dir>/gh`, checks `gh --version` through it, prints how to remove it. Refuses to overwrite a file that is not the wrapper. Changes no shell profile: when `<dir>` is not on `PATH` before the real `gh`, it prints the line to add.
-- `remove`: deletes the wrapper; the log stays.
-- `status`: whether the wrapper is first on `PATH`, the real `gh` behind it and where the log is.
-- `report`: per UTC hour the calls (REST, GraphQL, other; cache hit, miss, pass), per working directory and agent, per call, and the polls.
-- `--dir <dir>`: directory of the wrapper, default `~/.local/bin`.
+- `setup` (`pinax setup-wrapper`): places the wrapper in `<dir>`, replaces the former `github-quota` wrapper, removes its old cache entries. Changes no shell profile or `Path` setting.
+- `remove` (`pinax remove-wrapper`): deletes the wrapper; the log stays.
+- `status` (`pinax wrapper-status`): whether the wrapper is first on `PATH`, the real `gh` behind it and where the log is.
+- `report` (`pinax report`): the calls of one UTC day, per hour.
+- `--dir <dir>`: directory of the wrapper; default `~/.local/bin` (macOS, Linux), `%LOCALAPPDATA%\pinax\bin` (Windows).
 - `--day <YYYY-MM-DD>`: the day of the report, default today (UTC).
-- `setup` and `report` remove log files older than 14 days.
+
+## Set up and remove per system
+
+- macOS and Linux: `setup` writes `<dir>/gh`; `remove` deletes it.
+- Windows: `setup` copies pinax to `<dir>\gh.exe`, so run it again after each pinax update; `remove` deletes the copy. When `<dir>` is not before the real `gh`, put it first in the system `Path`.
 
 ## Examples
 
@@ -32,9 +36,9 @@ Installs a `gh` wrapper that logs one line per `gh` call on this machine, revali
 /github-quota remove
 ```
 
-## Config
+## Log and cache
 
-`GITHUB_QUOTA_CACHE=off` turns the ETag cache off. The log is in `${XDG_STATE_HOME:-~/.local/state}/gh-calls/`, the cache in `${XDG_STATE_HOME:-~/.local/state}/gh-cache/`.
+See https://gravionlabs.github.io/pinax/gh-wrapper (`GITHUB_QUOTA_CACHE=off` turns the cache off) and https://gravionlabs.github.io/pinax/report.
 
 ## See also
 
