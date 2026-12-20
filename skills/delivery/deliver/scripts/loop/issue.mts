@@ -141,7 +141,8 @@ async function begin(input: DeliverIssueInput): Promise<Run | IssueEnd> {
     reviews: 0,
   };
   if (issue.state === 'closed') {
-    const merged = (await github.pulls(nr, input.base)).find((p) => p.state === 'merged');
+    const pulls = await github.pulls(nr, input.base);
+    const merged = pulls.find((p) => p.state === 'merged' && p.base === input.base);
     return merged
       ? { end: 'merged', pull: merged.number }
       : needsYou(run, 'the issue is closed without a merged pull request');
@@ -155,8 +156,15 @@ const issueDocument = (issue: IssueText) => `# #${issue.number} ${issue.title}\n
 /** One turn: reads the pull requests of the issue and does the one thing their state asks for. */
 async function step(run: Run): Promise<IssueEnd | undefined> {
   const pulls = await run.github.pulls(run.issue, run.base);
-  const merged = pulls.find((p) => p.state === 'merged' && p.closes);
+  const merged = pulls.find((p) => p.state === 'merged' && p.closes && p.base === run.base);
   if (merged) return finish(run, merged, run.handedOff === merged.head);
+  // merged into another issue's branch (#1882): the issue is not delivered into the base, nothing is closed
+  const stacked = pulls.find((p) => p.state === 'merged' && p.base !== run.base);
+  if (stacked)
+    return needsYou(
+      run,
+      `pull request #${stacked.number} was merged into ${stacked.base}, not ${run.base}`,
+    );
   const open = pulls.filter((p) => p.state === 'open');
   if (open.length > 1)
     return needsYou(
@@ -207,7 +215,8 @@ async function worker(
     writeFileSync(reviewFile, cause);
   }
   const reviewArg = reviewFile ? ` --review-file ${reviewFile}` : '';
-  const command = `/deliver ${run.issue} --base ${run.base} --issue-file ${run.issueFile}${reviewArg}`;
+  // an open pull request is continued into its own base (#1882); a new one goes into the run's base
+  const command = `/deliver ${run.issue} --base ${open?.base ?? run.base} --issue-file ${run.issueFile}${reviewArg}`;
   const { model, effort } = run.model('implement', tier);
   run.log?.(`#${run.issue} worker session ${n} of ${BUDGET} (${tier}, ${model})`);
   const result = await run.session<WorkerResult>(

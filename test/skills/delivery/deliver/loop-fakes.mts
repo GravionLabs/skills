@@ -45,6 +45,8 @@ type Pull = {
   url: string;
   issue: number;
   state: 'open' | 'closed' | 'merged';
+  /** The base it targets; without one the base of the run. */
+  base?: string;
   branch: string;
   head: string;
   changedAt: number;
@@ -154,14 +156,15 @@ export function create({
       const parent = issues.get(nr)?.parent;
       return parent ? text(issues.get(parent)!) : undefined;
     },
-    async pulls(nr: number) {
+    async pulls(nr: number, base: string) {
       ingest();
       return pulls
         .filter((p) => p.issue === nr)
-        .map(({ number, url, state, branch, head }) => ({
+        .map(({ number, url, state, branch, head, ...p }) => ({
           number,
           url,
           state,
+          base: p.base ?? base,
           branch,
           head,
           closes: true,

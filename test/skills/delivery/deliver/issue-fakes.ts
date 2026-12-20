@@ -105,6 +105,7 @@ export class FakeGitHub implements IssueGitHub {
       number,
       url: `https://github.test/o/r/pull/${number}`,
       state: 'open',
+      base: BASE,
       branch: `feat/${NR}-a-thing`,
       head,
       closes: true,
@@ -201,13 +202,17 @@ export class FakeGitHub implements IssueGitHub {
     p.state = 'merged';
     return { ok: true as const };
   }
+  async retarget(number: number, base: string) {
+    this.call('retarget');
+    this.prs.find((x) => x.number === number)!.base = base;
+  }
   /** Open pull requests that are not the issue's. */
   others: { head?: string; base: string }[] = [];
   deletedBranches: string[] = [];
   async openBranches() {
     this.call('openBranches');
     const own = this.prs.filter((p) => p.state === 'open');
-    return [...own.map((p) => ({ head: p.branch, base: BASE })), ...this.others];
+    return [...own.map((p) => ({ head: p.branch, base: p.base })), ...this.others];
   }
   async deleteBranch(branch: string) {
     this.call('deleteBranch');

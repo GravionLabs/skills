@@ -813,6 +813,107 @@ describe('deliverIssue: ends without a session', () => {
   });
 });
 
+describe('a pull request of the issue into another issue branch (#1882)', () => {
+  const at = '2026-12-15T08:00:00Z';
+  const restPull = (number: number, head: string, base: string, merged = false) => ({
+    number,
+    html_url: `u/${number}`,
+    state: merged ? 'closed' : 'open',
+    merged_at: merged ? at : null,
+    closed_at: merged ? at : null,
+    body: 'Closes #12',
+    head: { ref: head, sha: headOf(number), repo: { full_name: 'o/r' } },
+    base: { ref: base },
+  });
+  /** A `gh` with open and closed lists, ETag answers for the lists, and a record of every call. */
+  function listGh(open: unknown[], closed: unknown[] = []) {
+    const calls: string[][] = [];
+    const gh: GhRun = async (args) => {
+      calls.push(args);
+      const route = args[1] ?? '';
+      if (args.includes('If-None-Match: "e"'))
+        throw Object.assign(new Error('gh'), { stderr: 'gh: HTTP 304', stdout: '' });
+      const answer = (body: unknown) => `HTTP/2.0 200 OK\nEtag: "e"\n\n${JSON.stringify(body)}`;
+      if (route.includes('pulls?state=open')) return answer(open);
+      if (route.includes('pulls?state=closed')) return answer(closed);
+      if (route.endsWith('/issues/12')) return answer({ number: 12, created_at: at });
+      if (route.includes('/events')) return answer([]);
+      if (args[0] === 'pr' && route === 'view')
+        return JSON.stringify({
+          state: 'OPEN',
+          headRefOid: 'h',
+          mergeable: 'MERGEABLE',
+          commits: [],
+        });
+      return '';
+    };
+    return { gh, calls };
+  }
+
+  it('finds the open pull request into feat/7-x and continues it with --base feat/7-x', async () => {
+    const { gh: run, calls } = listGh([
+      restPull(5, 'feat/12-a', 'feat/7-x'),
+      restPull(6, 'feat/12-b', 'develop'),
+      restPull(8, 'feat/13-c', 'feat/7-x'),
+    ]);
+    const pulls = await createGitHub({ repo: 'o/r', gh: run }).pulls(12, BASE);
+    expect(pulls.map((p) => [p.number, p.base, p.state])).toEqual([[5, 'feat/7-x', 'open']]);
+    expect(calls.map((c) => c[1]).filter((r) => r?.includes('/pulls?'))).toEqual([
+      'repos/o/r/pulls?state=open&per_page=100',
+      'repos/o/r/pulls?state=closed&sort=updated&direction=desc&per_page=100',
+    ]);
+
+    const { gh, sessions, input } = fresh();
+    gh.push().base = 'feat/7-x';
+    sessions.reviews.push(FakeSessions.changes);
+    await deliverIssue(input);
+    expect(flag(sessions.of('worker')[0]!.input.prompt, 'base')).toBe('feat/7-x');
+  });
+
+  it('a new worker goes into the base of the run', async () => {
+    const { sessions, input } = fresh();
+    sessions.workers.push(FakeSessions.question);
+    await deliverIssue(input);
+    expect(flag(sessions.of('worker')[0]!.input.prompt, 'base')).toBe(BASE);
+  });
+
+  it('a pull request merged into feat/7-x, not the base, needs you and closes nothing', async () => {
+    const { gh: run } = listGh([], [restPull(5, 'feat/12-a', 'feat/7-x', true)]);
+    const [found] = await createGitHub({ repo: 'o/r', gh: run }).pulls(12, BASE);
+    expect([found?.number, found?.base, found?.state]).toEqual([5, 'feat/7-x', 'merged']);
+
+    const { gh, sessions, worktrees, input } = fresh();
+    Object.assign(gh.push(), { base: 'feat/7-x', state: 'merged' });
+    expect(await deliverIssue(input)).toEqual({
+      end: 'needs you',
+      reason: `pull request #100 was merged into feat/7-x, not ${BASE}`,
+    });
+    expect(gh.closedIssue).toBe(false);
+    expect(gh.merges).toEqual([]);
+    expect(sessions.calls).toEqual([]);
+    expect(worktrees.removed).toBe(0);
+  });
+
+  it('retarget sends one counted PATCH with the base and drops the cached reads of the pull requests', async () => {
+    const { gh: run, calls } = listGh([restPull(5, 'feat/12-a', BASE)]);
+    const counts = noCounts();
+    const budget = ghBudget((kind, route, token, n) => addCount(counts, kind, route, token, n));
+    const github = createGitHub({ repo: 'o/r', gh: run, budget, sleep: async () => {} });
+    const openList = () => calls.filter((c) => c[1]?.includes('pulls?state=open')).at(-1);
+    await github.pulls(12, BASE);
+    await github.pulls(12, BASE);
+    expect(openList()).toContain('If-None-Match: "e"');
+    calls.length = 0;
+    await github.retarget(5, 'feat/7-x');
+    expect(calls).toEqual([['api', '-X', 'PATCH', 'repos/o/r/pulls/5', '-f', 'base=feat/7-x']]);
+    expect(counts.byRoute['repos/{repo}/pulls/N']?.calls).toBe(1);
+    await github.pulls(12, BASE);
+    await github.pull(5);
+    expect(openList()).not.toContain('If-None-Match: "e"');
+    expect(calls.at(-1)?.slice(0, 3)).toEqual(['pr', 'view', '5']);
+  });
+});
+
 describe('deliverIssue: the review (#1804)', () => {
   // an absolute path, not a link like `[x](references/x.md)` of a skill text
   const absolute = (name: string) => new RegExp(`(?:^|[\\s\`'"])/[^\\s\`]*${name}`, 'm');
