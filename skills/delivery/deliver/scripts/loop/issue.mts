@@ -7,7 +7,7 @@ import path from 'node:path';
 import { type Tier, TIERS } from '../resolve-model.mts';
 import { SKILL_DIR, skillBrief } from '../skill-path.mts';
 import type { CheckState, IssueGitHub, IssueText, PullOfIssue, PullState } from './github.mts';
-import { mergeMethodFor } from './github.mts';
+import { mergeMethodFor, stderrOf } from './github.mts';
 import { type ReviewVerdict, type WorkerResult, parseReviewVerdict } from './results.mts';
 import { parseWorkerResult } from './results.mts';
 import { reviewBrief } from './review-brief.mts';
@@ -441,7 +441,25 @@ async function redChecks(
   return worker(run, pull, `# Red checks\n\n${logs.join('\n')}`, 'check');
 }
 
-/** After the merge (or a merged pull request found): closes the issue, removes the label and the worktree. */
+/**
+ * Deletes the head branch on GitHub (#1815) unless an open pull request has it as head or base. A head of `pulls` is a
+ * branch of the repository itself. A failure is one log line.
+ */
+async function deleteBranch(run: Run, branch: string): Promise<void> {
+  try {
+    const open = await run.github.openBranches();
+    if (open.some((p) => p.head === branch || p.base === branch)) return;
+    await run.github.deleteBranch(branch);
+  } catch (error) {
+    const why = firstLine(stderrOf(error) || (error as Error).message);
+    run.log?.(`#${run.issue} branch ${branch} not deleted: ${why}`, 'warn');
+  }
+}
+
+/**
+ * After the merge (or a merged pull request found): closes the issue, removes the label and the worktree, and after a
+ * merge of this process the head branch too.
+ */
 async function finish(run: Run, pull: PullOfIssue, mergedNow: boolean): Promise<IssueEnd> {
   run.log?.(`#${run.issue} ${mergedNow ? 'merged' : 'found merged'}: ${pull.url}`, 'ok');
   try {
@@ -453,6 +471,8 @@ async function finish(run: Run, pull: PullOfIssue, mergedNow: boolean): Promise<
   } catch (error) {
     run.log?.(`#${run.issue} after the merge: ${(error as Error).message}`, 'warn');
   }
+  // a pull request only found merged may have got commits since: its branch stays
+  if (mergedNow) await deleteBranch(run, pull.branch);
   return { end: 'merged', pull: pull.number };
 }
 
