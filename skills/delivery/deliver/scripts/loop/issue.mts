@@ -66,7 +66,11 @@ export type DeliverIssueInput = {
   skillDir?: string;
   /** The approved issue this one is stacked on (ADR 0030): its branch, and what became of it in this run. */
   stack?: { issue: number; branch: string; predecessor(): 'approved' | 'merged' | 'lost' };
+  /** Where the issue is (ADR 0030): `merging` only for the approved head; the loop stacks a follow-up on it. */
+  onState?(state: IssueState, pull?: { number: number; branch: string }): void;
 };
+
+export type IssueState = 'working' | 'reviewing' | 'merging';
 
 export type IssueEnd =
   | { end: 'merged'; pull: number }
@@ -221,6 +225,7 @@ async function worker(
       `the budget of ${BUDGET} worker sessions is used${cause ? `; the last cause: ${firstLine(cause)}` : ''}`,
     );
   run.workers++;
+  run.onState?.('working', open);
   const n = run.workers;
   const tier: Tier = n <= ISSUE_TIER_SESSIONS ? run.tier : 'strong';
   // an open pull request is continued into its own base (#1882); a new one into the predecessor's branch or the base
@@ -272,6 +277,7 @@ async function worker(
 
 /** Reviews the head of the pull request on the strong tier; a review without a valid verdict is repeated once. */
 async function review(run: Run, pull: PullOfIssue): Promise<IssueEnd | undefined> {
+  run.onState?.('reviewing', pull);
   // no approval in this process for this head: auto-merge, from before a push or a restart, goes off (#1834)
   await disarm(run, pull.number, (await run.github.pull(pull.number)).autoMerge);
   const placed = await run.worktrees.place(run.issue, pull.branch, pull.head);
@@ -363,6 +369,7 @@ async function merging(
   const { github, clock } = run;
   const state = await github.pull(pull.number);
   if (state.state !== 'open' || state.head !== approval.commit) return undefined;
+  run.onState?.('merging', pull);
   // stacked on the predecessor's branch: the wait for its merge is no missing merge (ADR 0030)
   const stacked = pull.base !== run.base;
   const waits = stacked && run.stack !== undefined;
@@ -479,6 +486,7 @@ async function onBase(
 ): Promise<IssueEnd | undefined> {
   const { github } = run;
   const approved = run.approval?.commit === pull.head ? run.approval : undefined;
+  run.onState?.('working', pull);
   run.approval = undefined;
   run.green = undefined;
   run.checks = undefined;
