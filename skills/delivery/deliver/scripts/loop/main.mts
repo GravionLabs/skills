@@ -524,7 +524,7 @@ async function worldOf(
     issues: createGitHub(gh),
     // the lines of a dry run are the same with and without pinax: its notes go to stderr
     select: await createSelect({ ...gh, ...(dryRun && { log: (text) => console.error(text) }) }),
-    worktrees: issueWorktrees(root),
+    worktrees: issueWorktrees(root, (text) => tally.log(text)),
   };
 }
 
