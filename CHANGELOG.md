@@ -5,6 +5,25 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.46.0] — 2026-12-20
+
+### Documentation
+- **check-prerequisites**: The deliver loop is no skill name
+
+
+### Features
+- **check-prerequisites**: -AutoInstall sets up the JDK and the Android SDK, NDK and licenses (#1852) (#1862)
+
+
+### Performance
+- **deliver**: The loop selects from pinax and reads the issue live before it starts
+- **planner**: Map.mts frontier reads the decision map through pinax (#1887) (#1890)
+
+
+### Refactoring
+- **github-quota**: The skill installs the pinax wrapper and drops its own (#1888) (#1892)
+
+
 ## [6.45.0] — 2026-12-19
 
 ### Features
