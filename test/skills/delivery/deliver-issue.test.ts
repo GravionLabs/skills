@@ -29,6 +29,7 @@ import {
   FakeSessions,
   fail,
   pass,
+  sha,
   world,
 } from './deliver/issue-fakes.ts';
 
@@ -913,6 +914,180 @@ describe('a pull request of the issue into another issue branch (#1882)', () => 
     await github.pull(5);
     expect(openList()).not.toContain('If-None-Match: "e"');
     expect(calls.at(-1)?.slice(0, 3)).toEqual(['pr', 'view', '5']);
+  });
+});
+
+describe('deliverIssue: stacked on a predecessor (ADR 0030)', () => {
+  const branch = 'feat/7-x';
+  /** A world stacked on #7 at `feat/7-x`, the order of sessions, retarget, base merge and merges. */
+  const stacked = () => {
+    const w = fresh();
+    let state: 'approved' | 'merged' | 'lost' = 'approved';
+    w.gh.newBase = branch;
+    const order: string[] = [];
+    w.gh.onCall = (name) => {
+      if (/^(retarget|merge|enableAutoMerge)$/.test(name)) order.push(name);
+    };
+    w.sessions.onCall = (kind) => order.push(kind);
+    w.worktrees.onMergeBase = () => order.push('mergeBase');
+    const stack = { issue: 7, branch, predecessor: () => state };
+    const set = (next: typeof state) => (state = next);
+    return { ...w, input: { ...w.input, stack }, order, set };
+  };
+  const cause = (sessions: FakeSessions, n: number) =>
+    readFileSync(flag(sessions.of('worker')[n]!.input.prompt, 'review-file')!, 'utf8');
+
+  it.each([
+    ['without required checks', []],
+    ['with a required check', ['ci']],
+  ])(
+    'never merges nor hands to auto-merge while its base is the predecessor branch, %s',
+    async (_n, required) => {
+      const { gh, sessions, worktrees, clock, order, input, set } = stacked();
+      gh.required = required;
+      const start = clock.now();
+      clock.onSleep = () => {
+        // waiting for the predecessor is no missing merge: past the merge limit, still no needs you
+        if (clock.now() - start > 2 * MERGE_LIMIT_MS) set('lost');
+      };
+      const end = await deliverIssue(input);
+      expect(end).toEqual({ end: 'waiting', reason: 'stacked on #7, which needs you' });
+      expect(order).toEqual(['worker', 'review']);
+      expect(gh.merges).toEqual([]);
+      expect(gh.autoMergeCalls).toEqual([]);
+      expect(worktrees.placed[0]).toEqual({ branch });
+      expect(flag(sessions.of('worker')[0]!.input.prompt, 'base')).toBe(branch);
+      expect(worktrees.diffBases).toEqual([branch]);
+      expect(sessions.of('review')[0]!.input.prompt).toContain(`git diff origin/${branch}...`);
+    },
+  );
+
+  it('after the predecessor merged: retarget, the push of a merge commit, a review, then the merge of exactly the new head', async () => {
+    const { gh, sessions, worktrees, clock, order, input, set } = stacked();
+    worktrees.same = true;
+    clock.onSleep = () => set('merged');
+    expect(await deliverIssue(input)).toEqual({ end: 'merged', pull: 100 });
+    expect(order).toEqual(['worker', 'review', 'retarget', 'mergeBase', 'review', 'merge']);
+    expect(worktrees.git).toEqual([`merge --no-ff --no-edit origin/${BASE}`, 'push']);
+    const [approved, head] = [sessions.of('review')[0]!, gh.prs[0]!.head];
+    expect(gh.prs[0]!.base).toBe(BASE);
+    expect(gh.merges).toEqual([{ number: 100, commit: head, method: 'squash' }]);
+    // the approved diff against the predecessor branch equals the new one against the base: a short review
+    expect(worktrees.compared).toEqual([
+      { approved: sha(0x101), head, base: BASE, approvedBase: branch },
+    ]);
+    expect(approved.input.prompt).not.toContain('Short review');
+    expect(sessions.of('review')[1]!.input.prompt).toContain('Short review');
+  });
+
+  it('a conflict of the base merge after the retarget starts a conflict worker; nothing is force-pushed or rebased', async () => {
+    const { gh, sessions, worktrees, clock, order, input, set } = stacked();
+    worktrees.conflicts.push(true);
+    clock.onSleep = () => set('merged');
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(order).toEqual([
+      'worker',
+      'review',
+      'retarget',
+      'mergeBase',
+      'worker',
+      'review',
+      'merge',
+    ]);
+    expect(sessions.of('worker')[1]!.step).toMatchObject({ kind: 'work', cause: 'conflict' });
+    expect(flag(sessions.of('worker')[1]!.input.prompt, 'base')).toBe(BASE);
+    expect(cause(sessions, 1)).toContain(`merge origin/${BASE} into it`);
+    expect(cause(sessions, 1)).toContain('conflicts in: src/a.ts');
+    expect(worktrees.git).toEqual([`merge --no-ff --no-edit origin/${BASE}`, 'merge --abort']);
+    expect(worktrees.git.join(' ')).not.toMatch(/--force|-f\b|rebase/);
+    expect(gh.merges.map((m) => m.commit)).toEqual([gh.prs[0]!.head]);
+  });
+
+  it('does not merge a head without the base tip of after the predecessor merge, even with green checks', async () => {
+    const { gh, sessions, worktrees, clock, order, input, set } = stacked();
+    worktrees.conflicts.push(true);
+    clock.onSleep = () => set('merged');
+    let lacking = '';
+    // the conflict worker pushes a head without the base merged in
+    sessions.workers.push(FakeSessions.pr, (g) => {
+      const answer = FakeSessions.pr(g);
+      lacking = g.prs[0]!.head;
+      worktrees.lacking.add(lacking);
+      gh.checksOf.set(lacking, [pass('ci')]);
+      return answer;
+    });
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(order).toEqual([
+      'worker',
+      'review',
+      'retarget',
+      'mergeBase',
+      'worker',
+      'review',
+      'mergeBase',
+      'review',
+      'merge',
+    ]);
+    expect(gh.merges.map((m) => m.commit)).toEqual([gh.prs[0]!.head]);
+    expect(gh.merges.map((m) => m.commit)).not.toContain(lacking);
+  });
+
+  it('needs you, without a merge, when the base merge of the loop does not hold the tip', async () => {
+    const { gh, worktrees, clock, input, set } = stacked();
+    clock.onSleep = () => set('merged');
+    const merge = worktrees.mergeBase.bind(worktrees);
+    worktrees.mergeBase = async (...args) => {
+      const pushed = await merge(...args);
+      if ('head' in pushed) worktrees.lacking.add(pushed.head);
+      return pushed;
+    };
+    const end = await deliverIssue(input);
+    expect((end as { reason: string }).reason).toMatch(/does not contain/);
+    expect(gh.merges).toEqual([]);
+  });
+
+  it('lost ends the issue as waiting after the running session, without agent:handover or a comment', async () => {
+    const { gh, sessions, input, set } = stacked();
+    sessions.workers.push((g) => {
+      set('lost');
+      return FakeSessions.pr(g);
+    });
+    expect(await deliverIssue(input)).toEqual({
+      end: 'waiting',
+      reason: 'stacked on #7, which needs you',
+    });
+    expect(sessions.calls.map((c) => c.kind)).toEqual(['worker']);
+    expect(gh.issueText.labels).not.toContain('agent:handover');
+    expect(gh.comments).toEqual([]);
+    expect(gh.prs[0]!.base).toBe(branch);
+  });
+
+  it('a conflict with the predecessor branch starts a worker that merges origin/<predecessor branch>', async () => {
+    const { gh, sessions, input, set } = stacked();
+    sessions.workers.push(FakeSessions.pr, (g) => {
+      g.prs[0]!.mergeable = 'MERGEABLE';
+      set('lost');
+      return FakeSessions.pr(g);
+    });
+    sessions.reviews.push((g) => {
+      g.prs[0]!.mergeable = 'CONFLICTING';
+      return FakeSessions.approve(g);
+    });
+    expect(await deliverIssue(input)).toMatchObject({ end: 'waiting' });
+    expect(sessions.of('worker')[1]!.step).toMatchObject({ cause: 'conflict' });
+    expect(flag(sessions.of('worker')[1]!.input.prompt, 'base')).toBe(branch);
+    expect(cause(sessions, 1)).toContain(`merge origin/${branch} into it`);
+    expect(gh.merges).toEqual([]);
+  });
+
+  it('a predecessor merged before the first pull request: the worker goes into the base, no retarget', async () => {
+    const { gh, sessions, worktrees, order, input, set } = stacked();
+    set('merged');
+    gh.newBase = BASE;
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(order).toEqual(['worker', 'review', 'merge']);
+    expect(worktrees.placed[0]).toEqual({ branch: BASE });
+    expect(flag(sessions.of('worker')[0]!.input.prompt, 'base')).toBe(BASE);
   });
 });
 

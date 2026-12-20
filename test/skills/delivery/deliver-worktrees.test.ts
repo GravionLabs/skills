@@ -17,6 +17,7 @@ import {
   removeWorktree,
   worktreePath,
 } from '../../../skills/delivery/deliver/scripts/worktrees.mts';
+import { issueWorktrees } from '../../../skills/delivery/deliver/scripts/loop/worktree.mts';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -119,6 +120,68 @@ describe('proof screenshots below .agents/proof/ (#1844)', () => {
       reason: 'uncommitted changes',
     });
     expect(existsSync(dir)).toBe(true);
+  });
+});
+
+describe('issueWorktrees().mergeBase after a retarget (ADR 0030)', () => {
+  /** Commits `file` with `text` on top of `from` in the checkout and pushes it to `branch`; returns the commit. */
+  const commit = (from: string, branch: string, file: string, text: string) => {
+    git(root, 'checkout', '--quiet', '--detach', from);
+    writeFileSync(path.join(root, file), text);
+    git(root, 'add', file);
+    git(root, 'commit', '--quiet', '-m', `${branch}: ${file}`);
+    git(root, 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`);
+    git(root, 'fetch', '--quiet', 'origin');
+    return git(root, 'rev-parse', 'HEAD');
+  };
+  const onOrigin = (branch: string) =>
+    git(root, 'ls-remote', 'origin', `refs/heads/${branch}`).split('\t')[0];
+
+  it('merges origin/<base> into the branch with a merge commit and pushes it', async () => {
+    const head = commit('origin/main', 'feat/5-x', 'a.txt', 'a');
+    const tip = commit('origin/main', 'release/next', 'b.txt', 'b');
+    const worktrees = issueWorktrees(root, () => {}, 0);
+    const merged = await worktrees.mergeBase(5, 'feat/5-x', head, 'release/next');
+    expect(merged).toEqual({ head: onOrigin('feat/5-x') });
+    const pushed = (merged as { head: string }).head;
+    expect(git(root, 'rev-list', '--parents', '-n', '1', pushed).split(' ').slice(1)).toEqual([
+      head,
+      tip,
+    ]);
+    expect(await worktrees.contains(5, pushed, tip)).toBe(true);
+    expect(await worktrees.contains(5, head, tip)).toBe(false);
+  });
+
+  it('pushes a new commit when the branch holds the base already', async () => {
+    const tip = commit('origin/main', 'release/next', 'b.txt', 'b');
+    const head = commit(tip, 'feat/5-x', 'a.txt', 'a');
+    const merged = await issueWorktrees(root, () => {}, 0).mergeBase(
+      5,
+      'feat/5-x',
+      head,
+      'release/next',
+    );
+    const pushed = onOrigin('feat/5-x');
+    expect(merged).toEqual({ head: pushed });
+    expect(git(root, 'rev-parse', `${pushed}^`)).toBe(head);
+  });
+
+  it('on a conflict aborts the merge, leaves the worktree clean, pushes nothing and reports it', async () => {
+    const head = commit('origin/main', 'feat/5-x', 'f.txt', 'mine');
+    commit('origin/main', 'release/next', 'f.txt', 'theirs');
+    const merged = await issueWorktrees(root, () => {}, 0).mergeBase(
+      5,
+      'feat/5-x',
+      head,
+      'release/next',
+    );
+    expect(merged).toEqual({
+      conflict: 'merging origin/release/next into feat/5-x conflicts in: f.txt',
+    });
+    const dir = worktreePath(root, 5);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    expect(onOrigin('feat/5-x')).toBe(head);
   });
 });
 

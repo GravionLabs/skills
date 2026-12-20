@@ -22,7 +22,26 @@ export type IssueWorktrees = {
    * of context around each hunk; only line numbers aside: a merge of the base changed no line of the approved diff. The
    * same lines at another place differ in their context. An error answers no.
    */
-  sameDiff(dir: string, base: string, approved: string, head: string): Promise<boolean>;
+  sameDiff(
+    dir: string,
+    base: string,
+    approved: string,
+    head: string,
+    /** The base the approval was made against when not `base` (a stacked pull request, ADR 0030). */
+    approvedBase?: string,
+  ): Promise<boolean>;
+  /**
+   * Merges `origin/<base>` into `branch` at `head` and pushes it with a plain `git push` (ADR 0030), never a rebase or a
+   * force-push; a head that holds the base already gets an empty commit. A conflict aborts the merge.
+   */
+  mergeBase(
+    issue: number,
+    branch: string,
+    head: string,
+    base: string,
+  ): Promise<{ head: string } | { conflict: string } | { needsYou: string }>;
+  /** Whether `head` contains `commit` (`git merge-base --is-ancestor`); an error answers no. */
+  contains(issue: number, head: string, commit: string): Promise<boolean>;
   /** The changed files (`--name-status`) and the diff of `head` against `origin/<base>`; undefined on an error. */
   changes(
     dir: string,
@@ -101,7 +120,7 @@ export function issueWorktrees(
   log: (text: string) => void = () => undefined,
   pauseMs = 5_000,
 ): IssueWorktrees {
-  return {
+  const worktrees: IssueWorktrees = {
     async place(issue, branch, commit) {
       const dir = worktreePath(root, issue);
       try {
@@ -151,17 +170,52 @@ export function issueWorktrees(
       }
     },
 
-    async sameDiff(dir, base, approved, head) {
-      const changes = async (commit: string) =>
-        (await git(dir, 'diff', '--no-color', `origin/${base}...${commit}`))
+    async sameDiff(dir, base, approved, head, approvedBase = base) {
+      const changes = async (commit: string, against: string) =>
+        (await git(dir, 'diff', '--no-color', `origin/${against}...${commit}`))
           .split('\n')
           .filter((line) => !line.startsWith('index '))
           // the line numbers of a hunk move with the base; its function context stays
           .map((line) => line.replace(/^@@ [^@]* @@/, '@@'))
           .join('\n');
       try {
+        await fetchOnce(root, pauseMs, dir, ...new Set([base, approvedBase]));
+        return (await changes(approved, approvedBase)) === (await changes(head, base));
+      } catch {
+        return false;
+      }
+    },
+
+    async mergeBase(issue, branch, head, base) {
+      const placed = await worktrees.place(issue, branch, head);
+      if ('needsYou' in placed) return placed;
+      const { dir } = placed;
+      try {
         await fetchOnce(root, pauseMs, dir, base);
-        return (await changes(approved)) === (await changes(head));
+        try {
+          await git(dir, 'merge', '--no-ff', '--no-edit', `origin/${base}`);
+        } catch (error) {
+          const files = await git(dir, 'diff', '--name-only', '--diff-filter=U');
+          await git(dir, 'merge', '--abort').catch(() => undefined);
+          if (!files) throw error;
+          return { conflict: `merging origin/${base} into ${branch} conflicts in: ${files}` };
+        }
+        // checks of the head must run after the retarget: a head that holds the base gets a new commit
+        if ((await git(dir, 'rev-parse', 'HEAD')) === head)
+          await git(dir, 'commit', '--allow-empty', '-m', `chore: merge ${base} (#${issue})`);
+        await git(dir, 'push');
+        return { head: await git(dir, 'rev-parse', 'HEAD') };
+      } catch (error) {
+        return {
+          needsYou: `the merge of ${base} into ${branch} failed: ${(error as Error).message}`,
+        };
+      }
+    },
+
+    async contains(issue, head, commit) {
+      try {
+        await git(worktreePath(root, issue), 'merge-base', '--is-ancestor', commit, head);
+        return true;
       } catch {
         return false;
       }
@@ -186,4 +240,5 @@ export function issueWorktrees(
       return removeWorktree(root, dir).reason;
     },
   };
+  return worktrees;
 }
