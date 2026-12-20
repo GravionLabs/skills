@@ -22,7 +22,7 @@ import { DEFAULT_HARNESS } from './harness/index.mts';
 import type { TrackedIssue } from './requires.mts';
 import { realClock, deliverIssue, HANDOVER_LABEL, handoverMarker } from './issue.mts';
 import type { Clock, IssueEnd, RunSession } from './issue.mts';
-import { createSelectGitHub, holdReason, parseTargets, resolveBase } from './select.mts';
+import { createSelect, holdReason, parseTargets, resolveBase } from './select.mts';
 import { type SelectGitHub, SelectionError, selection, type Target } from './select.mts';
 import { colourOn, type Console, createConsole, resultLine, type Tone } from './output.mts';
 import { waitLine } from './output.mts';
@@ -363,6 +363,13 @@ function finish(ctx: Context, ledger: Ledger, nr: number, end: IssueEnd | 'stopp
 const heldBy = (issue: TrackedIssue, select: SelectGitHub) =>
   holdReason(issue, select).catch((error) => `could not be read: ${message(error)}`);
 
+/** A selection from a local copy (#1886): what starts is decided by reading it from GitHub once more. */
+const heldLive = (issue: TrackedIssue, live: SelectGitHub): Promise<string | undefined> =>
+  live.issue(issue).then(
+    (now) => (now?.state === 'open' ? heldBy(now, live) : 'closed'),
+    (error) => `could not be read: ${message(error)}`,
+  );
+
 /** Reads the selection and starts what may start; what waits is kept with its reason. */
 async function startReady(ctx: Context, ledger: Ledger): Promise<void> {
   const issues = await selection(ctx.options.targets, ctx.world.select);
@@ -375,7 +382,9 @@ async function startReady(ctx: Context, ledger: Ledger): Promise<void> {
     if (ctx.controller.signal.aborted) return;
     const touches = parseTouches(issue.body);
     const taken = [...ledger.running.keys()].find((r) => overlaps(touches, ledger.touches.get(r)!));
-    const reason = taken ? `touches the files of #${taken}` : await heldBy(issue, ctx.world.select);
+    let reason = taken ? `touches the files of #${taken}` : await heldBy(issue, ctx.world.select);
+    const live = ctx.world.select.live?.();
+    if (!reason && live) reason = await heldLive(issue, live);
     if (reason) {
       if (ledger.waiting.get(nr) !== reason) ctx.log(waitLine(nr, reason, ctx.repo), 'dim');
       ledger.waiting.set(nr, reason);
@@ -488,6 +497,7 @@ async function worldOf(
   root: string,
   tally: GhTally,
   signal: AbortSignal,
+  dryRun: boolean,
 ): Promise<World> {
   const { budget } = tally;
   const app = await appOf(repo, tally.log);
@@ -512,7 +522,8 @@ async function worldOf(
   };
   return {
     issues: createGitHub(gh),
-    select: createSelectGitHub(gh),
+    // the lines of a dry run are the same with and without pinax: its notes go to stderr
+    select: await createSelect({ ...gh, ...(dryRun && { log: (text) => console.error(text) }) }),
     worktrees: issueWorktrees(root),
   };
 }
@@ -549,7 +560,7 @@ export async function main(
   let world: World;
   let base: string;
   try {
-    world = await worldOf(repo, root, gh, controller.signal);
+    world = await worldOf(repo, root, gh, controller.signal, options.dryRun);
     base = await resolveBase(options.base, configuredBase, world.select);
     if (options.dryRun) {
       print(`base: ${base}`);

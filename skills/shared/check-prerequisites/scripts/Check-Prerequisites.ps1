@@ -403,7 +403,8 @@ if ($Full) {
         'yq',
         'ast-grep',
         'gitleaks',
-        'python'
+        'python',
+        'pinax'
     )
     
     foreach ($tool in $optionalTools) {
@@ -417,6 +418,9 @@ if ($Full) {
         } else {
             $results.optional[$tool] = "✗ NOT FOUND"
             Write-Host "  ✗ $tool : NOT FOUND" -ForegroundColor Gray
+            if ($tool -eq 'pinax') {
+                Write-Host '    → cargo install --git https://github.com/GravionLabs/pinax --locked pinax-cli' -ForegroundColor Gray
+            }
         }
     }
 }

@@ -1,7 +1,7 @@
-import { spawnSync } from 'child_process';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { PwshWorker } from '../helpers/pwsh-worker';
 
 const SCRIPT = path.resolve(
@@ -61,10 +61,12 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
   it('passes with the core tools and ignores old agent files (no apmw, no dromos)', async () => {
     fs.mkdirSync(path.join(home, '.claude/agents'), { recursive: true });
     fs.writeFileSync(path.join(home, '.claude/agents/explorer.md'), SOURCE);
-    const r = await run(full);
-    expect(r.code).toBe(0);
-    expect(r.out).not.toContain('apmw');
-    expect(r.out).not.toMatch(/dromos|apm-hub/i);
+    const env = { HOME: home, PATH: full };
+    const r = await worker.run(['-Full'], { cwd: proj, env });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('cargo install --git https://github.com/GravionLabs/pinax');
+    expect(r.stdout).not.toContain('apmw');
+    expect(r.stdout).not.toMatch(/dromos|apm-hub/i);
   });
 
   const withGh = (version: string) => {
