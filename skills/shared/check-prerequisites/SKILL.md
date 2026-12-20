@@ -13,7 +13,7 @@ Verify the environment for the GravionLabs skills. Paths to `scripts/` are relat
 - **Required with `.gitleaks.toml`** (git toplevel or working directory, even without `-Full`): `gitleaks`; a missing one exits 1 with an install hint (winget, brew, a release download on Linux) and `-AutoInstall` installs it with winget or brew. Without the file it is optional (`-Full`).
 - **Required with an Android project** (git toplevel or working directory, even without `-Full`): `src-tauri/gen/android/`, or a `build.gradle(.kts)` up to depth 3 applying `com.android.application` or `com.android.library`. Needs a JDK 17 or newer and the Android SDK (`ANDROID_HOME`, `ANDROID_SDK_ROOT` or the platform default); with `src-tauri/gen/android/` also the NDK and the four `rustup` Android targets. A missing one exits 1 with an install hint; `-AutoInstall` does not install them.
 - **`gh`** (never required): its version is always reported; 2.94 or newer is recommended (the short `github-issue` forms for sub-issues and blockers), an older one is noted and the REST calls keep working.
-- **Optional** (`-Full`): `gh`, `curl`, `jq`, `yq`, `ast-grep` (without `sgconfig.yml`), `gitleaks` (without `.gitleaks.toml`), Python 3, `pinax` (for `github-quota` and the local issue copy of `deliver-loop`, with its install line).
+- **Optional** (`-Full`): `gh`, `curl`, `jq`, `yq`, `ast-grep` (without `sgconfig.yml`), `gitleaks` (without `.gitleaks.toml`), Python 3, `pinax` (for `github-quota` and the local issue copy of the deliver loop, with its install line).
 
 ```powershell
 pwsh scripts/Check-Prerequisites.ps1 [-Full] [-AutoInstall]
