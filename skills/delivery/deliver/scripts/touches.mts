@@ -8,9 +8,14 @@ export function parseTouches(body: string): string[] {
 }
 
 const above = (x: string, y: string) => x === y || y.startsWith(`${x}/`);
-/** The first path both lists share: equal, or a directory above the other. */
+/** A shared file overlaps nothing: a Markdown file below `docs/` (not an ADR) or a `CHANGELOG.md`; a conflict in it is a few lines to merge. */
+export const shared = (p: string) =>
+  /(^|\/)CHANGELOG\.md$/.test(p) || (/^docs\/.+\.mdx?$/.test(p) && !p.startsWith('docs/adr/'));
+/** The first path both lists share: equal, or a directory above the other; the same shared file does not count. */
 export function overlaps(a: string[], b: string[]): string | undefined {
   for (const x of a)
-    for (const y of b) if (above(x, y) || above(y, x)) return x.length <= y.length ? x : y;
+    for (const y of b)
+      if ((above(x, y) || above(y, x)) && !(x === y && shared(x)))
+        return x.length <= y.length ? x : y;
   return undefined;
 }

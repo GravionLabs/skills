@@ -14,7 +14,7 @@ deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run
 - `--dry-run`: prints the base and each selected issue with `start` or why it waits; starts nothing.
 - An old flag (`--milestone`, `--issues`, `--parallel`, …) ends with exit 64 and names its replacement or says that it is gone.
 
-An issue starts with a valid ready mark, no hold label (`interactive`, `needs-decision`, `decision:<type>`, …), no open `blocked-by` and no unmet `Requires:`. Otherwise it waits, with its reason in the log and the summary. It also waits while an issue that runs has a `Touches:` line sharing a path with its own (equal, or a directory above the other), until that one merged or ended; an issue without the line is not held by this.
+An issue starts with a valid ready mark, no hold label (`interactive`, `needs-decision`, `decision:<type>`, …), no open `blocked-by` and no unmet `Requires:`. Otherwise it waits, with its reason in the log and the summary. It also waits while an issue that runs has a `Touches:` line sharing a path with its own (equal, or a directory above the other), until that one merged or ended; an issue without the line is not held by this. Shared docs files do not count: a Markdown file below `docs/` (not `docs/adr/`) and a `CHANGELOG.md` overlap nothing, a conflict in one is merged by the conflict worker.
 
 ## Reads from pinax
 

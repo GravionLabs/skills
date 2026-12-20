@@ -332,6 +332,24 @@ describe('loop/main.mts', () => {
     expect(o.stdout.indexOf('#14 start:')).toBeLessThan(o.stdout.indexOf('#13 start:'));
   });
 
+  it('runs two issues at once that share only a docs file in Touches: (#1885)', async () => {
+    const o = await loop(
+      {
+        branches: [],
+        issues: [
+          issue(12, { body: 'Touches: src/a.mjs, docs/x.md' }),
+          issue(13, { body: 'Touches: src/b.mjs, docs/x.md' }),
+        ],
+      },
+      ['12', '13'],
+    );
+    expect(o.status).toBe(0);
+    expect(o.stdout).not.toContain('touches the files of');
+    const close12 = o.calls.find((c) => c.call === 'close' && c.issue === 12)!.at as number;
+    const first13 = Math.min(...o.sessions.filter((s) => s.issue === 13).map((s) => s.start));
+    expect(first13).toBeLessThan(close12);
+  });
+
   it('--dry-run prints start or the reason of each issue of a milestone and its Features, and starts nothing', async () => {
     const o = await loop(
       {
