@@ -1,7 +1,7 @@
-import { spawnSync } from 'child_process';
-import * as fs from 'fs';
-import * as os from 'os';
-import * as path from 'path';
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { PwshWorker } from '../helpers/pwsh-worker';
 
 const SCRIPT = path.resolve(
@@ -53,16 +53,18 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
     proj = fs.mkdtempSync(path.join(dir, 'proj-'));
   });
 
-  const run = async (pathDir: string, env: Record<string, string> = {}) => {
-    const r = await worker.run([], { cwd: proj, env: { HOME: home, PATH: pathDir, ...env } });
+  const run = async (pathDir: string, env: Record<string, string> = {}, args: string[] = []) => {
+    const r = await worker.run(args, { cwd: proj, env: { HOME: home, PATH: pathDir, ...env } });
     return { code: r.status, out: r.stdout };
   };
 
-  it('passes with the core tools and ignores old agent files (no apmw, no dromos)', async () => {
+  it('passes with the core tools, ignores old agent files and lists a missing pinax under -Full', async () => {
     fs.mkdirSync(path.join(home, '.claude/agents'), { recursive: true });
     fs.writeFileSync(path.join(home, '.claude/agents/explorer.md'), SOURCE);
-    const r = await run(full);
+    const r = await run(full, {}, ['-Full']);
     expect(r.code).toBe(0);
+    expect(r.out).toContain('pinax : NOT FOUND');
+    expect(r.out).toContain('cargo install --git https://github.com/GravionLabs/pinax');
     expect(r.out).not.toContain('apmw');
     expect(r.out).not.toMatch(/dromos|apm-hub/i);
   });
@@ -302,6 +304,107 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       const r = await run(full);
       expect(r.code).toBe(0);
       expect(r.out).not.toMatch(/JDK|Android/);
+    });
+
+    describe('-AutoInstall', () => {
+      const NDK = 'ndk;27.2.12479018';
+      let bin: string;
+      let sdkLog: string;
+      let rustupLog: string;
+
+      const autoInstall = (env: Record<string, string>) =>
+        worker
+          .run(['-AutoInstall'], { cwd: proj, env: { HOME: home, PATH: bin, ...env } })
+          .then((r) => ({ code: r.status, out: r.stdout }));
+      const lines = (file: string) =>
+        fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n') : [];
+
+      beforeAll(() => {
+        bin = path.join(dir, 'auto-install');
+        linkTools(bin, ['git', 'node', 'npm', 'uname', 'sh', 'mkdir', 'tr']);
+        stub(path.join(bin, 'java'), `echo 'openjdk version "17.0.10" 2024-01-16' >&2`);
+        // x86_64 is missing; `target add` is logged
+        rustupLog = path.join(dir, 'rustup.log');
+        stub(
+          path.join(bin, 'rustup'),
+          `if [ "$2" = add ]; then echo "$*" >> '${rustupLog}'; else\n${TARGETS.slice(0, 3)
+            .map((t) => `echo ${t}`)
+            .join('\n')}\nfi`,
+        );
+      });
+
+      // an SDK with cmdline-tools, platform-tools and build-tools but no platform and no NDK; sdkmanager logs its
+      // arguments and creates the folder of each package like the real one
+      const partialSdk = () => {
+        const root = path.join(home, 'sdk');
+        sdkLog = path.join(home, 'sdkmanager.log');
+        for (const part of ['cmdline-tools/latest/bin', 'platform-tools', 'build-tools/36.0.0']) {
+          fs.mkdirSync(path.join(root, part), { recursive: true });
+        }
+        stub(
+          path.join(root, 'cmdline-tools/latest/bin/sdkmanager'),
+          `echo "$*" >> '${sdkLog}'\nfor a in "$@"; do case "$a" in --sdk_root=*) r="\${a#--sdk_root=}";; --*) ;; *) mkdir -p "$r/$(printf '%s' "$a" | tr ';' /)";; esac; done`,
+        );
+        return root;
+      };
+
+      it.each([
+        ['without a compileSdk', undefined, 'platforms;android-36'],
+        ['with compileSdk = 35', 'android {\n    compileSdk = 35\n}\n', 'platforms;android-35'],
+      ])(
+        'accepts the licenses, then installs platform and NDK in one sdkmanager call %s',
+        async (_name, buildFile, platform) => {
+          tauri();
+          if (buildFile) gradle('src-tauri/gen/android/app/build.gradle.kts', buildFile);
+          const sdkRoot = partialSdk();
+          const r = await autoInstall({ ANDROID_HOME: sdkRoot });
+          expect(r.code).toBe(1);
+          expect(lines(sdkLog)).toEqual([
+            `--sdk_root=${sdkRoot} --licenses`,
+            `--sdk_root=${sdkRoot} ${platform} ${NDK}`,
+          ]);
+          expect(lines(rustupLog).at(-1)).toBe('target add x86_64-linux-android');
+          expect(r.out).toContain(`export ANDROID_HOME="${sdkRoot}"`);
+          expect(r.out).toContain(`export NDK_HOME="${sdkRoot}/ndk/27.2.12479018"`);
+        },
+      );
+
+      // macOS installs the cmdline-tools with brew, not from the zip
+      it.skipIf(process.platform === 'darwin')(
+        'aborts the SDK install on a checksum mismatch of the cmdline-tools zip and leaves the SDK folder unchanged',
+        async () => {
+          tauri();
+          const sdkRoot = path.join(home, 'sdk');
+          fs.mkdirSync(sdkRoot);
+          fs.writeFileSync(path.join(sdkRoot, 'keep.txt'), 'x');
+          const zip = path.join(home, 'tampered.zip');
+          fs.writeFileSync(zip, 'not the pinned zip');
+          const r = await autoInstall({
+            ANDROID_HOME: sdkRoot,
+            CHECK_PREREQUISITES_CMDLINE_TOOLS_ZIP: zip,
+          });
+          expect(r.code).toBe(1);
+          expect(r.out).toContain('Checksum mismatch');
+          expect(fs.readdirSync(sdkRoot, { recursive: true })).toEqual(['keep.txt']);
+          expect(r.out).not.toContain('export ANDROID_HOME');
+        },
+      );
+
+      it('never installs the SDK into the repository', async () => {
+        tauri();
+        spawnSync('git', ['init', '-q', proj]);
+        const sdkRoot = path.join(proj, 'android-sdk');
+        // without the guard the zip check fails instead of a download
+        const zip = path.join(home, 'tampered.zip');
+        fs.writeFileSync(zip, 'not the pinned zip');
+        const r = await autoInstall({
+          ANDROID_HOME: sdkRoot,
+          CHECK_PREREQUISITES_CMDLINE_TOOLS_ZIP: zip,
+        });
+        expect(r.code).toBe(1);
+        expect(r.out).toContain('inside the repository');
+        expect(fs.existsSync(sdkRoot)).toBe(false);
+      });
     });
   });
 

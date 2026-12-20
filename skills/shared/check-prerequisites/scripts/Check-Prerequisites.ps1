@@ -18,7 +18,13 @@
     src-tauri/gen/android/, or a build.gradle(.kts) up to depth 3 that applies
     com.android.application or com.android.library) requires, even without -Full, a
     JDK 17 or newer and the Android SDK; with src-tauri/gen/android also the NDK and
-    the four Android targets of rustup. -AutoInstall does not install them.
+    the four Android targets of rustup. -AutoInstall installs them: JDK 17 with the
+    package manager (sudo on Linux), the cmdline-tools (brew on macOS, else the zip
+    of dl.google.com checked against a pinned SHA-256) into the SDK folder, which is
+    never inside the repository, then accepts the SDK licenses and runs sdkmanager
+    for the missing packages (several GB), then rustup target add. It prints the
+    ANDROID_HOME, NDK_HOME and JAVA_HOME lines for the shell profile and never
+    edits a profile.
     Can auto-install missing tools using platform-specific package managers.
 
 .PARAMETER Full
@@ -270,7 +276,19 @@ if ($gitleaksRequired) {
 # src-tauri/gen/android (Tauri, then NDK and Rust targets too) or a build.gradle(.kts) up to depth 3 applying an Android plugin
 $androidRustTargets = @('aarch64-linux-android', 'armv7-linux-androideabi', 'i686-linux-android', 'x86_64-linux-android')
 
-function Test-AndroidGradleFile {
+# what -AutoInstall installs: platforms;android-<api> when the project names no compileSdk, build-tools, NDK
+$androidApiLevel = '36'
+$androidBuildTools = '36.0.0'
+$androidNdkVersion = '27.2.12479018'
+# cmdline-tools;latest of https://dl.google.com/android/repository/repository2-3.xml; SHA-256 of the downloaded zips (their SHA-1 matched the XML)
+$androidCmdlineToolsRevision = '17093898'
+$androidCmdlineToolsSha256 = @{
+    linux = 'c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3'
+    win   = '38b020bc7228564ced7ca5657410569f2528e1a64d4987d9a3eb5ca19c2fdf4a'
+}
+
+# the first build.gradle(.kts) up to depth 3 that applies an Android plugin, else nothing
+function Find-AndroidGradleFile {
     param([string]$Directory, [int]$Depth = 1)
 
     $pluginPattern = 'com\.android\.(application|library)(?![\w.-])|alias\(\s*libs\.plugins\.android\.?([Aa]pplication|[Ll]ibrary)\s*\)'
@@ -278,14 +296,35 @@ function Test-AndroidGradleFile {
         foreach ($line in @(Get-Content -LiteralPath $file.FullName)) {
             # comments and `apply false` (a version declaration in the root build file) apply nothing
             $code = $line -replace '//.*$', ''
-            if ($code -match $pluginPattern -and $code -notmatch '\bapply\s*\(?\s*false\b') { return $true }
+            if ($code -match $pluginPattern -and $code -notmatch '\bapply\s*\(?\s*false\b') { return $file.FullName }
         }
     }
-    if ($Depth -ge 3) { return $false }
+    if ($Depth -ge 3) { return }
     foreach ($child in @(Get-ChildItem -LiteralPath $Directory -Directory -ErrorAction SilentlyContinue | Where-Object Name -NE 'node_modules')) {
-        if (Test-AndroidGradleFile $child.FullName ($Depth + 1)) { return $true }
+        $found = Find-AndroidGradleFile $child.FullName ($Depth + 1)
+        if ($found) { return $found }
     }
-    return $false
+}
+
+# the major version of `java` on PATH (0 without one) and its version line; it prints to stderr, and `1.8` means 8
+function Get-JavaVersion {
+    $lines = @(if (Test-Tool 'java') { & java -version 2>&1 | ForEach-Object { "$_" } })
+    $line = $lines | Where-Object { $_ -match 'version "' } | Select-Object -First 1
+    $major = 0
+    if ($line -match 'version "(1\.)?(\d+)') { $major = [int]$Matches[2] }
+    return [pscustomobject]@{ Major = $major; Line = $line }
+}
+
+# NDK_HOME, else the newest <sdk>/ndk/<version>; nothing when that folder does not exist
+function Get-AndroidNdk {
+    param([string]$SdkPath)
+
+    $ndk = $env:NDK_HOME
+    if (-not $ndk) {
+        $ndkVersion = Get-VersionedDirectory (Join-Path $SdkPath 'ndk') | Select-Object -Last 1
+        if ($ndkVersion) { $ndk = Join-Path $SdkPath "ndk/$ndkVersion" }
+    }
+    if ($ndk -and (Test-Path -LiteralPath $ndk -PathType Container)) { return $ndk }
 }
 
 # names of the subdirectories, newest version last
@@ -318,21 +357,31 @@ function Get-AndroidSdk {
 
 $tauriAndroid = $false
 $androidProject = $false
+# the build file that names compileSdk: app/build.gradle(.kts) of src-tauri/gen/android, else the one that applies the plugin
+$androidGradleFile = $null
 foreach ($root in @($repoRoot, (Get-Location).Path)) {
     if (-not $root) { continue }
-    if (Test-Path -LiteralPath (Join-Path $root 'src-tauri/gen/android') -PathType Container) { $tauriAndroid = $true; $androidProject = $true; break }
-    if (-not $androidProject -and (Test-AndroidGradleFile $root)) { $androidProject = $true }
+    $tauriDir = Join-Path $root 'src-tauri/gen/android'
+    if (Test-Path -LiteralPath $tauriDir -PathType Container) {
+        $tauriAndroid = $true
+        $androidProject = $true
+        $androidGradleFile = @('app/build.gradle.kts', 'app/build.gradle') | ForEach-Object { Join-Path $tauriDir $_ } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+        break
+    }
+    if (-not $androidProject) {
+        $androidGradleFile = Find-AndroidGradleFile $root
+        if ($androidGradleFile) { $androidProject = $true }
+    }
 }
 
 # what the summary says about a missing entry instead of NOT FOUND
 $missingNotes = @{}
 
 if ($androidProject) {
-    # JDK: the version goes to stderr, and `1.8` means 8
-    $javaLines = @(if (Test-Tool 'java') { & java -version 2>&1 | ForEach-Object { "$_" } })
-    $javaLine = $javaLines | Where-Object { $_ -match 'version "' } | Select-Object -First 1
-    $javaMajor = 0
-    if ($javaLine -match 'version "(1\.)?(\d+)') { $javaMajor = [int]$Matches[2] }
+    $java = Get-JavaVersion
+    $javaLine = $java.Line
+    $javaMajor = $java.Major
     $javaHome = "JAVA_HOME: $($env:JAVA_HOME ? $env:JAVA_HOME : 'not set')"
     if ($javaMajor -ge 17) {
         $results.runtime['JDK'] = "✓ $javaLine"
@@ -361,12 +410,8 @@ if ($androidProject) {
 
 # Tauri builds Rust for Android
 if ($tauriAndroid) {
-    $ndk = $env:NDK_HOME
-    if (-not $ndk) {
-        $ndkVersion = Get-VersionedDirectory (Join-Path $androidSdk.Path 'ndk') | Select-Object -Last 1
-        if ($ndkVersion) { $ndk = Join-Path $androidSdk.Path "ndk/$ndkVersion" }
-    }
-    if ($ndk -and (Test-Path -LiteralPath $ndk -PathType Container)) {
+    $ndk = Get-AndroidNdk $androidSdk.Path
+    if ($ndk) {
         # source.properties names the revision; NDK_HOME may point at a folder with any name
         $ndkProperties = Join-Path $ndk 'source.properties'
         $ndkRevision = if (Test-Path -LiteralPath $ndkProperties) { [regex]::Match((Get-Content -LiteralPath $ndkProperties -Raw), 'Pkg\.Revision\s*=\s*(\S+)').Groups[1].Value }
@@ -392,6 +437,175 @@ if ($tauriAndroid) {
     }
 }
 
+# the API level of compileSdk in the project's app build file, else the script constant
+function Get-AndroidApiLevel {
+    if ($androidGradleFile) {
+        $found = [regex]::Match((Get-Content -LiteralPath $androidGradleFile -Raw), '(?m)^\s*compileSdk(?:Version)?\s*(?:=\s*|\s+)(\d+)\b')
+        if ($found.Success) { return $found.Groups[1].Value }
+    }
+    return $androidApiLevel
+}
+
+# true when the path is the git toplevel or below it: the SDK never goes into the repository
+function Test-InRepository {
+    param([string]$Path)
+
+    if (-not $repoRoot) { return $false }
+    $full = [IO.Path]::GetFullPath($Path).TrimEnd('/', '\')
+    $root = [IO.Path]::GetFullPath($repoRoot).TrimEnd('/', '\')
+    $comparison = $OS_Linux ? [StringComparison]::Ordinal : [StringComparison]::OrdinalIgnoreCase
+    return $full.Equals($root, $comparison) -or $full.StartsWith("$root$([IO.Path]::DirectorySeparatorChar)", $comparison) -or $full.StartsWith("$root/", $comparison)
+}
+
+# downloads the cmdline-tools zip, checks it against the pinned SHA-256 and unpacks it to <sdk>/cmdline-tools/latest;
+# CHECK_PREREQUISITES_CMDLINE_TOOLS_ZIP replaces the download with a URL or a local zip (tests, a mirror), never the checksum
+function Install-AndroidCmdlineTools {
+    param([string]$SdkPath)
+
+    $os = $OS_Windows ? 'win' : 'linux'
+    $zipName = "commandlinetools-$os-$($androidCmdlineToolsRevision)_latest.zip"
+    $source = $env:CHECK_PREREQUISITES_CMDLINE_TOOLS_ZIP ? $env:CHECK_PREREQUISITES_CMDLINE_TOOLS_ZIP : "https://dl.google.com/android/repository/$zipName"
+    $work = Join-Path ([IO.Path]::GetTempPath()) "android-cmdline-tools-$([guid]::NewGuid().ToString('N'))"
+    $null = New-Item -ItemType Directory -Path $work
+    try {
+        Write-Host "  → Downloading $source (about 170 MB)..." -ForegroundColor Yellow
+        $zip = Join-Path $work $zipName
+        if (Test-Path -LiteralPath $source -PathType Leaf) { Copy-Item -LiteralPath $source -Destination $zip }
+        else { Invoke-WebRequest -Uri $source -OutFile $zip -ErrorAction Stop }
+
+        $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($hash -ne $androidCmdlineToolsSha256[$os]) {
+            Write-Host "    ✗ Checksum mismatch of $($zipName): expected $($androidCmdlineToolsSha256[$os]), got $hash. The Android SDK is not installed, $SdkPath is unchanged." -ForegroundColor Red
+            return $false
+        }
+
+        # ZipFile keeps the executable bit of bin/sdkmanager on Linux, Expand-Archive does not
+        $unpacked = Join-Path $work 'unpacked'
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
+        $target = Join-Path $SdkPath 'cmdline-tools/latest'
+        $null = New-Item -ItemType Directory -Path $target -Force
+        Copy-Item -Path (Join-Path $unpacked 'cmdline-tools/*') -Destination $target -Recurse -Force
+        Write-Host "    ✓ cmdline-tools $androidCmdlineToolsRevision unpacked to $target" -ForegroundColor Green
+        return $true
+    } catch {
+        Write-Host "    ✗ Installing the cmdline-tools failed: $_" -ForegroundColor Red
+        return $false
+    } finally {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# installs the missing Android parts (JDK, SDK, NDK, Rust targets) one step after the other; each step is checked again,
+# a failed one is reported; prints the profile lines, never edits a profile
+function Install-AndroidToolchain {
+    param([string[]]$Missing)
+
+    if ($Missing -contains 'JDK') {
+        Write-Host "  → Attempting to install JDK 17..." -ForegroundColor Yellow
+        try {
+            if ($OS_Windows) { & winget install -e --id Microsoft.OpenJDK.17 --silent }
+            elseif ($OS_MacOS) { & brew install --cask temurin@17 }
+            elseif (Test-Tool 'apt-get') { & sudo apt-get install -y openjdk-17-jdk }
+            else { & sudo dnf install -y java-17-openjdk-devel }
+        } catch {
+            Write-Host "    ✗ Installation failed: $_" -ForegroundColor Red
+        }
+        $java = Get-JavaVersion
+        if ($java.Major -ge 17) { Write-Host "    ✓ JDK: $($java.Line)" -ForegroundColor Green }
+        else { Write-Host "    ✗ JDK 17 still not found on PATH (a new shell may be needed)" -ForegroundColor Red }
+    }
+
+    $sdk = Get-AndroidSdk
+    $sdkPath = $sdk.Path
+    $ndkMissing = $Missing -contains 'Android NDK'
+    $sdkReady = -not ($Missing -contains 'Android SDK' -or $ndkMissing)
+    if (-not $sdkReady -and (Test-InRepository $sdkPath)) {
+        Write-Host "    ✗ The Android SDK folder $sdkPath is inside the repository; set ANDROID_HOME to a folder outside it." -ForegroundColor Red
+    } elseif (-not $sdkReady) {
+        Write-Host "  → Attempting to install the Android SDK into $sdkPath (several GB)..." -ForegroundColor Yellow
+        $sdkManagerPath = $OS_Windows ? 'cmdline-tools/latest/bin/sdkmanager.bat' : 'cmdline-tools/latest/bin/sdkmanager'
+        $sdkManager = Join-Path $sdkPath $sdkManagerPath
+        $packages = @()
+        if (-not (Test-Path -LiteralPath $sdkManager -PathType Leaf)) {
+            if ($OS_MacOS) {
+                # the cask's sdkmanager installs the SDK's own cmdline-tools;latest
+                & brew install --cask android-commandlinetools
+                $sdkManager = (Get-Command sdkmanager -ErrorAction SilentlyContinue).Source
+                $packages += 'cmdline-tools;latest'
+            } elseif (-not (Install-AndroidCmdlineTools $sdkPath)) {
+                $sdkManager = $null
+            }
+        }
+        if (-not $sdkManager -or -not (Test-Path -LiteralPath $sdkManager -PathType Leaf)) {
+            Write-Host "    ✗ sdkmanager not found; the Android SDK is not installed." -ForegroundColor Red
+        } else {
+            if ($sdk.Missing -contains 'platform-tools') { $packages += 'platform-tools' }
+            if ($sdk.Missing -contains 'platforms/android-*') { $packages += "platforms;android-$(Get-AndroidApiLevel)" }
+            if ($sdk.Missing -contains 'build-tools/*') { $packages += "build-tools;$androidBuildTools" }
+            if ($ndkMissing) { $packages += "ndk;$androidNdkVersion" }
+
+            Write-Host "  → Accepting the Android SDK licenses..." -ForegroundColor Yellow
+            @('y') * 50 | & $sdkManager "--sdk_root=$sdkPath" --licenses | Out-Host
+            if ($packages) {
+                Write-Host "  → sdkmanager $($packages -join ' ')" -ForegroundColor Yellow
+                & $sdkManager "--sdk_root=$sdkPath" @packages | Out-Host
+            }
+
+            $after = Get-AndroidSdk
+            $ndkInstalled = Join-Path $sdkPath "ndk/$androidNdkVersion"
+            if ($after.Missing) {
+                Write-Host "    ✗ Android SDK still lacks $($after.Missing -join ', ') in $sdkPath" -ForegroundColor Red
+            } elseif ($ndkMissing -and -not (Test-Path -LiteralPath $ndkInstalled -PathType Container)) {
+                Write-Host "    ✗ Android NDK $androidNdkVersion still missing in $sdkPath" -ForegroundColor Red
+            } else {
+                Write-Host "    ✓ Android SDK: $sdkPath" -ForegroundColor Green
+                $sdkReady = $true
+            }
+        }
+    }
+
+    $targets = @($androidRustTargets | Where-Object { $Missing -contains $_ })
+    if ($targets) {
+        Write-Host "  → rustup target add $($targets -join ' ')" -ForegroundColor Yellow
+        if (Test-Tool 'rustup') {
+            & rustup target add @targets | Out-Host
+            $installed = @(& rustup target list --installed 2>$null | ForEach-Object { "$_".Trim() })
+            $still = @($targets | Where-Object { $installed -notcontains $_ })
+            if ($still) { Write-Host "    ✗ Rust targets still missing: $($still -join ', ')" -ForegroundColor Red }
+            else { Write-Host "    ✓ Rust targets: $($targets -join ', ')" -ForegroundColor Green }
+        } else {
+            Write-Host "    ✗ rustup not found; install Rust from https://rustup.rs" -ForegroundColor Red
+        }
+    }
+
+    # the lines for the shell profile, from what is installed now
+    $lines = [ordered]@{}
+    if ($sdkReady) {
+        $lines['ANDROID_HOME'] = $sdkPath
+        if ($tauriAndroid) {
+            $ndkInstalled = Join-Path $sdkPath "ndk/$androidNdkVersion"
+            $ndkPath = (Test-Path -LiteralPath $ndkInstalled -PathType Container) ? $ndkInstalled : (Get-AndroidNdk $sdkPath)
+            if ($ndkPath) { $lines['NDK_HOME'] = $ndkPath }
+        }
+    }
+    $javaCommand = Get-Command java -ErrorAction SilentlyContinue
+    if ($javaCommand -and (Get-JavaVersion).Major -ge 17) {
+        $javaBinary = $javaCommand.Source
+        if (-not $OS_Windows) {
+            $resolved = [IO.File]::ResolveLinkTarget($javaBinary, $true)
+            if ($resolved) { $javaBinary = $resolved.FullName }
+        }
+        $lines['JAVA_HOME'] = $OS_MacOS ? '$(/usr/libexec/java_home -v 17)' : (Split-Path (Split-Path $javaBinary -Parent) -Parent)
+    }
+    if ($lines.Count) {
+        Write-Host "`n  Add these lines to your shell profile (this script never edits it):" -ForegroundColor Cyan
+        foreach ($name in $lines.Keys) {
+            if ($OS_Windows) { Write-Host "    setx $name `"$($lines[$name])`"" }
+            else { Write-Host "    export $name=`"$($lines[$name])`"" }
+        }
+    }
+}
+
 # ===== OPTIONAL Prerequisites =====
 if ($Full) {
     Write-Host "`n=== OPTIONAL Prerequisites ===" -ForegroundColor Cyan
@@ -403,9 +617,13 @@ if ($Full) {
         'yq',
         'ast-grep',
         'gitleaks',
-        'python'
+        'python',
+        'pinax'
     )
-    
+    $optionalHints = @{
+        'pinax' = 'a release archive of https://github.com/GravionLabs/pinax/releases/latest, or cargo install --git https://github.com/GravionLabs/pinax --locked pinax-cli'
+    }
+
     foreach ($tool in $optionalTools) {
         if ($astGrepRequired -and $tool -eq 'ast-grep') { continue }
         if ($gitleaksRequired -and $tool -eq 'gitleaks') { continue }
@@ -417,6 +635,7 @@ if ($Full) {
         } else {
             $results.optional[$tool] = "✗ NOT FOUND"
             Write-Host "  ✗ $tool : NOT FOUND" -ForegroundColor Gray
+            if ($optionalHints[$tool]) { Write-Host "    → Install: $($optionalHints[$tool])" -ForegroundColor Gray }
         }
     }
 }
@@ -438,9 +657,14 @@ if ($results.missing.Count -eq 0) {
         'zizmor'     = @{ windows = 'pipx install zizmor';                 macos = 'brew install zizmor';     linux = 'pipx install zizmor' }
         'shellcheck' = @{ windows = 'winget install koalaman.shellcheck';  macos = 'brew install shellcheck'; linux = 'sudo apt-get install shellcheck' }
         'gitleaks'   = @{ windows = 'winget install Gitleaks.Gitleaks';    macos = 'brew install gitleaks';   linux = 'download a release from https://github.com/gitleaks/gitleaks/releases and put gitleaks on PATH' }
-        'JDK'        = @{ windows = 'winget install EclipseAdoptium.Temurin.17.JDK'; macos = 'brew install --cask temurin@17'; linux = 'sudo apt-get install openjdk-17-jdk' }
-        'Android SDK' = @{ windows = 'winget install Google.AndroidStudio, then sdkmanager "cmdline-tools;latest" "platform-tools" "platforms;android-35" "build-tools;35.0.0"'; macos = 'brew install --cask android-studio, then sdkmanager "cmdline-tools;latest" "platform-tools" "platforms;android-35" "build-tools;35.0.0"'; linux = 'unpack the command line tools from https://developer.android.com/studio#command-tools into <sdk>/cmdline-tools/latest, then sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"' }
-        'Android NDK' = @{ windows = 'sdkmanager "ndk;27.2.12479018"'; macos = 'sdkmanager "ndk;27.2.12479018"'; linux = 'sdkmanager "ndk;27.2.12479018"' }
+        'JDK'        = @{ windows = 'winget install Microsoft.OpenJDK.17'; macos = 'brew install --cask temurin@17'; linux = 'sudo apt-get install openjdk-17-jdk (or sudo dnf install java-17-openjdk-devel)' }
+        'Android NDK' = @{ windows = "sdkmanager `"ndk;$androidNdkVersion`""; macos = "sdkmanager `"ndk;$androidNdkVersion`""; linux = "sdkmanager `"ndk;$androidNdkVersion`"" }
+    }
+    $sdkPackages = "`"platform-tools`" `"platforms;android-$(Get-AndroidApiLevel)`" `"build-tools;$androidBuildTools`""
+    $installHints['Android SDK'] = @{
+        windows = "unpack the command line tools from https://developer.android.com/studio#command-tools into <sdk>\cmdline-tools\latest, then sdkmanager $sdkPackages"
+        macos   = "brew install --cask android-commandlinetools, then sdkmanager `"cmdline-tools;latest`" $sdkPackages"
+        linux   = "unpack the command line tools from https://developer.android.com/studio#command-tools into <sdk>/cmdline-tools/latest, then sdkmanager $sdkPackages"
     }
     foreach ($target in $androidRustTargets) {
         $command = "rustup target add $target"
@@ -477,9 +701,13 @@ if ($results.missing.Count -eq 0) {
 
     if ($AutoInstall) {
         Write-Host "`n  Attempting auto-install..." -ForegroundColor Yellow
+        # the Android parts are a sequence (JDK, SDK with licenses, NDK, Rust targets), not one command per tool
+        $androidParts = @('JDK', 'Android SDK', 'Android NDK') + $androidRustTargets
         foreach ($tool in $results.missing) {
-            Install-Tool $tool $installers
+            if ($androidParts -notcontains $tool) { Install-Tool $tool $installers }
         }
+        $androidMissing = @($results.missing | Where-Object { $androidParts -contains $_ })
+        if ($androidMissing) { Install-AndroidToolchain $androidMissing }
     }
 
     exit 1

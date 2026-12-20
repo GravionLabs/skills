@@ -16,6 +16,15 @@ deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run
 
 An issue starts with a valid ready mark, no hold label (`interactive`, `needs-decision`, `decision:<type>`, …), no open `blocked-by` and no unmet `Requires:`. Otherwise it waits, with its reason in the log and the summary. It also waits while an issue that runs has a `Touches:` line sharing a path with its own (equal, or a directory above the other), until that one merged or ended; an issue without the line is not held by this.
 
+## Reads from pinax
+
+With [pinax](https://github.com/GravionLabs/pinax) `0.14.0` or newer on `PATH`, the selection reads the issues, parents, sub-issues, blockers, milestones and ready-mark comments of the run's repository from its local copy. Everything else stays with `gh`: other repositories, tags, merge commits, branches and the permission of a marker's author.
+
+- Each round runs `pinax refresh` once; the log names the `as_of` of the copy. `pinax` gets the token of the GitHub App as `GH_TOKEN` when there is one.
+- A blocker pinax does not know, or one closed without a state reason, is read with `gh`.
+- Before an issue starts it is read from GitHub once more, with the whole rule above. Closed or held there, it waits with that reason.
+- Without a pinax of that version, or after a `pinax` call that fails, times out (60 s) or prints no JSON, the round reads with `gh` and one line says why. A dry run writes these lines to stderr.
+
 ## States
 
 `ready -> working -> reviewing -> merging -> merged`, from each `needs you`. GitHub is the only state: a start or a restart reads the issue and its pull request, never an earlier run.
