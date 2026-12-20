@@ -13,9 +13,16 @@ export type MachineConfig = {
   machineSessions?: unknown;
   /** The GitHub App of the loop's reads (`{ appId, keyFile | keyCommand }`); `DELIVER_APP_*` come first (#1825). */
   app?: unknown;
+  /** Repositories the loop reads through pinax besides those of the run's owner: `owner/name` or `owner/*` (#1889). */
+  trustedRepos?: unknown;
 };
 
-const KEYS = ['sessions', 'machineSessions', 'maxLoad', 'workerEnv', 'app'];
+const KEYS = ['sessions', 'machineSessions', 'maxLoad', 'workerEnv', 'app', 'trustedRepos'];
+const TRUSTED = /^[\w.-]+\/([\w.-]+|\*)$/;
+
+/** `trustedRepos` of the machine config, lower case; none without one. */
+export const trustedRepos = (config?: MachineConfig): string[] =>
+  ((config?.trustedRepos as string[] | undefined) ?? []).map((entry) => entry.toLowerCase());
 
 /** `$XDG_CONFIG_HOME/gravionlabs/deliver.json`, `~/.config/…` without it, `%APPDATA%\…` on Windows. */
 export function machineConfigPath(
@@ -56,5 +63,13 @@ export function readMachineConfig(file: string = machineConfigPath()): MachineCo
   const unknown = Object.keys(value).find((key) => !KEYS.includes(key));
   if (unknown !== undefined)
     throw new UsageError(`${file}: unknown key "${unknown}" (known: ${KEYS.join(', ')})`);
+  const trusted = (value as MachineConfig).trustedRepos;
+  if (
+    trusted !== undefined &&
+    !(Array.isArray(trusted) && trusted.every((e) => typeof e === 'string' && TRUSTED.test(e)))
+  )
+    throw new UsageError(
+      `${file}: trustedRepos is an array of "owner/name" or "owner/*": ${JSON.stringify(trusted)}`,
+    );
   return { file, ...(value as object) };
 }

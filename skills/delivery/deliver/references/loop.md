@@ -28,9 +28,10 @@ An overlapping issue starts stacked on a running issue P ([ADR 0030](https://git
 
 ## Reads from pinax
 
-With [pinax](https://github.com/GravionLabs/pinax) `0.14.0` or newer on `PATH`, the selection reads the issues, parents, sub-issues, blockers, milestones and ready-mark comments of the run's repository from its local copy. Everything else stays with `gh`: other repositories, tags, merge commits, branches and the permission of a marker's author.
+With [pinax](https://github.com/GravionLabs/pinax) `0.14.0` or newer on `PATH`, the selection reads the issues, parents, sub-issues, blockers, milestones and ready-mark comments of the run's repository from its local copy. Everything else stays with `gh`: tags, merge commits, compares, branches and the permission of a marker's author.
 
 - Each round runs `pinax refresh` once; the log names the `as_of` of the copy. `pinax` gets the token of the GitHub App as `GH_TOKEN` when there is one.
+- Other repositories (an upstream of a `Requires:` line, a parent or blocker elsewhere) are read from pinax too when their owner is the run's owner (case-insensitive) or the machine config lists them in `trustedRepos` (`owner/name` or `owner/*`, case-insensitive); every other repository stays with `gh`. Such a read has no token of the GitHub App (it is installed for the run's repository only), so pinax uses your login. Each of them is refreshed once per round, on its first read; the first read of one without a local copy is a full sync and the log says `pinax: first sync of <repo>` with `rest_calls` and `graphql_points`. A failed `pinax` call on one reads that repository with `gh` for the rest of the run, with one log line.
 - A blocker pinax does not know, or one closed without a state reason, is read with `gh`.
 - Before an issue starts it is read from GitHub once more, with the whole rule above. Closed or held there, it waits with that reason.
 - Without a pinax of that version, or after a `pinax` call that fails, times out (60 s) or prints no JSON, the round reads with `gh` and one line says why. A dry run writes these lines to stderr.
@@ -66,11 +67,12 @@ With [pinax](https://github.com/GravionLabs/pinax) `0.14.0` or newer on `PATH`, 
 
 ## Settings
 
-| Where                               | Key            | Default | Meaning                                       |
-| :---------------------------------- | :------------- | :------ | :-------------------------------------------- |
-| `.agents/config.json`               | `deliver.base` |         | base branch when `--base` is not given        |
-| `.agents/config.json`               | `models`       |         | models, tiers, effort (`resolve-model.mts`)   |
-| [machine config](machine-config.md) | `sessions`     | 4       | sessions at once of every loop of the machine |
+| Where                               | Key            | Default | Meaning                                         |
+| :---------------------------------- | :------------- | :------ | :---------------------------------------------- |
+| `.agents/config.json`               | `deliver.base` |         | base branch when `--base` is not given          |
+| `.agents/config.json`               | `models`       |         | models, tiers, effort (`resolve-model.mts`)     |
+| [machine config](machine-config.md) | `sessions`     | 4       | sessions at once of every loop of the machine   |
+| [machine config](machine-config.md) | `trustedRepos` |         | repositories of other owners read through pinax |
 
 Every other key below `deliver` belongs to the old loop and is ignored without a warning. `sessions` is read as its old name `machineSessions` too. A slot (lock file in `$XDG_STATE_HOME/agent-events/slots`) is held only while a session runs, never while an issue waits for checks or its merge. Merges into the base happen one at a time.
 

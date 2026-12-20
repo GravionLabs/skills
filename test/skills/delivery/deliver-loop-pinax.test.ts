@@ -197,6 +197,95 @@ describe('createSelectPinax', () => {
   });
 });
 
+describe('other repositories', () => {
+  const world: World = {
+    ...fixture,
+    issues: [
+      ...fixture.issues,
+      { repo: 'x/up', number: 7 },
+      { repo: 'X/Wild', number: 9 },
+      { repo: 'z/far', number: 8 },
+    ],
+  };
+  /** A round that reads one issue of another repository. */
+  const reads = async (github: SelectGitHub, repo: string, number: number) => {
+    await github.round?.();
+    await github.issue({ repo, number });
+  };
+  const repos = (calls: string[][]) =>
+    calls.filter(([c]) => c === 'show').map((c) => c[c.indexOf('--repo') + 1]);
+  const refreshes = (calls: string[][]) =>
+    calls.filter(([c]) => c === 'refresh').map((c) => c[c.indexOf('--repo') + 1]);
+
+  it('reads a repository of the same owner and a trusted one with pinax, any other with gh', async () => {
+    const fake = fakes(world);
+    const github = createSelectPinax(fake.options, fake.pinax, ['x/up', 'x/*']);
+    await github.round?.();
+    expect((await github.issue({ repo: 'O/Other', number: 5 }))?.number).toBe(5);
+    await github.issue({ repo: 'X/UP', number: 7 });
+    await github.issue({ repo: 'x/wild', number: 9 });
+    await github.issue({ repo: 'z/far', number: 8 });
+    expect(repos(fake.calls.pinax)).toEqual(['O/Other', 'X/UP', 'x/wild']);
+    expect(fake.calls.gh).toEqual(['repos/z/far/issues/8']);
+  });
+
+  it('matches owner/* and takes only listed repositories of another owner', async () => {
+    const fake = fakes(world);
+    const github = createSelectPinax(fake.options, fake.pinax, ['x/*']);
+    await github.round?.();
+    await github.issue({ repo: 'x/up', number: 7 });
+    await github.issue({ repo: 'z/far', number: 8 });
+    expect(repos(fake.calls.pinax)).toEqual(['x/up']);
+    expect(fake.calls.gh).toEqual(['repos/z/far/issues/8']);
+  });
+
+  it('gives no token of the app to pinax for another repository', async () => {
+    const fake = fakes(world);
+    const app = { token: async () => 'app-token', denied: new Set<string>() };
+    await reads(createSelectPinax({ ...fake.options, app }, fake.pinax), 'o/other', 5);
+    const tokens = fake.calls.pinax.map(
+      (args, n) => `${args[args.indexOf('--repo') + 1]}:${fake.calls.envs[n]?.GH_TOKEN}`,
+    );
+    expect(new Set(tokens)).toEqual(new Set(['o/r:app-token', 'o/other:undefined']));
+  });
+
+  it('refreshes a repository once a round and logs its first sync with the cost', async () => {
+    const fake = fakes(world);
+    const github = createSelectPinax(fake.options, fake.pinax);
+    await reads(github, 'o/other', 5);
+    await github.issue({ repo: 'o/other', number: 6 });
+    expect(refreshes(fake.calls.pinax)).toEqual(['o/r', 'o/other']);
+    expect(fake.calls.log).toContain(
+      'pinax: first sync of o/other (rest_calls 30, graphql_points 12)',
+    );
+    await reads(github, 'o/other', 5);
+    expect(refreshes(fake.calls.pinax)).toEqual(['o/r', 'o/other', 'o/r', 'o/other']);
+  });
+
+  it('reads a repository whose pinax call failed with gh for the rest of the run, one log line', async () => {
+    const fake = fakes(world, world, async (args) => {
+      if (args.includes('o/other')) throw new Error('no access');
+      return pinaxAnswer(world, args);
+    });
+    const github = createSelectPinax(fake.options, fake.pinax);
+    await reads(github, 'o/other', 5);
+    await github.issue({ repo: 'o/other', number: 6 });
+    await reads(github, 'o/other', 5);
+    expect(fake.calls.gh).toEqual([
+      'repos/o/other/issues/5',
+      'repos/o/other/issues/6',
+      'repos/o/other/issues/5',
+    ]);
+    expect(fake.calls.log.filter((l) => l.includes('not used'))).toEqual([
+      'pinax not used for o/other: pinax refresh: no access',
+    ]);
+    expect(fake.calls.pinax.filter((a) => a.includes('o/other'))).toHaveLength(1);
+    // the run's own repository still reads from pinax
+    expect((await github.issue({ repo: 'o/r', number: 11 }))?.number).toBe(11);
+    expect(fake.calls.pinax.some((a) => a[0] === 'show' && a.includes('o/r'))).toBe(true);
+  });
+});
+
 describe('loop/main.mts with pinax on PATH', () => {
   const skill = path.resolve(__dirname, '../../../skills/delivery/deliver');
   let root: string;
@@ -217,11 +306,22 @@ describe('loop/main.mts with pinax on PATH', () => {
   });
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  const loop = (name: string, copy: World, live: World, args: string[], version = '0.14.0') => {
+  const loop = (
+    name: string,
+    copy: World,
+    live: World,
+    args: string[],
+    version = '0.14.0',
+    machine?: object,
+  ) => {
     const dir = path.join(root, name);
     mkdirSync(dir);
     writeFileSync(path.join(dir, 'pinax.json'), JSON.stringify(copy));
     writeFileSync(path.join(dir, 'gh.json'), JSON.stringify(live));
+    if (machine) {
+      mkdirSync(path.join(dir, 'gravionlabs'));
+      writeFileSync(path.join(dir, 'gravionlabs', 'deliver.json'), JSON.stringify(machine));
+    }
     const env = {
       ...process.env,
       PATH: `${root}${path.delimiter}${process.env.PATH}`,
@@ -252,6 +352,15 @@ describe('loop/main.mts with pinax on PATH', () => {
     expect(without.stderr).toContain('pinax not used: 0.13.0 is older than 0.14.0');
     expect(withPinax.stdout).toContain('#12 waits: blocked by o/r#13');
     expect(withPinax.stdout).toBe(without.stdout);
+  });
+
+  it('exits 64 naming the machine config for an invalid trustedRepos', async () => {
+    const run = await loop('trusted', fixture, fixture, ['--dry-run'], '0.14.0', {
+      trustedRepos: 'acme/tools',
+    });
+    expect(run.status).toBe(64);
+    expect(run.stderr).toContain(path.join(root, 'trusted', 'gravionlabs', 'deliver.json'));
+    expect(run.stderr).toContain('trustedRepos');
   });
 
   it('does not start what the live read holds back and lists it as waiting with the live reason', async () => {
