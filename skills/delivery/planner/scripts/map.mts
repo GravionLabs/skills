@@ -3,6 +3,7 @@
 //   node map.mts frontier <nr> [--repo <owner/repo>]
 //   node map.mts resolve <map> <decision> --answer-file <path> --gist <text> [--out-of-scope] [--repo <owner/repo>]
 // `frontier` prints one JSON object; a decision PBI with an open blocker is `blocked` even when assigned.
+// It reads from the local copy of `pinax` >= MIN_PINAX when installed, else and for what that lacks from `gh`.
 // `resolve` comments, closes and adds one line to the map; a repeated run adds neither comment nor line.
 // Exit 1 with one `error:` line.
 import { execFileSync } from 'node:child_process';
@@ -15,6 +16,7 @@ import { parseArgs } from 'node:util';
 const USAGE =
   'usage: map.mts frontier <nr> | resolve <map> <decision> --answer-file <path> --gist <text> [--out-of-scope], both with [--repo <owner/repo>]';
 const SECTIONS = ['Destination', 'Decisions so far', 'Not yet specified', 'Out of scope'];
+const MIN_PINAX = '0.14.0';
 
 type Issue = {
   number: number;
@@ -54,6 +56,28 @@ const ISSUE =
 
 /** Runs `gh` with these arguments and returns its output. */
 type Gh = (...args: string[]) => string;
+
+/** Runs `pinax` with these arguments and returns its output. */
+type Pinax = (...args: string[]) => string;
+
+type Listed = {
+  number: number;
+  title: string;
+  state: string;
+  labels: string[];
+  assignees: string[];
+  blocked_by: { issue: string; state: string | null }[];
+};
+type Local = {
+  url: (repo: string, nr: number) => string;
+  map: Issue;
+  links: { repo: string; number: number }[];
+  issues: Map<number, Listed>;
+};
+/** A child of the map; `blockedBy` only when it comes from pinax. */
+type Child = Issue & { blockedBy?: Listed['blocked_by'] };
+
+const sameRepo = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 /** Every item of a list route, one compact JSON object per line over all pages. */
 function list<T>(gh: Gh, route: string, jq: string): T[] {
@@ -117,16 +141,82 @@ function addLine(body: string, name: string, entry: string): string {
   return `${body.slice(0, at)}${inList ? eol : eol + eol}${entry}${body.slice(at)}`;
 }
 
-function readMap(gh: Gh, repo: string, nr: number): Issue {
-  const map = readIssue(gh, repo, nr);
+/** The map and the issues of its repository from pinax; undefined when pinax cannot be used. */
+function readLocal(pinax: Pinax, repo: string, nr: number): Local | undefined {
+  try {
+    const version = /\d+\.\d+\.\d+/.exec(pinax('--version'))?.[0];
+    if (!version || version.localeCompare(MIN_PINAX, undefined, { numeric: true }) < 0) return;
+    const host = process.env['GH_HOST'] || 'github.com';
+    const at = host === 'github.com' ? repo : `${host}/${repo}`;
+    const read = (...args: string[]) => JSON.parse(pinax(...args, '--repo', at, '--json')).result;
+    const shown = read('show', String(nr));
+    const listed: Listed[] = read('list', '--state', 'all');
+    if (typeof shown.body !== 'string' || !Array.isArray(shown.sub_issues)) return;
+    const url = (of: string, n: number) => `https://${host}/${of}/issues/${n}`;
+    const { title, state, body, labels, assignees } = shown;
+    return {
+      url,
+      map: { number: nr, title, url: url(repo, nr), state, body, repo, labels, assignees },
+      links: shown.sub_issues,
+      issues: new Map(listed.map((issue) => [issue.number, issue])),
+    };
+  } catch {
+    return;
+  }
+}
+
+/** The children of the map from pinax; those of another repository or missing there are read with `gh`. */
+function localChildren(gh: Gh, repo: string, nr: number, local: Local): Child[] {
+  const owner = repo.split('/')[0];
+  let remote: Issue[] | undefined;
+  return local.links.flatMap((link): Child[] => {
+    const of = link.repo.includes('/') ? link.repo : `${owner}/${link.repo}`;
+    const found = sameRepo(of, repo) ? local.issues.get(link.number) : undefined;
+    if (!found) {
+      remote ??= children(gh, repo, nr);
+      return remote.filter((c) => c.number === link.number && sameRepo(c.repo, of));
+    }
+    const { number, title, state, labels, assignees, blocked_by: blockedBy } = found;
+    const url = local.url(repo, number);
+    return [{ number, title, url, state, body: '', repo, labels, assignees, blockedBy }];
+  });
+}
+
+/** The titles of the open blockers from pinax; undefined when it lacks one of them. */
+function localBlockers(repo: string, child: Child, local?: Local): string[] | undefined {
+  if (!local || !child.blockedBy) return;
+  const titles: string[] = [];
+  for (const blocker of child.blockedBy) {
+    if (blocker.state === 'closed') continue;
+    const [, of, number] = /^(.+)#(\d+)$/.exec(blocker.issue) ?? [];
+    const found = of && sameRepo(of, repo) ? local.issues.get(Number(number)) : undefined;
+    if (blocker.state !== 'open' || !found) return;
+    titles.push(found.title);
+  }
+  return titles;
+}
+
+const remoteBlockers = (gh: Gh, child: Issue): string[] =>
+  list<{ state: string; title: string }>(
+    gh,
+    `repos/${child.repo}/issues/${child.number}/dependencies/blocked_by`,
+    '{state,title}',
+  )
+    .filter((blocker) => blocker.state !== 'closed')
+    .map((blocker) => blocker.title);
+
+function checkMap(map: Issue, nr: number): Issue {
   map.body ??= '';
   if (!sections(map.body).some((s) => s.name === 'Destination'))
     throw new Error(`#${nr} is no map: it has no ## Destination section`);
   return map;
 }
 
-export function frontier(gh: Gh, repo: string, nr: number): Frontier {
-  const map = readMap(gh, repo, nr);
+const readMap = (gh: Gh, repo: string, nr: number): Issue => checkMap(readIssue(gh, repo, nr), nr);
+
+export function frontier(gh: Gh, repo: string, nr: number, pinax?: Pinax): Frontier {
+  const local = pinax && readLocal(pinax, repo, nr);
+  const map = local ? checkMap(local.map, nr) : readMap(gh, repo, nr);
   const present = sections(map.body);
   const result: Frontier = {
     map: {
@@ -141,7 +231,8 @@ export function frontier(gh: Gh, repo: string, nr: number): Frontier {
     closed: [],
     cleared: false,
   };
-  for (const child of children(gh, repo, nr).sort((a, b) => a.number - b.number)) {
+  const all: Child[] = local ? localChildren(gh, repo, nr, local) : children(gh, repo, nr);
+  for (const child of all.sort((a, b) => a.number - b.number)) {
     const type = decisionType(child);
     if (!type) continue;
     const entry: Entry = { number: child.number, title: child.title, url: child.url, type };
@@ -149,13 +240,7 @@ export function frontier(gh: Gh, repo: string, nr: number): Frontier {
       result.closed.push(entry);
       continue;
     }
-    const blockers = list<{ state: string; title: string }>(
-      gh,
-      `repos/${child.repo}/issues/${child.number}/dependencies/blocked_by`,
-      '{state,title}',
-    )
-      .filter((blocker) => blocker.state !== 'closed')
-      .map((blocker) => blocker.title);
+    const blockers = localBlockers(repo, child, local) ?? remoteBlockers(gh, child);
     if (blockers.length) result.blocked.push({ ...entry, blockers });
     else if (child.assignees.length) result.claimed.push(entry);
     else result.frontier.push(entry);
@@ -228,6 +313,7 @@ export function main(
   gh: Gh,
   out: (line: string) => void = console.log,
   err: (line: string) => void = console.error,
+  pinax?: Pinax,
 ): number {
   try {
     const { values, positionals } = parseArgs({
@@ -247,7 +333,7 @@ export function main(
     const repo = () =>
       values.repo ?? gh('repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner');
     if (command === 'frontier') {
-      out(JSON.stringify(frontier(gh, repo(), map)));
+      out(JSON.stringify(frontier(gh, repo(), map, pinax)));
       return 0;
     }
     const decision = number(second);
@@ -271,11 +357,13 @@ export function main(
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const gh: Gh = (...args) =>
-    execFileSync('gh', args, {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      maxBuffer: 64 * 1024 * 1024,
-    }).trim();
-  process.exitCode = main(process.argv.slice(2), gh);
+  const run =
+    (command: string) =>
+    (...args: string[]) =>
+      execFileSync(command, args, {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: 64 * 1024 * 1024,
+      }).trim();
+  process.exitCode = main(process.argv.slice(2), run('gh'), undefined, undefined, run('pinax'));
 }
