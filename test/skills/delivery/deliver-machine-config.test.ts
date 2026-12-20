@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   machineConfigPath,
   readMachineConfig,
+  trustedRepos,
 } from '../../../skills/delivery/deliver/scripts/machine-config.mts';
+import { UsageError } from '../../../skills/delivery/deliver/scripts/gates/result.mts';
 
 // The machine config (#1545): the sessions at once of the loops of one machine.
 const dirs: string[] = [];
@@ -54,4 +56,27 @@ describe('readMachineConfig', () => {
     expect(() => readMachineConfig(unknown)).toThrow(/parallel/);
     expect(() => readMachineConfig(unknown)).toThrow(unknown);
   });
+});
+
+describe('trustedRepos', () => {
+  const read = (content: string) =>
+    readMachineConfig(machineConfigPath({ XDG_CONFIG_HOME: configDir(content) }));
+
+  it('is a known key, read lower case', () => {
+    expect(trustedRepos(read('{"trustedRepos":["Acme/Tools","other/*"]}'))).toEqual([
+      'acme/tools',
+      'other/*',
+    ]);
+    expect(trustedRepos(read('{}'))).toEqual([]);
+    expect(trustedRepos(undefined)).toEqual([]);
+  });
+
+  it.each(['"acme/tools"', '["acme"]', '[1]', '["a/b/c"]', '["*/x"]', '[""]', '{"a":"b/c"}'])(
+    'names the file for the wrong value %s',
+    (value) => {
+      const file = machineConfigPath({ XDG_CONFIG_HOME: configDir(`{"trustedRepos":${value}}`) });
+      expect(() => readMachineConfig(file)).toThrow(UsageError);
+      expect(() => readMachineConfig(file)).toThrow(file);
+    },
+  );
 });

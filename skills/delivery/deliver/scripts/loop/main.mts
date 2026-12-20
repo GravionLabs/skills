@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { eventsDirectory, pruneRuns, runOrigin } from '../event-dir.mts';
 import { type Emit, openEvents, type Tone as EventTone, uuid7 } from '../events.mts';
-import { readMachineConfig } from '../machine-config.mts';
+import { readMachineConfig, trustedRepos } from '../machine-config.mts';
 import { type AppReads, appKeyOf, appReads, mintReadToken } from './app-token.mts';
 import { MachineSlots, slotsDirectory } from '../machine-slots.mts';
 import { readConfiguredBase } from '../project-config.mts';
@@ -577,6 +577,7 @@ async function worldOf(
   tally: GhTally,
   signal: AbortSignal,
   dryRun: boolean,
+  trusted: string[],
 ): Promise<World> {
   const { budget } = tally;
   const app = await appOf(repo, tally.log);
@@ -602,7 +603,11 @@ async function worldOf(
   return {
     issues: createGitHub(gh),
     // the lines of a dry run are the same with and without pinax: its notes go to stderr
-    select: await createSelect({ ...gh, ...(dryRun && { log: (text) => console.error(text) }) }),
+    select: await createSelect(
+      { ...gh, ...(dryRun && { log: (text) => console.error(text) }) },
+      undefined,
+      trusted,
+    ),
     worktrees: issueWorktrees(root, (text) => tally.log(text)),
   };
 }
@@ -620,6 +625,7 @@ export async function main(
   let root: string | undefined;
   let layers: ConfigLayer[];
   let sessions: number;
+  let trusted: string[];
   let configuredBase: string | undefined;
   try {
     options = parseCommandLine(argv);
@@ -629,7 +635,9 @@ export async function main(
     configuredBase = readConfiguredBase(root);
     layers = readLayers(root);
     for (const role of ['implement', 'review'] as const) resolveModel({ role, layers });
-    sessions = machineSessions(readMachineConfig());
+    const machine = readMachineConfig();
+    sessions = machineSessions(machine);
+    trusted = trustedRepos(machine);
   } catch (error) {
     return fail(message(error));
   }
@@ -639,7 +647,7 @@ export async function main(
   let world: World;
   let base: string;
   try {
-    world = await worldOf(repo, root, gh, controller.signal, options.dryRun);
+    world = await worldOf(repo, root, gh, controller.signal, options.dryRun, trusted);
     base = await resolveBase(options.base, configuredBase, world.select);
     if (options.dryRun) {
       print(`base: ${base}`);

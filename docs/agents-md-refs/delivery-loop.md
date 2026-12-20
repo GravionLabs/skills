@@ -12,7 +12,7 @@ Traps and decisions of the loop (`skills/delivery/deliver/scripts/`, ADR 0029) a
 ## Rules the code must keep
 
 - Of `.agents/config.json` the loop reads only `deliver.base` (`project-config.mts`) and `models` (`resolve-model.mts`, own layers). An old key is no error, whatever its type.
-- With pinax (`createSelect` in `loop/select.mts`, #1886) the selection reads a local copy, so what starts is read again with `createSelectGitHub` (`heldLive` in `main.mts`). A new read of the selection needs both sides; a failed `pinax` call is a `PinaxError` and never a `gh` failure.
+- With pinax (`createSelect` in `loop/select.mts`, #1886) the selection reads a local copy, so what starts is read again with `createSelectGitHub` (`heldLive` in `main.mts`). A new read of the selection needs both sides; a failed `pinax` call is a `PinaxError` and never a `gh` failure. Other repositories go through pinax only for the run's owner or `trustedRepos` of the machine config (#1889); a repository cannot make itself trusted, and their pinax calls never get the app token.
 - `holdLabel` (`loop/requires.mts`) is the one rule of which label holds an item back.
 - Authors need `write` or `admin` (`write-access.mts`), for the ready mark too (#1570); the retro scripts keep the author association.
 - The agent CLI command line is built in `loop/harness/`, never read from a repository. `loop/session.mts` starts a session and checks its result; only `loop/harness/` names a harness (`deliver-session.test.ts`).
