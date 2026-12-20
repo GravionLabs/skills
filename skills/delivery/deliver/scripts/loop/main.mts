@@ -21,7 +21,7 @@ import type { GhBudget, GhCounts, IssueGitHub } from './github.mts';
 import { DEFAULT_HARNESS } from './harness/index.mts';
 import type { TrackedIssue } from './requires.mts';
 import { realClock, deliverIssue, HANDOVER_LABEL, handoverMarker } from './issue.mts';
-import type { Clock, IssueEnd, RunSession } from './issue.mts';
+import type { Clock, IssueEnd, IssueState, RunSession } from './issue.mts';
 import { createSelect, holdReason, parseTargets, resolveBase } from './select.mts';
 import { type SelectGitHub, SelectionError, selection, type Target } from './select.mts';
 import { colourOn, type Console, createConsole, resultLine, type Tone } from './output.mts';
@@ -101,6 +101,12 @@ type Ledger = {
   merged: Map<number, string>;
   needsYou: Map<number, string>;
   waiting: Map<number, string>;
+  /** Where each started issue is, with the branch of its pull request (ADR 0030); kept after its end. */
+  states: Map<number, { state: IssueState; branch?: string }>;
+  /** A follow-up and the issue it was started stacked on. */
+  stacked: Map<number, number>;
+  /** Wakes `drive` to read the selection again: an issue was approved. */
+  wake(): void;
   noResults: number;
   failed?: string;
 };
@@ -283,8 +289,17 @@ function start(
   ledger: Ledger,
   issue: { number: number; title: string; url: string },
   open: number,
+  on?: number,
 ) {
   const nr = issue.number;
+  const branch = on === undefined ? undefined : ledger.states.get(on)?.branch;
+  const stack = on !== undefined && branch !== undefined && { issue: on, branch, predecessor };
+  // what became of the predecessor (ADR 0030): a stopped one is lost too
+  function predecessor() {
+    if (ledger.merged.has(on!)) return 'merged' as const;
+    return ledger.running.has(on!) ? ('approved' as const) : ('lost' as const);
+  }
+  if (stack) ledger.stacked.set(nr, on!);
   ctx.emit('task.started', {
     task: task(nr),
     subject: {
@@ -296,7 +311,8 @@ function start(
   });
   ledger.started++;
   ctx.out.progress(ledger.started, Math.max(ledger.seen.size, ledger.started));
-  ctx.log(`#${nr} start: ${issue.title} (${open} open)`, 'bold');
+  const how = stack ? `stacked on #${on} (${branch})` : `(${open} open)`;
+  ctx.log(`#${nr} start: ${issue.title} ${how}`, 'bold');
   const counts = noCounts();
   const work = ctx.gh.issue.run(counts, () =>
     deliverIssue({
@@ -310,6 +326,12 @@ function start(
       clock: ctx.world.clock,
       signal: ctx.controller.signal,
       log: ctx.log,
+      ...(stack && { stack }),
+      onState: (state, pull) => {
+        const was = ledger.states.get(nr);
+        ledger.states.set(nr, { state, branch: pull?.branch ?? was?.branch });
+        if (state === 'merging' && was?.state !== 'merging') ledger.wake();
+      },
     })
       .catch(async (error): Promise<IssueEnd | 'stopped'> => {
         if (ctx.controller.signal.aborted) return 'stopped';
@@ -346,6 +368,12 @@ function finish(ctx: Context, ledger: Ledger, nr: number, end: IssueEnd | 'stopp
     ctx.emit('task.finished', body, tone);
   };
   if (end === 'stopped') return finished('cancelled', 'stopped');
+  // stacked on an issue that ended without a merge (ADR 0030): no end of its own, it waits again
+  if (end.end === 'waiting') {
+    ledger.waiting.set(nr, end.reason);
+    ctx.log(waitLine(nr, end.reason, ctx.repo), 'dim');
+    return finished('cancelled', `waiting: ${end.reason}`);
+  }
   if (end.end === 'merged') {
     ledger.merged.set(nr, `pull request #${end.pull}`);
     finished('succeeded', `merged #${end.pull}`, { end: 'merged', pull: end.pull }, 'success');
@@ -381,8 +409,21 @@ async function startReady(ctx: Context, ledger: Ledger): Promise<void> {
     if (ledger.running.has(nr) || ledger.merged.has(nr) || ledger.needsYou.has(nr)) continue;
     if (ctx.controller.signal.aborted) return;
     const touches = parseTouches(issue.body);
-    const taken = [...ledger.running.keys()].find((r) => overlaps(touches, ledger.touches.get(r)!));
-    let reason = taken ? `touches the files of #${taken}` : await heldBy(issue, ctx.world.select);
+    let { on, taken } = overlapOf(touches, [...ledger.running.keys()], ledger, (p) => {
+      return ledger.states.get(p)?.state === 'merging';
+    });
+    let reason = taken === undefined ? undefined : `touches the files of #${taken}`;
+    // a follow-up back from waiting goes on only on its predecessor, merged or approved again
+    const prior = ledger.stacked.get(nr);
+    if (prior !== undefined && on !== prior) {
+      if (ledger.merged.has(prior) && !reason && on === undefined) on = prior;
+      else
+        reason ??=
+          on === undefined
+            ? `stacked on #${prior}, which needs you`
+            : `touches the files of #${on}`;
+    }
+    reason ??= await heldBy(issue, ctx.world.select);
     const live = ctx.world.select.live?.();
     if (!reason && live) reason = await heldLive(issue, live);
     if (reason) {
@@ -392,8 +433,29 @@ async function startReady(ctx: Context, ledger: Ledger): Promise<void> {
     }
     ledger.waiting.delete(nr);
     ledger.touches.set(nr, touches);
-    start(ctx, ledger, issue, issues.length);
+    start(ctx, ledger, issue, issues.length, on);
   }
+}
+
+/**
+ * The overlap rule (ADR 0030): an issue whose `Touches:` share a path with running ones starts stacked `on` an approved
+ * one whose stack holds every one it overlaps; otherwise it waits for the first one `taken`.
+ */
+function overlapOf(
+  touches: string[],
+  running: number[],
+  { touches: of, stacked }: Pick<Ledger, 'touches' | 'stacked'>,
+  approved: (nr: number) => boolean,
+): { on?: number; taken?: number } {
+  const hit = running.filter((r) => overlaps(touches, of.get(r)!));
+  const below = (p: number) => {
+    const chain: number[] = [];
+    for (let q = stacked.get(p); q !== undefined && !chain.includes(q); q = stacked.get(q))
+      chain.push(q);
+    return chain;
+  };
+  const on = hit.find((p) => approved(p) && hit.every((r) => r === p || below(p).includes(r)));
+  return on === undefined ? { taken: hit[0] } : { on };
 }
 
 /** Starts what can start until nothing runs (or, with `--watch`, until the run is stopped). */
@@ -403,6 +465,8 @@ async function drive(ctx: Context, ledger: Ledger): Promise<void> {
     signal.addEventListener('abort', () => done(), { once: true }),
   );
   for (let pass = 0; !signal.aborted; pass++) {
+    // set before the read: an approval while it runs is not missed
+    const woken = new Promise<void>((done) => (ledger.wake = done));
     try {
       await startReady(ctx, ledger);
     } catch (error) {
@@ -416,6 +480,7 @@ async function drive(ctx: Context, ledger: Ledger): Promise<void> {
     }
     if (ledger.running.size === 0 && !ctx.options.watch) break;
     await Promise.race([
+      woken,
       ...ledger.running.values(),
       ...(ctx.options.watch ? [ctx.world.clock.sleep(WATCH_MS).catch(() => undefined)] : []),
       stopped,
@@ -460,11 +525,25 @@ export function exitOf(ledger: Pick<Ledger, 'failed' | 'needsYou' | 'waiting'>):
   return ledger.needsYou.size + ledger.waiting.size > 0 ? EXIT.needsYou : EXIT.done;
 }
 
-/** `--dry-run`: each selected issue with `start` or why it waits; nothing starts. */
+/**
+ * `--dry-run`: each selected issue with `start` or why it waits; nothing starts. An issue that overlaps earlier ones
+ * that would start says where it would stack once they are approved (ADR 0030).
+ */
 async function dryRun(options: Options, select: SelectGitHub, print: (line: string) => void) {
+  const would = { touches: new Map<number, string[]>(), stacked: new Map<number, number>() };
   for (const issue of await selection(options.targets, select)) {
-    const reason = await heldBy(issue, select);
-    print(`#${issue.number} ${reason ? `waits: ${reason}` : 'start'}  ${issue.title}`);
+    const touches = parseTouches(issue.body);
+    const { on, taken } = overlapOf(touches, [...would.touches.keys()], would, () => true);
+    const reason =
+      taken === undefined ? await heldBy(issue, select) : `touches the files of #${taken}`;
+    if (!reason) would.touches.set(issue.number, touches);
+    if (!reason && on !== undefined) would.stacked.set(issue.number, on);
+    const what = reason
+      ? `waits: ${reason}`
+      : on === undefined
+        ? 'start'
+        : `start stacked on #${on}`;
+    print(`#${issue.number} ${what}  ${issue.title}`);
   }
 }
 
@@ -640,6 +719,9 @@ async function run(input: {
     merged: new Map(),
     needsYou: new Map(),
     waiting: new Map(),
+    states: new Map(),
+    stacked: new Map(),
+    wake: () => {},
     noResults: 0,
   };
   emit('run.started', {

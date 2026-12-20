@@ -1,6 +1,7 @@
 // The world of `scripts/loop/main.mts` in its process tests (#1771), loaded through DELIVER_LOOP_FAKES: a GitHub in
 // the memory of the loop process, read from `$FAKE_DIR/world.json`, worktrees that are plain folders and a clock that
-// a sleep moves forward. The fake `claude` (`loop-claude.mjs`) pushes by writing `$FAKE_DIR/pushes/<issue>-<n>`: the
+// a sleep moves forward. The fake `claude` (`loop-claude.mjs`) pushes by writing `$FAKE_DIR/pushes/<issue>-<n>` with
+// the `--base` of its command; a retarget and the loop's base merge (ADR 0030) change the pull request here: the
 // loop process is the one writer of the state, `pulls.json` is its copy for the fake sessions. Every write of the loop
 // goes to `$FAKE_DIR/calls.jsonl`. Every call of its GitHubs counts as one `gh` call of the run's budget (#1792).
 import {
@@ -29,6 +30,8 @@ type Issue = {
   blockers?: { repo: string; number: number }[];
   /** The checks of every head of its pull request: `pass` (default) or `fail`. */
   checks?: 'pass' | 'fail';
+  /** `refuse`: every merge of its pull request is refused, until the merge limit makes it needs you. */
+  merge?: 'refuse';
 };
 type World = {
   issues: Issue[];
@@ -101,8 +104,9 @@ export function create({
     if (!existsSync(pushes)) return;
     for (const name of readdirSync(pushes).sort()) {
       if (!name.endsWith('.json')) continue;
-      const { issue } = JSON.parse(readFileSync(path.join(pushes, name), 'utf8')) as {
+      const { issue, base } = JSON.parse(readFileSync(path.join(pushes, name), 'utf8')) as {
         issue: number;
+        base: string;
       };
       renameSync(path.join(pushes, name), path.join(pushes, `${name}.done`));
       const head = sha(++commits);
@@ -110,11 +114,13 @@ export function create({
       if (open) Object.assign(open, { head, changedAt: now });
       else {
         const number = 100 + pulls.length;
+        // a new pull request goes into the `--base` of its worker: the run's base or another issue's branch
         pulls.push({
           number,
           url: `https://github.test/${repo}/pull/${number}`,
           issue,
           state: 'open',
+          base,
           branch: `feat/${issue}-thing`,
           head,
           changedAt: now,
@@ -147,6 +153,8 @@ export function create({
       ? issues.get(ref.number)
       : world.others?.find((o) => o.repo === ref.repo && o.number === ref.number);
   const headOf = (commit: string) => pulls.find((p) => p.head === commit);
+  /** The heads the loop's base merge pushed: each contains the tip of the base. */
+  const withBase = new Set<string>();
 
   const issuesGitHub = {
     async issue(nr: number) {
@@ -210,10 +218,24 @@ export function create({
       record({ call: 'merge-start', number });
       await new Promise((done) => setTimeout(done, world.mergeMs ?? 0));
       const p = pulls.find((x) => x.number === number)!;
+      if (issues.get(p.issue)?.merge === 'refuse') return { ok: false as const, reason: 'refused' };
       p.state = 'merged';
       save();
-      record({ call: 'merge', number, commit, method });
+      record({ call: 'merge', number, commit, method, base: p.base });
       return { ok: true as const };
+    },
+    async retarget(number: number, base: string) {
+      pulls.find((x) => x.number === number)!.base = base;
+      save();
+      record({ call: 'retarget', number, base });
+    },
+    async openBranches() {
+      return pulls
+        .filter((p) => p.state === 'open')
+        .map((p) => ({ head: p.branch, base: p.base ?? '' }));
+    },
+    async deleteBranch(branch: string) {
+      record({ call: 'deleteBranch', branch });
     },
     async closeIssue(nr: number) {
       issues.get(nr)!.state = 'closed';
@@ -304,6 +326,18 @@ export function create({
     },
     async changes() {
       return { files: 'M\tsrc/a.ts', diff: '+export const a = 1;' };
+    },
+    // merges the base into the branch of the issue's open pull request and pushes a new head
+    async mergeBase(issue: number, branch: string, head: string, base: string) {
+      const p = pulls.find((x) => x.issue === issue && x.state === 'open')!;
+      Object.assign(p, { head: sha(++commits), changedAt: now });
+      withBase.add(p.head);
+      save();
+      record({ call: 'mergeBase', issue, branch, from: head, base });
+      return { head: p.head };
+    },
+    async contains(_issue: number, head: string) {
+      return withBase.has(head);
     },
     async remove(issue: number) {
       record({ call: 'removeWorktree', issue });
