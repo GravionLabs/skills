@@ -403,9 +403,13 @@ if ($Full) {
         'yq',
         'ast-grep',
         'gitleaks',
-        'python'
+        'python',
+        'pinax'
     )
-    
+    $optionalHints = @{
+        'pinax' = 'a release archive of https://github.com/GravionLabs/pinax/releases/latest, or cargo install --git https://github.com/GravionLabs/pinax --locked pinax-cli'
+    }
+
     foreach ($tool in $optionalTools) {
         if ($astGrepRequired -and $tool -eq 'ast-grep') { continue }
         if ($gitleaksRequired -and $tool -eq 'gitleaks') { continue }
@@ -417,6 +421,7 @@ if ($Full) {
         } else {
             $results.optional[$tool] = "✗ NOT FOUND"
             Write-Host "  ✗ $tool : NOT FOUND" -ForegroundColor Gray
+            if ($optionalHints[$tool]) { Write-Host "    → Install: $($optionalHints[$tool])" -ForegroundColor Gray }
         }
     }
 }

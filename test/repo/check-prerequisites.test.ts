@@ -53,16 +53,18 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
     proj = fs.mkdtempSync(path.join(dir, 'proj-'));
   });
 
-  const run = async (pathDir: string, env: Record<string, string> = {}) => {
-    const r = await worker.run([], { cwd: proj, env: { HOME: home, PATH: pathDir, ...env } });
+  const run = async (pathDir: string, env: Record<string, string> = {}, args: string[] = []) => {
+    const r = await worker.run(args, { cwd: proj, env: { HOME: home, PATH: pathDir, ...env } });
     return { code: r.status, out: r.stdout };
   };
 
-  it('passes with the core tools and ignores old agent files (no apmw, no dromos)', async () => {
+  it('passes with the core tools, ignores old agent files and lists a missing pinax under -Full', async () => {
     fs.mkdirSync(path.join(home, '.claude/agents'), { recursive: true });
     fs.writeFileSync(path.join(home, '.claude/agents/explorer.md'), SOURCE);
-    const r = await run(full);
+    const r = await run(full, {}, ['-Full']);
     expect(r.code).toBe(0);
+    expect(r.out).toContain('pinax : NOT FOUND');
+    expect(r.out).toContain('cargo install --git https://github.com/GravionLabs/pinax');
     expect(r.out).not.toContain('apmw');
     expect(r.out).not.toMatch(/dromos|apm-hub/i);
   });

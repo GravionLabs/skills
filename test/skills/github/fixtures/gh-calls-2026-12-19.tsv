@@ -1,0 +1,16 @@
+2026-12-19T07:00:00Z	node	zsh	/w/a	-	claude	login	-	pr checks
+2026-12-19T07:00:30Z	node	zsh	/w/a	-	claude	login	-	pr checks	pass
+2026-12-19T07:01:40Z	node	zsh	/w/a	-	claude	login	-	pr checks	pass
+2026-12-19T07:10:00Z	node	zsh	/w/a	-	claude	login	GET	api repos/o/r/pulls	hit
+2026-12-19T07:11:00Z	node	zsh	/w/a	-	claude	login	GET	api repos/o/r/pulls	miss
+2026-12-19T07:20:00Z	node	zsh	/w/b	-	-	app	POST	api graphql	pass
+2026-12-19T07:30:00Z	node	zsh	/w/b	run-1	opencode	login-env	-	run watch
+a broken line
+2026-12-19T08:00:00Z	node	zsh	/w/b	-	-	login	-	release list
+2026-12-19T08:00:05Z	node	zsh	/w/b	-	-	login	-	label create	pass
+2026-12-19T08:30:00Z	node	zsh	/w/b	-	-	login	-	issue view
+2026-12-19T08:31:00Z	node	zsh	/w/b	-	-	login	GET	api repos/o/r	hit
+2026-12-19T08:32:00Z	node	zsh	/w/b	-	-	login	GET	api repos/o/r	hit
+2026-12-19T09:05:00Z	node	zsh	/w/b	-	-	login	-	auth status
+2026-12-19T09:06:00Z	node	zsh	/w/b	-	-	login	-	pr create	pass
+2026-12-18T23:59:59Z	node	zsh	/w/b	-	-	login	-	pr view
