@@ -1,10 +1,18 @@
 // deliver: removal of the worktrees of the loop (worktrees.mts, #1450): after a merge. A worktree with an unpushed commit or uncommitted changes is kept and named.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  ensureProofExcluded,
   ensureWorktreesExcluded,
   removeWorktree,
   worktreePath,
@@ -70,6 +78,47 @@ describe('worktrees below .worktrees/ (#1506)', () => {
     expect(readFileSync(path.join(root, '.git', 'info', 'exclude'), 'utf8')).not.toContain(
       '.worktrees',
     );
+  });
+});
+
+describe('proof screenshots below .agents/proof/ (#1844)', () => {
+  it('writes the proof exclude once and keeps the screenshots out of git status', () => {
+    const dir = worktreePath(root, '7');
+    git(root, 'worktree', 'add', '--quiet', '--detach', dir, 'origin/main');
+    ensureProofExcluded(root);
+    mkdirSync(path.join(dir, '.agents', 'proof', 'feat-7'), { recursive: true });
+    writeFileSync(path.join(dir, '.agents', 'proof', 'feat-7', 'after.png'), 'x');
+    const exclude = readFileSync(path.join(root, '.git', 'info', 'exclude'), 'utf8');
+    expect(exclude.split('/.agents/proof/').length - 1).toBe(1);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  it('writes no proof exclude when .gitignore covers .agents/proof/', () => {
+    writeFileSync(path.join(root, '.gitignore'), '.agents/proof/\n');
+    ensureProofExcluded(root);
+    expect(readFileSync(path.join(root, '.git', 'info', 'exclude'), 'utf8')).not.toContain(
+      '.agents/proof',
+    );
+  });
+
+  it('removes a merged worktree whose only extra files are proof screenshots', () => {
+    const dir = add('10');
+    mkdirSync(path.join(dir, '.agents', 'proof', 'feat-10'), { recursive: true });
+    writeFileSync(path.join(dir, '.agents', 'proof', 'feat-10', 'before.png'), 'x');
+    expect([removeWorktree(root, dir)][0]).toMatchObject({ removed: true });
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  it('keeps a worktree with proof screenshots and any other untracked file', () => {
+    const dir = add('11');
+    mkdirSync(path.join(dir, '.agents', 'proof', 'feat-11'), { recursive: true });
+    writeFileSync(path.join(dir, '.agents', 'proof', 'feat-11', 'before.png'), 'x');
+    writeFileSync(path.join(dir, 'notes.txt'), 'x');
+    expect([removeWorktree(root, dir)][0]).toMatchObject({
+      removed: false,
+      reason: 'uncommitted changes',
+    });
+    expect(existsSync(dir)).toBe(true);
   });
 });
 

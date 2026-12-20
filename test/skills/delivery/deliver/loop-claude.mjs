@@ -50,6 +50,18 @@ if (step === 'hang') {
 } else {
   // a session takes a moment: sessions at once would overlap
   await new Promise((wait) => setTimeout(wait, 100));
+  // `FAKE_MEET=<k>`: a worker waits (up to 5 s) until k workers started, so sessions at once overlap on a slow runner
+  const meet = Number(process.env.FAKE_MEET ?? 0);
+  if (kind === 'work' && meet > 0) {
+    const started = path.join(dir, 'work-started');
+    appendFileSync(started, `${process.pid}\n`);
+    const until = Date.now() + 5000;
+    while (
+      Date.now() < until &&
+      readFileSync(started, 'utf8').split('\n').filter(Boolean).length < meet
+    )
+      await new Promise((wait) => setTimeout(wait, 20));
+  }
   if (kind === 'work') {
     if (step === 'pr') {
       mkdirSync(path.join(dir, 'pushes'), { recursive: true });

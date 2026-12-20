@@ -297,7 +297,8 @@ describe('loop/main.mts', () => {
     const o = await loop(
       { branches: [], mergeMs: 300, issues: [issue(12), issue(13)] },
       ['12', '13'],
-      { machine: { sessions: 2 } },
+      // both workers wait for each other: a slow runner cannot end the first before the second starts
+      { machine: { sessions: 2 }, env: { FAKE_MEET: '2' } },
     );
     expect(o.status).toBe(0);
     const [a, b] = o.sessions.filter((s) => s.kind === 'work');
