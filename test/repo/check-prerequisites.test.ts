@@ -11,6 +11,9 @@ const SCRIPT = path.resolve(
 const pwshProbe = spawnSync('sh', ['-c', 'command -v pwsh'], { encoding: 'utf8' });
 const hasPwsh = pwshProbe.status === 0;
 const pwshPath = pwshProbe.stdout.trim();
+const hasPwshWin =
+  process.platform === 'win32' &&
+  spawnSync('pwsh', ['-NoProfile', '-Command', 'exit 0']).status === 0;
 
 // An agent file in the old apm-hub source format: apm-hub needed apmw for it, GravionLabs/skills ships no agents.
 const SOURCE =
@@ -408,6 +411,149 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
     });
   });
 
+  describe('machine limits (-Limits, -Check)', () => {
+    const GiB_KB = 1024 * 1024;
+    let linuxBin: string;
+    let macBin: string;
+
+    const stub = (file: string, body: string) =>
+      fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    // sh builtins only: the PATH of a run has no cat
+    const printFile = (file: string) =>
+      `{ [ -f "${file}" ] && while IFS= read -r l; do echo "$l"; done < "${file}"; } || true`;
+
+    // uname decides the OS, so both paths run on any Unix; the stubs keep their state in the fake HOME
+    beforeAll(() => {
+      linuxBin = path.join(dir, 'limits-linux');
+      linkTools(linuxBin, ['git', 'node', 'npm', 'sh']);
+      stub(path.join(linuxBin, 'uname'), 'echo Linux');
+      stub(path.join(linuxBin, 'nproc'), 'echo "$FAKE_CORES"');
+      stub(
+        path.join(linuxBin, 'systemctl'),
+        `case "$2" in\n  show-environment) echo PATH=/usr/bin; ${printFile('$HOME/systemd.env')};;\n  set-environment) echo "$3" >> "$HOME/systemd.env"; echo "set-environment $3" >> "$HOME/systemctl.log";;\nesac`,
+      );
+
+      macBin = path.join(dir, 'limits-mac');
+      linkTools(macBin, ['git', 'node', 'npm', 'sh']);
+      stub(path.join(macBin, 'uname'), 'echo Darwin');
+      stub(
+        path.join(macBin, 'sysctl'),
+        'case "$2" in hw.ncpu) echo "$FAKE_CORES";; hw.memsize) echo "$FAKE_MEMSIZE";; esac',
+      );
+      stub(
+        path.join(macBin, 'launchctl'),
+        `case "$1" in\n  getenv) ${printFile('$HOME/launchd.env')};;\n  setenv) echo "$3" > "$HOME/launchd.env"; echo "setenv $2 $3" >> "$HOME/launchctl.log";;\nesac`,
+      );
+      stub(path.join(macBin, 'ps'), printFile('$HOME/ps.txt'));
+    });
+
+    const read = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
+    const write = (file: string, content: string) => {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, content);
+    };
+
+    // a fake /proc with meminfo and one process per entry: [pid, comm, environ]
+    const linux = (args: string[], cores = 16, memKb = 30 * GiB_KB, procs: string[][] = []) => {
+      const proc = path.join(home, 'proc');
+      write(path.join(proc, 'meminfo'), `MemTotal:       ${memKb} kB\nMemFree: 1 kB\n`);
+      for (const [pid, comm, environ] of procs) {
+        write(path.join(proc, pid, 'comm'), `${comm}\n`);
+        write(path.join(proc, pid, 'environ'), environ);
+      }
+      return run(linuxBin, { CHECK_PREREQUISITES_PROC: proc, FAKE_CORES: `${cores}` }, args);
+    };
+    const mac = (args: string[]) =>
+      run(macBin, { FAKE_CORES: '16', FAKE_MEMSIZE: `${64 * 1024 ** 3}` }, args);
+
+    // 16 cores with 30 GB (4) and 64 GB (8) are the Linux and macOS cases below
+    it.each([
+      [2, 4, 1],
+      [64, 256, 32],
+    ])('derives the workers from %i cores and %i GB', async (cores, gb, workers) => {
+      const r = await linux(['-Check'], cores, gb * GiB_KB);
+      expect(r.code).toBe(1);
+      expect(r.out).toContain(`should be ${workers}`);
+    });
+
+    it('Linux: -Check changes nothing, -Limits updates the key where it is set and the systemd environment, a second run changes nothing', async () => {
+      const envD = path.join(home, '.config/environment.d');
+      const other = path.join(envD, '10-other.conf');
+      const unrelated = path.join(envD, '20-unrelated.conf');
+      write(other, 'FOO=bar\nVITEST_MAX_WORKERS=15\n');
+      write(unrelated, 'BAR=1\n');
+      const procs = [
+        ['100', 'poimen', 'HOME=/h\0DISPLAY=:0\0'],
+        ['101', 'fresh', 'WAYLAND_DISPLAY=wayland-0\0VITEST_MAX_WORKERS=4\0'],
+        ['102', 'daemon', 'HOME=/h\0'],
+      ];
+
+      const check = await linux(['-Check'], 16, 30 * GiB_KB, procs);
+      expect(check.code).toBe(1);
+      expect(check.out).toContain('15, should be 4');
+      expect(check.out).toMatch(/without VITEST_MAX_WORKERS=4 .*: poimen\s*$/m);
+      expect(read(other)).toBe('FOO=bar\nVITEST_MAX_WORKERS=15\n');
+      expect(fs.existsSync(path.join(home, 'systemctl.log'))).toBe(false);
+
+      const first = await linux(['-Limits'], 16, 30 * GiB_KB, procs);
+      expect(first.code).toBe(0);
+      expect(read(other)).toBe('FOO=bar\nVITEST_MAX_WORKERS=4\n');
+      expect(read(unrelated)).toBe('BAR=1\n');
+      expect(fs.readdirSync(envD).sort()).toEqual(['10-other.conf', '20-unrelated.conf']);
+      expect(read(path.join(home, 'systemctl.log'))).toBe('set-environment VITEST_MAX_WORKERS=4\n');
+
+      const mtime = fs.statSync(other).mtimeMs;
+      const second = await linux(['-Limits'], 16, 30 * GiB_KB, procs);
+      expect(second.code).toBe(0);
+      expect(fs.statSync(other).mtimeMs).toBe(mtime);
+      expect(read(path.join(home, 'systemctl.log'))).toBe('set-environment VITEST_MAX_WORKERS=4\n');
+      expect((await linux(['-Check'])).code).toBe(0);
+    });
+
+    it('Linux: -Limits creates its own environment.d file when no file sets the key', async () => {
+      const r = await linux(['-Limits']);
+      expect(r.code).toBe(0);
+      expect(read(path.join(home, '.config/environment.d/gravionlabs-limits.conf'))).toBe(
+        'VITEST_MAX_WORKERS=4\n',
+      );
+    });
+
+    it('macOS: -Check changes nothing, -Limits runs launchctl setenv and writes the LaunchAgent, a second run changes nothing', async () => {
+      const agents = path.join(home, 'Library/LaunchAgents');
+      const agent = path.join(agents, 'com.gravionlabs.limits.plist');
+      write(path.join(agents, 'other.plist'), 'keep');
+      write(
+        path.join(home, 'ps.txt'),
+        [
+          '  200 /Applications/Poimen.app/Contents/MacOS/poimen HOME=/h',
+          '  201 /Applications/Fresh.app/Contents/MacOS/fresh VITEST_MAX_WORKERS=8 HOME=/h',
+          '  202 /usr/sbin/daemon HOME=/h',
+        ].join('\n') + '\n',
+      );
+
+      const check = await mac(['-Check']);
+      expect(check.code).toBe(1);
+      expect(check.out).toMatch(/without VITEST_MAX_WORKERS=8 .*: Poimen\s*$/m);
+      expect(fs.existsSync(agent)).toBe(false);
+      expect(fs.existsSync(path.join(home, 'launchctl.log'))).toBe(false);
+
+      const first = await mac(['-Limits']);
+      expect(first.code).toBe(0);
+      expect(read(path.join(home, 'launchctl.log'))).toBe('setenv VITEST_MAX_WORKERS 8\n');
+      expect(read(agent)).toMatch(
+        /<string>\/bin\/launchctl<\/string>\s*<string>setenv<\/string>\s*<string>VITEST_MAX_WORKERS<\/string>\s*<string>8<\/string>/,
+      );
+      expect(read(agent)).toMatch(/<key>RunAtLoad<\/key>\s*<true\/>/);
+      expect(read(path.join(agents, 'other.plist'))).toBe('keep');
+
+      const mtime = fs.statSync(agent).mtimeMs;
+      const second = await mac(['-Limits']);
+      expect(second.code).toBe(0);
+      expect(fs.statSync(agent).mtimeMs).toBe(mtime);
+      expect(read(path.join(home, 'launchctl.log'))).toBe('setenv VITEST_MAX_WORKERS 8\n');
+    });
+  });
+
   describe('gitleaks with .gitleaks.toml', () => {
     it('fails and names gitleaks with an install hint when .gitleaks.toml exists and it is missing', async () => {
       fs.writeFileSync(path.join(proj, '.gitleaks.toml'), '[extend]\nuseDefault = true\n');
@@ -433,5 +579,35 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       const r = await run(withTool);
       expect(r.code).toBe(0);
     });
+  });
+});
+
+// the real user environment of the machine: a single spawn, the earlier value is restored
+describe.runIf(hasPwshWin)('Check-Prerequisites.ps1 -Limits on Windows', () => {
+  const userValue = (set?: string) =>
+    spawnSync(
+      'pwsh',
+      [
+        '-NoProfile',
+        '-Command',
+        set === undefined
+          ? "[Environment]::GetEnvironmentVariable('VITEST_MAX_WORKERS', 'User')"
+          : `[Environment]::SetEnvironmentVariable('VITEST_MAX_WORKERS', ${set ? `'${set}'` : '$null'}, 'User')`,
+      ],
+      { encoding: 'utf8' },
+    ).stdout.trim();
+
+  it('sets VITEST_MAX_WORKERS in the user environment', () => {
+    const before = userValue();
+    try {
+      const r = spawnSync('pwsh', ['-NoProfile', '-File', SCRIPT, '-Limits'], {
+        encoding: 'utf8',
+      });
+      const value = userValue();
+      expect(value).toMatch(/^[1-9]\d*$/);
+      expect(r.stdout).toContain(`VITEST_MAX_WORKERS=${value}`);
+    } finally {
+      userValue(before);
+    }
   });
 });
