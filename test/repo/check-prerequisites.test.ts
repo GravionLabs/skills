@@ -518,10 +518,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       );
     });
 
-    it('macOS: -Check changes nothing, -Limits runs launchctl setenv and writes the LaunchAgent, a second run changes nothing', async () => {
-      const agents = path.join(home, 'Library/LaunchAgents');
-      const agent = path.join(agents, 'com.gravionlabs.limits.plist');
-      write(path.join(agents, 'other.plist'), 'keep');
+    it('macOS: -Check changes nothing, -Limits runs launchctl setenv only and writes no file, a second run changes nothing', async () => {
       write(
         path.join(home, 'ps.txt'),
         [
@@ -534,23 +531,19 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       const check = await mac(['-Check']);
       expect(check.code).toBe(1);
       expect(check.out).toMatch(/without VITEST_MAX_WORKERS=8 .*: Poimen\s*$/m);
-      expect(fs.existsSync(agent)).toBe(false);
       expect(fs.existsSync(path.join(home, 'launchctl.log'))).toBe(false);
 
       const first = await mac(['-Limits']);
       expect(first.code).toBe(0);
       expect(read(path.join(home, 'launchctl.log'))).toBe('setenv VITEST_MAX_WORKERS 8\n');
-      expect(read(agent)).toMatch(
-        /<string>\/bin\/launchctl<\/string>\s*<string>setenv<\/string>\s*<string>VITEST_MAX_WORKERS<\/string>\s*<string>8<\/string>/,
-      );
-      expect(read(agent)).toMatch(/<key>RunAtLoad<\/key>\s*<true\/>/);
-      expect(read(path.join(agents, 'other.plist'))).toBe('keep');
+      expect(first.out).toContain('does not survive a reboot');
+      // the running session only: nothing below ~/Library
+      expect(fs.existsSync(path.join(home, 'Library'))).toBe(false);
 
-      const mtime = fs.statSync(agent).mtimeMs;
       const second = await mac(['-Limits']);
       expect(second.code).toBe(0);
-      expect(fs.statSync(agent).mtimeMs).toBe(mtime);
       expect(read(path.join(home, 'launchctl.log'))).toBe('setenv VITEST_MAX_WORKERS 8\n');
+      expect((await mac(['-Check'])).code).toBe(0);
     });
   });
 

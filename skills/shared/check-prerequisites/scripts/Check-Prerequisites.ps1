@@ -37,8 +37,8 @@
     Derive VITEST_MAX_WORKERS from the cores and RAM of the machine,
     max(1, min(floor(cores / 2), floor(RAM in GB / 7.5))), and write it where every
     process of the user reads it: Linux ~/.config/environment.d/ plus
-    systemctl --user set-environment, macOS launchctl setenv plus the LaunchAgent
-    ~/Library/LaunchAgents/com.gravionlabs.limits.plist, Windows the user environment.
+    systemctl --user set-environment, macOS launchctl setenv (the running login session
+    only, it does not survive a reboot), Windows the user environment.
     Only a differing value is written. Reports running GUI processes without the value.
 
 .PARAMETER Check
@@ -175,7 +175,6 @@ function Get-MachineResources {
 }
 
 $procRoot = $env:CHECK_PREREQUISITES_PROC ? $env:CHECK_PREREQUISITES_PROC : '/proc'
-$limitsLabel = 'com.gravionlabs.limits'
 
 # the last definition of $Name in ~/.config/environment.d/*.conf (files in byte order, the last one wins), else nothing
 function Get-EnvironmentDEntry {
@@ -204,32 +203,6 @@ function Get-SystemdUserValue {
     if ($LASTEXITCODE -ne 0) { return $null }
     $line = $lines | Where-Object { "$_".StartsWith("$Name=") } | Select-Object -Last 1
     return $line ? "$line".Substring($Name.Length + 1) : ''
-}
-
-# the LaunchAgent that runs `launchctl setenv` at login, so the value survives a reboot
-function Get-LimitsLaunchAgent {
-    param([hashtable]$Values)
-
-    $arguments = foreach ($name in ($Values.Keys | Sort-Object)) { "    <string>$name</string>`n    <string>$($Values[$name])</string>`n" }
-    return @"
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>$limitsLabel</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/bin/launchctl</string>
-    <string>setenv</string>
-$(($arguments -join '').TrimEnd("`n"))
-  </array>
-  <key>RunAtLoad</key>
-  <true/>
-</dict>
-</plist>
-
-"@ -replace "`r`n", "`n"
 }
 
 # names of running GUI processes of the user whose environment lacks $Name=$Value; empty on Windows (not readable)
@@ -310,16 +283,8 @@ function Invoke-Limits {
             Current = "$(& launchctl getenv $name 2>$null)".Trim()
             Write = { & launchctl setenv $name $value; if ($LASTEXITCODE -ne 0) { throw "launchctl exited $LASTEXITCODE" } }.GetNewClosure()
         }
-        $agent = Join-Path $env:HOME "Library/LaunchAgents/$limitsLabel.plist"
-        $agentContent = Get-LimitsLaunchAgent @{ $name = $value }
-        $targets += [pscustomobject]@{
-            Where = $agent
-            Current = (Test-Path -LiteralPath $agent) ? (((Get-Content -LiteralPath $agent -Raw) -eq $agentContent) ? $value : 'other content') : $null
-            Write = {
-                $null = New-Item -ItemType Directory -Path (Split-Path $agent -Parent) -Force
-                [IO.File]::WriteAllText($agent, $agentContent)
-            }.GetNewClosure()
-        }
+        # nothing persistent on macOS: a value set at login needs its own ADR (persistence check)
+        Write-Host "  ! macOS: launchctl setenv applies to the running login session only; it does not survive a reboot, run -Limits again after one" -ForegroundColor Yellow
     } else {
         $targets += [pscustomobject]@{
             Where = 'user environment'

@@ -17,7 +17,7 @@ Verify the environment for the GravionLabs skills. Paths to `scripts/` are relat
 - **Optional** (`-Full`): `gh`, `curl`, `jq`, `yq`, `ast-grep` (without `sgconfig.yml`), `gitleaks` (without `.gitleaks.toml`), Python 3, `pinax` (for `github-quota` and the local issue copy of the deliver loop, with its install line).
 - **Machine limits** (opt-in step `-Limits`, writes outside the repository): sets `VITEST_MAX_WORKERS` = max(1, min(floor(cores / 2), floor(RAM in GB / 7.5))) (logical cores, GB = 1024³ bytes; 16 cores with 30 GB give 4, with 64 GB 8), so parallel agent sessions do not exhaust the RAM. It writes only a differing value, a second run changes nothing:
   - Linux: the last `~/.config/environment.d/*.conf` that sets the key (that line only), else a new `~/.config/environment.d/gravionlabs-limits.conf`; plus `systemctl --user set-environment`.
-  - macOS: `launchctl setenv` plus the LaunchAgent `~/Library/LaunchAgents/com.gravionlabs.limits.plist`, which runs `launchctl setenv` at login so the value survives a reboot.
+  - macOS: `launchctl setenv` for the running login session only; it writes no file, so the value does not survive a reboot (the step says so): run `-Limits` again after one.
   - Windows: the user environment.
   - It names running GUI processes without the value (Linux: `DISPLAY` or `WAYLAND_DISPLAY` in their environment; macOS: `*.app` processes): they need a restart or a new login.
 - **`-Check`** (alone or with `-Limits`): the same comparison, changes nothing, exits 1 when a value differs.
