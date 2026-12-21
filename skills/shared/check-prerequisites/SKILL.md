@@ -20,6 +20,10 @@ Verify the environment for the GravionLabs skills. Paths to `scripts/` are relat
   - macOS: `launchctl setenv` for the running login session only; it writes no file, so the value does not survive a reboot (the step says so): run `-Limits` again after one.
   - Windows: the user environment.
   - It names running GUI processes without the value (Linux: `DISPLAY` or `WAYLAND_DISPLAY` in their environment; macOS: `*.app` processes): they need a restart or a new login.
+- **Cargo and Gradle limits** (same step, same `-Check`): merged as text into two files of the home directory, every other key stays, a second run changes nothing:
+  - `~/.cargo/config.toml`: `[build] jobs` = max(2, floor(cores / 2)); a missing `[build]` section or file is created.
+  - `~/.gradle/gradle.properties`: `org.gradle.workers.max` = the `VITEST_MAX_WORKERS` value above, `org.gradle.daemon.idletimeout` = 900000.
+  - `org.gradle.jvmargs` is never written: the user-level file wins over the `gradle.properties` of a project and would silently replace its heap setting.
 - **`-Check`** (alone or with `-Limits`): the same comparison, changes nothing, exits 1 when a value differs.
 
 ```powershell
