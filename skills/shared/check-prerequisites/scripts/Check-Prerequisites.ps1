@@ -33,6 +33,17 @@
 .PARAMETER AutoInstall
     Attempt to automatically install missing tools using platform package managers.
 
+.PARAMETER Limits
+    Derive VITEST_MAX_WORKERS from the cores and RAM of the machine,
+    max(1, min(floor(cores / 2), floor(RAM in GB / 7.5))), and write it where every
+    process of the user reads it: Linux ~/.config/environment.d/ plus
+    systemctl --user set-environment, macOS launchctl setenv (the running login session
+    only, it does not survive a reboot), Windows the user environment.
+    Only a differing value is written. Reports running GUI processes without the value.
+
+.PARAMETER Check
+    Like -Limits, but changes nothing: reports each differing value and exits 1 when one differs.
+
 .EXAMPLE
     pwsh scripts/Check-Prerequisites.ps1
     # Checks core and runtime prerequisites
@@ -43,12 +54,17 @@
     pwsh scripts/Check-Prerequisites.ps1 -AutoInstall
     # Auto-installs missing tools
 
+    pwsh scripts/Check-Prerequisites.ps1 -Limits
+    # Sets VITEST_MAX_WORKERS from cores and RAM (-Check only reports)
+
 .LINK
     https://github.com/GravionLabs/skills/blob/main/site/prerequisites.md
 #>
 param(
     [switch]$Full,
     [switch]$AutoInstall,
+    [switch]$Limits,
+    [switch]$Check,
     [switch]$Help
 )
 
@@ -125,6 +141,186 @@ function Install-Tool {
         Write-Host "    ✗ Installation failed: $_" -ForegroundColor Red
         return $false
     }
+}
+
+# ===== Machine limits (-Limits, -Check) =====
+# the Vitest worker limit of a machine; the Cargo and Gradle limits reuse it
+function Get-VitestMaxWorkers {
+    param([int]$Cores, [double]$MemoryGB)
+
+    return [int][Math]::Max(1, [Math]::Min([Math]::Floor($Cores / 2), [Math]::Floor($MemoryGB / 7.5)))
+}
+
+# the logical cores and the RAM in GB (1024^3 bytes) of the machine; MemoryGB is 0 when unknown.
+# CHECK_PREREQUISITES_PROC replaces /proc (tests)
+function Get-MachineResources {
+    $cores = [Environment]::ProcessorCount
+    $bytes = 0
+    try {
+        if ($OS_Windows) {
+            $bytes = [double](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
+        } elseif ($OS_MacOS) {
+            $cores = [int]"$(& sysctl -n hw.ncpu)".Trim()
+            $bytes = [double]"$(& sysctl -n hw.memsize)".Trim()
+        } else {
+            if (Test-Tool 'nproc') { $cores = [int]"$(& nproc)".Trim() }
+            $meminfo = Join-Path $procRoot 'meminfo'
+            $found = [regex]::Match((Get-Content -LiteralPath $meminfo -Raw), 'MemTotal:\s+(\d+)\s*kB')
+            if ($found.Success) { $bytes = [double]$found.Groups[1].Value * 1024 }
+        }
+    } catch {
+        $bytes = 0
+    }
+    return [pscustomobject]@{ Cores = $cores; MemoryGB = $bytes / 1GB }
+}
+
+$procRoot = $env:CHECK_PREREQUISITES_PROC ? $env:CHECK_PREREQUISITES_PROC : '/proc'
+
+# the last definition of $Name in ~/.config/environment.d/*.conf (files in byte order, the last one wins), else nothing
+function Get-EnvironmentDEntry {
+    param([string]$Directory, [string]$Name)
+
+    $names = @(Get-ChildItem -LiteralPath $Directory -File -Filter '*.conf' -ErrorAction SilentlyContinue | ForEach-Object Name)
+    [Array]::Sort($names, [StringComparer]::Ordinal)
+    $entry = $null
+    foreach ($fileName in $names) {
+        $file = Join-Path $Directory $fileName
+        $lines = @(Get-Content -LiteralPath $file)
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $m = [regex]::Match($lines[$i], "^\s*$([regex]::Escape($Name))\s*=\s*(.*?)\s*$")
+            if ($m.Success) { $entry = [pscustomobject]@{ File = $file; Line = $i; Value = $m.Groups[1].Value.Trim('"', "'") } }
+        }
+    }
+    return $entry
+}
+
+# the value of $Name in `systemctl --user show-environment`; $null when systemctl is missing or fails
+function Get-SystemdUserValue {
+    param([string]$Name)
+
+    if (-not (Test-Tool 'systemctl')) { return $null }
+    $lines = @(& systemctl --user show-environment 2>$null)
+    if ($LASTEXITCODE -ne 0) { return $null }
+    $line = $lines | Where-Object { "$_".StartsWith("$Name=") } | Select-Object -Last 1
+    return $line ? "$line".Substring($Name.Length + 1) : ''
+}
+
+# names of running GUI processes of the user whose environment lacks $Name=$Value; empty on Windows (not readable)
+function Get-GuiProcessesWithoutValue {
+    param([string]$Name, [string]$Value)
+
+    $wanted = "$Name=$Value"
+    $found = @()
+    if ($OS_Linux) {
+        # a GUI process has DISPLAY or WAYLAND_DISPLAY; environ of another user's process is not readable
+        foreach ($proc in @(Get-ChildItem -LiteralPath $procRoot -Directory -ErrorAction SilentlyContinue | Where-Object Name -Match '^\d+$')) {
+            try {
+                $environ = [IO.File]::ReadAllText((Join-Path $proc.FullName 'environ')).Split([char]0)
+            } catch { continue }
+            if (-not ($environ | Where-Object { $_ -match '^(DISPLAY|WAYLAND_DISPLAY)=' })) { continue }
+            if ($environ -contains $wanted) { continue }
+            $comm = Join-Path $proc.FullName 'comm'
+            $found += (Test-Path -LiteralPath $comm) ? "$(Get-Content -LiteralPath $comm -TotalCount 1)".Trim() : $proc.Name
+        }
+    } elseif ($OS_MacOS) {
+        # a GUI process runs from <name>.app/Contents/MacOS; ps -E appends its environment to the command
+        $pattern = "(^|\s)$([regex]::Escape($wanted))(\s|$)"
+        foreach ($line in @(& ps -Eww -x -o pid= -o command= 2>$null)) {
+            $app = [regex]::Match("$line", '([^/]+)\.app/Contents/MacOS/')
+            if ($app.Success -and "$line" -notmatch $pattern) { $found += $app.Groups[1].Value }
+        }
+    }
+    return @($found | Sort-Object -Unique)
+}
+
+# compares (with -Check) or writes (-Limits) the machine limits; returns the number of differing values (-Check) or failed writes
+function Invoke-Limits {
+    param([switch]$ReportOnly)
+
+    Write-Host "`n=== Machine limits ===" -ForegroundColor Cyan
+    $machine = Get-MachineResources
+    if ($machine.MemoryGB -le 0) {
+        Write-Host "  ✗ The RAM of this machine could not be read; nothing is $($ReportOnly ? 'checked' : 'written')." -ForegroundColor Red
+        return 1
+    }
+    $name = 'VITEST_MAX_WORKERS'
+    $value = "$(Get-VitestMaxWorkers $machine.Cores $machine.MemoryGB)"
+    Write-Host ("  {0} cores, {1:0.#} GB RAM → {2}={3} (max(1, min(floor(cores / 2), floor(GB / 7.5))))" -f $machine.Cores, $machine.MemoryGB, $name, $value)
+
+    # each target: what it holds now, and how to write it
+    $targets = @()
+    if ($OS_Linux) {
+        $envDir = Join-Path $env:HOME '.config/environment.d'
+        $entry = Get-EnvironmentDEntry $envDir $name
+        $file = $entry ? $entry.File : (Join-Path $envDir 'gravionlabs-limits.conf')
+        $targets += [pscustomobject]@{
+            Where = $file
+            Current = $entry ? $entry.Value : $null
+            Write = {
+                if ($entry) {
+                    $lines = @(Get-Content -LiteralPath $entry.File)
+                    $lines[$entry.Line] = "$name=$value"
+                } else {
+                    $null = New-Item -ItemType Directory -Path $envDir -Force
+                    $lines = @(if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file }) + "$name=$value"
+                }
+                [IO.File]::WriteAllText($file, (($lines -join "`n") + "`n"))
+            }.GetNewClosure()
+        }
+        $systemd = Get-SystemdUserValue $name
+        if ($null -eq $systemd) {
+            Write-Host "  ! systemctl --user not reachable: only $file applies, from the next login" -ForegroundColor Yellow
+        } else {
+            $targets += [pscustomobject]@{
+                Where = 'systemctl --user environment'
+                Current = $systemd
+                Write = { & systemctl --user set-environment "$name=$value"; if ($LASTEXITCODE -ne 0) { throw "systemctl exited $LASTEXITCODE" } }.GetNewClosure()
+            }
+        }
+    } elseif ($OS_MacOS) {
+        $targets += [pscustomobject]@{
+            Where = 'launchctl getenv'
+            Current = "$(& launchctl getenv $name 2>$null)".Trim()
+            Write = { & launchctl setenv $name $value; if ($LASTEXITCODE -ne 0) { throw "launchctl exited $LASTEXITCODE" } }.GetNewClosure()
+        }
+        # nothing persistent on macOS: a value set at login needs its own ADR (persistence check)
+        Write-Host "  ! macOS: launchctl setenv applies to the running login session only; it does not survive a reboot, run -Limits again after one" -ForegroundColor Yellow
+    } else {
+        $targets += [pscustomobject]@{
+            Where = 'user environment'
+            Current = [Environment]::GetEnvironmentVariable($name, 'User')
+            Write = { [Environment]::SetEnvironmentVariable($name, $value, 'User') }.GetNewClosure()
+        }
+    }
+
+    $problems = 0
+    foreach ($target in $targets) {
+        if ("$($target.Current)" -eq $value) {
+            Write-Host "  ✓ $name=$value in $($target.Where)" -ForegroundColor Green
+            continue
+        }
+        $now = $null -eq $target.Current -or $target.Current -eq '' ? 'not set' : $target.Current
+        if ($ReportOnly) {
+            Write-Host "  ✗ $name in $($target.Where): $now, should be $value" -ForegroundColor Red
+            $problems++
+            continue
+        }
+        try {
+            $null = & $target.Write
+            Write-Host "  ✓ $name=$value written to $($target.Where) (was $now)" -ForegroundColor Green
+        } catch {
+            Write-Host "  ✗ Writing $name to $($target.Where) failed: $_" -ForegroundColor Red
+            $problems++
+        }
+    }
+
+    $stale = @(Get-GuiProcessesWithoutValue $name $value)
+    if ($stale) {
+        Write-Host "  ! Running GUI processes without $name=$value (restart them or log in again): $($stale -join ', ')" -ForegroundColor Yellow
+    } elseif ($OS_Windows) {
+        Write-Host "  ! Apps started before the change do not see it: restart them." -ForegroundColor Yellow
+    }
+    return $problems
 }
 
 # ===== CORE Prerequisites =====
@@ -640,12 +836,20 @@ if ($Full) {
     }
 }
 
+# ===== Machine limits: opt-in =====
+$limitProblems = ($Limits -or $Check) ? (Invoke-Limits -ReportOnly:$Check) : 0
+
 # ===== Summary =====
 Write-Host "`n=== Summary ===" -ForegroundColor Cyan
 
+if ($limitProblems) {
+    $limitNote = $Check ? 'differ (run with -Limits to write them)' : 'could not be written'
+    Write-Host "✗ $limitProblems machine limit value(s) $limitNote" -ForegroundColor Red
+}
+
 if ($results.missing.Count -eq 0) {
     Write-Host "✓ All required prerequisites are installed!" -ForegroundColor Green
-    exit 0
+    exit ($limitProblems ? 1 : 0)
 } else {
     $installHints = @{
         'PowerShell' = @{ windows = 'winget install Microsoft.PowerShell'; macos = 'brew install powershell'; linux = 'sudo apt-get install powershell' }
