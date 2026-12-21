@@ -1,6 +1,6 @@
 ---
 name: check-prerequisites
-description: 'Check that the tools the GravionLabs skills need (pwsh 7+, Git, Node.js, npm; optionally gh, jq, yq, ast-grep, Python 3) are installed, install missing ones, and set the Vitest worker limit of the machine. Use when setting up an environment.'
+description: 'Check that the tools the GravionLabs skills need (pwsh 7+, Git, Node.js, npm; optionally gh, jq, yq, ast-grep, Python 3) are installed, and install missing ones. Use when setting up an environment.'
 ---
 
 Verify the environment for the GravionLabs skills. Paths to `scripts/` are relative to this skill's directory.
