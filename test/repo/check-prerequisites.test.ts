@@ -578,7 +578,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       });
     });
 
-    it('macOS: -Check changes nothing, -Limits runs launchctl setenv only and writes no file, a second run changes nothing', async () => {
+    it('macOS: -Check changes nothing, -Limits runs launchctl setenv and writes no environment file, a second run changes nothing', async () => {
       write(
         path.join(home, 'ps.txt'),
         [
@@ -652,15 +652,21 @@ describe.runIf(hasPwshWin)('Check-Prerequisites.ps1 -Limits on Windows', () => {
 
   it('sets VITEST_MAX_WORKERS in the user environment', () => {
     const before = userValue();
+    // the Cargo and Gradle files go to a temporary home, never to the real one
+    const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'limits-home-'));
     try {
       const r = spawnSync('pwsh', ['-NoProfile', '-File', SCRIPT, '-Limits'], {
         encoding: 'utf8',
+        env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome },
       });
       const value = userValue();
       expect(value).toMatch(/^[1-9]\d*$/);
       expect(r.stdout).toContain(`VITEST_MAX_WORKERS=${value}`);
+      expect(fs.existsSync(path.join(fakeHome, '.cargo', 'config.toml'))).toBe(true);
+      expect(fs.existsSync(path.join(fakeHome, '.gradle', 'gradle.properties'))).toBe(true);
     } finally {
       userValue(before);
+      fs.rmSync(fakeHome, { recursive: true, force: true });
     }
   });
 });
