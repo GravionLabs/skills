@@ -518,6 +518,66 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       );
     });
 
+    describe('Cargo and Gradle files', () => {
+      const cargo = () => path.join(home, '.cargo/config.toml');
+      const gradle = () => path.join(home, '.gradle/gradle.properties');
+
+      it('merges into existing files, keeps every other key, a second run changes nothing', async () => {
+        const cargoBefore =
+          '# mine\n[net]\nretry = 3\n\n[build]\ntarget-dir = "t"\njobs = 32 # all\nrustflags = ["-C", "x"]\n\n[profile.dev]\ndebug = 0\n';
+        const gradleBefore =
+          'org.gradle.jvmargs=-Xmx4g\r\norg.gradle.workers.max = 16\r\norg.gradle.caching=true\r\n';
+        write(cargo(), cargoBefore);
+        write(gradle(), gradleBefore);
+
+        const check = await linux(['-Check']);
+        expect(check.code).toBe(1);
+        expect(check.out).toContain('Cargo [build] jobs');
+        expect(check.out).toContain('16, should be 4');
+        expect(read(cargo())).toBe(cargoBefore);
+        expect(read(gradle())).toBe(gradleBefore);
+
+        const first = await linux(['-Limits']);
+        expect(first.code).toBe(0);
+        expect(read(cargo())).toBe(
+          '# mine\n[net]\nretry = 3\n\n[build]\ntarget-dir = "t"\njobs = 8\nrustflags = ["-C", "x"]\n\n[profile.dev]\ndebug = 0\n',
+        );
+        expect(read(gradle())).toBe(
+          'org.gradle.jvmargs=-Xmx4g\r\norg.gradle.workers.max=4\r\norg.gradle.caching=true\r\norg.gradle.daemon.idletimeout=900000\r\n',
+        );
+
+        const mtimes = [cargo(), gradle()].map((f) => fs.statSync(f).mtimeMs);
+        const second = await linux(['-Limits']);
+        expect(second.code).toBe(0);
+        expect([cargo(), gradle()].map((f) => fs.statSync(f).mtimeMs)).toEqual(mtimes);
+        expect((await linux(['-Check'])).code).toBe(0);
+      });
+
+      it('creates both files, adds [build] to a Cargo file without one, never writes jvmargs', async () => {
+        const created = await linux(['-Limits']);
+        expect(created.code).toBe(0);
+        expect(read(cargo())).toBe('[build]\njobs = 8\n');
+        expect(read(gradle())).toBe(
+          'org.gradle.workers.max=4\norg.gradle.daemon.idletimeout=900000\n',
+        );
+        expect(read(gradle())).not.toContain('jvmargs');
+
+        write(cargo(), '[net]\nretry = 3');
+        const added = await linux(['-Limits', '-Check']);
+        expect(added.code).toBe(1);
+        expect(read(cargo())).toBe('[net]\nretry = 3');
+        expect((await linux(['-Limits'])).code).toBe(0);
+        expect(read(cargo())).toBe('[net]\nretry = 3\n\n[build]\njobs = 8\n');
+      });
+
+      it('floors the Cargo jobs at 2', async () => {
+        const r = await linux(['-Limits'], 2, 4 * GiB_KB);
+        expect(r.code).toBe(0);
+        expect(read(cargo())).toBe('[build]\njobs = 2\n');
+        expect(read(gradle())).toContain('org.gradle.workers.max=1\n');
+      });
+    });
+
     it('macOS: -Check changes nothing, -Limits runs launchctl setenv only and writes no file, a second run changes nothing', async () => {
       write(
         path.join(home, 'ps.txt'),
