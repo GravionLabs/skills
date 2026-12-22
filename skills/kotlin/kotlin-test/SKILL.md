@@ -25,8 +25,8 @@ Defaults below; override: `implementation`.
 
 ## Writing Tests
 
-- Group by method or state with `@Nested inner class`; data variants of one branch are one `@ParameterizedTest` (`@CsvSource`, `@MethodSource`)
-- Assert on the returned value or `sealed` case; `assertThrows<T>` for exceptions
+- Group by method or state with `@Nested inner class`; data variants of one branch are one `@ParameterizedTest`
+- Assert on the returned value or `sealed` case
 - Prefer a hand-written fake for an interface you own; MockK for the rest of the boundaries
 
 If the test mocks with MockK or tests coroutines or a `Flow`, read `references/mocking-and-coroutines.md` (relative to this skill's directory).

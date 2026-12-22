@@ -10,6 +10,16 @@ What the machine that runs [`deliver-loop`](deliver.md) needs besides the skills
 { "sessions": 2 }
 ```
 
+## Trusted repositories
+
+With [pinax](https://github.com/GravionLabs/pinax) the loop reads repositories of the same owner as the run's repository from their local copy. To read repositories of other owners the same way, list them in the machine config, as `owner/name` or `owner/*` (case-insensitive):
+
+```json
+{ "trustedRepos": ["acme/platform", "partner-org/*"] }
+```
+
+The first read of a repository without a local copy syncs all its issues and comments once; the log says `pinax: first sync of <repo>`. Every other repository is read with `gh`. A wrong value ends the loop with exit 64 and names the file.
+
 ## GitHub quota
 
 All loops, sessions and terminals of all machines share the quota of your `gh` login. To see which of them uses it, install the `gh` wrapper of pinax on each machine with `github-quota`: [Measure the GitHub quota](github-quota.md).

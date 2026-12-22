@@ -15,9 +15,19 @@ Verify the environment for the GravionLabs skills. Paths to `scripts/` are relat
 - **`-AutoInstall` for Android** (downloads several GB, writes outside the repository): JDK 17 (`winget`, `brew --cask temurin@17`, `sudo apt-get`/`dnf`); the cmdline-tools (`brew --cask android-commandlinetools` on macOS, else the `dl.google.com` zip checked against a pinned SHA-256, a mismatch aborts and leaves the SDK folder unchanged) into `<sdk>/cmdline-tools/latest`; accepts the SDK licenses, then one `sdkmanager` call for the missing `platform-tools`, `platforms;android-<compileSdk of app/build.gradle(.kts), else 36>`, `build-tools;36.0.0` and, with `src-tauri/gen/android/`, `ndk;27.2.12479018`; `rustup target add` for the missing targets. `<sdk>` is the folder of the check, never one inside the repository. It prints the `ANDROID_HOME`, `NDK_HOME` and `JAVA_HOME` lines for the shell profile and never edits a profile; the run still exits 1.
 - **`gh`** (never required): its version is always reported; 2.94 or newer is recommended (the short `github-issue` forms for sub-issues and blockers), an older one is noted and the REST calls keep working.
 - **Optional** (`-Full`): `gh`, `curl`, `jq`, `yq`, `ast-grep` (without `sgconfig.yml`), `gitleaks` (without `.gitleaks.toml`), Python 3, `pinax` (for `github-quota` and the local issue copy of the deliver loop, with its install line).
+- **Machine limits** (opt-in step `-Limits`, writes outside the repository): sets `VITEST_MAX_WORKERS` = max(1, min(floor(cores / 2), floor(RAM in GB / 7.5))) (logical cores, GB = 1024³ bytes; 16 cores with 30 GB give 4, with 64 GB 8), so parallel agent sessions do not exhaust the RAM. It writes only a differing value, a second run changes nothing:
+  - Linux: the last `~/.config/environment.d/*.conf` that sets the key (that line only), else a new `~/.config/environment.d/gravionlabs-limits.conf`; plus `systemctl --user set-environment`.
+  - macOS: `launchctl setenv` for the running login session only; it writes no file, so the value does not survive a reboot (the step says so): run `-Limits` again after one.
+  - Windows: the user environment.
+  - It names running GUI processes without the value (Linux: `DISPLAY` or `WAYLAND_DISPLAY` in their environment; macOS: `*.app` processes): they need a restart or a new login.
+- **Cargo and Gradle limits** (same step, same `-Check`): merged as text into two files of the home directory, every other key stays, a second run changes nothing:
+  - `~/.cargo/config.toml`: `[build] jobs` = max(2, floor(cores / 2)); a missing `[build]` section or file is created.
+  - `~/.gradle/gradle.properties`: `org.gradle.workers.max` = the `VITEST_MAX_WORKERS` value above, `org.gradle.daemon.idletimeout` = 900000.
+  - `org.gradle.jvmargs` is never written: the user-level file wins over the `gradle.properties` of a project and would silently replace its heap setting.
+- **`-Check`** (alone or with `-Limits`): the same comparison, changes nothing, exits 1 when a value differs.
 
 ```powershell
-pwsh scripts/Check-Prerequisites.ps1 [-Full] [-AutoInstall]
+pwsh scripts/Check-Prerequisites.ps1 [-Full] [-AutoInstall] [-Limits] [-Check]
 ```
 
 The script prints each tool with its version or ✗ and installation instructions per platform. `-AutoInstall` uses `winget` (Windows), `brew` (macOS) or `apt-get`/`dnf` (Linux).

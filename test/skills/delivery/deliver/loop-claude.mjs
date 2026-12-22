@@ -13,6 +13,8 @@ const prompt = process.argv[process.argv.indexOf('-p') + 1] ?? '';
 const review = /of issue #(\d+)/.exec(prompt);
 const kind = review ? 'review' : 'work';
 const issue = Number((review ?? /\/deliver (\d+)/.exec(prompt))?.[1]);
+// a worker opens its pull request into its `--base`: the run's base or a predecessor's branch (ADR 0030)
+const base = review ? undefined : /\/deliver \d+ --base (\S+)/.exec(prompt)?.[1];
 const plan = existsSync(path.join(dir, 'plan.json'))
   ? (JSON.parse(readFileSync(path.join(dir, 'plan.json'), 'utf8'))[issue] ?? {})
   : {};
@@ -26,7 +28,7 @@ const out = (record) => console.log(JSON.stringify(record));
 const done = (structured) => {
   appendFileSync(
     path.join(dir, 'sessions.jsonl'),
-    `${JSON.stringify({ issue, kind, n, step, start, end: Date.now(), pid: process.pid })}\n`,
+    `${JSON.stringify({ issue, kind, n, step, base, start, end: Date.now(), pid: process.pid })}\n`,
   );
   if (structured)
     out({ type: 'result', is_error: false, result: 'done', structured_output: structured });
@@ -50,12 +52,24 @@ if (step === 'hang') {
 } else {
   // a session takes a moment: sessions at once would overlap
   await new Promise((wait) => setTimeout(wait, 100));
+  // `FAKE_MEET=<k>`: a worker waits (up to 5 s) until k workers started, so sessions at once overlap on a slow runner
+  const meet = Number(process.env.FAKE_MEET ?? 0);
+  if (kind === 'work' && meet > 0) {
+    const started = path.join(dir, 'work-started');
+    appendFileSync(started, `${process.pid}\n`);
+    const until = Date.now() + 5000;
+    while (
+      Date.now() < until &&
+      readFileSync(started, 'utf8').split('\n').filter(Boolean).length < meet
+    )
+      await new Promise((wait) => setTimeout(wait, 20));
+  }
   if (kind === 'work') {
     if (step === 'pr') {
       mkdirSync(path.join(dir, 'pushes'), { recursive: true });
       writeFileSync(
         path.join(dir, 'pushes', `${issue}-${n}-${process.pid}.json`),
-        JSON.stringify({ issue }),
+        JSON.stringify({ issue, base }),
       );
       done({ result: 'pr', text: 'https://github.test/pull' });
     } else if (step === 'question') done({ result: 'question', text: 'which colour?' });

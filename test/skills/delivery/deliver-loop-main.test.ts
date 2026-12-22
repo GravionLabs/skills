@@ -47,6 +47,8 @@ type Outcome = {
     issue: number;
     kind: string;
     n: number;
+    /** The `--base` of a worker command. */
+    base?: string;
     start: number;
     end: number;
   }[];
@@ -164,6 +166,9 @@ function loop(
 }
 
 const lastLines = (stdout: string, n: number) => stdout.trimEnd().split('\n').slice(-n);
+/** The first session of an issue. */
+const first = (o: Outcome, nr: number) =>
+  [...o.sessions].sort((a, b) => a.start - b.start).find((s) => s.issue === nr)!;
 const steps = (o: Outcome, type: string, task: string) =>
   o.events.filter((e) => e.type === type && e.task === task).map((e) => e.step?.name);
 
@@ -297,7 +302,8 @@ describe('loop/main.mts', () => {
     const o = await loop(
       { branches: [], mergeMs: 300, issues: [issue(12), issue(13)] },
       ['12', '13'],
-      { machine: { sessions: 2 } },
+      // both workers wait for each other: a slow runner cannot end the first before the second starts
+      { machine: { sessions: 2 }, env: { FAKE_MEET: '2' } },
     );
     expect(o.status).toBe(0);
     const [a, b] = o.sessions.filter((s) => s.kind === 'work');
@@ -308,7 +314,7 @@ describe('loop/main.mts', () => {
     expect(merges).toEqual(['merge-start', 'merge', 'merge-start', 'merge']);
   });
 
-  it('does not run two issues at once whose Touches: lines overlap; one without the line runs as today (#1805)', async () => {
+  it('does not start an issue whose Touches: overlap one still working or reviewing; one without the line runs as today (#1805)', async () => {
     const o = await loop(
       {
         branches: [],
@@ -321,14 +327,134 @@ describe('loop/main.mts', () => {
       ['12', '13', '14'],
     );
     expect(o.status).toBe(0);
-    expect(o.stdout).toContain('touches the files of #12');
+    expect(o.stdout).toContain('#13 waits for #12: touches the files of #12');
     const at = (call: string) =>
       o.calls.find((c) => c.call === call && c.issue === 12)!.at as number;
-    const first = (nr: number) =>
-      Math.min(...o.sessions.filter((s) => s.issue === nr).map((s) => s.start));
-    expect(first(13)).toBeGreaterThanOrEqual(at('close'));
-    expect(first(14)).toBeLessThan(at('close'));
+    // 13 waits through 12's work and its review
+    const approved12 = o.sessions.find((s) => s.issue === 12 && s.kind === 'review')!;
+    expect(first(o, 13).start).toBeGreaterThanOrEqual(approved12.end);
+    expect(first(o, 14).start).toBeLessThan(at('close'));
     expect(o.stdout.indexOf('#14 start:')).toBeLessThan(o.stdout.indexOf('#13 start:'));
+  });
+
+  it('starts an overlapping issue stacked on the branch of an approved one and merges it after it (ADR 0030)', async () => {
+    const o = await loop(
+      {
+        branches: [],
+        // 12's merge takes a moment: 13's worker starts before it ends
+        mergeMs: 400,
+        issues: [issue(12, { body: 'Touches: src/a.mjs' }), issue(13, { body: 'Touches: src/' })],
+      },
+      ['12', '13'],
+    );
+    expect(o.stderr).toBe('');
+    expect(o.status).toBe(0);
+    expect(o.stdout).toContain('#13 start: [PBI] feat(x): thing 13 stacked on #12 (feat/12-thing)');
+    const approved12 = o.sessions.find((s) => s.issue === 12 && s.kind === 'review')!;
+    const merges = o.calls.filter((c) => c.call === 'merge');
+    expect(first(o, 13)).toMatchObject({ kind: 'work', base: 'feat/12-thing' });
+    expect(first(o, 13).start).toBeGreaterThanOrEqual(approved12.end);
+    expect(first(o, 13).start).toBeLessThan(merges[0]!.at as number);
+    // 13 is retargeted after 12 merged, gets the base merged in and merges into the run's base
+    expect(merges.map((m) => [m.number, m.base])).toEqual([
+      [100, 'main'],
+      [101, 'main'],
+    ]);
+    const retarget = o.calls.find((c) => c.call === 'retarget')!;
+    expect(retarget).toMatchObject({ number: 101, base: 'main' });
+    expect(retarget.at).toBeGreaterThanOrEqual(merges[0]!.at as number);
+    expect(o.calls.some((c) => c.call === 'mergeBase' && c.issue === 13)).toBe(true);
+    expect(o.events.filter((e) => !validate(e))).toEqual([]);
+  });
+
+  it('sends a stacked issue back to waiting when its predecessor needs you; exit 2', async () => {
+    const o = await loop(
+      {
+        branches: [],
+        issues: [
+          issue(12, { body: 'Touches: src/a.mjs', merge: 'refuse' }),
+          issue(13, { body: 'Touches: src/a.mjs' }),
+        ],
+      },
+      ['12', '13'],
+    );
+    expect(o.status).toBe(2);
+    expect(o.stdout).toContain('stacked on #12 (feat/12-thing)');
+    expect(lastLines(o.stdout, 5)).toEqual([
+      'merged: none',
+      'needs you: 1',
+      '  #12 no merge of #100 within 60 minutes after its last change',
+      'waiting: 1',
+      '  #13 stacked on #12, which needs you',
+    ]);
+    // no merge and no needs you for 13: its pull request stays open into 12's branch
+    expect(o.calls.filter((c) => c.call === 'merge')).toEqual([]);
+    expect(o.calls.some((c) => c.call === 'addLabel' && c.issue === 13)).toBe(false);
+    expect(o.events.filter((e) => !validate(e))).toEqual([]);
+  });
+
+  it('merges a chain 12 <- 13 <- 14 in order; 14 stacks on 13 only after 13 is approved', async () => {
+    const o = await loop(
+      {
+        branches: [],
+        mergeMs: 250,
+        issues: [
+          issue(12, { body: 'Touches: src/a.mjs' }),
+          issue(13, { body: 'Touches: src/a.mjs, src/b.mjs' }),
+          issue(14, { body: 'Touches: src/' }),
+        ],
+      },
+      ['12', '13', '14'],
+    );
+    expect(o.status).toBe(0);
+    expect(o.stdout).toContain('#14 start: [PBI] feat(x): thing 14 stacked on #13 (feat/13-thing)');
+    const approved13 = o.sessions.find((s) => s.issue === 13 && s.kind === 'review')!;
+    expect(first(o, 14)).toMatchObject({ base: 'feat/13-thing' });
+    expect(first(o, 14).start).toBeGreaterThanOrEqual(approved13.end);
+    const merges = o.calls.filter((c) => c.call === 'merge');
+    expect(merges.map((m) => [m.number, m.base])).toEqual([
+      [100, 'main'],
+      [101, 'main'],
+      [102, 'main'],
+    ]);
+  });
+
+  it('holds an issue that overlaps two running issues of no one stack', async () => {
+    const o = await loop(
+      {
+        branches: [],
+        issues: [
+          issue(12, { body: 'Touches: src/a.mjs' }),
+          issue(13, { body: 'Touches: src/b.mjs' }),
+          issue(14, { body: 'Touches: src/a.mjs, src/b.mjs' }),
+        ],
+      },
+      ['12', '13', '14'],
+    );
+    expect(o.status).toBe(0);
+    expect(o.stdout).toContain('#14 waits for #12: touches the files of #12');
+    const firstMerge = Math.min(
+      ...o.calls.filter((c) => c.call === 'merge').map((c) => c.at as number),
+    );
+    expect(first(o, 14).start).toBeGreaterThanOrEqual(firstMerge);
+  });
+
+  it('runs two issues at once that share only a docs file in Touches: (#1885)', async () => {
+    const o = await loop(
+      {
+        branches: [],
+        issues: [
+          issue(12, { body: 'Touches: src/a.mjs, docs/x.md' }),
+          issue(13, { body: 'Touches: src/b.mjs, docs/x.md' }),
+        ],
+      },
+      ['12', '13'],
+    );
+    expect(o.status).toBe(0);
+    expect(o.stdout).not.toContain('touches the files of');
+    const close12 = o.calls.find((c) => c.call === 'close' && c.issue === 12)!.at as number;
+    const first13 = Math.min(...o.sessions.filter((s) => s.issue === 13).map((s) => s.start));
+    expect(first13).toBeLessThan(close12);
   });
 
   it('--dry-run prints start or the reason of each issue of a milestone and its Features, and starts nothing', async () => {
@@ -386,6 +512,27 @@ describe('loop/main.mts', () => {
     ]);
     expect(o.sessions).toEqual([]);
     expect(o.events).toEqual([]);
+  });
+
+  it('--dry-run prints where an overlapping issue would stack and which waits', async () => {
+    const o = await loop(
+      {
+        issues: [
+          issue(12, { body: 'Touches: src/a.mjs' }),
+          issue(13, { body: 'Touches: src/b.mjs' }),
+          issue(14, { body: 'Touches: src/a.mjs, src/b.mjs' }),
+          issue(15, { body: 'Touches: src/a.mjs' }),
+        ],
+      },
+      ['12', '13', '14', '15', '--dry-run'],
+    );
+    expect(o.status).toBe(0);
+    expect(o.stdout.trimEnd().split('\n').slice(-4)).toEqual([
+      '#12 start  [PBI] feat(x): thing 12',
+      '#13 start  [PBI] feat(x): thing 13',
+      '#14 waits: touches the files of #12  [PBI] feat(x): thing 14',
+      '#15 start stacked on #12  [PBI] feat(x): thing 15',
+    ]);
   });
 
   it('ends with exit 2: a question needs the owner and is not started again, a waiting issue names its blocker', async () => {

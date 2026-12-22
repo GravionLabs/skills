@@ -20,15 +20,16 @@ describe('ag-mcp version pin', () => {
     }
   });
 
-  it('names the same version in ng-ag-grid and the MCP reference of ng-implementation', () => {
-    const versions = (file: string): string[] => {
-      const text = files.find((entry) => entry.file === file)?.text ?? '';
-      return [...text.matchAll(pinned)].map((match) => match[1] ?? '');
-    };
-    const setup = versions(path.join('ng-ag-grid', 'references', 'setup.md'));
-    const mcp = versions(path.join('ng-implementation', 'references', 'mcp.md'));
-    expect(setup.length).toBeGreaterThan(0);
-    expect(mcp.length).toBeGreaterThan(0);
-    expect(new Set([...setup, ...mcp]).size).toBe(1);
+  it('has the server block once, in ng-ag-grid, with one version', () => {
+    const blocks = files.flatMap(({ file, text }) =>
+      [...text.matchAll(/"ag-mcp":\s*\{/g)].map(() => file),
+    );
+    expect(blocks).toEqual([path.join('ng-ag-grid', 'references', 'setup.md')]);
+
+    const pins = files.flatMap(({ file, text }) =>
+      [...text.matchAll(pinned)].map((match) => ({ file, version: match[1] ?? '' })),
+    );
+    expect([...new Set(pins.map((pin) => pin.file))]).toEqual(blocks);
+    expect(new Set(pins.map((pin) => pin.version)).size).toBe(1);
   });
 });

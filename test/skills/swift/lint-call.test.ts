@@ -6,18 +6,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const root = path.resolve(__dirname, '../../..');
 const skill = readFileSync(path.join(root, 'skills/swift/swift-implementation/SKILL.md'), 'utf8');
-const section = /^## Format$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(skill)?.[1] ?? '';
 
-describe('swift-implementation ## Format', () => {
+describe('swift-implementation lint call', () => {
   let repo = '';
   beforeAll(() => {
-    repo = mkdtempSync(path.join(tmpdir(), 'swift-format-'));
+    repo = mkdtempSync(path.join(tmpdir(), 'swift-lint-'));
     spawnSync('git', ['init', '-q'], { cwd: repo });
   });
   afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
-  it('names a call that Format-Changed.ps1 resolves to swift format on .swift', () => {
-    const call = /Format-Changed\.ps1 ([^`]+)`/.exec(section)?.[1] ?? '';
+  it('names a call that Format-Changed.ps1 resolves to the strict lint on .swift', () => {
+    const call = /Format-Changed\.ps1 ([^`]+)`/.exec(skill)?.[1] ?? '';
     // the arguments of the skill: quoted values keep their spaces
     const args = (call.match(/'[^']*'|\S+/g) ?? []).map((a) => a.replaceAll("'", ''));
     const r = spawnSync(
@@ -31,13 +30,13 @@ describe('swift-implementation ## Format', () => {
       ],
       { cwd: repo, encoding: 'utf8' },
     );
-    expect(r.status).toBe(0);
+    expect(r.status, r.stderr).toBe(0);
     expect(JSON.parse(r.stdout)).toEqual([
       {
         tool: null,
         extensions: ['.swift'],
         requires: null,
-        commands: ['swift format --in-place {files}'],
+        commands: ['swift format lint --strict {files}'],
       },
     ]);
   });

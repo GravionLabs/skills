@@ -33,6 +33,21 @@
 .PARAMETER AutoInstall
     Attempt to automatically install missing tools using platform package managers.
 
+.PARAMETER Limits
+    Derive VITEST_MAX_WORKERS from the cores and RAM of the machine,
+    max(1, min(floor(cores / 2), floor(RAM in GB / 7.5))), and write it where every
+    process of the user reads it: Linux ~/.config/environment.d/ plus
+    systemctl --user set-environment, macOS launchctl setenv (the running login session
+    only, it does not survive a reboot), Windows the user environment.
+    Only a differing value is written. Reports running GUI processes without the value.
+    Also merges, as text and keeping every other key, Cargo [build] jobs =
+    max(2, floor(cores / 2)) into ~/.cargo/config.toml and org.gradle.workers.max (the
+    Vitest value) and org.gradle.daemon.idletimeout=900000 into ~/.gradle/gradle.properties.
+    org.gradle.jvmargs is never written.
+
+.PARAMETER Check
+    Like -Limits, but changes nothing: reports each differing value and exits 1 when one differs.
+
 .EXAMPLE
     pwsh scripts/Check-Prerequisites.ps1
     # Checks core and runtime prerequisites
@@ -43,12 +58,17 @@
     pwsh scripts/Check-Prerequisites.ps1 -AutoInstall
     # Auto-installs missing tools
 
+    pwsh scripts/Check-Prerequisites.ps1 -Limits
+    # Sets VITEST_MAX_WORKERS from cores and RAM (-Check only reports)
+
 .LINK
     https://github.com/GravionLabs/skills/blob/main/site/prerequisites.md
 #>
 param(
     [switch]$Full,
     [switch]$AutoInstall,
+    [switch]$Limits,
+    [switch]$Check,
     [switch]$Help
 )
 
@@ -125,6 +145,357 @@ function Install-Tool {
         Write-Host "    ✗ Installation failed: $_" -ForegroundColor Red
         return $false
     }
+}
+
+# ===== Machine limits (-Limits, -Check) =====
+# the Vitest worker limit of a machine; the Cargo and Gradle limits reuse it
+function Get-VitestMaxWorkers {
+    param([int]$Cores, [double]$MemoryGB)
+
+    return [int][Math]::Max(1, [Math]::Min([Math]::Floor($Cores / 2), [Math]::Floor($MemoryGB / 7.5)))
+}
+
+# the logical cores and the RAM in GB (1024^3 bytes) of the machine; MemoryGB is 0 when unknown.
+# CHECK_PREREQUISITES_PROC replaces /proc (tests)
+function Get-MachineResources {
+    $cores = [Environment]::ProcessorCount
+    $bytes = 0
+    try {
+        if ($OS_Windows) {
+            $bytes = [double](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
+        } elseif ($OS_MacOS) {
+            $cores = [int]"$(& sysctl -n hw.ncpu)".Trim()
+            $bytes = [double]"$(& sysctl -n hw.memsize)".Trim()
+        } else {
+            if (Test-Tool 'nproc') { $cores = [int]"$(& nproc)".Trim() }
+            $meminfo = Join-Path $procRoot 'meminfo'
+            $found = [regex]::Match((Get-Content -LiteralPath $meminfo -Raw), 'MemTotal:\s+(\d+)\s*kB')
+            if ($found.Success) { $bytes = [double]$found.Groups[1].Value * 1024 }
+        }
+    } catch {
+        $bytes = 0
+    }
+    return [pscustomobject]@{ Cores = $cores; MemoryGB = $bytes / 1GB }
+}
+
+$procRoot = $env:CHECK_PREREQUISITES_PROC ? $env:CHECK_PREREQUISITES_PROC : '/proc'
+
+# the last definition of $Name in ~/.config/environment.d/*.conf (files in byte order, the last one wins), else nothing
+function Get-EnvironmentDEntry {
+    param([string]$Directory, [string]$Name)
+
+    $names = @(Get-ChildItem -LiteralPath $Directory -File -Filter '*.conf' -ErrorAction SilentlyContinue | ForEach-Object Name)
+    [Array]::Sort($names, [StringComparer]::Ordinal)
+    $entry = $null
+    foreach ($fileName in $names) {
+        $file = Join-Path $Directory $fileName
+        $lines = @(Get-Content -LiteralPath $file)
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            $m = [regex]::Match($lines[$i], "^\s*$([regex]::Escape($Name))\s*=\s*(.*?)\s*$")
+            if ($m.Success) { $entry = [pscustomobject]@{ File = $file; Line = $i; Value = $m.Groups[1].Value.Trim('"', "'") } }
+        }
+    }
+    return $entry
+}
+
+# the value of $Name in `systemctl --user show-environment`; $null when systemctl is missing or fails
+function Get-SystemdUserValue {
+    param([string]$Name)
+
+    if (-not (Test-Tool 'systemctl')) { return $null }
+    $lines = @(& systemctl --user show-environment 2>$null)
+    if ($LASTEXITCODE -ne 0) { return $null }
+    $line = $lines | Where-Object { "$_".StartsWith("$Name=") } | Select-Object -Last 1
+    return $line ? "$line".Substring($Name.Length + 1) : ''
+}
+
+# names of running GUI processes of the user whose environment lacks $Name=$Value; empty on Windows (not readable)
+function Get-GuiProcessesWithoutValue {
+    param([string]$Name, [string]$Value)
+
+    $wanted = "$Name=$Value"
+    $found = @()
+    if ($OS_Linux) {
+        # a GUI process has DISPLAY or WAYLAND_DISPLAY; environ of another user's process is not readable
+        foreach ($proc in @(Get-ChildItem -LiteralPath $procRoot -Directory -ErrorAction SilentlyContinue | Where-Object Name -Match '^\d+$')) {
+            try {
+                $environ = [IO.File]::ReadAllText((Join-Path $proc.FullName 'environ')).Split([char]0)
+            } catch { continue }
+            if (-not ($environ | Where-Object { $_ -match '^(DISPLAY|WAYLAND_DISPLAY)=' })) { continue }
+            if ($environ -contains $wanted) { continue }
+            $comm = Join-Path $proc.FullName 'comm'
+            $found += (Test-Path -LiteralPath $comm) ? "$(Get-Content -LiteralPath $comm -TotalCount 1)".Trim() : $proc.Name
+        }
+    } elseif ($OS_MacOS) {
+        # a GUI process runs from <name>.app/Contents/MacOS; ps -E appends its environment to the command
+        $pattern = "(^|\s)$([regex]::Escape($wanted))(\s|$)"
+        foreach ($line in @(& ps -Eww -x -o pid= -o command= 2>$null)) {
+            $app = [regex]::Match("$line", '([^/]+)\.app/Contents/MacOS/')
+            if ($app.Success -and "$line" -notmatch $pattern) { $found += $app.Groups[1].Value }
+        }
+    }
+    return @($found | Sort-Object -Unique)
+}
+
+# the Cargo jobs of a machine: max(2, floor(cores / 2))
+function Get-CargoJobs {
+    param([int]$Cores)
+
+    return [int][Math]::Max(2, [Math]::Floor($Cores / 2))
+}
+
+# the Gradle daemon idle timeout in ms (15 minutes)
+$gradleIdleTimeout = '900000'
+
+# the text of a file, '' when it does not exist
+function Read-ConfigText {
+    param([string]$Path)
+
+    return (Test-Path -LiteralPath $Path -PathType Leaf) ? [IO.File]::ReadAllText($Path) : ''
+}
+
+# the lines of a text without the final line break, and the line break the text uses (LF when it has none)
+function Split-ConfigText {
+    param([string]$Text)
+
+    $eol = $Text.Contains("`r`n") ? "`r`n" : "`n"
+    $lines = @($Text -split '\r?\n')
+    if ($lines.Count -gt 0 -and $lines[-1] -eq '') { $lines = @($lines | Select-Object -SkipLast 1) }
+    return [pscustomobject]@{ Lines = $lines; Eol = $eol }
+}
+
+function Join-ConfigText {
+    param([string[]]$Lines, [string]$Eol)
+
+    return $Lines.Count ? (($Lines -join $Eol) + $Eol) : ''
+}
+
+# the line index of `jobs` below [build] (or a top-level build.jobs) in a Cargo config, and the index of the [build] header; -1 when absent.
+# The file is read as text: there is no TOML parser
+function Find-CargoJobsLine {
+    param([string[]]$Lines)
+
+    $section = ''
+    $header = -1
+    $jobs = -1
+    for ($i = 0; $i -lt $Lines.Count; $i++) {
+        $line = $Lines[$i]
+        if ($line -match '^\s*#') { continue }
+        $sectionMatch = [regex]::Match($line, '^\s*\[(\[?)\s*([^\[\]]*?)\s*\]\]?\s*(#.*)?$')
+        if ($sectionMatch.Success) {
+            $section = $sectionMatch.Groups[1].Value ? "[[$($sectionMatch.Groups[2].Value)]]" : $sectionMatch.Groups[2].Value
+            if ($section -eq 'build' -and $header -lt 0) { $header = $i }
+            continue
+        }
+        if (($section -eq 'build' -and $line -match '^\s*jobs\s*=') -or ($section -eq '' -and $line -match '^\s*build\.jobs\s*=')) { $jobs = $i }
+    }
+    return [pscustomobject]@{ Header = $header; Jobs = $jobs }
+}
+
+# the value of `jobs` in [build], $null when not set
+function Get-CargoJobsValue {
+    param([string]$Text)
+
+    $split = Split-ConfigText $Text
+    $found = Find-CargoJobsLine $split.Lines
+    if ($found.Jobs -lt 0) { return $null }
+    $m = [regex]::Match($split.Lines[$found.Jobs], '=\s*([^#]*?)\s*(#.*)?$')
+    return $m.Groups[1].Value.Trim('"', "'")
+}
+
+# the text with `jobs` of [build] set to $Value; every other line stays as it is
+function Set-CargoJobsText {
+    param([string]$Text, [string]$Value)
+
+    $split = Split-ConfigText $Text
+    $lines = [Collections.Generic.List[string]]::new([string[]]$split.Lines)
+    $found = Find-CargoJobsLine $split.Lines
+    if ($found.Jobs -ge 0) {
+        $key = $lines[$found.Jobs] -match '^\s*build\.jobs' ? 'build.jobs' : 'jobs'
+        $lines[$found.Jobs] = "$key = $Value"
+    } elseif ($found.Header -ge 0) {
+        $lines.Insert($found.Header + 1, "jobs = $Value")
+    } else {
+        if ($lines.Count -gt 0 -and $lines[$lines.Count - 1].Trim() -ne '') { $lines.Add('') }
+        $lines.Add('[build]')
+        $lines.Add("jobs = $Value")
+    }
+    return Join-ConfigText $lines.ToArray() $split.Eol
+}
+
+# the line index of the last definition of $Key in a Java properties text, -1 when absent (the last one wins)
+function Find-PropertyLine {
+    param([string[]]$Lines, [string]$Key)
+
+    $index = -1
+    for ($i = 0; $i -lt $Lines.Count; $i++) {
+        if ($Lines[$i] -match "^\s*$([regex]::Escape($Key))\s*[=:\s]") { $index = $i }
+    }
+    return $index
+}
+
+function Get-PropertyValue {
+    param([string]$Text, [string]$Key)
+
+    $lines = (Split-ConfigText $Text).Lines
+    $index = Find-PropertyLine $lines $Key
+    if ($index -lt 0) { return $null }
+    return [regex]::Replace($lines[$index], "^\s*$([regex]::Escape($Key))\s*[=:\s]\s*", '').Trim()
+}
+
+# the text with $Key set to $Value on the line of its last definition, else appended
+function Set-PropertyText {
+    param([string]$Text, [string]$Key, [string]$Value)
+
+    $split = Split-ConfigText $Text
+    $lines = [Collections.Generic.List[string]]::new([string[]]$split.Lines)
+    $index = Find-PropertyLine $split.Lines $Key
+    if ($index -ge 0) { $lines[$index] = "$Key=$Value" } else { $lines.Add("$Key=$Value") }
+    return Join-ConfigText $lines.ToArray() $split.Eol
+}
+
+# the file targets of the Cargo and Gradle limits in the home directory
+function Get-ToolLimitTargets {
+    param([int]$Cores, [string]$Workers)
+
+    $userHome = $env:HOME ? $env:HOME : $env:USERPROFILE
+    $targets = @()
+
+    $cargoFile = Join-Path $userHome '.cargo/config.toml'
+    $jobs = "$(Get-CargoJobs $Cores)"
+    $cargoText = Read-ConfigText $cargoFile
+    # the new text is computed here: a closure cannot call the functions of the script
+    $cargoNew = Set-CargoJobsText $cargoText $jobs
+    $targets += [pscustomobject]@{
+        Name = 'Cargo [build] jobs'
+        Value = $jobs
+        Where = $cargoFile
+        Current = Get-CargoJobsValue $cargoText
+        Write = {
+            $null = New-Item -ItemType Directory -Path (Split-Path $cargoFile) -Force
+            [IO.File]::WriteAllText($cargoFile, $cargoNew)
+        }.GetNewClosure()
+    }
+
+    # org.gradle.jvmargs is never written: the user-level file wins over the gradle.properties of a project and would replace its heap setting
+    $gradleFile = Join-Path $userHome '.gradle/gradle.properties'
+    # both keys are set one after the other: the second text builds on the first
+    $gradleText = Read-ConfigText $gradleFile
+    foreach ($property in @(@('org.gradle.workers.max', $Workers), @('org.gradle.daemon.idletimeout', $gradleIdleTimeout))) {
+        $key = $property[0]
+        $propertyValue = $property[1]
+        $before = $gradleText
+        $gradleText = Set-PropertyText $gradleText $key $propertyValue
+        $after = $gradleText
+        $targets += [pscustomobject]@{
+            Name = $key
+            Value = $propertyValue
+            Where = $gradleFile
+            Current = Get-PropertyValue $before $key
+            Write = {
+                $null = New-Item -ItemType Directory -Path (Split-Path $gradleFile) -Force
+                [IO.File]::WriteAllText($gradleFile, $after)
+            }.GetNewClosure()
+        }
+    }
+    return $targets
+}
+
+# compares (with -Check) or writes (-Limits) the machine limits; returns the number of differing values (-Check) or failed writes
+function Invoke-Limits {
+    param([switch]$ReportOnly)
+
+    Write-Host "`n=== Machine limits ===" -ForegroundColor Cyan
+    $machine = Get-MachineResources
+    if ($machine.MemoryGB -le 0) {
+        Write-Host "  ✗ The RAM of this machine could not be read; nothing is $($ReportOnly ? 'checked' : 'written')." -ForegroundColor Red
+        return 1
+    }
+    $name = 'VITEST_MAX_WORKERS'
+    $value = "$(Get-VitestMaxWorkers $machine.Cores $machine.MemoryGB)"
+    Write-Host ("  {0} cores, {1:0.#} GB RAM → {2}={3} (max(1, min(floor(cores / 2), floor(GB / 7.5))))" -f $machine.Cores, $machine.MemoryGB, $name, $value)
+
+    # each target: what it holds now, and how to write it
+    $targets = @()
+    if ($OS_Linux) {
+        $envDir = Join-Path $env:HOME '.config/environment.d'
+        $entry = Get-EnvironmentDEntry $envDir $name
+        $file = $entry ? $entry.File : (Join-Path $envDir 'gravionlabs-limits.conf')
+        $targets += [pscustomobject]@{
+            Where = $file
+            Current = $entry ? $entry.Value : $null
+            Write = {
+                if ($entry) {
+                    $lines = @(Get-Content -LiteralPath $entry.File)
+                    $lines[$entry.Line] = "$name=$value"
+                } else {
+                    $null = New-Item -ItemType Directory -Path $envDir -Force
+                    $lines = @(if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file }) + "$name=$value"
+                }
+                [IO.File]::WriteAllText($file, (($lines -join "`n") + "`n"))
+            }.GetNewClosure()
+        }
+        $systemd = Get-SystemdUserValue $name
+        if ($null -eq $systemd) {
+            Write-Host "  ! systemctl --user not reachable: only $file applies, from the next login" -ForegroundColor Yellow
+        } else {
+            $targets += [pscustomobject]@{
+                Where = 'systemctl --user environment'
+                Current = $systemd
+                Write = { & systemctl --user set-environment "$name=$value"; if ($LASTEXITCODE -ne 0) { throw "systemctl exited $LASTEXITCODE" } }.GetNewClosure()
+            }
+        }
+    } elseif ($OS_MacOS) {
+        $targets += [pscustomobject]@{
+            Where = 'launchctl getenv'
+            Current = "$(& launchctl getenv $name 2>$null)".Trim()
+            Write = { & launchctl setenv $name $value; if ($LASTEXITCODE -ne 0) { throw "launchctl exited $LASTEXITCODE" } }.GetNewClosure()
+        }
+        # nothing persistent on macOS: a value set at login needs its own ADR (persistence check)
+        Write-Host "  ! macOS: launchctl setenv applies to the running login session only; it does not survive a reboot, run -Limits again after one" -ForegroundColor Yellow
+    } else {
+        $targets += [pscustomobject]@{
+            Where = 'user environment'
+            Current = [Environment]::GetEnvironmentVariable($name, 'User')
+            Write = { [Environment]::SetEnvironmentVariable($name, $value, 'User') }.GetNewClosure()
+        }
+    }
+
+    # Cargo jobs and Gradle workers of the user files (text merge, other keys stay)
+    $cargoJobs = Get-CargoJobs $machine.Cores
+    Write-Host "  Cargo [build] jobs=$cargoJobs (max(2, floor(cores / 2))), org.gradle.workers.max=$value, org.gradle.daemon.idletimeout=$gradleIdleTimeout"
+    $targets += @(Get-ToolLimitTargets $machine.Cores $value)
+
+    $problems = 0
+    foreach ($target in $targets) {
+        $targetName = $target.Name ? $target.Name : $name
+        $targetValue = $target.Name ? $target.Value : $value
+        if ("$($target.Current)" -eq $targetValue) {
+            Write-Host "  ✓ $targetName=$targetValue in $($target.Where)" -ForegroundColor Green
+            continue
+        }
+        $now = $null -eq $target.Current -or $target.Current -eq '' ? 'not set' : $target.Current
+        if ($ReportOnly) {
+            Write-Host "  ✗ $targetName in $($target.Where): $now, should be $targetValue" -ForegroundColor Red
+            $problems++
+            continue
+        }
+        try {
+            $null = & $target.Write
+            Write-Host "  ✓ $targetName=$targetValue written to $($target.Where) (was $now)" -ForegroundColor Green
+        } catch {
+            Write-Host "  ✗ Writing $targetName to $($target.Where) failed: $_" -ForegroundColor Red
+            $problems++
+        }
+    }
+
+    $stale = @(Get-GuiProcessesWithoutValue $name $value)
+    if ($stale) {
+        Write-Host "  ! Running GUI processes without $name=$value (restart them or log in again): $($stale -join ', ')" -ForegroundColor Yellow
+    } elseif ($OS_Windows) {
+        Write-Host "  ! Apps started before the change do not see it: restart them." -ForegroundColor Yellow
+    }
+    return $problems
 }
 
 # ===== CORE Prerequisites =====
@@ -640,12 +1011,20 @@ if ($Full) {
     }
 }
 
+# ===== Machine limits: opt-in =====
+$limitProblems = ($Limits -or $Check) ? (Invoke-Limits -ReportOnly:$Check) : 0
+
 # ===== Summary =====
 Write-Host "`n=== Summary ===" -ForegroundColor Cyan
 
+if ($limitProblems) {
+    $limitNote = $Check ? 'differ (run with -Limits to write them)' : 'could not be written'
+    Write-Host "✗ $limitProblems machine limit value(s) $limitNote" -ForegroundColor Red
+}
+
 if ($results.missing.Count -eq 0) {
     Write-Host "✓ All required prerequisites are installed!" -ForegroundColor Green
-    exit 0
+    exit ($limitProblems ? 1 : 0)
 } else {
     $installHints = @{
         'PowerShell' = @{ windows = 'winget install Microsoft.PowerShell'; macos = 'brew install powershell'; linux = 'sudo apt-get install powershell' }

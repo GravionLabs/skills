@@ -36,10 +36,16 @@ function landed(dir: string): boolean {
   return false;
 }
 
+/** The screenshots of a worker (`implementation`, runner contract): never committed, kept out of the removal check (#1844). */
+const PROOF = '.agents/proof/';
+
 /** Why a worktree must stay (uncommitted changes, commits on no remote, unreadable), else `undefined`. */
 export function unsafeReason(dir: string): string | undefined {
   try {
-    if (git(dir, 'status', '--porcelain')) return 'uncommitted changes';
+    const changed = git(dir, 'status', '--porcelain', '--untracked-files=all')
+      .split('\n')
+      .filter((line) => line && !(line.startsWith('?? ') && line.slice(3).startsWith(PROOF)));
+    if (changed.length) return 'uncommitted changes';
     const unpushed = Number(git(dir, 'rev-list', '--count', 'HEAD', '--not', '--remotes'));
     if (unpushed > 0 && !landed(dir))
       return `${unpushed} unpushed commit${unpushed === 1 ? '' : 's'}`;
@@ -70,6 +76,7 @@ export const worktreesDir = (root: string): string => path.join(root, '.worktree
 /** The worktree `<root>/.worktrees/wt-<name>`; the folder is kept out of `git status` before the first one. */
 export function worktreePath(root: string, name: string | number): string {
   ensureWorktreesExcluded(root);
+  ensureProofExcluded(root);
   return path.join(worktreesDir(root), `wt-${name}`);
 }
 
@@ -77,8 +84,23 @@ export function worktreePath(root: string, name: string | number): string {
 export function ensureWorktreesExcluded(root: string): void {
   try {
     mkdirSync(worktreesDir(root), { recursive: true });
+  } catch {
+    // an unreadable checkout has no worktree to hide
+    return;
+  }
+  excludeOnce(root, '/.worktrees/', '.worktrees/wt-x');
+}
+
+/** Adds `/.agents/proof/` to `.git/info/exclude` unless an ignore rule covers it already (written once, #1844). */
+export function ensureProofExcluded(root: string): void {
+  excludeOnce(root, `/${PROOF}`, `${PROOF}wt-x`);
+}
+
+/** Appends `entry` to the exclude file of the common git dir unless `probe` is ignored or the entry is there. */
+function excludeOnce(root: string, entry: string, probe: string): void {
+  try {
     try {
-      git(root, 'check-ignore', '--quiet', '.worktrees/wt-x');
+      git(root, 'check-ignore', '--quiet', probe);
       return;
     } catch {
       // not ignored yet
@@ -87,9 +109,9 @@ export function ensureWorktreesExcluded(root: string): void {
     mkdirSync(path.dirname(exclude), { recursive: true });
     const text = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
     // a bare clone: check-ignore fails there, so the file itself says whether the entry exists
-    if (text.split(/\r?\n/).some((line) => line.trim() === '/.worktrees/')) return;
-    appendFileSync(exclude, `${text && !text.endsWith('\n') ? '\n' : ''}/.worktrees/\n`);
+    if (text.split(/\r?\n/).some((line) => line.trim() === entry)) return;
+    appendFileSync(exclude, `${text && !text.endsWith('\n') ? '\n' : ''}${entry}\n`);
   } catch {
-    // an unreadable checkout has no worktree to hide
+    // an unreadable checkout has nothing to hide
   }
 }

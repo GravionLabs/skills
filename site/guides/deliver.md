@@ -49,7 +49,7 @@ Install the `deliver-loop` command with `skills-manage` ([launcher](#the-deliver
 
 - A number is a PBI, a Bug or a Feature (its open PBIs and Bugs); `M<nnn>` is a milestone, with the open PBIs and Bugs in it and below its open Features. Several at once are allowed.
 - An issue starts with a valid ready mark (`planner refine <nr>`), no hold label (`interactive`, `needs-decision`, `decision:<type>`, …), no open `blocked-by` link and no unmet `Requires:` line. Otherwise it waits, and the log says why.
-- With [pinax](https://github.com/GravionLabs/pinax) 0.14.0 or newer on `PATH`, the loop selects from its local copy of your repository's issues, which saves API quota. Each issue is read from GitHub once more before it starts. Without it, or when it fails, the loop reads with `gh`.
+- With [pinax](https://github.com/GravionLabs/pinax) 0.14.0 or newer on `PATH`, the loop selects from its local copy of your repository's issues, which saves API quota. Repositories of the same owner (an upstream named by `Requires:`, for example) are read from it too, and so are those you list in `trustedRepos` of the [machine config](machine-setup.md). Each issue is read from GitHub once more before it starts. Without it, or when it fails, the loop reads with `gh`.
 - GitHub is the only state: stop the loop at any time and run the same command again. An issue with an open pull request goes on from it.
 - An issue gets at most 5 worker sessions per run, whatever starts them; reviews are not counted.
 - A milestone with a legacy title such as `1.3.0`: see [Migrate legacy milestones](release.md#migrate-legacy-milestones).

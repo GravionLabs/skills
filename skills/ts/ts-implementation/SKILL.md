@@ -8,11 +8,7 @@ metadata:
 ## Framework
 
 - **Tests**: Vitest — see `ts-test`
-- **Format/Lint**: oxfmt + oxlint (`setup-oxc-husky`, ADR 0006 of GravionLabs/skills); projects not yet migrated keep Biome or ESLint + Prettier — see `## Format`
-
-## Format
-
-Run after green tests, before the commit: `pwsh <implementation dir>/scripts/Format-Changed.ps1 -Language ts` (`-Check` for the check commands; not-configured, override: references/format.md of `implementation`); `<implementation dir>` is the folder of the shared skill `implementation`, not of this skill: `../implementation` from this skill's folder, `../../shared/implementation` in a checkout of the skills repository
+- **Format/Lint**: oxfmt + oxlint (`setup-oxc-husky`, ADR 0006 of GravionLabs/skills); projects not yet migrated keep Biome or ESLint + Prettier
 
 ## Imports
 
@@ -24,18 +20,8 @@ Run after green tests, before the commit: `pwsh <implementation dir>/scripts/For
 - Async: `async/await` only, no raw `.then()`.
 - File naming: `kebab-case.ts`.
 
-## Tests
-
-Runner config, test file naming, mocking and coverage live in `ts-test`.
-
-## Gate
-
-`pnpm check:changed`, once when done: `../../shared/implementation/references/gate.md`.
-
 ## Review rules
 
-- 🔴 Lint run (`Format-Changed.ps1 -Lint -Language ts` of the shared skill `implementation`, see `## Format`; oxlint, ESLint or Biome) exits non-zero: error-level findings; 🟡 warning-level findings
 - `strict: true` in `tsconfig.json`
 - ESM `import` only; `path.join`/`path.resolve` for file paths
-- No `eval()`/`new Function()`; validate input before queries, paths, shell commands
-- Tests isolated with specific assertions (not just `toBeTruthy()`) — rules in `ts-test`
+- Tests follow `ts-test`

@@ -29,6 +29,7 @@ import {
   FakeSessions,
   fail,
   pass,
+  sha,
   world,
 } from './deliver/issue-fakes.ts';
 
@@ -77,9 +78,12 @@ async function autoMergeOverGh(issues: number[]) {
     closed_at: p.merged ? at : null,
     body: `Closes #${p.nr}`,
     head: { ref: `feat/${p.nr}-t`, sha: p.head, repo: { full_name: 'o/r' } },
+    base: { ref: BASE },
   });
+  const deleted: string[] = [];
   const gh: GhRun = async (args) => {
     const [command, route = '', number] = args;
+    if (args[2] === 'DELETE' && args[3]!.includes('/git/refs/')) deleted.push(args[3]!);
     const query = args.at(-1)!;
     const pull = of.find((p) => String(p.pull) === number);
     if (command === 'pr' && route === 'view')
@@ -156,7 +160,7 @@ async function autoMergeOverGh(issues: number[]) {
       return deliverIssue({ ...fresh().input, issue: nr, github, session });
     }),
   );
-  return { counts, merges, ends };
+  return { counts, merges, ends, deleted };
 }
 
 describe('deliverIssue: the state table', () => {
@@ -589,6 +593,8 @@ describe('deliverIssue: auto-merge (#1834)', () => {
       'utf8',
     );
     expect(cause).toContain(kind === 'red' ? 'log of ci: error TS2322' : 'conflicts with');
+    if (kind === 'conflict')
+      expect(cause).toContain('conflicting Markdown file keep the content of both sides');
   });
 
   it('turns auto-merge off for a head that is not the approved commit and reviews it', async () => {
@@ -642,8 +648,11 @@ describe('deliverIssue: auto-merge (#1834)', () => {
   });
 
   it('counts no check-run, status or workflow-run route while auto-merge waits, over a fake gh', async () => {
-    const { counts, merges, ends } = await autoMergeOverGh([12]);
+    const { counts, merges, ends, deleted } = await autoMergeOverGh([12]);
     expect(ends).toEqual([{ end: 'merged', pull: 100 }]);
+    expect(deleted).toEqual(['repos/o/r/git/refs/heads/feat/12-t']);
+    // the branch name is in no route key
+    expect(counts.byRoute['repos/{repo}/git/refs/*']?.calls).toBe(1);
     expect(merges).toEqual([
       [
         'pr',
@@ -691,6 +700,54 @@ describe('deliverIssue: auto-merge (#1834)', () => {
     expect(gh.merges).toEqual([{ number: 100, commit: head, method: 'squash' }]);
     expect(gh.autoMergeCalls).toEqual(required ? [`enable ${head}`] : []);
     expect(gh.autoMerged).toEqual([]);
+  });
+});
+
+describe('deliverIssue: the head branch after the merge (#1815)', () => {
+  const branch = 'feat/12-a-thing';
+
+  it.each([
+    ['the loop merged', false],
+    ['auto-merge merged', true],
+  ])('is deleted when %s', async (_n, required) => {
+    const { gh, input } = fresh();
+    if (required) gh.required = ['ci'];
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(gh.deletedBranches).toEqual([branch]);
+  });
+
+  it.each([
+    ['head', { head: branch, base: 'main' }],
+    ['base', { head: 'feat/13-on-top', base: branch }],
+  ])('is kept when another open pull request has it as %s', async (_n, other) => {
+    const { gh, input } = fresh();
+    gh.others.push(other);
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(gh.deletedBranches).toEqual([]);
+  });
+
+  it('is kept when the pull request is only found merged', async () => {
+    const { gh, input } = fresh();
+    gh.push().state = 'merged';
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(gh.deletedBranches).toEqual([]);
+  });
+
+  it('is one log line when the delete fails, never a needs you', async () => {
+    const { gh, input } = fresh();
+    gh.onCall = (name) => {
+      if (name === 'deleteBranch')
+        throw Object.assign(new Error('Command failed: gh'), {
+          stderr: 'gh: Reference does not exist (HTTP 422)\nmore',
+        });
+    };
+    const lines: string[] = [];
+    const end = await deliverIssue({ ...input, log: (text) => lines.push(text) });
+    expect(end).toEqual({ end: 'merged', pull: 100 });
+    expect(lines.filter((l) => l.includes(branch))).toEqual([
+      `#12 branch ${branch} not deleted: gh: Reference does not exist (HTTP 422)`,
+    ]);
+    expect(gh.comments).toEqual([]);
   });
 });
 
@@ -756,6 +813,281 @@ describe('deliverIssue: ends without a session', () => {
     await deliverIssue(input);
     expect(gh.comments).toHaveLength(1);
     expect(gh.issueText.labels.filter((l) => l === 'agent:handover')).toHaveLength(1);
+  });
+});
+
+describe('a pull request of the issue into another issue branch (#1882)', () => {
+  const at = '2026-12-15T08:00:00Z';
+  const restPull = (number: number, head: string, base: string, merged = false) => ({
+    number,
+    html_url: `u/${number}`,
+    state: merged ? 'closed' : 'open',
+    merged_at: merged ? at : null,
+    closed_at: merged ? at : null,
+    body: 'Closes #12',
+    head: { ref: head, sha: headOf(number), repo: { full_name: 'o/r' } },
+    base: { ref: base },
+  });
+  /** A `gh` with open and closed lists, ETag answers for the lists, and a record of every call. */
+  function listGh(open: unknown[], closed: unknown[] = []) {
+    const calls: string[][] = [];
+    const gh: GhRun = async (args) => {
+      calls.push(args);
+      const route = args[1] ?? '';
+      if (args.includes('If-None-Match: "e"'))
+        throw Object.assign(new Error('gh'), { stderr: 'gh: HTTP 304', stdout: '' });
+      const answer = (body: unknown) => `HTTP/2.0 200 OK\nEtag: "e"\n\n${JSON.stringify(body)}`;
+      if (route.includes('pulls?state=open')) return answer(open);
+      if (route.includes('pulls?state=closed')) return answer(closed);
+      if (route.endsWith('/issues/12')) return answer({ number: 12, created_at: at });
+      if (route.includes('/events')) return answer([]);
+      if (args[0] === 'pr' && route === 'view')
+        return JSON.stringify({
+          state: 'OPEN',
+          headRefOid: 'h',
+          mergeable: 'MERGEABLE',
+          commits: [],
+        });
+      return '';
+    };
+    return { gh, calls };
+  }
+
+  it('finds the open pull request into feat/7-x and continues it with --base feat/7-x', async () => {
+    const { gh: run, calls } = listGh([
+      restPull(5, 'feat/12-a', 'feat/7-x'),
+      restPull(6, 'feat/12-b', 'develop'),
+      restPull(8, 'feat/13-c', 'feat/7-x'),
+    ]);
+    const pulls = await createGitHub({ repo: 'o/r', gh: run }).pulls(12, BASE);
+    expect(pulls.map((p) => [p.number, p.base, p.state])).toEqual([[5, 'feat/7-x', 'open']]);
+    expect(calls.map((c) => c[1]).filter((r) => r?.includes('/pulls?'))).toEqual([
+      'repos/o/r/pulls?state=open&per_page=100',
+      'repos/o/r/pulls?state=closed&sort=updated&direction=desc&per_page=100',
+    ]);
+
+    const { gh, sessions, input } = fresh();
+    gh.push().base = 'feat/7-x';
+    sessions.reviews.push(FakeSessions.changes);
+    await deliverIssue(input);
+    expect(flag(sessions.of('worker')[0]!.input.prompt, 'base')).toBe('feat/7-x');
+  });
+
+  it('a new worker goes into the base of the run', async () => {
+    const { sessions, input } = fresh();
+    sessions.workers.push(FakeSessions.question);
+    await deliverIssue(input);
+    expect(flag(sessions.of('worker')[0]!.input.prompt, 'base')).toBe(BASE);
+  });
+
+  it('a pull request merged into feat/7-x, not the base, needs you and closes nothing', async () => {
+    const { gh: run } = listGh([], [restPull(5, 'feat/12-a', 'feat/7-x', true)]);
+    const [found] = await createGitHub({ repo: 'o/r', gh: run }).pulls(12, BASE);
+    expect([found?.number, found?.base, found?.state]).toEqual([5, 'feat/7-x', 'merged']);
+
+    const { gh, sessions, worktrees, input } = fresh();
+    Object.assign(gh.push(), { base: 'feat/7-x', state: 'merged' });
+    expect(await deliverIssue(input)).toEqual({
+      end: 'needs you',
+      reason: `pull request #100 was merged into feat/7-x, not ${BASE}`,
+    });
+    expect(gh.closedIssue).toBe(false);
+    expect(gh.merges).toEqual([]);
+    expect(sessions.calls).toEqual([]);
+    expect(worktrees.removed).toBe(0);
+  });
+
+  it('retarget sends one counted PATCH with the base and drops the cached reads of the pull requests', async () => {
+    const { gh: run, calls } = listGh([restPull(5, 'feat/12-a', BASE)]);
+    const counts = noCounts();
+    const budget = ghBudget((kind, route, token, n) => addCount(counts, kind, route, token, n));
+    const github = createGitHub({ repo: 'o/r', gh: run, budget, sleep: async () => {} });
+    const openList = () => calls.filter((c) => c[1]?.includes('pulls?state=open')).at(-1);
+    await github.pulls(12, BASE);
+    await github.pulls(12, BASE);
+    expect(openList()).toContain('If-None-Match: "e"');
+    calls.length = 0;
+    await github.retarget(5, 'feat/7-x');
+    expect(calls).toEqual([['api', '-X', 'PATCH', 'repos/o/r/pulls/5', '-f', 'base=feat/7-x']]);
+    expect(counts.byRoute['repos/{repo}/pulls/N']?.calls).toBe(1);
+    await github.pulls(12, BASE);
+    await github.pull(5);
+    expect(openList()).not.toContain('If-None-Match: "e"');
+    expect(calls.at(-1)?.slice(0, 3)).toEqual(['pr', 'view', '5']);
+  });
+});
+
+describe('deliverIssue: stacked on a predecessor (ADR 0030)', () => {
+  const branch = 'feat/7-x';
+  /** A world stacked on #7 at `feat/7-x`, the order of sessions, retarget, base merge and merges. */
+  const stacked = () => {
+    const w = fresh();
+    let state: 'approved' | 'merged' | 'lost' = 'approved';
+    w.gh.newBase = branch;
+    const order: string[] = [];
+    w.gh.onCall = (name) => {
+      if (/^(retarget|merge|enableAutoMerge)$/.test(name)) order.push(name);
+    };
+    w.sessions.onCall = (kind) => order.push(kind);
+    w.worktrees.onMergeBase = () => order.push('mergeBase');
+    const stack = { issue: 7, branch, predecessor: () => state };
+    const set = (next: typeof state) => (state = next);
+    return { ...w, input: { ...w.input, stack }, order, set };
+  };
+  const cause = (sessions: FakeSessions, n: number) =>
+    readFileSync(flag(sessions.of('worker')[n]!.input.prompt, 'review-file')!, 'utf8');
+
+  it.each([
+    ['without required checks', []],
+    ['with a required check', ['ci']],
+  ])(
+    'never merges nor hands to auto-merge while its base is the predecessor branch, %s',
+    async (_n, required) => {
+      const { gh, sessions, worktrees, clock, order, input, set } = stacked();
+      gh.required = required;
+      const start = clock.now();
+      clock.onSleep = () => {
+        // waiting for the predecessor is no missing merge: past the merge limit, still no needs you
+        if (clock.now() - start > 2 * MERGE_LIMIT_MS) set('lost');
+      };
+      const end = await deliverIssue(input);
+      expect(end).toEqual({ end: 'waiting', reason: 'stacked on #7, which needs you' });
+      expect(order).toEqual(['worker', 'review']);
+      expect(gh.merges).toEqual([]);
+      expect(gh.autoMergeCalls).toEqual([]);
+      expect(worktrees.placed[0]).toEqual({ branch });
+      expect(flag(sessions.of('worker')[0]!.input.prompt, 'base')).toBe(branch);
+      expect(worktrees.diffBases).toEqual([branch]);
+      expect(sessions.of('review')[0]!.input.prompt).toContain(`git diff origin/${branch}...`);
+    },
+  );
+
+  it('after the predecessor merged: retarget, the push of a merge commit, a review, then the merge of exactly the new head', async () => {
+    const { gh, sessions, worktrees, clock, order, input, set } = stacked();
+    worktrees.same = true;
+    clock.onSleep = () => set('merged');
+    expect(await deliverIssue(input)).toEqual({ end: 'merged', pull: 100 });
+    expect(order).toEqual(['worker', 'review', 'retarget', 'mergeBase', 'review', 'merge']);
+    expect(worktrees.git).toEqual([`merge --no-ff --no-edit origin/${BASE}`, 'push']);
+    const [approved, head] = [sessions.of('review')[0]!, gh.prs[0]!.head];
+    expect(gh.prs[0]!.base).toBe(BASE);
+    expect(gh.merges).toEqual([{ number: 100, commit: head, method: 'squash' }]);
+    // the approved diff against the predecessor branch equals the new one against the base: a short review
+    expect(worktrees.compared).toEqual([
+      { approved: sha(0x101), head, base: BASE, approvedBase: branch },
+    ]);
+    expect(approved.input.prompt).not.toContain('Short review');
+    expect(sessions.of('review')[1]!.input.prompt).toContain('Short review');
+  });
+
+  it('a conflict of the base merge after the retarget starts a conflict worker; nothing is force-pushed or rebased', async () => {
+    const { gh, sessions, worktrees, clock, order, input, set } = stacked();
+    worktrees.conflicts.push(true);
+    clock.onSleep = () => set('merged');
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(order).toEqual([
+      'worker',
+      'review',
+      'retarget',
+      'mergeBase',
+      'worker',
+      'review',
+      'merge',
+    ]);
+    expect(sessions.of('worker')[1]!.step).toMatchObject({ kind: 'work', cause: 'conflict' });
+    expect(flag(sessions.of('worker')[1]!.input.prompt, 'base')).toBe(BASE);
+    expect(cause(sessions, 1)).toContain(`merge origin/${BASE} into it`);
+    expect(cause(sessions, 1)).toContain('conflicts in: src/a.ts');
+    expect(worktrees.git).toEqual([`merge --no-ff --no-edit origin/${BASE}`, 'merge --abort']);
+    expect(worktrees.git.join(' ')).not.toMatch(/--force|-f\b|rebase/);
+    expect(gh.merges.map((m) => m.commit)).toEqual([gh.prs[0]!.head]);
+  });
+
+  it('does not merge a head without the base tip of after the predecessor merge, even with green checks', async () => {
+    const { gh, sessions, worktrees, clock, order, input, set } = stacked();
+    worktrees.conflicts.push(true);
+    clock.onSleep = () => set('merged');
+    let lacking = '';
+    // the conflict worker pushes a head without the base merged in
+    sessions.workers.push(FakeSessions.pr, (g) => {
+      const answer = FakeSessions.pr(g);
+      lacking = g.prs[0]!.head;
+      worktrees.lacking.add(lacking);
+      gh.checksOf.set(lacking, [pass('ci')]);
+      return answer;
+    });
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(order).toEqual([
+      'worker',
+      'review',
+      'retarget',
+      'mergeBase',
+      'worker',
+      'review',
+      'mergeBase',
+      'review',
+      'merge',
+    ]);
+    expect(gh.merges.map((m) => m.commit)).toEqual([gh.prs[0]!.head]);
+    expect(gh.merges.map((m) => m.commit)).not.toContain(lacking);
+  });
+
+  it('needs you, without a merge, when the base merge of the loop does not hold the tip', async () => {
+    const { gh, worktrees, clock, input, set } = stacked();
+    clock.onSleep = () => set('merged');
+    const merge = worktrees.mergeBase.bind(worktrees);
+    worktrees.mergeBase = async (...args) => {
+      const pushed = await merge(...args);
+      if ('head' in pushed) worktrees.lacking.add(pushed.head);
+      return pushed;
+    };
+    const end = await deliverIssue(input);
+    expect((end as { reason: string }).reason).toMatch(/does not contain/);
+    expect(gh.merges).toEqual([]);
+  });
+
+  it('lost ends the issue as waiting after the running session, without agent:handover or a comment', async () => {
+    const { gh, sessions, input, set } = stacked();
+    sessions.workers.push((g) => {
+      set('lost');
+      return FakeSessions.pr(g);
+    });
+    expect(await deliverIssue(input)).toEqual({
+      end: 'waiting',
+      reason: 'stacked on #7, which needs you',
+    });
+    expect(sessions.calls.map((c) => c.kind)).toEqual(['worker']);
+    expect(gh.issueText.labels).not.toContain('agent:handover');
+    expect(gh.comments).toEqual([]);
+    expect(gh.prs[0]!.base).toBe(branch);
+  });
+
+  it('a conflict with the predecessor branch starts a worker that merges origin/<predecessor branch>', async () => {
+    const { gh, sessions, input, set } = stacked();
+    sessions.workers.push(FakeSessions.pr, (g) => {
+      g.prs[0]!.mergeable = 'MERGEABLE';
+      set('lost');
+      return FakeSessions.pr(g);
+    });
+    sessions.reviews.push((g) => {
+      g.prs[0]!.mergeable = 'CONFLICTING';
+      return FakeSessions.approve(g);
+    });
+    expect(await deliverIssue(input)).toMatchObject({ end: 'waiting' });
+    expect(sessions.of('worker')[1]!.step).toMatchObject({ cause: 'conflict' });
+    expect(flag(sessions.of('worker')[1]!.input.prompt, 'base')).toBe(branch);
+    expect(cause(sessions, 1)).toContain(`merge origin/${branch} into it`);
+    expect(gh.merges).toEqual([]);
+  });
+
+  it('a predecessor merged before the first pull request: the worker goes into the base, no retarget', async () => {
+    const { gh, sessions, worktrees, order, input, set } = stacked();
+    set('merged');
+    gh.newBase = BASE;
+    expect(await deliverIssue(input)).toMatchObject({ end: 'merged' });
+    expect(order).toEqual(['worker', 'review', 'merge']);
+    expect(worktrees.placed[0]).toEqual({ branch: BASE });
+    expect(flag(sessions.of('worker')[0]!.input.prompt, 'base')).toBe(BASE);
   });
 });
 

@@ -5,6 +5,7 @@ export const DIFF_LIMIT = 60_000; // the only cut, and the brief says so: never 
 
 export type ReviewBriefInput = {
   issue: number;
+  /** The base of the pull request: a stacked one's is the predecessor's branch (ADR 0030). */
   base: string;
   /** The full commit under review; `pull` is the URL of its pull request. */
   head: string;

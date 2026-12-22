@@ -67,10 +67,9 @@ describe('language test skills (#771)', () => {
     expect(t).not.toMatch(/mirroring the source structure/);
   });
 
-  it('ng-test: example without .component suffix, zoneless async guidance', () => {
+  it('ng-test: zoneless async guidance', () => {
     const t = testSkill('ng');
     expect(t).not.toMatch(/\.component'|\.service'/);
-    expect(t).toContain("from './my'");
     expect(t).toContain('vi.useFakeTimers()');
     expect(t).toContain('await fixture.whenStable()');
     expect(t).toMatch(/`fakeAsync`\/`tick\(\)` only when the project still uses zone\.js/);
@@ -85,11 +84,10 @@ describe('language skills: triggers and no generic content (#784)', () => {
     expect(fm).toMatch(/Use when/);
   });
 
-  it('no runtime pin in test, implementation, pnpm-workflow and mcp-generator skills', () => {
+  it('no runtime pin in test, implementation and pnpm-workflow skills', () => {
     const files = [
       ...langs.flatMap((l) => [testSkill(l), read(`${l}/${l}-implementation/SKILL.md`)]),
       read('ts/ts-pnpm-workflow/SKILL.md'),
-      read('ts/ts-mcp-server-generator/SKILL.md'),
     ];
     for (const t of files) expect(t).not.toMatch(/Node\.js 22|Python 3\.14\+/);
     expect(testSkill('py')).toContain('`.python-version` or `requires-python`');
@@ -97,7 +95,6 @@ describe('language skills: triggers and no generic content (#784)', () => {
 
   it('ng-test has no Signal Testing or Service Mocking, py-test no Improving Coverage', () => {
     expect(testSkill('ng')).not.toMatch(/## (Signal Testing|Service Mocking)/);
-    expect(testSkill('ng')).toContain('## TestBed rules');
     expect(testSkill('py')).not.toContain('## Improving Coverage');
   });
 

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { type Tier, TIERS } from '../resolve-model.mts';
 import { SKILL_DIR, skillBrief } from '../skill-path.mts';
 import type { CheckState, IssueGitHub, IssueText, PullOfIssue, PullState } from './github.mts';
-import { mergeMethodFor } from './github.mts';
+import { mergeMethodFor, stderrOf } from './github.mts';
 import { type ReviewVerdict, type WorkerResult, parseReviewVerdict } from './results.mts';
 import { parseWorkerResult } from './results.mts';
 import { reviewBrief } from './review-brief.mts';
@@ -64,9 +64,18 @@ export type DeliverIssueInput = {
   log?(text: string, tone?: Tone): void;
   /** The `deliver` skill folder whose skills the sessions follow. */
   skillDir?: string;
+  /** The approved issue this one is stacked on (ADR 0030): its branch, and what became of it in this run. */
+  stack?: { issue: number; branch: string; predecessor(): 'approved' | 'merged' | 'lost' };
+  /** Where the issue is (ADR 0030): `merging` only for the approved head; the loop stacks a follow-up on it. */
+  onState?(state: IssueState, pull?: { number: number; branch: string }): void;
 };
 
-export type IssueEnd = { end: 'merged'; pull: number } | { end: 'needs you'; reason: string };
+export type IssueState = 'working' | 'reviewing' | 'merging';
+
+export type IssueEnd =
+  | { end: 'merged'; pull: number }
+  | { end: 'needs you'; reason: string }
+  | { end: 'waiting'; reason: string };
 
 /** Its timer keeps the process alive: while every issue waits for its checks it is the only thing that does (#1772). */
 export const realClock: Clock = {
@@ -74,7 +83,8 @@ export const realClock: Clock = {
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
 };
 
-type Approval = { commit: string };
+/** The reviewed commit and the base its diff was read against. */
+type Approval = { commit: string; base: string };
 
 /** What the run of one issue holds in memory. */
 type Run = DeliverIssueInput & {
@@ -87,8 +97,12 @@ type Run = DeliverIssueInput & {
   issueText: string;
   featureText?: string;
   tier: Tier;
-  /** The approved head a conflict worker started from: the next review may be a short one. */
-  conflictOf?: string;
+  /** The approved head a conflict worker or the base merge started from: the next review may be a short one. */
+  conflictOf?: Approval;
+  /** The tip of the base read after the predecessor merged and the retarget: a merged head must contain it. */
+  retargeted?: string;
+  /** The head the loop's own base merge pushed. */
+  pushed?: string;
   /** Worker sessions started so far. */
   workers: number;
   reviews: number;
@@ -141,7 +155,8 @@ async function begin(input: DeliverIssueInput): Promise<Run | IssueEnd> {
     reviews: 0,
   };
   if (issue.state === 'closed') {
-    const merged = (await github.pulls(nr, input.base)).find((p) => p.state === 'merged');
+    const pulls = await github.pulls(nr, input.base);
+    const merged = pulls.find((p) => p.state === 'merged' && p.base === input.base);
     return merged
       ? { end: 'merged', pull: merged.number }
       : needsYou(run, 'the issue is closed without a merged pull request');
@@ -155,8 +170,19 @@ const issueDocument = (issue: IssueText) => `# #${issue.number} ${issue.title}\n
 /** One turn: reads the pull requests of the issue and does the one thing their state asks for. */
 async function step(run: Run): Promise<IssueEnd | undefined> {
   const pulls = await run.github.pulls(run.issue, run.base);
-  const merged = pulls.find((p) => p.state === 'merged' && p.closes);
+  const merged = pulls.find((p) => p.state === 'merged' && p.closes && p.base === run.base);
   if (merged) return finish(run, merged, run.handedOff === merged.head);
+  // merged into another issue's branch (#1882): the issue is not delivered into the base, nothing is closed
+  const stacked = pulls.find((p) => p.state === 'merged' && p.base !== run.base);
+  if (stacked)
+    return needsYou(
+      run,
+      `pull request #${stacked.number} was merged into ${stacked.base}, not ${run.base}`,
+    );
+  // stacked (ADR 0030): what became of the predecessor, read between sessions
+  const predecessor = run.stack && !run.retargeted ? run.stack.predecessor() : undefined;
+  if (predecessor === 'lost')
+    return { end: 'waiting', reason: `stacked on #${run.stack!.issue}, which needs you` };
   const open = pulls.filter((p) => p.state === 'open');
   if (open.length > 1)
     return needsYou(
@@ -171,8 +197,13 @@ async function step(run: Run): Promise<IssueEnd | undefined> {
       `pull request #${newest.number} was closed without a merge; to deliver the issue again, close and reopen it`,
     );
   const pull = open[0];
+  if (predecessor === 'merged') {
+    if (pull) return onBase(run, pull, true);
+    // no pull request yet: a new one goes into the base
+    run.stack = undefined;
+  }
   if (!pull) return worker(run, undefined, undefined, run.workers === 0 ? 'new' : 'no-result');
-  if (run.approval?.commit !== pull.head) {
+  if (run.approval?.commit !== pull.head || run.approval.base !== pull.base) {
     run.approval = undefined;
     run.green = undefined;
     run.checks = undefined;
@@ -194,20 +225,23 @@ async function worker(
       `the budget of ${BUDGET} worker sessions is used${cause ? `; the last cause: ${firstLine(cause)}` : ''}`,
     );
   run.workers++;
+  run.onState?.('working', open);
   const n = run.workers;
   const tier: Tier = n <= ISSUE_TIER_SESSIONS ? run.tier : 'strong';
+  // an open pull request is continued into its own base (#1882); a new one into the predecessor's branch or the base
+  const base = open?.base ?? run.stack?.branch ?? run.base;
   const placed = open
     ? await run.worktrees.place(run.issue, open.branch, open.head)
-    : await run.worktrees.place(run.issue, run.base);
+    : await run.worktrees.place(run.issue, base);
   if ('needsYou' in placed) return needsYou(run, placed.needsYou);
   let reviewFile: string | undefined;
-  if (why === 'conflict') run.conflictOf = open?.head;
+  if (why === 'conflict') run.conflictOf = open && { commit: open.head, base: open.base };
   if (cause !== undefined) {
     reviewFile = path.join(run.dir, `cause-${n}.md`);
     writeFileSync(reviewFile, cause);
   }
   const reviewArg = reviewFile ? ` --review-file ${reviewFile}` : '';
-  const command = `/deliver ${run.issue} --base ${run.base} --issue-file ${run.issueFile}${reviewArg}`;
+  const command = `/deliver ${run.issue} --base ${base} --issue-file ${run.issueFile}${reviewArg}`;
   const { model, effort } = run.model('implement', tier);
   run.log?.(`#${run.issue} worker session ${n} of ${BUDGET} (${tier}, ${model})`);
   const result = await run.session<WorkerResult>(
@@ -243,17 +277,28 @@ async function worker(
 
 /** Reviews the head of the pull request on the strong tier; a review without a valid verdict is repeated once. */
 async function review(run: Run, pull: PullOfIssue): Promise<IssueEnd | undefined> {
+  run.onState?.('reviewing', pull);
   // no approval in this process for this head: auto-merge, from before a push or a restart, goes off (#1834)
   await disarm(run, pull.number, (await run.github.pull(pull.number)).autoMerge);
   const placed = await run.worktrees.place(run.issue, pull.branch, pull.head);
   if ('needsYou' in placed) return needsYou(run, placed.needsYou);
   const approved = run.conflictOf;
   run.conflictOf = undefined;
+  // the diff is read against the pull request's base: a stacked one against the predecessor's branch (ADR 0030)
   const same =
-    approved && (await run.worktrees.sameDiff(placed.dir, run.base, approved, pull.head));
-  const merged = same ? approved : undefined;
+    approved &&
+    (await run.worktrees.sameDiff(
+      placed.dir,
+      pull.base,
+      approved.commit,
+      pull.head,
+      approved.base,
+    ));
+  const merged = same ? approved.commit : undefined;
   // the short review needs no diff: it reads the merge itself
-  const changes = merged ? undefined : await run.worktrees.changes(placed.dir, run.base, pull.head);
+  const changes = merged
+    ? undefined
+    : await run.worktrees.changes(placed.dir, pull.base, pull.head);
   let verdict: ReviewVerdict | undefined;
   let detail = '';
   for (let attempt = 0; attempt < 2 && !verdict; attempt++) {
@@ -272,7 +317,7 @@ async function review(run: Run, pull: PullOfIssue): Promise<IssueEnd | undefined
   if (verdict.verdict === 'changes')
     return worker(run, pull, JSON.stringify(verdict, null, 2), 'review');
   // the approval is bound to the commit the review saw, and lives in this process only
-  run.approval = { commit: verdict.head };
+  run.approval = { commit: verdict.head, base: pull.base };
   return undefined;
 }
 
@@ -292,6 +337,7 @@ async function reviewSession(
   );
   const brief = reviewBrief({
     ...run,
+    base: pull.base,
     head: pull.head,
     pull: pull.url,
     changes,
@@ -323,21 +369,28 @@ async function merging(
   const { github, clock } = run;
   const state = await github.pull(pull.number);
   if (state.state !== 'open' || state.head !== approval.commit) return undefined;
+  run.onState?.('merging', pull);
+  // stacked on the predecessor's branch: the wait for its merge is no missing merge (ADR 0030)
+  const stacked = pull.base !== run.base;
+  const waits = stacked && run.stack !== undefined;
   // counted from the last change of the pull request, as GitHub records it: a restart counts the same
-  const late = !(clock.now() - state.changedAt < MERGE_LIMIT_MS);
-  if (late || state.mergeable === 'CONFLICTING') await disarm(run, pull.number, state.autoMerge);
+  const late = !waits && !(clock.now() - state.changedAt < MERGE_LIMIT_MS);
+  if (late || stacked || state.mergeable === 'CONFLICTING')
+    await disarm(run, pull.number, state.autoMerge);
   if (late)
     return needsYou(
       run,
       `no merge of #${pull.number} within ${MERGE_LIMIT_MS / 60_000} minutes after its last change`,
     );
   if (state.mergeable === 'CONFLICTING')
-    return worker(
-      run,
-      pull,
-      `# Conflict\n\nThe branch ${pull.branch} of #${pull.number} conflicts with ${run.base}: merge origin/${run.base} into it.\n`,
-      'conflict',
-    );
+    return worker(run, pull, conflictCause(pull, pull.base), 'conflict');
+  // never merged and never handed to auto-merge into another branch than the base
+  if (stacked) return pause(run, state, JSON.stringify([state.head, state.mergeable]), true, waits);
+  // formerly stacked: only a head that holds the base's tip after the predecessor's merge, so its checks ran after it
+  if (run.retargeted && !(await run.worktrees.contains(run.issue, approval.commit, run.retargeted)))
+    return run.pushed === approval.commit
+      ? needsYou(run, `the base merge ${approval.commit} does not contain ${run.retargeted}`)
+      : onBase(run, pull, false);
   const method = mergeMethodFor(run.base, await github.defaultBranch());
   // once per approval, and only with required checks: without them GitHub would merge before any check ran
   const handOff = !state.autoMerge && run.handedOff !== approval.commit;
@@ -381,10 +434,16 @@ async function merging(
   return pause(run, state, seen, Boolean(green) || refused);
 }
 
-/** Sleeps `POLL_MS`, with `backoff` longer while `seen` stays unchanged; never past the merge limit. */
-async function pause(run: Run, state: PullState, seen: string, backoff: boolean) {
+/** Sleeps `POLL_MS`, with `backoff` longer while `seen` stays unchanged; never past the merge limit unless `unlimited`. */
+async function pause(
+  run: Run,
+  state: PullState,
+  seen: string,
+  backoff: boolean,
+  unlimited = false,
+) {
   const ms = backoff ? nextPoll(run, seen) : (run.poll = { seen, ms: POLL_MS }).ms;
-  const left = MERGE_LIMIT_MS - (run.clock.now() - state.changedAt);
+  const left = unlimited ? ms : MERGE_LIMIT_MS - (run.clock.now() - state.changedAt);
   await run.clock.sleep(Math.max(1000, Math.min(ms, left)));
   return undefined;
 }
@@ -410,6 +469,41 @@ async function autoMerging(run: Run, pull: PullOfIssue, commit: string, state: P
   }
   const seen = JSON.stringify([state.head, state.mergeable, rollup]);
   return pause(run, state, seen, rollup !== 'pending');
+}
+
+const conflictCause = (pull: PullOfIssue, base: string) =>
+  `# Conflict\n\nThe branch ${pull.branch} of #${pull.number} conflicts with ${base}: merge origin/${base} into it. In a conflicting Markdown file keep the content of both sides and fix the surrounding text.\n`;
+
+/**
+ * After the predecessor merged (ADR 0030): retargets the pull request to the base once and reads the base's tip, then
+ * merges `origin/<base>` into its branch and pushes; a conflict starts a worker. The approval is dropped: the new head
+ * is reviewed, a short review when its diff against the base is the approved one against the predecessor's branch.
+ */
+async function onBase(
+  run: Run,
+  pull: PullOfIssue,
+  retarget: boolean,
+): Promise<IssueEnd | undefined> {
+  const { github } = run;
+  const approved = run.approval?.commit === pull.head ? run.approval : undefined;
+  run.onState?.('working', pull);
+  run.approval = undefined;
+  run.green = undefined;
+  run.checks = undefined;
+  if (retarget) {
+    await github.retarget(pull.number, run.base);
+    run.retargeted = await github.tip(run.base);
+    run.log?.(`#${run.issue} #${pull.number} retargeted to ${run.base}`);
+  }
+  // the loop pushes: auto-merge, set by anyone, would merge an unreviewed head
+  await disarm(run, pull.number, (await github.pull(pull.number)).autoMerge);
+  const merged = await run.worktrees.mergeBase(run.issue, pull.branch, pull.head, run.base);
+  if ('needsYou' in merged) return needsYou(run, merged.needsYou);
+  if ('head' in merged) run.pushed = merged.head;
+  const cause = 'conflict' in merged && `${conflictCause(pull, run.base)}\n${merged.conflict}\n`;
+  const end = cause ? await worker(run, { ...pull, base: run.base }, cause, 'conflict') : undefined;
+  run.conflictOf = approved;
+  return end;
 }
 
 /** Turns auto-merge off when it is on: before a session that may push, a review, or a needs you. */
@@ -441,7 +535,25 @@ async function redChecks(
   return worker(run, pull, `# Red checks\n\n${logs.join('\n')}`, 'check');
 }
 
-/** After the merge (or a merged pull request found): closes the issue, removes the label and the worktree. */
+/**
+ * Deletes the head branch on GitHub (#1815) unless an open pull request has it as head or base. A head of `pulls` is a
+ * branch of the repository itself. A failure is one log line.
+ */
+async function deleteBranch(run: Run, branch: string): Promise<void> {
+  try {
+    const open = await run.github.openBranches();
+    if (open.some((p) => p.head === branch || p.base === branch)) return;
+    await run.github.deleteBranch(branch);
+  } catch (error) {
+    const why = firstLine(stderrOf(error) || (error as Error).message);
+    run.log?.(`#${run.issue} branch ${branch} not deleted: ${why}`, 'warn');
+  }
+}
+
+/**
+ * After the merge (or a merged pull request found): closes the issue, removes the label and the worktree, and after a
+ * merge of this process the head branch too.
+ */
 async function finish(run: Run, pull: PullOfIssue, mergedNow: boolean): Promise<IssueEnd> {
   run.log?.(`#${run.issue} ${mergedNow ? 'merged' : 'found merged'}: ${pull.url}`, 'ok');
   try {
@@ -453,6 +565,8 @@ async function finish(run: Run, pull: PullOfIssue, mergedNow: boolean): Promise<
   } catch (error) {
     run.log?.(`#${run.issue} after the merge: ${(error as Error).message}`, 'warn');
   }
+  // a pull request only found merged may have got commits since: its branch stays
+  if (mergedNow) await deleteBranch(run, pull.branch);
   return { end: 'merged', pull: pull.number };
 }
 

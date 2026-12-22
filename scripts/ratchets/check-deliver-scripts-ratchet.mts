@@ -1,17 +1,11 @@
 // Ratchet: the lines of skills/delivery/deliver/scripts/, all files together (#1774). The loop was deleted once
-// because it had grown to 19,600 lines: a new rule pays with lines. Prints `<directory><TAB>lines` to the baseline
-// helper of the ratchet skill: more lines fail, fewer are stale until `--prune`.
-import { spawnSync } from 'node:child_process';
+// because it had grown to 19,600 lines: above the ceiling a new rule pays with lines (#1894).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 
-// The helper is the one next to this script; the counted directory and the baseline are those of the working directory.
-const HELPER = path.resolve(
-  import.meta.dirname,
-  '../../skills/shared/ratchet/scripts/baseline.mts',
-);
+// Counted below the working directory.
 const DIR = 'skills/delivery/deliver/scripts';
-const BASELINE = path.resolve('scripts/ratchets/deliver-scripts.baseline.json');
+const CEILING = 5700;
 
 function lines(dir: string): number {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -27,14 +21,10 @@ function main(): number {
     console.error(`${DIR} does not exist`);
     return 2;
   }
-  const r = spawnSync(
-    process.execPath,
-    [HELPER, '--baseline', BASELINE, '--kind', 'count', ...process.argv.slice(2)],
-    { input: `${DIR}\t${lines(DIR)}`, encoding: 'utf8' },
-  );
-  process.stdout.write(r.stdout ?? '');
-  process.stderr.write(r.stderr ?? '');
-  return r.status ?? 2;
+  const count = lines(DIR);
+  if (count <= CEILING) return 0;
+  console.error(`${DIR}: ${count} lines, the ceiling is ${CEILING}: remove lines`);
+  return 1;
 }
 
 process.exitCode = main();

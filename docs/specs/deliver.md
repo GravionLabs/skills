@@ -19,8 +19,20 @@ The loop starts only work that is accepted and free.
 #### Scenario: Issues that touch the same file
 
 - GIVEN two selected issues whose `Touches:` lines share a path
-- WHEN the first of them runs
-- THEN the second waits until the first merged or ended
+- WHEN the first of them is working or reviewing
+- THEN the second waits
+
+#### Scenario: Stacked on an approved issue
+
+- GIVEN a selected issue whose `Touches:` share a path with running issues
+- WHEN one of them, P, is approved and every other one it overlaps is below P in P's stack
+- THEN its worker starts with `--base <P's branch>`, and it merges only after P merged and its pull request was retargeted to the base
+
+#### Scenario: Predecessor needs you
+
+- GIVEN an issue stacked on P
+- WHEN P ends as needs you or is stopped
+- THEN the issue ends its current session and waits with `stacked on #P, which needs you`
 
 #### Scenario: Issue without a valid ready mark
 

@@ -39,22 +39,24 @@ A pass is cached by the hash of the changed files, the names of deleted files, t
 - TypeScript: copy `templates/check-changed.mts` to the repository's own scripts folder (Node >= 22.18), wired as `pnpm check:changed`. It runs the steps above with oxfmt/biome/prettier, oxlint/biome/eslint, `tsc --noEmit`, `vitest related` (jest `--findRelatedTests`) with `--maxWorkers`, then the `checks` entries; a tool that `package.json` lists (or whose config file exists) but `node_modules/.bin` lacks fails its step and names the install command, a step for which the repository names no tool is not applicable; the marked `repository-settings` block holds the type-check command and the mapping of a non-script file to tests, everything else stays equal to the template; success is one line, a failed step prints its full output only. A pass is cached under `<git-common-dir>/check-changed/` (key: content of the changed files, names of deleted files, base commit, merge base, step list; a hit prints `cached pass`); `--base=<ref>` sets the base (default: `$DELIVER_BASE`, which the loop sets, else `deliver.base` of `.agents/config.json`, else `origin/release/next` when it exists, else `origin/HEAD`; the gate asks no server), `--no-cache` ignores the cache.
 - Other stacks get no script from these skills; wire the commands below as a repository script, a `just` recipe or a `cargo` alias named `check:changed`.
 
-| Language | Format                              | Lint                                                                                                     | Typecheck / build               | Tests                    |
-| :------- | :---------------------------------- | :------------------------------------------------------------------------------------------------------- | :------------------------------ | :----------------------- |
-| .NET     | `dotnet format --verify-no-changes` | `dotnet format analyzers --verify-no-changes`                                                            | `dotnet build --no-restore`     | `dotnet test --no-build` |
-| Rust     | `cargo fmt --check`                 | `cargo clippy --all-targets --all-features -- -D warnings`, `cargo deny check` (when `deny.toml` exists) | `cargo check` (clippy compiles) | `cargo test`             |
-| Python   | `ruff format --check`               | `ruff check`                                                                                             | `pyright` or `mypy`             | `pytest`                 |
-| Go       | `gofmt -l .`                        | `golangci-lint run`                                                                                      | `go build ./...`                | `go test ./...`          |
+| Language   | Format                              | Lint                                                                                                     | Typecheck / build                              | Tests                    |
+| :--------- | :---------------------------------- | :------------------------------------------------------------------------------------------------------- | :--------------------------------------------- | :----------------------- |
+| TypeScript | `oxfmt --check`                     | `oxlint`                                                                                                 | `tsc --noEmit`                                 | `vitest related --run`   |
+| Angular    | `oxfmt --check`                     | `oxlint`, `eslint` on `.html` and `.ts` (inline templates)                                               | `tsc --noEmit`                                 | `vitest related --run`   |
+| .NET       | `dotnet format --verify-no-changes` | `dotnet format analyzers --verify-no-changes`                                                            | `dotnet build --no-restore`                    | `dotnet test --no-build` |
+| Rust       | `cargo fmt --check`                 | `cargo clippy --all-targets --all-features -- -D warnings`, `cargo deny check` (when `deny.toml` exists) | `cargo check` (clippy compiles)                | `cargo test`             |
+| Python     | `ruff format --check`               | `ruff check`                                                                                             | `pyright` or `mypy`                            | `pytest`                 |
+| Go         | `gofmt -l .`                        | `golangci-lint run`                                                                                      | `go build ./...`                               | `go test ./...`          |
+| Kotlin     | `ktlint`                            | covered by the format check                                                                              | `./gradlew assembleDebug`                      | `./gradlew test`         |
+| Swift      | `swift format lint --strict`        | covered by the format check                                                                              | `swift build` (iOS-only package: `xcodebuild`) | `swift test`             |
 
 ## Command per stack
 
-| Stack               | Gate command          |
-| :------------------ | :-------------------- |
-| TypeScript, Angular | `pnpm check:changed`  |
-| .NET, Python, Go    | `just check-changed`  |
-| Rust                | `cargo check-changed` |
-
-The language implementation skills name these.
+| Stack                           | Gate command          |
+| :------------------------------ | :-------------------- |
+| TypeScript, Angular             | `pnpm check:changed`  |
+| .NET, Python, Go, Kotlin, Swift | `just check-changed`  |
+| Rust                            | `cargo check-changed` |
 
 Rust: after the migration of `allow` to `expect`, every suppression is an `#[expect(` and the lint-suppressions ratchet (`check-lint-suppressions-ratchet.mts`) counts them as it counts `#[allow(`.
 

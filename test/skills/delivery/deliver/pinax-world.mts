@@ -27,15 +27,16 @@ export type World = {
 
 const OWN = 'o/r';
 const repoOf = (ref: Ref) => ref.repo ?? OWN;
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const find = (world: World, repo: string, number: number) =>
-  world.issues.find((i) => repoOf(i) === repo && i.number === number);
+  world.issues.find((i) => same(repoOf(i), repo) && i.number === number);
 const stateOf = (issue?: Issue) => issue?.state ?? 'open';
 const titleOf = (i: Issue) => i.title ?? `[PBI] feat(x): thing ${i.number}`;
 const labelsOf = (i: Issue) => i.labels ?? ['pbi', 'ready'];
-const below = (world: World, nr: number) =>
-  world.issues.filter((i) => repoOf(i) === OWN && i.parent === nr);
-const milestoneNamed = (world: World, title: string) =>
-  world.issues.filter((i) => repoOf(i) === OWN && i.milestone === title);
+const below = (world: World, nr: number, repo = OWN) =>
+  world.issues.filter((i) => same(repoOf(i), repo) && i.parent === nr);
+const milestoneNamed = (world: World, title: string, repo = OWN) =>
+  world.issues.filter((i) => same(repoOf(i), repo) && i.milestone === title);
 const comments = (i: Issue) =>
   i.mark
     ? [
@@ -100,16 +101,25 @@ export function ghAnswer(world: World, args: string[]): unknown {
   );
 }
 
-// a link of pinax names the repository only, for one of the same owner
-const link = (ref: Ref) => ({ repo: repoOf(ref).replace(/^o\//, ''), number: ref.number });
+// a link of pinax names the repository only, for one of the owner of the repository shown
+const link = (ref: Ref, from = OWN) => ({
+  repo: repoOf(ref).startsWith(`${from.split('/')[0]}/`) ? repoOf(ref).split('/')[1] : repoOf(ref),
+  number: ref.number,
+});
 
 /** The answer of `pinax <args>`: the text of its `--json`, or of `--version`. */
 export function pinaxAnswer(world: World, args: string[], version = '0.14.0'): string {
   const [command, argument = '--'] = args;
   if (command === '--version') return `pinax ${version}\n`;
-  if (command === 'refresh') return '{"outcome":"incremental","rest_calls":4,"graphql_points":0}';
+  const at = args.indexOf('--repo');
+  const repo = at < 0 ? OWN : (args[at + 1] as string);
+  // a repository other than the run's has no local copy yet: its refresh reads everything
+  if (command === 'refresh')
+    return repo === OWN
+      ? '{"outcome":"incremental","rest_calls":4,"graphql_points":0}'
+      : '{"outcome":"full","rest_calls":30,"graphql_points":12}';
   const answer = (result: unknown) => JSON.stringify({ as_of: '2026-12-20T10:00:00Z', result });
-  const own = world.issues.filter((i) => repoOf(i) === OWN);
+  const own = world.issues.filter((i) => same(repoOf(i), repo));
   const summary = (i: Issue) => ({
     number: i.number,
     state: stateOf(i),
@@ -131,9 +141,9 @@ export function pinaxAnswer(world: World, args: string[], version = '0.14.0'): s
   if (command === 'milestone') {
     if (argument.startsWith('--'))
       return answer((world.milestones ?? []).map((m) => ({ state: 'open', ...m })));
-    return answer({ title: argument, issues: milestoneNamed(world, argument).map(summary) });
+    return answer({ title: argument, issues: milestoneNamed(world, argument, repo).map(summary) });
   }
-  const issue = find(world, OWN, Number(argument));
+  const issue = find(world, repo, Number(argument));
   if (!issue) throw new Failed(`pinax: no issue #${argument}`);
   return answer({
     ...summary(issue),
@@ -143,9 +153,9 @@ export function pinaxAnswer(world: World, args: string[], version = '0.14.0'): s
     milestone: issue.milestone ?? null,
     created_at: '2026-12-01T00:00:00Z',
     closed_at: null,
-    parent: issue.parent ? link({ number: issue.parent }) : null,
-    sub_issues: below(world, issue.number).map(link),
-    blocked_by: (issue.blockers ?? []).map(link),
+    parent: issue.parent ? link({ repo, number: issue.parent }, repo) : null,
+    sub_issues: below(world, issue.number, repo).map((i) => link({ ...i, repo }, repo)),
+    blocked_by: (issue.blockers ?? []).map((b) => link(b.repo ? b : { ...b, repo }, repo)),
     comments: comments(issue),
   });
 }

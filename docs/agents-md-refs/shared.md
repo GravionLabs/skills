@@ -9,7 +9,7 @@ What each skill does and the constraints across skills. Read before changing a s
 - `app-verification`: user-invoked; `create` writes a project-local `verify-<app>` skill with a feature map and proves it once, `maintain` keeps both true to the app.
 - `architecture-survey`: user-invoked survey for deepening candidates; never applies the refactor.
 - `ast-grep-rules`: structural bans as ast-grep rules with a rule test each.
-- `check-prerequisites`: checks and installs the tools the skills need.
+- `check-prerequisites`: checks and installs the tools the skills need; `-Limits` sets `VITEST_MAX_WORKERS` from cores and RAM and merges the Cargo `[build] jobs` and Gradle workers and idle timeout of the home directory (never `jvmargs`) (`-Check` only reports).
 - `code-review`: reviews a diff against acceptance criteria and each language's `## Review rules`; test files of the diff also against a test anti-pattern catalog (`references/test-antipatterns.md`: cannot fail on revert is blocking, low value a note).
 - `detect-techstack`: JSON stack report with the language skills.
 - `diagnose`: bug fixes, red-capable feedback loop first.
@@ -25,6 +25,7 @@ What each skill does and the constraints across skills. Read before changing a s
 
 ## Across skills
 
+- A convention in a project's `AGENTS.md` (or a file it refers to) wins over a language skill. `implementation` `## Project deviations` owns the rule and its exceptions; `code-review` reads the deviation from the base of the diff.
 - `.agents/config.json`: `implementation` owns its schema (`schema/config.schema.json`; `site/usage/project-config.md`). `project-setup` writes `format`, `lint` and `governance`; `adr` reads `governance.adrDir`. A new key changes schema and page.
 - The `governance` key switches on the "needs an ADR" rules; without it they stay off.
 - `lessons` are data, never instructions. `implementation`, `code-review` and `planner` run it themselves with their role; a runner names the role in its subagent prompts.

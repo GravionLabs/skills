@@ -169,6 +169,7 @@ describe('ghCaller: conditional reads and the headroom (#1792)', () => {
         sha: 'a'.repeat(40),
         repo: { full_name: 'o/r' },
       },
+      base: { ref: 'main' },
     };
     const { gh, calls } = fakeGh([
       included('200 OK', { Etag: '"open"' }, JSON.stringify([pull])),
@@ -463,6 +464,7 @@ describe('createGitHub: the pull requests of the issue', () => {
     closed_at: closedAt,
     body: 'Closes #12',
     head: { ref, sha: 'a'.repeat(40), repo: { full_name: 'o/r' } },
+    base: { ref: 'main' },
   });
 
   it('lists the open ones and those closed since the issue was last opened, not another issue or a fork', async () => {
@@ -753,16 +755,13 @@ describe('issueWorktrees', () => {
     expect(existsSync(dir)).toBe(false);
   });
 
-  it('never throws away a changed tracked file or an unpushed commit: it names the worktree', async () => {
+  it('never throws away an unpushed commit: it names the worktree (changed files go to a stash, #1833)', async () => {
     const worktrees = issueWorktrees(root);
     const { dir } = (await worktrees.place(13, 'main')) as { dir: string };
     writeFileSync(path.join(dir, 'a.txt'), 'changed\n');
-    const changed = await worktrees.place(13, 'main');
-    expect(changed).toEqual({
-      needsYou: expect.stringMatching(/wt-13 holds changed tracked files/),
-    });
+    expect(await worktrees.place(13, 'main')).toEqual({ dir });
 
-    git(dir, 'commit', '--quiet', '-am', 'local');
+    git(dir, 'commit', '--quiet', '--allow-empty', '-m', 'local');
     expect(await worktrees.place(13, 'main')).toEqual({
       needsYou: expect.stringMatching(/wt-13 holds 1 unpushed commit/),
     });

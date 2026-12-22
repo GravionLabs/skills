@@ -121,11 +121,13 @@ export type IssueText = {
   labels: string[];
 };
 
-/** A pull request of the issue: head `<type>/<nr>-…` of the repository itself, into the base. */
+/** A pull request of the issue: head `<type>/<nr>-…` of the repository itself, into the base or another issue's branch. */
 export type PullOfIssue = {
   number: number;
   url: string;
   state: 'open' | 'closed' | 'merged';
+  /** The branch it targets (`base.ref`). */
+  base: string;
   /** The head branch and its commit. */
   branch: string;
   head: string;
@@ -165,9 +167,14 @@ export type IssueGitHub = {
   issue(nr: number): Promise<IssueText>;
   /** The parent Feature of the issue; undefined without one. */
   parent(nr: number): Promise<IssueText | undefined>;
-  /** The pull requests of the issue into `base`: the open ones and those closed since the issue was last opened. */
+  /**
+   * The pull requests of the issue into `base` or into a branch of another issue: the open ones and those closed since
+   * the issue was last opened.
+   */
   pulls(nr: number, base: string): Promise<PullOfIssue[]>;
   pull(number: number): Promise<PullState>;
+  /** Changes the base of a pull request (#1882). */
+  retarget(number: number, base: string): Promise<void>;
   /** The newest run of every check of `commit`. */
   checks(commit: string): Promise<CheckState[]>;
   /** The combined state of the checks of `commit` in one GraphQL read (#1834): pending while one runs or none reported. */
@@ -184,6 +191,10 @@ export type IssueGitHub = {
   /** Hands the merge to GitHub (#1834): auto-merge pinned to `commit`; GitHub refuses when the head moved. */
   enableAutoMerge(number: number, commit: string, method: 'merge' | 'squash'): Promise<MergeAnswer>;
   disableAutoMerge(number: number): Promise<void>;
+  /** The branches of every open pull request; `head` is undefined for one of another repository. */
+  openBranches(): Promise<{ head?: string; base: string }[]>;
+  /** Removes a branch of the repository. */
+  deleteBranch(branch: string): Promise<void>;
   closeIssue(nr: number): Promise<void>;
   addLabel(nr: number, label: string): Promise<void>;
   /** Removes a label; one the issue does not carry is no error. */
@@ -244,7 +255,7 @@ export function addCount(counts: GhCounts, kind: keyof Tally, route: string, tok
 
 // the parts of a route that name a thing (a ref, tag, label or login), which may hold slashes
 const NAMED =
-  /\/(commits|branches|compare|tags|labels|collaborators)\/.+?(?=\/(?:check-runs|statuses|permission)$|$)/;
+  /\/(commits|branches|compare|tags|labels|collaborators|refs)\/.+?(?=\/(?:check-runs|statuses|permission)$|$)/;
 
 /** The key a call is counted under: no repository, number, commit, name or query value (#1800). */
 export function routeKey(args: string[]): string {
@@ -538,6 +549,7 @@ type RestPull = {
   closed_at: string | null;
   body: string | null;
   head: { ref: string; sha: string; repo: { full_name: string } | null };
+  base: { ref: string };
 };
 type CheckRun = {
   id: number;
@@ -650,7 +662,7 @@ function pullState(view: PullView): PullState {
   };
 }
 
-const branchOfIssue = (nr: number) => new RegExp(`^[a-z]+/${nr}-`);
+const branchOfIssue = (nr: number | string = '\\d+') => new RegExp(`^[a-z]+/${nr}-`);
 /** A GraphQL answer with its states in lower case, as REST writes them (#1835). */
 export const restCase = (out: string) =>
   out.replace(/"(state|status|conclusion)":\s*"\w+"/g, (value) => value.toLowerCase());
@@ -711,10 +723,13 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
       (window ??= new Map()).set(number, [...(window.get(number) ?? []), read]);
     });
 
+  const sameRepo = (p: RestPull) => p.head.repo?.full_name.toLowerCase() === repo.toLowerCase();
+
   const pullOf = (p: RestPull, nr: number): PullOfIssue => ({
     number: p.number,
     url: p.html_url,
     state: p.merged_at ? 'merged' : p.state === 'open' ? 'open' : 'closed',
+    base: p.base.ref,
     branch: p.head.ref,
     head: p.head.sha,
     closes: closesIssue(p.body, nr),
@@ -730,12 +745,10 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
     },
 
     async pulls(nr, base) {
-      const own = (p: RestPull) =>
-        p.head.repo?.full_name.toLowerCase() === repo.toLowerCase() &&
-        branchOfIssue(nr).test(p.head.ref);
-      const open = await pages<RestPull>(
-        `repos/${repo}/pulls?state=open&base=${base}&per_page=100`,
-      );
+      // into the base or stacked on another issue's branch (#1882): the lists are read without a base, filtered here
+      const into = (p: RestPull) => p.base.ref === base || branchOfIssue().test(p.base.ref);
+      const own = (p: RestPull) => sameRepo(p) && branchOfIssue(nr).test(p.head.ref) && into(p);
+      const open = await pages<RestPull>(`repos/${repo}/pulls?state=open&per_page=100`);
       // the issue counts as opened at its creation or at its last reopening
       const issue = await api<RestIssue>(`repos/${repo}/issues/${nr}`);
       const reopened = (
@@ -751,7 +764,7 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
       // the newest closed pull requests first: one page holds the recent ones
       const closed = (
         await api<RestPull[]>(
-          `repos/${repo}/pulls?state=closed&base=${base}&sort=updated&direction=desc&per_page=100`,
+          `repos/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100`,
         )
       ).filter((p) => p.closed_at && Date.parse(p.closed_at) >= since);
       const mine = [...open, ...closed].filter(own);
@@ -765,6 +778,11 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
         (await together(number)) ??
         pullState(JSON.parse(await pr('view', number, '--json', fields)) as PullView)
       );
+    },
+
+    async retarget(number, base) {
+      // the route names the pull request: its cached reads and the lists of pull requests are dropped
+      await write('PATCH', `pulls/${number}`, `base=${base}`);
     },
 
     async checkState(commit) {
@@ -838,6 +856,17 @@ export function createGitHub(options: GitHubOptions): IssueGitHub {
 
     async disableAutoMerge(number) {
       await pr('merge', number, '--disable-auto');
+    },
+
+    async openBranches() {
+      const open = await pages<RestPull>(`repos/${repo}/pulls?state=open&per_page=100`);
+      return open.map((p) => ({ ...(sameRepo(p) && { head: p.head.ref }), base: p.base.ref }));
+    },
+
+    async deleteBranch(branch) {
+      // a `#` or `?` of a name must not cut the route short: it would name another branch
+      const ref = branch.split('/').map(encodeURIComponent).join('/');
+      await write('DELETE', `git/refs/heads/${ref}`);
     },
 
     async closeIssue(nr) {

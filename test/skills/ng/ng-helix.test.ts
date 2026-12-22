@@ -9,12 +9,13 @@ const skill = read(path.join(root, 'SKILL.md'));
 const references = readdirSync(path.join(root, 'references')).map((name) =>
   read(path.join(root, 'references', name)),
 );
-const helix = read(path.join(ng, 'ng-implementation/references/helix.md'));
 
 describe('ng-helix skill', () => {
   it('has the reference files of its table', () => {
     const files = [...skill.matchAll(/^\|[^|]+\| `(references\/[^`]+)`/gm)].map(([, f]) => f);
     expect(files).toEqual([
+      'references/controls.md',
+      'references/lint.md',
       'references/components.md',
       'references/recipes.md',
       'references/desktop.md',
@@ -34,12 +35,33 @@ describe('ng-helix skill', () => {
       'HxAppShell HxAppToolbar HxActivityBar HxMobileShell HxBottomBar HxStatusBar HxStatusItem',
       'HxStatusPopover HxStatusVersion HxStatusZoom HelixView getHxPlatform setHxPlatform',
       'HxUpdateService HX_UPDATE_BACKEND tauriUpdateBackend HxStatusUpdate HxStatusAppVersion',
-      'provideHxAppInfo providePlatform isTauri',
+      'provideHxAppInfo providePlatform isTauri provideTauriUpdater provideTauriAppInfo',
     ]
       .join(' ')
       .split(' ');
     for (const name of names) expect(desktop, name).toContain(name);
     expect(desktop).toContain('no window controls and no title bar');
+  });
+  it('imports in the desktop recipe only exports of the current Helix packages', () => {
+    // Checked against the public APIs of GravionLabs/helix `main`.
+    const exported: Record<string, string[]> = {
+      '@gravionlabs/helix-app': ['HxUpdateService'],
+      '@gravionlabs/helix-app/frame': [
+        'HxActivityBar',
+        'HxActivityBarItem',
+        'HxAppShell',
+        'HxStatusAppVersion',
+        'HxStatusBar',
+        'HxStatusUpdate',
+      ],
+      '@gravionlabs/helix-tauri': ['providePlatform', 'provideTauriAppInfo', 'provideTauriUpdater'],
+    };
+    const desktop = read(path.join(root, 'references/desktop.md'));
+    const imports = [...desktop.matchAll(/^import \{([^}]*)\} from '(@gravionlabs\/[^']+)';$/gm)];
+    expect([...new Set(imports.map(([, , from]) => from))].sort()).toEqual(Object.keys(exported));
+    for (const [, list, from] of imports)
+      for (const name of list.split(',').map((n) => n.replace('type ', '').trim()))
+        if (name) expect(exported[from], `${name} from ${from}`).toContain(name);
   });
   it('loads the migration reference for migration, lint preset and allowlist', () => {
     const row = skill.split('\n').find((line) => line.includes('`references/migration.md`'));
@@ -58,7 +80,6 @@ describe('ng-helix skill', () => {
       '@gravionlabs/helix-lint/stylelint',
     ];
     for (const name of names) expect(migration, name).toContain(name);
-    expect(migration).toContain('`references/style-lint.md`');
     expect(migration).not.toContain('pnpm add');
   });
   it('loads the testing reference for tests and links ng-test and the Helix testing page', () => {
@@ -108,36 +129,70 @@ describe('ng-helix skill', () => {
     for (const word of ['Colors', 'spacing', 'font sizes', 'dark mode', 'density'])
       expect(row).toContain(word);
   });
-  it('names the surface roles of the accepted ADR 0004 and both scales', () => {
-    const theming = read(path.join(root, 'references/theming.md'));
-    const roles = theming.split('## Surface roles')[1].split('\n## ')[0];
-    expect(roles).toMatch(/ADR 0004\]\([^)]+\) of Helix \(Accepted/);
-    const names = [
-      ...['frame', 'panel', 'card', 'overlay', 'hover'].map((role) => `surface-${role}`),
-      'border-panel',
-      'border-divider',
-    ];
-    for (const name of names) expect(roles, name).toContain(`\`--h-${name}\``);
-    for (const step of ['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'])
-      expect(theming).toContain(`\`--h-font-size-${step}\``);
-    for (let step = 1; step <= 8; step++) expect(theming).toContain(`\`--h-space-${step}\``);
+  it('indexes each component with class, entry point and Helix page, without API columns', () => {
+    const rows = read(path.join(root, 'references/components.md'))
+      .split('\n')
+      .filter((line) => line.startsWith('|'))
+      .map((line) =>
+        line
+          .split('|')
+          .slice(1, -1)
+          .map((cell) => cell.trim()),
+      );
+    expect(rows[0]).toEqual(['Need or component', 'Class', 'Entry point', 'Page']);
+    const page = /\]\(https:\/\/github\.com\/GravionLabs\/helix\/blob\/main\/docs\/[^)]+\.md/;
+    expect(rows.slice(2).filter((row) => !page.test(row[3]))).toEqual([]);
+  });
+  it('keeps surface roles and replacements but no token values in theming', () => {
+    const lines = read(path.join(root, 'references/theming.md')).split('\n');
+    expect(lines.filter((line) => line.startsWith('## '))).toEqual(
+      expect.arrayContaining([
+        '## Surface roles',
+        '## Type scale and spacing',
+        '## Replacing hard-coded values',
+        '## Overriding a token',
+      ]),
+    );
+    const headers = lines.filter((line, i) => /^\|[ -]+\|/.test(lines[i + 1] ?? ''));
+    expect(headers.map((line) => line.split('|').length - 2)).toEqual([2, 2]);
   });
   it('links the UX rules and the style guide of the project', () => {
     expect(skill).toContain('https://github.com/GravionLabs/helix/blob/main/docs/UX-RULES.md');
     expect(skill).toContain('`docs/STYLEGUIDE.md`');
   });
-  it('copies no rule text of the Helix reference', () => {
-    const rules = helix
-      .split('## Rule')[1]
-      .split('## Mapping')[0]
+  it('names a Helix selector in every row of the mapping table', () => {
+    // selectors of @gravionlabs/helix-ui 22.7
+    const selector =
+      /`(button\[hx-button\]|(input|textarea)\[hx-input\]|input\[type="checkbox"\]\[hx-(checkbox|switch)\]|hx-(select|list|input-group|message|fieldset|progress-bar)|hxDialogFooter)`/;
+    // body rows: without the header and the delimiter row
+    const rows = read(path.join(root, 'references/controls.md'))
       .split('\n')
-      .filter((line) => line.startsWith('- '))
-      .map((line) => line.slice(2));
-    expect(rules).toHaveLength(2);
-    for (const rule of rules)
-      for (const text of [skill, ...references]) expect(text).not.toContain(rule);
+      .filter((line) => line.startsWith('|'))
+      .slice(2)
+      .map((line) => line.split('|').map((cell) => cell.trim()));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const [, need, use] of rows) expect(use, need).toMatch(selector);
   });
-  it('is linked from the Helix reference of ng-implementation', () => {
-    expect(helix.split('## See also')[1]).toContain('`ng-helix`');
+  it('has fast checks that parse as JSON', () => {
+    const lint = read(path.join(root, 'references/lint.md'));
+    const config = JSON.parse(lint.split('```json\n')[1].split('```')[0]) as {
+      checks: { command: string; fast: boolean }[];
+    };
+    expect(config.checks).toHaveLength(2);
+    expect(config.checks.every((check) => check.command && check.fast)).toBe(true);
+  });
+  it('has only relative links that resolve', () => {
+    const files = [
+      path.join(root, 'SKILL.md'),
+      ...readdirSync(path.join(root, 'references')).map((name) =>
+        path.join(root, 'references', name),
+      ),
+      path.join(ng, 'ng-implementation/references/style-lint.md'),
+    ];
+    for (const file of files)
+      for (const [, target] of read(file).matchAll(/\]\((?!https?:|#)([^)#]+)[^)]*\)/g))
+        expect(existsSync(path.resolve(path.dirname(file), target)), `${file}: ${target}`).toBe(
+          true,
+        );
   });
 });

@@ -21,38 +21,12 @@ Defaults below; override: `implementation`.
 - **Browser mode**: `ng test --browsers chromiumHeadless` with `@vitest/browser-playwright`
 - **Own Vitest config**: a hand-written root `vitest.config.ts` only through the builder option `runnerConfig`; never run `npx vitest` directly
 
-## Component Testing
-
-```typescript
-import { TestBed } from '@angular/core/testing';
-import { My } from './my';
-
-describe('My', () => {
-  beforeEach(() => TestBed.configureTestingModule({ imports: [My] }));
-
-  it('renders with input', async () => {
-    const fixture = TestBed.createComponent(My);
-    fixture.componentRef.setInput('value', 'test');
-    await fixture.whenStable();
-    expect(fixture.nativeElement.textContent).toContain('test');
-  });
-});
-```
-
-## TestBed rules
-
-- `TestBed.configureTestingModule()` for component/service wiring; one `describe` per component/service
-- Use `fixture.debugElement.query(By.css(...))` for DOM queries
-- TestBed is zoneless by default: `await fixture.whenStable()` after state changes (`fixture.detectChanges()` for a synchronous pass); `TestBed.tick()` runs pending effects; `TestBed.getLastFixture()` returns the fixture the test created last
-- Code that calls `inject()` needs `TestBed.runInInjectionContext`
-
 ## Gotchas
 
-- HTTP: `provideHttpClient()` plus `provideHttpClientTesting()`; assert and answer requests with `HttpTestingController`
+- TestBed is zoneless by default: `await fixture.whenStable()` after state changes (`fixture.detectChanges()` for a synchronous pass); `TestBed.tick()` runs pending effects; `TestBed.getLastFixture()` returns the fixture the test created last
 - Timers: `vi.useFakeTimers()`, pending work: `await fixture.whenStable()`
 - `fakeAsync`/`tick()` only when the project still uses zone.js and loads the polyfill `zone.js/plugins/vitest-patch`
 - `rxResource` resolves synchronously when its source does: no wait needed
-- Set signal inputs with `fixture.componentRef.setInput('name', value)`
 
 ## Review rules
 

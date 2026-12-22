@@ -22,27 +22,14 @@ The official `dotnet` plugin skills (dependency `dotnet/skills`) cover general C
 - Upgrades: bump versions centrally in `Directory.Build.props` / `Directory.Packages.props`; no prerelease unless requested; build and test after each step
 - **Aspire**: only when `detect-techstack` reports `frameworks: ["aspire"]`, load `dotnet-aspire`
 
-## Format
-
-Run after green tests, before the commit: `pwsh <implementation dir>/scripts/Format-Changed.ps1 -Language dotnet` (`-Check` for the check commands; not-configured, override: references/format.md of `implementation`); `<implementation dir>` is the folder of the shared skill `implementation`, not of this skill: `../implementation` from this skill's folder, `../../shared/implementation` in a checkout of the skills repository
-
 ## EF Core
 
 - Fluent API in `IEntityTypeConfiguration<T>`, not data annotations
 - Always configure string max length
 - Never edit a generated migration; add a new one
 
-## Tests
-
-Runner, layout, naming, structure and mocking live in `dotnet-test`.
-
-## Gate
-
-`just check-changed`, once when done: `../../shared/implementation/references/gate.md`.
-
 ## Review rules
 
-- 🔴 Lint run (`Format-Changed.ps1 -Lint -Language dotnet` of the shared skill `implementation`, see `## Format`; analyzer) exits non-zero: error-level findings; 🟡 warning-level findings
 - No `.Result`, `.Wait()`, or `async void` (except event handlers)
 - `CancellationToken` propagated through async call chains
 - Nullable reference types respected; no swallowed exceptions
@@ -51,19 +38,16 @@ Runner, layout, naming, structure and mocking live in `dotnet-test`.
 
 ## Minimal APIs
 
-House convention: endpoints are organized with Carter modules, not scattered `app.MapGet` calls in `Program.cs`:
+Follow the endpoint structure of the project. When there is none yet, group routes with `MapGroup` in an extension method:
 
 ```csharp
-public class <Feature>Module : ICarterModule
+public static IEndpointRouteBuilder Map<Feature>Endpoints(this IEndpointRouteBuilder app)
 {
-    public void AddRoutes(IEndpointRouteBuilder app)
-    {
-        var group = app.MapGroup("/api/<feature>").WithTags("<Feature>");
-        group.MapGet("/", Handle).WithName("<Name>").WithOpenApi();
-    }
+    var group = app.MapGroup("/api/<feature>").WithTags("<Feature>");
+    group.MapGet("/", Handle).WithName("<Name>");
+    return app;
 }
 ```
 
-- Register with `builder.Services.AddCarter()` and `app.MapCarter()`
 - Typed request/response records; OpenAPI metadata (`.WithSummary()`, `.Produces<T>()`, `.ProducesProblem()`)
 - Return `TypedResults`, not `Results.Ok(...)`; validate input (FluentValidation or Data Annotations)
