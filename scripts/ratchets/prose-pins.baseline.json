@@ -56,7 +56,7 @@
   "test/skills/ng/mcp-reference.test.ts": 5,
   "test/skills/ng/ng-ag-grid.test.ts": 4,
   "test/skills/ng/ng-create-project.test.ts": 18,
-  "test/skills/ng/ng-helix.test.ts": 12,
+  "test/skills/ng/ng-helix.test.ts": 8,
   "test/skills/ng/ng-implementation-v22.test.ts": 27,
   "test/skills/ng/ng-test.test.ts": 21,
   "test/skills/ng/style-lint.test.ts": 16,
