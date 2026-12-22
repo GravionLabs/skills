@@ -144,7 +144,7 @@ pwsh <skill-dir>/scripts/Install-LoopShim.ps1
 - macOS and Linux: `~/.local/bin/deliver-loop` (executable).
 - Windows: `%USERPROFILE%\.local\bin\deliver-loop.cmd` and `deliver-loop.ps1`.
 
-The launcher finds the installed `deliver` skill (project first, then your home) and runs `node <skill-dir>/scripts/deliver-loop.mts` with the arguments it gets, from the repository root. The installer removes the old `# >>> deliver-loop >>>` block from `~/.zshrc`, `~/.bashrc` and the PowerShell profiles, because a function of the same name hides the file. It reports when `.local/bin` is not in `PATH` and says how to add it; it never changes `PATH`. A second run changes nothing.
+The launcher finds the installed `deliver` skill (project first, then your home) and runs `node <skill-dir>/scripts/deliver-loop.mts` with the arguments it gets, from the repository root. The installer removes the old `# >>> deliver-loop >>>` block from `~/.zshrc`, `~/.bashrc` and the PowerShell profiles, because a function of the same name hides the file. `-DryRun` lists the profiles that would change (`action: removed`); `-SkipProfiles` writes the launcher and leaves every profile as it is. `/skills-manage` runs the dry run first and asks for the profile change separately from the launcher. The installer reports when `.local/bin` is not in `PATH` and says how to add it; it never changes `PATH`. A second run changes nothing.
 
 ## Stage labels
 

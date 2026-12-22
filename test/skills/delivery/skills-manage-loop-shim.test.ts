@@ -90,6 +90,29 @@ describe.skipIf(!posix)('Install-LoopShim on macOS and Linux', () => {
     expect(second.profiles.map((p) => p.action)).toEqual(['none', 'none', 'none']);
   });
 
+  it('writes the launcher with -SkipProfiles and leaves every profile byte-identical', async () => {
+    const bin = mk('u5/bin');
+    const zsh = path.join(mk('u5'), '.zshrc');
+    const bash = path.join(tmp, 'u5/.bashrc');
+    const old = Buffer.from(`\uFEFF${OLD.replaceAll('\n', '\r\n')}`);
+    fs.writeFileSync(zsh, old);
+    fs.writeFileSync(bash, 'export X=1\n');
+
+    const result = await install([
+      '-BinDir',
+      bin,
+      '-Profiles',
+      [zsh, bash].join(','),
+      '-SkipProfiles',
+    ]);
+
+    expect(result.files[0].action).toBe('add');
+    expect(fs.existsSync(path.join(bin, 'deliver-loop'))).toBe(true);
+    expect(result.profiles.map((p) => p.action)).toEqual(['skipped', 'skipped']);
+    expect(fs.readFileSync(zsh).equals(old)).toBe(true);
+    expect(fs.readFileSync(bash, 'utf8')).toBe('export X=1\n');
+  });
+
   it('dry run writes nothing and an outdated launcher is updated', async () => {
     const bin = mk('u3/bin');
     const zsh = path.join(tmp, 'u3/.zshrc');

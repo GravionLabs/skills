@@ -6,21 +6,31 @@ on:
   pull_request:
   merge_group:
 
+permissions: {}
+
 jobs:
-  # Merge queue: build and test only. No secret.
-  merge-group:
-    if: github.event_name == 'merge_group'
-    uses: GravionLabs/ci/.github/workflows/python-package.yml@v1
+  # Pull requests and merge queue: build and test only. No secret, no write permission beyond reporting results.
+  check:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       checks: write
       pull-requests: write
-    with:
-      python-version: '3.14'
+    steps:
+      - name: Build
+        uses: GravionLabs/ci/python/build@v1
+        with:
+          python-version: '3.14'
+          # Nothing is published from here, so the package version is a placeholder.
+          version: '0.0.0'
 
-  # Pull requests and pushes to main: build, test and publish with the PyPI token.
+      - name: Test
+        uses: GravionLabs/ci/python/test@v1
+
+  # Pushes to main: build, test, publish and release with the PyPI token.
   build:
-    if: github.event_name != 'merge_group'
+    if: github.event_name == 'push'
     uses: GravionLabs/ci/.github/workflows/python-package.yml@v1
     permissions:
       contents: write
