@@ -9,20 +9,7 @@ metadata:
 
 - **Format/Lint**: ruff
 - **Type checker**: mypy (optional, in `pyproject.toml`)
-- **uv flags** (`--frozen` / `--locked` / `--no-sync`, dependency groups, CI env vars): read `references/uv-cli.md` (relative to this skill's directory)
-
-## Imports
-
-- Standard library first, then third-party, then local
-- Avoid `from module import *`
-- Type imports: `from collections.abc import Sequence`
-
-## Conventions
-
-- Naming: `snake_case` for functions/variables, `PascalCase` for classes
-- Types: always annotate public function signatures
-- Async: `async def` + `await`, use `asyncio` or `anyio`
-- File naming: `snake_case.py`
+- **uv flags**: `--locked` in CI (fails when `uv.lock` would change), `--frozen` locally; `--no-sync` implies `--frozen`, so never combine the two
 
 ## Review rules
 
