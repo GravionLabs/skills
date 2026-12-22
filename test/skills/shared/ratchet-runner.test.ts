@@ -6,6 +6,8 @@ import * as path from 'node:path';
 const root = path.resolve(__dirname, '../../..');
 const RUNNER = path.join(root, 'skills/shared/ratchet/scripts/run-ratchets.mts');
 const TEMPLATE = path.join(root, 'skills/shared/ratchet/templates/check-example-ratchet.mts');
+// the base of the CI event (main for a hotfix) is no ref of the fixtures
+const { GITHUB_BASE_REF: _base, GITHUB_HEAD_REF: _head, DELIVER_BASE: _run, ...env } = process.env;
 
 describe('ratchet run-ratchets.mts', () => {
   let tmp: string;
@@ -36,7 +38,7 @@ process.exit(${code});`;
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
   const run = (...args: string[]) => {
-    const r = spawnSync(process.execPath, [RUNNER, ...args], { cwd: tmp, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [RUNNER, ...args], { cwd: tmp, encoding: 'utf8', env });
     return { status: r.status, out: r.stdout, err: r.stderr };
   };
 
@@ -104,7 +106,7 @@ process.exit(${code});`;
     fs.copyFileSync(TEMPLATE, path.join(proj, 'scripts/ratchets/check-no-todo-ratchet.mts'));
     fs.writeFileSync(path.join(proj, 'src/a.ts'), '// TODO\n');
     const go = (...a: string[]) =>
-      spawnSync(process.execPath, [RUNNER, ...a], { cwd: proj, encoding: 'utf8' });
+      spawnSync(process.execPath, [RUNNER, ...a], { cwd: proj, encoding: 'utf8', env });
     expect(go('--init').status).toBe(0);
     expect(go().status).toBe(0);
     fs.writeFileSync(path.join(proj, 'src/b.ts'), '// TODO\n');

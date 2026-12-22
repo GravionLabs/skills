@@ -1,6 +1,6 @@
 # ADR 0031: An opt-in macOS LaunchAgent for check-prerequisites -Limits
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-21
 - Issues: #1913
 
