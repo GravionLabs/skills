@@ -22,25 +22,11 @@ metadata:
 - `unsafe` only with a `// SAFETY:` comment and a minimal scope
 - File naming: `snake_case.rs`; one module per file
 
-## Format
-
-Run after green tests, before the commit: `pwsh <implementation dir>/scripts/Format-Changed.ps1 -Language rust` (`-Check` for the check commands; not-configured, override: references/format.md of `implementation`); `<implementation dir>` is the folder of the shared skill `implementation`, not of this skill: `../implementation` from this skill's folder, `../../shared/implementation` in a checkout of the skills repository
-
-## Tests
-
-Load `rust-test` for runner, layout, mocking and property tests.
-
-## Gate
-
-`cargo check-changed`, once when done: `../../shared/implementation/references/gate.md`.
-
 ## Review rules
 
 - 🔴 `cargo deny check` fails (when `deny.toml` exists)
-- 🔴 Lint run (`Format-Changed.ps1 -Lint -Language rust` of the shared skill `implementation`, see `## Format`; clippy) exits non-zero: error-level findings; 🟡 warning-level findings
 - 🔴 `unsafe` block without a `// SAFETY:` comment or with avoidable scope
 - 🔴 Blocking calls inside `async` code
-- 🔴 Hardcoded secrets; SQL built by string formatting
 - 🟡 `anyhow` in a library's public API, or stringly-typed errors instead of `thiserror`
 - 🟡 clippy or rustfmt not clean
 - 🟡 Needless `.clone()`, `String`/`Vec<T>` parameters where `&str`/`&[T]` suffice

@@ -50,21 +50,8 @@ The convention is the one `angular.json` declares in `schematics` (workspace roo
 - `@angular/build:library` (generator default, no `ng-package.json`): the `exports` of the library `package.json` point to `src/public-api.ts`; the deprecated `@angular/build:ng-packagr`: `lib.entryFile` of `ng-package.json` does
 - Verify with `ng build <lib>` before the task is complete
 
-## Format
-
-Run after green tests, before the commit: `pwsh <implementation dir>/scripts/Format-Changed.ps1 -Language ng` (`-Check` for the check commands; not-configured, override: references/format.md of `implementation`); `<implementation dir>` is the folder of the shared skill `implementation`, not of this skill: `../implementation` from this skill's folder, `../../shared/implementation` in a checkout of the skills repository
-
-## Tests
-
-Load `ng-test` for TestBed setup, signal testing, mocking and async patterns.
-
-## Gate
-
-`pnpm check:changed`, once when done: `../../shared/implementation/references/gate.md`.
-
 ## Review rules
 
-- 🔴 Lint run (`Format-Changed.ps1 -Lint -Language ng` of the shared skill `implementation`, see `## Format`; oxlint + template ESLint, or ESLint) exits non-zero: error-level findings; 🟡 warning-level findings
 - 🟡 `ChangeDetectionStrategy.Eager` or `Default` without a reason; signals for state, `computed()` for derived values
 - `effect()` only for side effects, never for state updates (use `computed` or `linkedSignal`)
 - `@if` / `@for` (with `track`) / `@switch`
