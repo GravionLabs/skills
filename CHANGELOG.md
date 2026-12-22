@@ -5,6 +5,18 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.0.0] — 2026-12-22
+
+### Features
+- **retro**: A skill audit without a run reads Claude Code and Copilot CLI sessions (#1970) (#1968)
+- **retro**: The skill audit draws the skill calls as a Mermaid diagram (#1972) (#1973)
+- **skills**: An old language id or skill name is reported with its new name (#1969) (#1975)
+
+
+### Refactoring
+- **skills**: Language skills use the file extension as prefix (rs, cs, kt) (#1967) (#1974)
+
+
 ## [6.48.0] — 2026-12-22
 
 ### Bug Fixes
