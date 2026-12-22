@@ -7,7 +7,7 @@ metadata:
   opencode/autoinvoke: 'false'
 ---
 
-Retrospective on a finished run. You improve the agent **environment** (steering, checks, review rules, agents, models), not the code that was built. Attribution and categories: `references/categories.md` (adapted from mattpocock/skills `retro`, MIT). Where a retro sits in a run: [delivery model](https://gravionlabs.github.io/skills/delivery/model#learning).
+You improve the agent **environment** (steering, checks, review rules, agents, models), not the code that was built. Attribution and categories: `references/categories.md` (adapted from mattpocock/skills `retro`, MIT). Where a retro sits in a run: [delivery model](https://gravionlabs.github.io/skills/delivery/model#learning).
 
 ## Input
 
@@ -26,10 +26,10 @@ Retrospective on a finished run. You improve the agent **environment** (steering
 1. **Metrics.** First the events of the run: `node scripts/run-metrics.mts` with `--run <run>`, with `--issues <nr,…>`, or with no argument (newest run of the repository). With `--milestone <M>` it also returns `loopReview`, the escaped findings. Several runs merge by issue; the last run per issue wins. `agentlens` (`agentlens cost --by issue --format json`) and `gh` (`gh pr view <pr> --json commits,reviews,statusCheckRollup,createdAt,mergedAt`) fill what the events lack. Source per column: `references/metrics-sources.md`; the report names it. No target for a milestone or session id: ask for the issue number. The metrics table has exactly these seven columns; a column without a source or value is `n/a`, never estimated. A value agentlens marks `~` stays an estimate.
    - No run (`runs` is empty, or a session id): say "no run events" in the report and use `agentlens` and `gh` for every column; issues in `uncovered` too.
    - `--milestone <M>`: below the table the row `loop review: <x> changes requested, <y> escaped` (`changesRequested`, `n/a` when null; `escaped`), then the escaped items as Markdown links with their source. `y > x`: a candidate in category review, evidence the escaped items. Then `node scripts/merged-audit.mts --milestone <M>` (same file).
-   - For each run of `runs`: `node scripts/run-report.mts --run <run>` renders its run report (link the file), and `node scripts/transcript-audit.mts --run <run>` audits its workers. Every step with a result other than `ok` is a finding of category `checks`; `no transcript` is only reported.
+   - For each run of `runs`: `node scripts/run-report.mts --run <run>` renders its run report (link the file), and `node scripts/transcript-audit.mts --run <run>` audits its workers. A result other than `ok` (`no transcript`: only reported) and each `missing` entry are findings of category `checks`; show `loaded` as the skill chain per issue.
    - Name the longest phase or most expensive role in one line.
    - A finding with the same file and title in two or more PRs of the analysed issues (from the review comments on the PRs) is **repeated**: a missing review rule or check.
-   - `agentlens` missing or failing: show what only it measures as not measured and continue with the other sources.
+   - `agentlens` missing or failing: its own measures are not measured; continue.
 2. **Read primary sources.** The metrics, the review findings and the relevant transcript turns. **Escalation lines** (the issues that need a person, with their reason) come from `needsYou` of the script; only without a run from the final report of `deliver`, and with neither the section says "no run report". Search only for what a metric flags (a peak, a costly role); do not read whole transcripts.
 3. **Find candidates** in the categories of `references/categories.md`. Each needs evidence (turn, review finding, metric). Drop candidates without evidence.
 4. **Report**, at most 40 lines: a metrics table, then candidates ranked by severity (cost or rework caused), one line each: category, evidence, proposed change. Escalation lines are listed after the candidates. The flow diagram of step 8 is a separate block and does not count towards the 40 lines.

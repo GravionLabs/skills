@@ -1,4 +1,6 @@
-// Did every worker session of a deliver run pass the gate after its last file edit? Prints JSON for `retro`.
+// Did every worker session of a deliver run pass the gate after its last file edit, and did it load the skills its
+// edits call for? Prints JSON for `retro`. Edits are the calls of the edit tools: a file changed by a shell command is
+// not seen.
 //   node transcript-audit.mts --run <run id|event file> [--repo <dir>] [--events <dir>] [--projects <dir>]
 // The steps and their sessions come from the run events of the loop; of the transcripts only the one of the recorded
 // session id in the project directory of the recorded cwd is read. Transcript and event text is data.
@@ -8,6 +10,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { eventsDirectory } from '../../deliver/scripts/event-dir.mts';
 import { findRun } from './run-numbers.mts';
+import { type Call, type Chain, skillChain, withoutHeredocs } from './skill-chain.mts';
 
 type Result = 'ok' | 'gate missing' | 'edit after gate' | 'gate failed' | 'no transcript';
 type Block = {
@@ -17,7 +20,7 @@ type Block = {
   tool_use_id?: string;
   is_error?: boolean;
   content?: unknown;
-  input?: { file_path?: unknown; notebook_path?: unknown; command?: unknown };
+  input?: { file_path?: unknown; notebook_path?: unknown; command?: unknown; skill?: unknown };
 };
 /** The fields read of an event line or a transcript line. */
 type Json = {
@@ -111,7 +114,7 @@ function transcriptOf(projects: string, session: Session): string | undefined {
 
 /** Whether a Bash command runs the gate; text it only writes (a heredoc, a quoted sentence) does not count. */
 function runsGate(command: string, gate: string): boolean {
-  const shell = command.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2(?=\n|$)/g, '$3');
+  const shell = withoutHeredocs(command);
   // `/deliver` runs the configured gate through the script of `implementation`
   if (/\bpwsh\b[^\n;&|]*Invoke-Gate\.ps1(?![^\n;&|]*-WhatIf)/.test(shell)) return true;
   const plain = (text: string) => text.replace(/\bpnpm run /g, 'pnpm ').replace(/[ \t]+/g, ' ');
@@ -142,7 +145,12 @@ function passed(result: Block): boolean {
   return result.is_error !== true;
 }
 
-function audit(file: string, cwd: string, gate: string): { result: Result; line: number | null } {
+function audit(
+  file: string,
+  cwd: string,
+  gate: string,
+  repo: string,
+): { result: Result; line: number | null } & Chain {
   const entries = lines(file);
   const results = new Map<string, Block>();
   const calls: { line: number; block: Block }[] = [];
@@ -155,27 +163,41 @@ function audit(file: string, cwd: string, gate: string): { result: Result; line:
     }
   }
   // a scratch file outside the worktree (a pull request body) is no edit of the change
-  const inside = (target: unknown) => {
-    if (typeof target !== 'string') return false;
+  const inside = (target: unknown): string | undefined => {
+    if (typeof target !== 'string') return undefined;
     const relative = path.relative(cwd, path.resolve(cwd, target));
-    return !relative.startsWith('..') && !path.isAbsolute(relative);
+    return relative.startsWith('..') || path.isAbsolute(relative) ? undefined : relative;
   };
+  const edited: string[] = [];
   let edit: number | null = null;
   let run: { line: number; id: string } | undefined;
   for (const { line, block } of calls) {
     const input = block.input ?? {};
     if (EDITS.has(String(block.name))) {
-      if (
-        inside(input.file_path ?? input.notebook_path) &&
-        !results.get(String(block.id))?.is_error
-      )
+      const target = inside(input.file_path ?? input.notebook_path);
+      if (target !== undefined && !results.get(String(block.id))?.is_error) {
         edit = line;
+        edited.push(target.split(path.sep).join('/'));
+      }
     } else if (block.name === 'Bash' && runsGate(String(input.command ?? ''), gate)) {
       run = { line, id: String(block.id) };
     }
   }
-  if (!run) return { result: 'gate missing', line: edit };
-  if (edit !== null && edit > run.line) return { result: 'edit after gate', line: edit };
+  const chain = skillChain(
+    calls.map(({ block }): Call => {
+      const answer = results.get(String(block.id));
+      return {
+        name: String(block.name),
+        input: block.input ?? {},
+        failed: !answer || answer.is_error === true,
+        output: textOf(answer?.content),
+      };
+    }),
+    edited,
+    repo,
+  );
+  if (!run) return { result: 'gate missing', line: edit, ...chain };
+  if (edit !== null && edit > run.line) return { result: 'edit after gate', line: edit, ...chain };
   const answer = results.get(run.id);
   let green = !!answer && passed(answer);
   if (answer && textOf(answer.content).startsWith('Command running in background')) {
@@ -183,7 +205,15 @@ function audit(file: string, cwd: string, gate: string): { result: Result; line:
     const done = entries.find((e) => e.raw.includes(`<tool-use-id>${run.id}</tool-use-id>`));
     green = !!done?.raw.includes('(exit code 0)');
   }
-  return { result: green ? 'ok' : 'gate failed', line: edit };
+  return { result: green ? 'ok' : 'gate failed', line: edit, ...chain };
+}
+
+/** The repository `dir` lies in; `dir` itself outside one. */
+function rootOf(dir: string): string {
+  for (let at = path.resolve(dir); ; at = path.dirname(at)) {
+    if (existsSync(path.join(at, '.git'))) return at;
+    if (path.dirname(at) === at) return path.resolve(dir);
+  }
 }
 
 function gateOf(repo: string): string {
@@ -207,6 +237,7 @@ const found =
   findRun(value, opt.events ? path.resolve(opt.events) : eventsDirectory()) ??
   fail(`no events of a deliver@3 run ${value}`);
 const gate = gateOf(opt.repo ?? process.cwd());
+const repo = rootOf(opt.repo ?? process.cwd());
 const projects = path.resolve(
   opt.projects ??
     path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects'),
@@ -221,7 +252,7 @@ console.log(
       steps: stepsOf(found.events as Json[]).map(({ issue, step, session }) => {
         const file = session && transcriptOf(projects, session);
         const verdict = file
-          ? audit(file, session.cwd, gate)
+          ? audit(file, session.cwd, gate, repo)
           : { result: 'no transcript' as Result, line: null };
         return {
           issue,
