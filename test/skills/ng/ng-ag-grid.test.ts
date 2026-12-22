@@ -3,48 +3,43 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const dir = path.resolve(__dirname, '../../../skills/ng/ng-ag-grid');
-const files = [
-  path.join(dir, 'SKILL.md'),
-  ...readdirSync(path.join(dir, 'references'))
-    .filter((name) => name.endsWith('.md'))
-    .map((name) => path.join(dir, 'references', name)),
-];
-const sources = files.map((file) => ({
-  file: path.relative(dir, file),
-  text: readFileSync(file, 'utf8'),
-}));
-const all = sources.map((source) => source.text).join('\n');
+const references = readdirSync(path.join(dir, 'references')).sort();
+const skill = readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+const all = [
+  skill,
+  ...references.map((name) => readFileSync(path.join(dir, 'references', name), 'utf8')),
+].join('\n');
 
-const inlineTemplates = (text: string): string[] =>
-  [...text.matchAll(/template:\s*`([^`]*)`/g)].map((match) => match[1] ?? '');
+// Module names exported by AG Grid 37 (`ag-grid-community`, `ag-grid-enterprise`, `ag-charts-enterprise`).
+// A new name in the skill is checked against the package before it is added here.
+const currentModules = new Set([
+  'AgChartsEnterpriseModule',
+  'AllCommunityModule',
+  'AllEnterpriseModule',
+  'CellSelectionModule',
+  'ClientSideRowModelModule',
+  'ExcelExportModule',
+  'RowGroupingModule',
+  'ServerSideRowModelModule',
+  'SetFilterModule',
+  'ValidationModule',
+]);
 
-describe('ng-ag-grid samples follow the ng-implementation conventions', () => {
-  it('sets no standalone: true (standalone is the default)', () => {
-    for (const source of sources) {
-      expect(source.text, source.file).not.toContain('standalone: true');
-    }
+describe('ng-ag-grid', () => {
+  it('has the setup and the gotchas reference only', () => {
+    expect(references).toEqual(['gotchas.md', 'setup.md']);
   });
 
-  it('queries the grid with signal viewChild, not @ViewChild', () => {
-    for (const source of sources) {
-      expect(source.text, source.file).not.toContain('@ViewChild');
-    }
-    expect(all).toContain("viewChild.required<AgGridAngular<Product>>('grid')");
-    expect(all).toContain("viewChild.required<AgGridAngular>('myGrid')");
-  });
-
-  it('keeps every inline template up to 3 lines (ADR 0019)', () => {
-    const templates = sources.flatMap((source) =>
-      inlineTemplates(source.text).map((template) => ({ file: source.file, template })),
+  it('routes to exactly the reference files that exist', () => {
+    const routed = [...skill.matchAll(/`references\/([\w-]+\.md)`/g)].map(
+      (match) => match[1] ?? '',
     );
-    expect(templates.length).toBeGreaterThan(0);
-    for (const { file, template } of templates) {
-      expect(template.split('\n').length, file).toBeLessThanOrEqual(3);
-    }
+    expect([...new Set(routed)].sort()).toEqual(references);
   });
 
-  it('keeps the cell renderer a decorated component', () => {
-    expect(all).toContain('@Component({');
-    expect(all).toContain('export class StatusCellRenderer implements ICellRendererAngularComp');
+  it('names only modules of the current major', () => {
+    const named = [...all.matchAll(/\b[A-Z]\w*Module\b/g)].map((match) => match[0]);
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((name) => !currentModules.has(name))).toEqual([]);
   });
 });

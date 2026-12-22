@@ -18,7 +18,7 @@ Add the server block to the client's MCP config. If the file exists, merge: neve
 
 ## Client config files
 
-One table for every MCP server of this package (Angular CLI above, `ag-mcp` below).
+One table for every MCP server of this package (Angular CLI above; the `ag-mcp` server block is in the skill `ng-ag-grid`).
 
 | Client            | File                        | Root key                          |
 | ----------------- | --------------------------- | --------------------------------- |
@@ -26,10 +26,6 @@ One table for every MCP server of this package (Angular CLI above, `ag-mcp` belo
 | Claude Code       | `.mcp.json` in project root | `mcpServers`                      |
 | Cursor            | `.cursor/mcp.json`          | `mcpServers`                      |
 | Gemini            | `.gemini/settings.json`     | `mcpServers`                      |
-
-## AG Grid server (`ag-mcp`)
-
-Block for the same files, with the root key of the table: `{ "mcpServers": { "ag-mcp": { "command": "npx", "args": ["-y", "ag-mcp@1.0.0"] } } }`. The version is pinned: without one, npx runs whatever npm serves at each client start. Usage, prompts and moving the pin: skill `ng-ag-grid`.
 
 ## Options
 
