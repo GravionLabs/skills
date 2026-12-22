@@ -1,6 +1,7 @@
 // Claude Code: `~/.claude/projects/<slug of cwd>/<session>.jsonl`, its subagents in `<session>/subagents/**/agent-<id>.jsonl`
+// with their caller in `agent-<id>.meta.json`
 // (`CLAUDE_CONFIG_DIR` moves `~/.claude`).
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { type Act, type Harness, type Query, rows, type Transcript } from './index.mts';
@@ -26,6 +27,19 @@ type Row = {
 const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 // a typed skill starts with the message tag, a command of the client itself with the name tag
 const TYPED = /^\s*<command-message>[\s\S]*?<\/command-message>\s*<command-name>\/([^<\s]+)</;
+
+const AGENT_TOOLS = new Set(['Agent', 'Task']);
+
+/** The caller of a subagent, from the file next to its transcript. */
+function callerOf(file: string): { parent: string | null; spawnedBy: string | null } {
+  const text = (value: unknown) => (typeof value === 'string' ? value : null);
+  try {
+    const meta = JSON.parse(readFileSync(file.replace(/\.jsonl$/, '.meta.json'), 'utf8'));
+    return { parent: text(meta?.parentAgentId), spawnedBy: text(meta?.toolUseId) };
+  } catch {
+    return { parent: null, spawnedBy: null };
+  }
+}
 
 const slugOf = (dir: string) => dir.replace(/[^A-Za-z0-9]/g, '-');
 
@@ -64,6 +78,7 @@ function transcript(file: string, session: string, agent: string | null): Transc
       return [{ call: { name: 'Skill', input: { skill: typed }, failed: false, output: '' } }];
     const answer = results.get(String(block.id));
     const failed = !answer || answer.is_error === true;
+    if (AGENT_TOOLS.has(String(block.name))) return [{ spawn: String(block.id) }];
     const input = block.input ?? {};
     if (!EDITS.has(String(block.name)))
       return [
@@ -72,7 +87,8 @@ function transcript(file: string, session: string, agent: string | null): Transc
     const target = input.file_path ?? input.notebook_path;
     return failed || typeof target !== 'string' ? [] : [{ edit: path.resolve(directory, target) }];
   });
-  return { session, agent, cwd, started, acts };
+  const caller = agent === null ? { parent: null, spawnedBy: null } : callerOf(file);
+  return { session, agent, ...caller, cwd, started, acts };
 }
 
 export const claude: Harness = {

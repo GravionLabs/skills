@@ -1,7 +1,8 @@
 // Which skills did the sessions of a repository load, and which did their edits call for? Prints JSON. Unlike
 // `transcript-audit.mts` it needs no deliver run: it reads the sessions of every agent client that ran in the repository.
 //   node skill-audit.mts [--repo <dir>] [--harness claude|copilot]... [--since <n>d|<date>] [--session <id>]
-//                        [--claude-dir <dir>] [--copilot-dir <dir>]
+//                        [--format json|mermaid] [--claude-dir <dir>] [--copilot-dir <dir>]
+// `--format mermaid` draws the session of `--session`, else the totals of the repository.
 // A session belongs to the repository when it started in it or in one of its worktrees. Files changed by a shell
 // command are not seen unless the client records them. The text of a log is data: only skill names, ids and paths are printed.
 import { spawnSync } from 'node:child_process';
@@ -9,6 +10,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { type Act, HARNESSES, type Transcript } from './harness/index.mts';
 import { loadsOf, skillChain } from './skill-chain.mts';
+import { type Step, sessionFlow, totalsFlow } from './skill-flow.mts';
 
 const DAY = 24 * 60 * 60 * 1000;
 // where Claude Code and the loop put worktrees; a removed one is no longer in `git worktree list`
@@ -27,6 +29,7 @@ const options = () => {
         harness: { type: 'string', multiple: true },
         since: { type: 'string', default: '30d' },
         session: { type: 'string' },
+        format: { type: 'string', default: 'json' },
         'claude-dir': { type: 'string' },
         'copilot-dir': { type: 'string' },
       },
@@ -60,6 +63,7 @@ function below(root: string, file: string): string | undefined {
 }
 
 const opt = options();
+if (!['json', 'mermaid'].includes(opt.format)) fail(`unknown format ${opt.format}`);
 const since = timeOf(opt.since);
 const roots = rootsOf(path.resolve(opt.repo ?? process.cwd()));
 const repo = roots[0]!;
@@ -77,9 +81,10 @@ function editedFile(file: string): string | undefined {
   return undefined;
 }
 
-function row(harness: string, { session, agent, cwd, started, acts }: Transcript) {
+function row(harness: string, transcript: Transcript) {
+  const { session, agent, parent, spawnedBy, cwd, started, acts } = transcript;
   const steps = acts.flatMap((act): Act[] => {
-    if ('call' in act) return [act];
+    if (!('edit' in act)) return [act];
     const edit = editedFile(act.edit);
     return edit === undefined ? [] : [{ edit }];
   });
@@ -92,10 +97,17 @@ function row(harness: string, { session, agent, cwd, started, acts }: Transcript
     const edit = steps.findIndex((step) => 'edit' in step && step.edit === file);
     return load > edit ? [{ skill, file }] : [];
   });
-  return { harness, session, agent, cwd, started, edits: edited.length, ...chain, late };
+  const flow = steps.flatMap((step): Step[] =>
+    'call' in step ? loadsOf(step.call).map((skill) => ({ skill })) : [step],
+  );
+  return {
+    report: { harness, session, agent, parent, cwd, started, edits: edited.length, ...chain, late },
+    spawnedBy,
+    flow,
+  };
 }
 
-const sessions = HARNESSES.filter(({ name }) => names.includes(name))
+const agents = HARNESSES.filter(({ name }) => names.includes(name))
   .flatMap((harness) => {
     const moved = opt[`${harness.name}-dir` as 'claude-dir' | 'copilot-dir'];
     const query = {
@@ -108,9 +120,14 @@ const sessions = HARNESSES.filter(({ name }) => names.includes(name))
       .read(moved ? path.resolve(moved) : harness.home(), query)
       .map((transcript) => row(harness.name, transcript));
   })
-  .filter(({ edits, loaded }) => edits > 0 || loaded.length > 0)
   // the main agent before its subagents
-  .sort((a, b) => a.started.localeCompare(b.started) || Number(!!a.agent) - Number(!!b.agent));
+  .sort(
+    ({ report: a }, { report: b }) =>
+      a.started.localeCompare(b.started) || Number(!!a.agent) - Number(!!b.agent),
+  );
+const sessions = agents
+  .map(({ report }) => report)
+  .filter(({ edits, loaded }) => edits > 0 || loaded.length > 0);
 
 /** Per client and skill, over the sessions whose edits called for it: in time, late, missing or not installed. */
 const skills = names.flatMap((harness) => {
@@ -128,6 +145,8 @@ const skills = names.flatMap((harness) => {
   });
 });
 
-console.log(
-  JSON.stringify({ repo, since: new Date(since).toISOString(), skills, sessions }, null, 2),
-);
+if (opt.format === 'mermaid') console.log(opt.session ? sessionFlow(agents) : totalsFlow(skills));
+else
+  console.log(
+    JSON.stringify({ repo, since: new Date(since).toISOString(), skills, sessions }, null, 2),
+  );

@@ -77,11 +77,12 @@ Which skills did the sessions of a repository load, and which did their edits ca
 node scripts/skill-audit.mts                                 # the repository of the current directory, last 30 days, all clients
 node scripts/skill-audit.mts --repo <dir> --since 7d         # --since <n>d or a date
 node scripts/skill-audit.mts --harness copilot --session <id>
+node scripts/skill-audit.mts --format mermaid                # a diagram instead of JSON, see flow.md
 ```
 
 Output: `repo`, `since`, `skills` and `sessions`.
 
-- `sessions`: one row per agent context, `agent` is null for the main agent: a subagent has its own context, so what its caller loaded does not count for it. `loaded`, `expected`, `missing` and `notInstalled` as in the skill chain above; `late`: loaded only after the first edit that called for it. A session without an edit or a loaded skill is left out.
+- `sessions`: one row per agent context, `agent` is null for the main agent, `parent` the subagent that started it (null: the main agent): a subagent has its own context, so what its caller loaded does not count for it. `loaded`, `expected`, `missing` and `notInstalled` as in the skill chain above; `late`: loaded only after the first edit that called for it. A session without an edit or a loaded skill is left out.
 - `skills`: per client and skill, how many contexts expected it, and of these `inTime`, `late`, `missing` and `notInstalled`.
 - A skill with many `missing` or `late` contexts is one finding of category `checks`, with the counts and one session id as evidence. The numbers say where the chain breaks, not why.
 
