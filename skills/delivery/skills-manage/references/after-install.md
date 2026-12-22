@@ -56,6 +56,8 @@ After a no, tell the user that the old function still hides the launcher until t
 
 Delivery runs through the `deliver` skill (`/deliver <nr>`, or `node scripts/deliver-loop.mts M<nnn>` for a set), harness-neutral. Settings live under `deliver` in `.agents/config.json`; the session needs `git`, `gh` and the verify commands of the repository's `AGENTS.md` (build, test, format, lint), read from its `## Commands` section.
 
+With `poimen` on `PATH`, the installer's `notes` name `/poimen-setup`, which adds the runner `deliver-loop` and the labels of these skills to the poimen settings. Relay it and never run it: it writes outside the project and the user starts it. Without `poimen`, do not mention it.
+
 ## project-setup offer
 
 After a project install (not `-g`) of `shared`, which carries `project-setup`, `skills-manage` asks whether to run `/project-setup` (formatter, linter, base files, `.editorconfig`). Yes delegates to that skill, no leaves it for later. A global install never asks: the choices are per project.

@@ -54,7 +54,7 @@
     },
     {
       "name": "delivery",
-      "description": "Issue-driven delivery: /deliver, one pull request per issue on any harness, its review in a session of its own (deliver-review), deliver-loop as the one executor for an issue, Feature or milestone, open-decision interview (grill-me), planning (planner), milestone plan and ROADMAP.md (roadmap), run retrospective (retro), session handoff document (handoff), the poimen host adapter for splitting work across agents (host-poimen) and the installer and updater (skills-manage). Needs shared and github.",
+      "description": "Issue-driven delivery: /deliver, one pull request per issue on any harness, its review in a session of its own (deliver-review), deliver-loop as the one executor for an issue, Feature or milestone, open-decision interview (grill-me), planning (planner), milestone plan and ROADMAP.md (roadmap), run retrospective (retro), session handoff document (handoff), the poimen host adapter for splitting work across agents (host-poimen), the poimen settings for these skills (poimen-setup) and the installer and updater (skills-manage). Needs shared and github.",
       "source": "./",
       "strict": false,
       "skills": [
@@ -64,6 +64,7 @@
         "./skills/delivery/handoff",
         "./skills/delivery/host-poimen",
         "./skills/delivery/planner",
+        "./skills/delivery/poimen-setup",
         "./skills/delivery/retro",
         "./skills/delivery/roadmap",
         "./skills/delivery/skills-manage"
