@@ -637,6 +637,28 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
   });
 });
 
+// install commands of the script are read as text: no pwsh needed, and every literal `go install` names a version
+describe('install commands of Check-Prerequisites.ps1', () => {
+  const text = fs.readFileSync(SCRIPT, 'utf8');
+  const ci = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/ci.yml'), 'utf8');
+
+  it('names a version in every literal go install, never @latest', () => {
+    const goInstalls = [...text.matchAll(/\bgo install ([\w./-]+)(@\S*)?/g)];
+    expect(goInstalls.length).toBeGreaterThan(0);
+    const unpinned = goInstalls
+      .filter((m) => !m[2] || !/^@v(\d+\.\d+\.\d+|\$\w+)/.test(m[2]))
+      .map((m) => m[0]);
+    expect(unpinned).toEqual([]);
+  });
+
+  it('pins actionlint to the version of the CI workflow', () => {
+    const pinned = /\$actionlintVersion = '([^']+)'/.exec(text)?.[1];
+    const inCi = /ACTIONLINT_VERSION: (\S+)/.exec(ci)?.[1];
+    expect(pinned).toBe('1.7.12');
+    expect(pinned).toBe(inCi);
+  });
+});
+
 // the real user environment of the machine: a single spawn, the earlier value is restored
 describe.runIf(hasPwshWin)('Check-Prerequisites.ps1 -Limits on Windows', () => {
   const userValue = (set?: string) =>
