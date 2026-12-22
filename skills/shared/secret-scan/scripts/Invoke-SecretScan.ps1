@@ -22,7 +22,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 if (-not (Get-Command gitleaks -ErrorAction SilentlyContinue)) {
-  Write-Error 'Invoke-SecretScan: gitleaks is not installed. Install: brew install gitleaks | scoop install gitleaks | winget install gitleaks.gitleaks | go install github.com/zricethezav/gitleaks/v8@latest (check-prerequisites lists the tools).' -ErrorAction Continue
+  Write-Error 'Invoke-SecretScan: gitleaks is not installed. Install: brew install gitleaks | scoop install gitleaks | winget install gitleaks.gitleaks | go install github.com/zricethezav/gitleaks/v8@v8.30.1 (check-prerequisites lists the tools).' -ErrorAction Continue
   exit 2
 }
 

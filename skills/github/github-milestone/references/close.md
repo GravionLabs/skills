@@ -5,4 +5,4 @@ Release routine: tag, `create` the next milestone if missing, then `close M<nnn>
 ## Gotchas
 
 - `close` renames only `M<nnn> [<Topic>]` to `M<nnn> [<Topic>] (x.y.z)`, in the one request that closes it (open issues without `--move-to` leave the title as it is); it never edits the due date or deletes a milestone, needs the tag `v<x.y.z>`, and moves only open issues (never pull requests) and only with `--move-to` to an existing open milestone, never created implicitly. Nothing else moves issues.
-- Known gap: `close --move-to` does not check the milestone rule (an Epic, or a PBI or Bug from before ADR 0010, is moved). Follow-up in the next milestone.
+- `close --move-to` checks every open issue with the rule of `assign` ([assign.md](assign.md)) before the first write: an Objective, an Epic, or a PBI or Bug with a parent issue is exit 1 with its number and reason, nothing changes. `--force` accepts a PBI or Bug with a parent issue; pass it only when the user asks. `--dry-run` (`-DryRun`) reports the same result and writes nothing.

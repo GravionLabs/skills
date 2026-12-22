@@ -9,19 +9,19 @@ What each skill does and the constraints across skills. Read before changing a s
 - `app-verification`: user-invoked; `create` writes a project-local `verify-<app>` skill with a feature map and proves it once, `maintain` keeps both true to the app.
 - `architecture-survey`: user-invoked survey for deepening candidates; never applies the refactor.
 - `ast-grep-rules`: structural bans as ast-grep rules with a rule test each.
-- `check-prerequisites`: checks and installs the tools the skills need; `-Limits` sets `VITEST_MAX_WORKERS` from cores and RAM and merges the Cargo `[build] jobs` and Gradle workers and idle timeout of the home directory (never `jvmargs`) (`-Check` only reports).
+- `check-prerequisites`: checks and installs the tools the skills need; `-Limits` sets `VITEST_MAX_WORKERS` from cores and RAM and merges the Cargo `[build] jobs` and Gradle workers and idle timeout of the home directory (never `jvmargs`) (`-Check` only reports); on macOS `-Limits -Persist` keeps `VITEST_MAX_WORKERS` across a reboot with one LaunchAgent, `-Limits -Remove` removes it (ADR 0031, the only allowed LaunchAgent).
 - `code-review`: reviews a diff against acceptance criteria and each language's `## Review rules`; test files of the diff also against a test anti-pattern catalog (`references/test-antipatterns.md`: cannot fail on revert is blocking, low value a note).
 - `detect-techstack`: JSON stack report with the language skills.
 - `diagnose`: bug fixes, red-capable feedback loop first.
 - `glossary`: keeps `GLOSSARY.md` with canonical terms.
-- `implementation`: rules for code changes; dispatches to `<lang>-implementation`. Bar for a new test: it fails with the change reverted and runs at the one layer that owns the behavior; a touched test below the bar is deleted, not updated (`references/test-quality.md`). Only a performance contract may count work: a `performance` test file that names the incident it guards (`references/performance-contracts.md`; `code-review` exempts it). With `governance.specMap` it keeps service specs and capability specs (requirements with WHEN/THEN scenarios) current; `scripts/Get-SpecScenarios.ps1` lists and validates those scenarios.
+- `implementation`: rules for code changes; dispatches to `<lang>-implementation` and `<lang>-test`: the files its caller lists, else those `detect-techstack` names. Bar for a new test: it fails with the change reverted and runs at the one layer that owns the behavior; a touched test below the bar is deleted, not updated (`references/test-quality.md`). Only a performance contract may count work: a `performance` test file that names the incident it guards (`references/performance-contracts.md`; `code-review` exempts it). With `governance.specMap` it keeps service specs and capability specs (requirements with WHEN/THEN scenarios) current; `scripts/Get-SpecScenarios.ps1` lists and validates those scenarios.
 - `lessons`: loads the approved project lessons of `.agents/lessons/` for a role.
 - `project-setup`: user-invoked setup of format, lint, base and editor files of a project.
 - `prototype`: throwaway code that answers one design question.
 - `ratchet`: a check against a baseline that can only shrink. The runner fails a baseline that grew against the base branch.
 - `secret-scan`: gitleaks in the gate and in CI.
 - `ui-styleguide`: short UI style guide; modes `sync`, `audit`, `extends`.
-- `wizard`: interactive script for steps only a human can take.
+- `wizard`: interactive script for steps only a human can take. Its scoping step never opens `.env*` or compose files: `scripts/env-names.sh` and `scripts/Get-EnvNames.ps1` print the names; change both.
 
 ## Across skills
 

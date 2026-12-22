@@ -5,15 +5,17 @@
   macOS and Linux: <BinDir>/deliver-loop (executable). Windows: <BinDir>\deliver-loop.cmd and deliver-loop.ps1.
   The launcher runs node <skill-dir>/scripts/deliver-loop.mts with its arguments. The old block between
   "# >>> deliver-loop >>>" and "# <<< deliver-loop <<<" is removed from the profiles: a function of the same
-  name hides the file. PATH is never changed; the result says whether BinDir is on it and how to add it.
+  name hides the file (-SkipProfiles leaves them as they are). PATH is never changed; the result says whether BinDir is on it and how to add it.
   A second run changes nothing. Output is JSON: dryRun, binDir, files[] (path, action add|update|unchanged),
-  profiles[] (path, action removed|none), onPath, pathHint.
+  profiles[] (path, action removed|none|skipped), onPath, pathHint.
 .PARAMETER BinDir
   Directory of the launcher. Default: ~/.local/bin.
 .PARAMETER Profiles
   Profile files to clean. Default: ~/.zshrc, ~/.bashrc and the PowerShell profiles of the current user.
 .PARAMETER Platform
   windows or unix. Default: the running system.
+.PARAMETER SkipProfiles
+  Write the launcher only: no profile is read or written, each is reported as skipped.
 .PARAMETER DryRun
   Report the changes, write nothing.
 #>
@@ -22,6 +24,7 @@ param(
   [string]$BinDir = (Join-Path $HOME '.local/bin'),
   [string[]]$Profiles,
   [ValidateSet('windows', 'unix')][string]$Platform = $(if ($IsWindows) { 'windows' } else { 'unix' }),
+  [switch]$SkipProfiles,
   [switch]$DryRun
 )
 
@@ -62,8 +65,8 @@ $files = foreach ($name in $names) {
 # the old function block
 $rx = [regex]::new('(?s)(\r?\n)?# >>> deliver-loop >>>.*?# <<< deliver-loop <<<(\r?\n)?')
 $cleaned = foreach ($profilePath in $Profiles) {
-  $action = 'none'
-  if (Test-Path -LiteralPath $profilePath -PathType Leaf) {
+  $action = if ($SkipProfiles) { 'skipped' } else { 'none' }
+  if (-not $SkipProfiles -and (Test-Path -LiteralPath $profilePath -PathType Leaf)) {
     $text = [System.IO.File]::ReadAllText($profilePath)
     if ($rx.IsMatch($text)) {
       $action = 'removed'

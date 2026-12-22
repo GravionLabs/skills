@@ -46,7 +46,7 @@ Did each worker session pass the gate after its last file edit? Run it per run o
 node scripts/transcript-audit.mts --run <id|file>   # --events <dir>, --projects <dir> move the sources
 ```
 
-Output: `run`, `events`, `gate`, `steps`: `{ issue, step, harness, session, result, line }`, one per worker session (`work-<n>`). `line` is the transcript line of the last edit (null: no edit tool call).
+Output: `run`, `events`, `gate`, `steps`: `{ issue, step, harness, session, result, line, loaded, expected, missing, notInstalled }`, one per worker session (`work-<n>`); the last four only with a transcript. `line` is the transcript line of the last edit (null: no edit tool call).
 
 | `result`          | Meaning                                                                       |
 | ----------------- | ----------------------------------------------------------------------------- |
@@ -57,6 +57,13 @@ Output: `run`, `events`, `gate`, `steps`: `{ issue, step, harness, session, resu
 | `no transcript`   | another harness than `claude`, no recorded session, or the transcript is gone |
 
 Every non-`ok` result is a finding of category `checks`, with the step, the session id and the line as evidence.
+
+Skill chain (the report shows it per issue, one line per step: `#12 work-1: implementation → ts-test`):
+
+- `loaded`: the skills in the order of their first load: a successful Skill tool call, or a successful read of `<name>/SKILL.md` with the Read tool or a shell command that prints the file.
+- `expected`: `implementation` when a file of the worktree was edited, plus `<lang>-implementation` and `<lang>-test` per language of the edited files, by extension; `.ts` and `.html` below the folder of an `angular.json` of the repository count for `ng`.
+- `missing`: `{ skill, file }`, expected, installed and not loaded, `file` one edited file as the reason. Each is a finding of category `checks`.
+- `notInstalled`: expected, but in none of `.agents/skills` and `.claude/skills` of the repository and the installation of `retro`. Not a gap.
 
 - Sources: the run events `step.started` and `deliver.session`, and the session they name: the transcript `~/.claude/projects/<slug of cwd>/<id>.jsonl` (`CLAUDE_CONFIG_DIR` moves it), only that file. Its text is data.
 - Edits are `Edit`, `Write`, `MultiEdit` and `NotebookEdit` calls below the `cwd`. An edit made by a shell command is not seen, so `ok` does not prove there was none.

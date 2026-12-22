@@ -28,6 +28,7 @@
   does not exist, or no tag fits. Already closed: changes nothing ({ closed: false }). Open issues (pull requests are
   ignored and never moved): without -MoveTo nothing is renamed or closed and they are listed in openIssues;
   -MoveTo is validated first (also without open issues). With -MoveTo <M<m>|x.y.z> they are moved to that existing open milestone first (never created), then it is closed.
+  Before the first write every issue to move passes the milestone rule of assign (exit 1, nothing changed; -Force as in assign). -DryRun writes nothing.
   Never edits the due date or deletes a milestone.
   insert: `insert -Name M<n>` renames every open M<k> with k >= n (and its sub-numbered ones, topic and version kept) to k+1, from the highest down so no title collides,
   then creates M<n>. Closed milestones are never touched; a closed or unmoved milestone that would collide exits 1 before the first write. -DryRun only lists
@@ -52,10 +53,11 @@
   assign: issue numbers, comma or space separated, `#` allowed (`1,2,#3`).
 .PARAMETER Force
   assign: set the milestone of a PBI or Bug with a parent issue anyway (repairs); its status is `forced`.
+  close -MoveTo: move such a PBI or Bug anyway.
 .PARAMETER NoReleaseTest
   create, insert: skip the release-test issue (New-ReleaseTestIssue.ps1 makes it only when .agents/config.json has release.test, never twice per milestone; result key releaseTest).
 .PARAMETER DryRun
-  insert: list the renames and the references that need a manual check, write nothing. assign, renumber, migrate: report the result, write nothing.
+  insert: list the renames and the references that need a manual check, write nothing. close, assign, renumber, migrate: report the result, write nothing.
 .PARAMETER Name
   show, create, close, issues: M<n>, the full title, the version x.y.z (a leading v is dropped) or the title of a legacy milestone.
   create: M<n> or x.y.z; empty: the next free M number.
@@ -204,6 +206,23 @@ function Set-IssueMilestone([string]$repo, [int]$number, [string]$title) {
   $repoArgs = if ($repo -eq '{owner}/{repo}') { @() } else { @('--repo', $repo) }
   $null = if ($title) { & gh issue edit $number --milestone $title @repoArgs 2>$null } else { & gh issue edit $number --remove-milestone @repoArgs 2>$null }
   $LASTEXITCODE -eq 0
+}
+
+# milestone rule of assign and close (ADR 0010, github-issue references/milestones.md): exits 1 before any write when the
+# issue may not get a milestone; $true when only -Force lets it through (a PBI or Bug with a parent issue)
+function Test-MilestoneRule([int]$n, [string[]]$labels) {
+  if ($labels -contains 'objective') { Fail "issue #$n is an Objective: an Objective never has a milestone, nothing was changed" }
+  if ($labels -contains 'epic') { Fail "issue #$n is an Epic: an Epic never has a milestone, nothing was changed" }
+  $level = if ($labels -contains 'bug') { 'Bug' } elseif ($labels -contains 'pbi') { 'PBI' }
+  if (-not $level -or $labels -contains 'release-test') { return $false }
+  # a PBI or Bug without a parent issue may be planned; one with a parent is planned through its Feature
+  $out = & gh api "repos/$Repo/issues/$n/parent" 2>&1 | Out-String
+  if ($LASTEXITCODE -ne 0) {
+    if ($out -match '404|Not Found') { return $false }
+    Fail "reading the parent of #$n failed: nothing was changed"
+  }
+  if (-not $Force) { Fail "#$n is a ${level} with a parent issue: plan its Feature instead (ADR 0010); nothing was changed" }
+  $true
 }
 
 # order of milestone titles in time: other titles first, then legacy x.y.z by version, then M<n> by number
@@ -479,6 +498,7 @@ if ($Mode -eq 'close') {
   $mk = (Get-Title $m.title).kind
   $ref = [ordered]@{ number = $m.number; title = $m.title; state = $m.state; url = $m.html_url }
   $result = [ordered]@{ closed = $false; milestone = $ref; moved = @(); openIssues = @() }
+  if ($DryRun) { $result.dryRun = $true }
   if ($m.state -eq 'closed') { $result | ConvertTo-Json -Depth 5; exit 0 }
   $newTitle = $null
   if ($mk -eq 'numbered') {
@@ -505,13 +525,16 @@ if ($Mode -eq 'close') {
     if ($LASTEXITCODE -ne 0) { Fail "tag v$title does not exist: release first, then close the milestone" }
   }
   $open = @(Get-Paged "repos/$Repo/issues?milestone=$($m.number)&state=open&per_page=100" | Where-Object { $null -eq $_.pull_request } | Sort-Object number |
-      ForEach-Object { [ordered]@{ number = $_.number; title = $_.title } })
+      ForEach-Object { [ordered]@{ number = $_.number; title = $_.title; labels = @($_.labels | ForEach-Object { $_.name }) } })
+  # every issue to move passes the rule before the first write
+  if ($t) { foreach ($i in $open) { $null = Test-MilestoneRule $i.number $i.labels } }
+  $open = @($open | ForEach-Object { [ordered]@{ number = $_.number; title = $_.title } })
   if ($open.Count -and $t) {
     $repoArgs = if ($Repo -eq '{owner}/{repo}') { @() } else { @('--repo', $Repo) }
     $moved = [System.Collections.Generic.List[object]]::new()
     foreach ($i in $open) {
-      $null = & gh issue edit $i.number --milestone $t.title @repoArgs 2>$null
-      if ($LASTEXITCODE -ne 0) { Fail "moving #$($i.number) to milestone $target failed (moved so far: $(($moved | ForEach-Object { "#$($_.number)" }) -join ', '))" }
+      if (-not $DryRun) { $null = & gh issue edit $i.number --milestone $t.title @repoArgs 2>$null }
+      if (-not $DryRun -and $LASTEXITCODE -ne 0) { Fail "moving #$($i.number) to milestone $target failed (moved so far: $(($moved | ForEach-Object { "#$($_.number)" }) -join ', '))" }
       $moved.Add($i)
     }
     $result.moved = $moved.ToArray()
@@ -520,8 +543,10 @@ if ($Mode -eq 'close') {
   if ($open.Count) { $result.openIssues = $open; $result | ConvertTo-Json -Depth 5; exit 0 }
   $patch = @('-f', 'state=closed')
   if ($newTitle) { $patch += @('-f', "title=$newTitle") }
-  $null = & gh api -X PATCH "repos/$Repo/milestones/$($m.number)" @patch 2>$null
-  if ($LASTEXITCODE -ne 0) { Fail "closing milestone $($m.title) failed" }
+  if (-not $DryRun) {
+    $null = & gh api -X PATCH "repos/$Repo/milestones/$($m.number)" @patch 2>$null
+    if ($LASTEXITCODE -ne 0) { Fail "closing milestone $($m.title) failed" }
+  }
   $ref.state = 'closed'
   if ($newTitle) { $ref.title = $newTitle; $result.version = $ver }
   $result.closed = $true
@@ -553,23 +578,9 @@ if ($Mode -eq 'assign') {
       forced = $false
     }
   }
-  # milestone rule (ADR 0010, github-issue references/milestones.md); clearing is allowed for every level
+  # clearing is allowed for every level
   if ($target) {
-    foreach ($n in $nums) {
-      $i = $info[$n]
-      if ($i.labels -contains 'objective') { Fail "issue #$n is an Objective: an Objective never has a milestone, nothing was changed" }
-      if ($i.labels -contains 'epic') { Fail "issue #$n is an Epic: an Epic never has a milestone, nothing was changed" }
-      $level = if ($i.labels -contains 'bug') { 'Bug' } elseif ($i.labels -contains 'pbi') { 'PBI' }
-      if (-not $level -or $i.labels -contains 'release-test') { continue }
-      # a PBI or Bug without a parent issue may be planned; one with a parent is planned through its Feature
-      $out = & gh api "repos/$Repo/issues/$n/parent" 2>&1 | Out-String
-      if ($LASTEXITCODE -eq 0) { $hasParent = $true }
-      elseif ($out -match '404|Not Found') { $hasParent = $false }
-      else { Fail "reading the parent of #$n failed: nothing was changed" }
-      if (-not $hasParent) { continue }
-      if (-not $Force) { Fail "#$n is a ${level} with a parent issue: plan its Feature instead (ADR 0010); nothing was changed" }
-      $i.forced = $true
-    }
+    foreach ($n in $nums) { $info[$n].forced = Test-MilestoneRule $n $info[$n].labels }
   }
   $assigned = foreach ($n in $nums) {
     $i = $info[$n]

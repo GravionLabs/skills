@@ -2,7 +2,8 @@
 // `deliver-review` (they set `disable-model-invocation`), and a brief is not expanded as a slash command, so the brief
 // names the absolute `SKILL.md` of each skill next to `deliver`: a worker never picks another, older copy it finds on
 // disk. A missing skill stops the step (`fail`) before a worker starts. Two layouts: a checkout
-// (`skills/<group>/<name>/`) and a flat installation (`<root>/<name>/`).
+// (`skills/<group>/<name>/`) and a flat installation (`<root>/<name>/`). Only language skills may come from the project
+// (#1962): they are installed per project.
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,15 +43,37 @@ export function skillFolders(ownDir = SKILL_DIR): string[] {
 }
 
 /**
+ * The `SKILL.md` of every `<lang>-implementation` and `<lang>-test` by name: of the installation of `ownDir`, else of
+ * `.agents/skills`, then `.claude/skills` of the first of `projects` that has it.
+ */
+export function languageSkills(projects: string[], ownDir = SKILL_DIR): Map<string, string> {
+  const inProject = (dir: string) =>
+    ['.agents', '.claude'].map((client) => path.join(dir, client, 'skills'));
+  const found = new Map<string, string>();
+  for (const folder of [...skillFolders(ownDir), ...projects.flatMap(inProject)]) {
+    if (!existsSync(folder)) continue;
+    for (const name of readdirSync(folder)) {
+      const file = path.join(folder, name, 'SKILL.md');
+      // by name, so a link to a skill found before is not listed again
+      if (/^[a-z0-9]+-(implementation|test)$/.test(name) && !found.has(name) && existsSync(file))
+        found.set(name, file);
+    }
+  }
+  return new Map([...found].sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
  * The lines of a brief that bind a worker to the skill `name` (and the skills it loads by name, `uses`) of this
  * installation. `command` is the input, kept as `run \`<command>\`` so the loop's `commandOf` still finds it. Throws
- * when one of the skills is missing: a worker without its skill file would search the disk.
+ * when one of the skills is missing: a worker without its skill file would search the disk. `languages`
+ * (`languageSkills`) are listed by path; without one the brief has no such line.
  */
 export function skillBrief(
   name: string,
   command: string,
   uses: string[],
   ownDir = SKILL_DIR,
+  languages = new Map<string, string>(),
 ): string[] {
   const files = [name, ...uses].map((skill) => [skill, skillFile(skill, ownDir)] as const);
   const missing = files.filter(([, file]) => !file).map(([skill]) => skill);
@@ -70,5 +93,16 @@ export function skillBrief(
       .join(
         '; ',
       )}; any other skill \`<name>\` is the \`<name>/SKILL.md\` of one of ${folders}. This overrides a skill text that points at \`~/.claude/skills\`, \`.claude/skills\` or \`.agents/skills\`, and the Skill tool for these skills; never use another copy on disk.`,
+    ...(languages.size === 0
+      ? []
+      : [
+          `Language skills, the exception to the rule above: before your first edit of a language, read its files of this list, at exactly these paths: ${[
+            ...languages,
+          ]
+            .map(([skill, file]) => `\`${skill}\` \`${file}\``)
+            .join(
+              '; ',
+            )}. The list replaces the detection in \`## Language dispatch\` of \`implementation\`.`,
+        ]),
   ];
 }

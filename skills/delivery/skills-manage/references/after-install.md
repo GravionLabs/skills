@@ -32,7 +32,27 @@ A skill installed both globally (`-g`) and in the project may resolve to the glo
 
 ## Delivery
 
-`/skills-manage delivery` also offers the `deliver-loop` command: `pwsh scripts/Install-LoopShim.ps1` writes a launcher (`~/.local/bin/deliver-loop`, on Windows `deliver-loop.cmd` and `deliver-loop.ps1` in `%USERPROFILE%\.local\bin`), removes the old `# >>> deliver-loop >>>` function from the shell profiles, and reports when `.local/bin` is not in `PATH` (it never changes `PATH`). The loop needs Node 24 or newer: it runs `.mts` files with Node's built-in type stripping, there is no build step.
+`/skills-manage delivery` also offers the `deliver-loop` command: a launcher (`~/.local/bin/deliver-loop`, on Windows `deliver-loop.cmd` and `deliver-loop.ps1` in `%USERPROFILE%\.local\bin`). The loop needs Node 24 or newer: it runs `.mts` files with Node's built-in type stripping, there is no build step.
+
+`scripts/Install-LoopShim.ps1` also removes the old `# >>> deliver-loop >>>` … `# <<< deliver-loop <<<` block from the shell profiles, because a function of the same name hides the launcher. That is a change to the user's own files with its own confirmation:
+
+1. Before anything is written, run the dry run:
+
+   ```powershell
+   pwsh scripts/Install-LoopShim.ps1 -DryRun
+   ```
+
+2. Show the launcher `files[]` and every entry of `profiles[]` with `action: removed`.
+3. Ask whether to install the launcher. On no, stop.
+4. Only when a profile has `action: removed`: name those files and ask, as a separate question, whether to remove the block from them. A yes to the launcher does not cover it. No profile to change: no extra question.
+5. Run the script. With `-SkipProfiles` it writes the launcher and touches no profile:
+
+   ```powershell
+   pwsh scripts/Install-LoopShim.ps1                  # profile change confirmed, or none needed
+   pwsh scripts/Install-LoopShim.ps1 -SkipProfiles    # profile change declined
+   ```
+
+After a no, tell the user that the old function still hides the launcher until they remove the block themselves. When `pathHint` is set, `.local/bin` is not in `PATH`: relay it (the script never changes `PATH`).
 
 Delivery runs through the `deliver` skill (`/deliver <nr>`, or `node scripts/deliver-loop.mts M<nnn>` for a set), harness-neutral. Settings live under `deliver` in `.agents/config.json`; the session needs `git`, `gh` and the verify commands of the repository's `AGENTS.md` (build, test, format, lint), read from its `## Commands` section.
 

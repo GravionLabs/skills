@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 
@@ -141,5 +141,126 @@ describe('transcript-audit.mts', () => {
     const gone = run('--events', path.join(root, 'none'));
     expect(gone.status).toBe(64);
     expect(gone.stderr).toContain('no events of a deliver@3 run');
+  });
+});
+
+describe('transcript-audit.mts skills', () => {
+  // a flat installation without language skills, so that only the repository has them
+  const flat = path.join(root, 'flat');
+  const web = path.join(root, 'web');
+  const read1 = (file: string, content?: string, isError?: boolean) =>
+    call('Read', { file_path: file }, content, isError);
+  const skill = (name: string) => `/s/ts/${name}/SKILL.md`;
+  const sessions: Record<number, unknown[]> = {
+    // every way of loading, in the order of the first load
+    1: [
+      ...read1(skill('implementation')),
+      ...bash(`cat "${skill('ts-implementation')}" | head -50`),
+      ...call('Skill', { skill: 'plugin:ts-test' }),
+      ...read1(skill('implementation')),
+      ...edit(),
+    ],
+    // nothing here loads a skill
+    2: [
+      ...read1(skill('failed-read'), 'File does not exist.', true),
+      ...call('Skill', { skill: 'failed-skill' }, 'Unknown skill', true),
+      ...bash(`cat ${skill('gone')} | head`, `cat: ${skill('gone')}: No such file or directory`),
+      ...bash(`ls ${skill('listed')}; grep -n x ${skill('searched')}`),
+      ...bash(`echo "cat ${skill('quoted')}"; git add ${skill('added')}`),
+      ...bash(`cat > /tmp/b <<'EOF'\ncat ${skill('written')}\nEOF`),
+      ...bash(`cat ${skill('copied')} > /tmp/copy; sed -i s/a/b/ ${skill('changed')}`),
+      ...bash(`cat ${skill('counted')} | wc -l`),
+      ...edit(`${cwd}/skills/ts/ts-test/SKILL.md`),
+      ...edit(),
+    ],
+    3: [...read1(skill('ts-test')), ...call('Write', { file_path: '/tmp/a.ts' })],
+    4: [...edit(`${cwd}/app/src/a.ts`), ...edit(`${cwd}/app/src/a.html`), ...edit()],
+  };
+  let steps: Record<string, unknown>[];
+
+  beforeAll(() => {
+    const skills = path.resolve(__dirname, '../../../skills/delivery');
+    for (const name of ['retro', 'deliver'])
+      cpSync(path.join(skills, name), path.join(flat, name), { recursive: true });
+    for (const name of ['implementation', 'ts-implementation', 'ng-implementation', 'ng-test'])
+      jsonl(path.join(web, '.agents', 'skills', name, 'SKILL.md'), []);
+    jsonl(path.join(web, 'app', 'angular.json'), [{}]);
+    jsonl(path.join(events, 'skills.jsonl'), [
+      { type: 'run.started', profiles: ['deliver@3'] },
+      ...[1, 2, 3, 4, 5].map((nr) => ({
+        type: 'deliver.session',
+        deliver: {
+          handle: `issue-${nr}-work-1`,
+          session: { harness: 'claude', id: `k${nr}`, cwd },
+        },
+      })),
+    ]);
+    for (const [nr, rows] of Object.entries(sessions))
+      jsonl(path.join(projects, slug, `k${nr}.jsonl`), rows);
+    const result = spawnSync(
+      process.execPath,
+      [
+        path.join(flat, 'retro', 'scripts', 'transcript-audit.mts'),
+        '--run',
+        'skills',
+        '--events',
+        events,
+        '--projects',
+        projects,
+        '--repo',
+        web,
+      ],
+      { encoding: 'utf8' },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    steps = JSON.parse(result.stdout).steps;
+  });
+
+  it('lists the loaded skills of the Read tool, a shell command and the Skill tool', () => {
+    expect(steps[0]).toMatchObject({
+      loaded: ['implementation', 'ts-implementation', 'ts-test'],
+      missing: [],
+      notInstalled: ['ts-test'],
+    });
+  });
+
+  it('counts no failed read, mention or edit, and names the file a missing skill is for', () => {
+    expect(steps[1]).toMatchObject({
+      result: 'gate missing',
+      loaded: [],
+      expected: ['implementation', 'ts-implementation', 'ts-test'],
+      missing: [
+        { skill: 'implementation', file: 'skills/ts/ts-test/SKILL.md' },
+        { skill: 'ts-implementation', file: 'a.ts' },
+      ],
+      notInstalled: ['ts-test'],
+    });
+  });
+
+  it('expects nothing of a session without edits', () => {
+    expect(steps[2]).toMatchObject({ expected: [], missing: [], notInstalled: [] });
+  });
+
+  it('expects the Angular skills below an angular.json', () => {
+    expect(steps[3]).toMatchObject({
+      expected: ['implementation', 'ng-implementation', 'ng-test', 'ts-implementation', 'ts-test'],
+      missing: [
+        { skill: 'implementation', file: 'app/src/a.ts' },
+        { skill: 'ng-implementation', file: 'app/src/a.ts' },
+        { skill: 'ng-test', file: 'app/src/a.ts' },
+        { skill: 'ts-implementation', file: 'a.ts' },
+      ],
+    });
+  });
+
+  it('adds no skill field to a session without a transcript', () => {
+    expect(steps[4]).toEqual({
+      issue: 5,
+      step: 'work-1',
+      harness: 'claude',
+      session: 'k5',
+      result: 'no transcript',
+      line: null,
+    });
   });
 });

@@ -81,7 +81,7 @@
   "test/skills/shared/specs.test.ts": 8,
   "test/skills/shared/test-skills.test.ts": 30,
   "test/skills/shared/ui-styleguide.test.ts": 62,
-  "test/skills/shared/wizard.test.ts": 14,
+  "test/skills/shared/wizard.test.ts": 13,
   "test/skills/skill-tooling/frontmatter-convention.test.ts": 6,
   "test/skills/skill-tooling/skill-report.test.ts": 2,
   "test/skills/statusline/context-warning.test.ts": 19,

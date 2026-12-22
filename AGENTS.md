@@ -13,6 +13,7 @@ Each group file says what every skill of its group does and its constraints. Bef
 
 - Before changing `deliver-loop`, its models, events or run data, or a `host-<host>` adapter, read `docs/agents-md-refs/delivery-loop.md`.
 - Before changing `github-quota` (its `gh` wrapper, log or report), read `docs/agents-md-refs/github-quota.md`.
+- Before you act on a finding of a skills.sh audit (Snyk, Socket, Agent Trust Hub), read `docs/agents-md-refs/audit-findings.md`.
 
 Every language group provides `<lang>-implementation` (conventions + `## Review rules`) and `<lang>-test`.
 

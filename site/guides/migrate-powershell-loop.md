@@ -6,7 +6,7 @@
 
 1. Update the skills: `/skills-manage update`.
 2. Make sure `node --version` prints 24 or newer.
-3. Run `pwsh <skill-dir>/scripts/Install-LoopShim.ps1` of `skills-manage`. It writes the launcher file and removes the old shell function ([the command](deliver.md#the-deliver-loop-command)). Open a new terminal.
+3. Run `pwsh <skill-dir>/scripts/Install-LoopShim.ps1` of `skills-manage`. It writes the launcher file and removes the old shell function (`-DryRun` shows the profiles first, `-SkipProfiles` leaves them unchanged; [the command](deliver.md#the-deliver-loop-command)). Open a new terminal.
 4. Replace the parameters below in your scripts and aliases.
 
 ## Parameters that changed
