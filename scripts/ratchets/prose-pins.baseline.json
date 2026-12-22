@@ -51,7 +51,6 @@
   "test/skills/go/test-skill.test.ts": 4,
   "test/skills/ng/file-naming.test.ts": 3,
   "test/skills/ng/mcp-reference.test.ts": 2,
-  "test/skills/ng/ng-ag-grid.test.ts": 4,
   "test/skills/ng/ng-create-project.test.ts": 18,
   "test/skills/ng/ng-helix.test.ts": 8,
   "test/skills/ng/ng-implementation-v22.test.ts": 27,
