@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.1.0] — 2026-12-22
+
+### Features
+- **poimen-setup**: A skill writes the runner and the labels into the poimen settings (#1942) (#1976)
+
+
 ## [7.0.0] — 2026-12-22
 
 ### Features
