@@ -240,6 +240,30 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Invoke-Tests.ps1', ()
     expect(r2.stderr).toContain("no 'command'");
   });
 
+  // #1969: an old language id is an error, never a silent fall back to the defaults
+  it.each([
+    ['lint', 'rust', 'rs'],
+    ['test', 'dotnet', 'cs'],
+    ['format', 'kotlin', 'kt'],
+  ])('config key %s.%s stops the run and names the new one', async (key, old, id) => {
+    const d = mkRepo({
+      'Cargo.toml': '[package]\n',
+      ...cfg({ [key]: { [old]: { command: 'one' } } }),
+    });
+    const r = await go(d);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('.agents/config.json');
+    expect(r.stderr).toContain(`'${key}.${old}' is now '${key}.${id}'`);
+    expect(calls()).toEqual([]);
+  });
+
+  it('an old -Language value stops the run and names the new one', async () => {
+    const r = await go(mkRepo({ 'Cargo.toml': '[package]\n' }), ['-Language', 'rust']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('-Language rust is now -Language rs');
+    expect(calls()).toEqual([]);
+  });
+
   it('nothing configured and nothing detected: a clear skip, no guess', async () => {
     const d = mkRepo({ 'README.md': 'x' });
     const r = await go(d);

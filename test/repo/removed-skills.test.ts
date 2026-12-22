@@ -24,6 +24,21 @@ const OPTION_ID = [
   'site/frameworks.md',
 ];
 
+// #1969: the migration guide names the old skills, and so do the tests of the messages about them
+const GUIDE = 'site/guides/migrate-v7.md';
+const MESSAGE_TESTS: Record<string, string> = {
+  ['rust-' + 'test']: 'test/skills/delivery/',
+};
+
+// #1969: each script holds its own copy of the table old id to new id (the skills are installed one by one)
+const TABLES = [
+  'skills/shared/implementation/scripts/Format-Changed.ps1',
+  'skills/shared/implementation/scripts/Invoke-Tests.ps1',
+  'skills/shared/lessons/scripts/Get-Lessons.ps1',
+  'skills/delivery/skills-manage/scripts/Install-Skills.ps1',
+  'skills/delivery/deliver/scripts/skill-path.mts',
+];
+
 /** The tracked files outside docs/adr/ and CHANGELOG.md that name `name` as a whole word. */
 function filesNaming(name: string): string[] {
   try {
@@ -43,8 +58,21 @@ function filesNaming(name: string): string[] {
 
 describe('renamed language skills', () => {
   it.each(RENAMED)('%s is named only in the rename table and as an option id', (name) => {
-    const allowed = ['CONTRIBUTING.md', ...(name === 'dotnet-' + 'test' ? OPTION_ID : [])];
-    expect(filesNaming(name).filter((file) => !allowed.includes(file))).toEqual([]);
+    const allowed = ['CONTRIBUTING.md', GUIDE, ...(name === 'dotnet-' + 'test' ? OPTION_ID : [])];
+    const tests = MESSAGE_TESTS[name];
+    expect(
+      filesNaming(name).filter(
+        (file) => !allowed.includes(file) && !(tests && file.startsWith(tests)),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each(TABLES)('%s holds the same rename table', (file) => {
+    const line = readFileSync(path.join(root, file), 'utf8')
+      .split('\n')
+      .find((text) => /^(\$renamed|const RENAMED) =/.test(text));
+    const pairs = [...(line ?? '').matchAll(/(\w+)\s*[=:]\s*'(\w+)'/g)].map((m) => [m[1], m[2]]);
+    expect(Object.fromEntries(pairs)).toEqual({ rust: 'rs', dotnet: 'cs', kotlin: 'kt' });
   });
 
   it('CONTRIBUTING.md names an old skill only in a row of the rename table', () => {

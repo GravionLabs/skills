@@ -42,9 +42,11 @@ export function skillFolders(ownDir = SKILL_DIR): string[] {
     .sort();
 }
 
+const RENAMED = { rust: 'rs', dotnet: 'cs', kotlin: 'kt' };
+
 /**
  * The `SKILL.md` of every `<lang>-implementation` and `<lang>-test` by name: of the installation of `ownDir`, else of
- * `.agents/skills`, then `.claude/skills` of the first of `projects` that has it.
+ * `.agents/skills`, then `.claude/skills` of the first of `projects` that has it; no old name next to its new one.
  */
 export function languageSkills(projects: string[], ownDir = SKILL_DIR): Map<string, string> {
   const inProject = (dir: string) =>
@@ -59,6 +61,9 @@ export function languageSkills(projects: string[], ownDir = SKILL_DIR): Map<stri
         found.set(name, file);
     }
   }
+  for (const [old, id] of Object.entries(RENAMED))
+    for (const kind of ['implementation', 'test'])
+      if (found.has(`${id}-${kind}`)) found.delete(`${old}-${kind}`);
   return new Map([...found].sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 

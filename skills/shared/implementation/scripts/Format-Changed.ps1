@@ -46,6 +46,13 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($Lint -and $Check) { Write-Error 'error: -Lint and -Check cannot be combined' -ErrorAction Continue; exit 1 }
 
+# #1969: an old language id stops the run before anything else does
+$renamed = [ordered]@{ rust = 'rs'; dotnet = 'cs'; kotlin = 'kt' }
+$guide = 'https://gravionlabs.github.io/skills/guides/migrate-v7'
+if ($Language -and $renamed.Contains($Language)) {
+  Write-Error "error: -Language $Language is now -Language $($renamed[$Language]) (see $guide)" -ErrorAction Continue; exit 1
+}
+
 $root = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $root) { Write-Output 'skipped: not a git repository'; exit 0 }
 
@@ -60,6 +67,17 @@ $hasStylelint = [bool](Get-ChildItem -LiteralPath $root -File -Force -ErrorActio
 function Stop-Fail([string]$Message) { Write-Error "error: $Message" -ErrorAction Continue; exit 1 }
 # `1 -is [pscustomobject]` is true in PowerShell: ask for the real type
 function Test-JsonObject($Value) { $null -ne $Value -and $Value.GetType().Name -eq 'PSCustomObject' }
+
+# an old key would be skipped silently and the defaults would run
+$oldFile = Join-Path $root '.agents/config.json'
+if (Test-Path -LiteralPath $oldFile -PathType Leaf) {
+  # invalid JSON is reported where the config is read
+  try { $oldCfg = Get-Content -LiteralPath $oldFile -Raw | ConvertFrom-Json -ErrorAction Stop } catch { $oldCfg = $null }
+  $old = @(foreach ($s in 'format', 'lint', 'test') {
+      foreach ($id in $renamed.Keys) { if ($oldCfg.$s -and $oldCfg.$s.PSObject.Properties[$id]) { "'$s.$id' is now '$s.$($renamed[$id])'" } }
+    })
+  if ($old) { Stop-Fail ".agents/config.json: $($old -join ', ') (see $guide)" }
+}
 
 # NUL-separated output (-z): names with spaces, quotes or non-ASCII characters arrive unquoted
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
