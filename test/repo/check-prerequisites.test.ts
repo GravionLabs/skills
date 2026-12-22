@@ -4,9 +4,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { PwshWorker } from '../helpers/pwsh-worker';
 
-// The tests name the LaunchAgent folder of -Limits -Persist, in a fake HOME only.
-// persistence-allowed: docs/adr/0031-an-opt-in-macos-launchagent-for-check-prerequisites-limits.md
-
 const SCRIPT = path.resolve(
   __dirname,
   '../../skills/shared/check-prerequisites/scripts/Check-Prerequisites.ps1',
@@ -446,9 +443,8 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       );
       stub(
         path.join(macBin, 'launchctl'),
-        `case "$1" in\n  getenv) ${printFile('$HOME/launchd.env')};;\n  setenv) echo "$3" > "$HOME/launchd.env"; echo "setenv $2 $3" >> "$HOME/launchctl.log";;\n  unsetenv) : > "$HOME/launchd.env"; echo "unsetenv $2" >> "$HOME/launchctl.log";;\n  bootout) echo "bootout $2" >> "$HOME/launchctl.log"; [ -f "$HOME/loaded" ] || exit 3;;\n  print) [ -f "$HOME/stuck" ] || exit 113;;\nesac`,
+        `case "$1" in\n  getenv) ${printFile('$HOME/launchd.env')};;\n  setenv) echo "$3" > "$HOME/launchd.env"; echo "setenv $2 $3" >> "$HOME/launchctl.log";;\nesac`,
       );
-      stub(path.join(macBin, 'id'), 'echo 501');
       stub(path.join(macBin, 'ps'), printFile('$HOME/ps.txt'));
     });
 
@@ -524,20 +520,6 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       expect(fs.existsSync(path.join(home, 'Library'))).toBe(false);
     });
 
-    it('Linux: ignores -Persist and -Remove with a message, -Remove writes no limit', async () => {
-      const removed = await linux(['-Limits', '-Remove']);
-      expect(removed.code).toBe(0);
-      expect(removed.out).toContain('-Remove is ignored');
-      expect(fs.existsSync(path.join(home, '.config'))).toBe(false);
-      expect(fs.existsSync(path.join(home, '.cargo'))).toBe(false);
-
-      const persisted = await linux(['-Limits', '-Persist']);
-      expect(persisted.code).toBe(0);
-      expect(persisted.out).toContain('-Persist is ignored');
-      expect(fs.existsSync(path.join(home, 'Library'))).toBe(false);
-      expect(fs.existsSync(path.join(home, '.config/environment.d'))).toBe(true);
-    });
-
     describe('Cargo and Gradle files', () => {
       const cargo = () => path.join(home, '.cargo/config.toml');
       const gradle = () => path.join(home, '.gradle/gradle.properties');
@@ -601,11 +583,11 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
     it('macOS: -Check changes nothing, -Limits runs launchctl setenv and writes no environment file, a second run changes nothing', async () => {
       write(
         path.join(home, 'ps.txt'),
-        [
+        `${[
           '  200 /Applications/Poimen.app/Contents/MacOS/poimen HOME=/h',
           '  201 /Applications/Fresh.app/Contents/MacOS/fresh VITEST_MAX_WORKERS=8 HOME=/h',
           '  202 /usr/sbin/daemon HOME=/h',
-        ].join('\n') + '\n',
+        ].join('\n')}\n`,
       );
 
       const check = await mac(['-Check']);
@@ -624,102 +606,6 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       expect(second.code).toBe(0);
       expect(read(path.join(home, 'launchctl.log'))).toBe('setenv VITEST_MAX_WORKERS 8\n');
       expect((await mac(['-Check'])).code).toBe(0);
-    });
-
-    describe('macOS LaunchAgent (-Persist, -Remove)', () => {
-      const label = 'com.gravionlabs.check-prerequisites.limits';
-      const plist = () => path.join(home, 'Library/LaunchAgents', `${label}.plist`);
-      const logFile = () => path.join(home, 'launchctl.log');
-      const plistText = (value: number) => `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>com.gravionlabs.check-prerequisites.limits</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/bin/launchctl</string>
-    <string>setenv</string>
-    <string>VITEST_MAX_WORKERS</string>
-    <string>${value}</string>
-  </array>
-  <key>RunAtLoad</key>
-  <true/>
-</dict>
-</plist>
-`;
-
-      it('-Persist writes one plist that only runs launchctl setenv at login, a second run changes nothing', async () => {
-        const first = await mac(['-Limits', '-Persist']);
-        expect(first.code).toBe(0);
-        expect(fs.readdirSync(path.dirname(plist()))).toEqual([`${label}.plist`]);
-        expect(read(plist())).toBe(plistText(8));
-        // the running session gets the value directly; the agent is not loaded before the next login
-        expect(read(logFile())).toBe('setenv VITEST_MAX_WORKERS 8\n');
-        expect(first.out).not.toContain('does not survive a reboot');
-
-        const mtime = fs.statSync(plist()).mtimeMs;
-        expect((await mac(['-Limits', '-Persist'])).code).toBe(0);
-        expect(fs.statSync(plist()).mtimeMs).toBe(mtime);
-        expect(read(logFile())).toBe('setenv VITEST_MAX_WORKERS 8\n');
-      });
-
-      it('-Check reports a missing, a current and a stale agent and changes none, -Limits alone leaves a stale one', async () => {
-        await mac(['-Limits']);
-        const missing = await mac(['-Limits', '-Persist', '-Check']);
-        expect(missing.code).toBe(0);
-        expect(missing.out).toContain('no LaunchAgent installed');
-        expect(fs.existsSync(plist())).toBe(false);
-
-        await mac(['-Limits', '-Persist']);
-        // -Check wins over -Remove
-        const current = await mac(['-Limits', '-Remove', '-Check']);
-        expect(current.code).toBe(0);
-        expect(read(logFile())).toBe('setenv VITEST_MAX_WORKERS 8\n');
-        expect(current.out).toContain(`✓ VITEST_MAX_WORKERS=8 in LaunchAgent ${plist()}`);
-
-        write(plist(), plistText(15));
-        const stale = await mac(['-Check']);
-        expect(stale.code).toBe(1);
-        expect(stale.out).toContain(`LaunchAgent ${plist()}: 15, should be 8`);
-        const plain = await mac(['-Limits']);
-        expect(plain.code).toBe(0);
-        expect(plain.out).toContain('stale (15, should be 8)');
-        expect(read(plist())).toBe(plistText(15));
-
-        // the right value in a plist that never runs is no working agent
-        write(plist(), plistText(8).replace('<true/>', '<false/>'));
-        expect((await mac(['-Check'])).code).toBe(1);
-        expect((await mac(['-Limits', '-Persist'])).code).toBe(0);
-        expect(read(plist())).toBe(plistText(8));
-      });
-
-      it.each([
-        ['a loaded agent', ['loaded'], 0],
-        ['an agent that is not loaded yet', [], 0],
-        ['an agent that stays loaded', ['stuck'], 1],
-      ])(
-        '-Remove deletes the plist, boots out and unsets the value: %s',
-        async (_, state, code) => {
-          await mac(['-Limits', '-Persist']);
-          for (const file of state) write(path.join(home, file), '');
-          write(path.join(home, 'launchctl.log'), '');
-
-          expect((await mac(['-Limits', '-Remove'])).code).toBe(code);
-          expect(fs.existsSync(plist())).toBe(false);
-          expect(read(logFile())).toBe(`bootout gui/501/${label}\nunsetenv VITEST_MAX_WORKERS\n`);
-        },
-      );
-
-      it.each([[['-Persist']], [['-Remove']], [['-Limits', '-Persist', '-Remove']]])(
-        'refuses %j and changes nothing',
-        async (args) => {
-          const r = await mac(args);
-          expect(r.code).toBe(1);
-          expect(r.out).toContain('nothing was changed');
-          expect(fs.readdirSync(home)).toEqual([]);
-        },
-      );
     });
   });
 

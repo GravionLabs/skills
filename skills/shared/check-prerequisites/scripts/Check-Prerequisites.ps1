@@ -1162,7 +1162,8 @@ $limitProblems = ($Limits -or $Check) ? (Invoke-Limits -ReportOnly:$Check -Persi
 Write-Host "`n=== Summary ===" -ForegroundColor Cyan
 
 if ($limitProblems) {
-    $limitNote = $Check ? 'differ (run with -Limits to write them)' : $Remove ? 'could not be removed' : 'could not be written'
+    $agentHint = $OS_MacOS ? ', a stale LaunchAgent with -Limits -Persist' : ''
+    $limitNote = $Check ? "differ (run with -Limits to write them$agentHint)" : $Remove ? 'could not be removed' : 'could not be written'
     Write-Host "✗ $limitProblems machine limit value(s) $limitNote" -ForegroundColor Red
 }
 
