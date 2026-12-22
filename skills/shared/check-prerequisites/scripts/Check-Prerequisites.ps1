@@ -753,6 +753,8 @@ if ($astGrepRequired) {
 }
 
 # ===== actionlint, zizmor, shellcheck: required where .github/workflows/ exists =====
+# one pinned actionlint version: the Linux install and its hint name it; same as ACTIONLINT_VERSION of .github/workflows/ci.yml
+$actionlintVersion = '1.7.12'
 $workflowTools = @('actionlint', 'zizmor', 'shellcheck')
 $workflowsPresent = $false
 foreach ($root in @($repoRoot, (Get-Location).Path)) {
@@ -1177,7 +1179,7 @@ if ($results.missing.Count -eq 0) {
         'Node.js'    = @{ windows = 'winget install OpenJS.NodeJS';        macos = 'brew install node';       linux = 'sudo apt-get install nodejs' }
         'npm'        = @{ windows = 'included with Node.js';               macos = 'brew install node';       linux = 'sudo apt-get install npm' }
         'ast-grep'   = @{ windows = 'winget install ast-grep.ast-grep';    macos = 'brew install ast-grep';   linux = 'npm install -g @ast-grep/cli' }
-        'actionlint' = @{ windows = 'winget install rhysd.actionlint';     macos = 'brew install actionlint'; linux = 'go install github.com/rhysd/actionlint/cmd/actionlint@latest' }
+        'actionlint' = @{ windows = 'winget install rhysd.actionlint';     macos = 'brew install actionlint'; linux = "go install github.com/rhysd/actionlint/cmd/actionlint@v$actionlintVersion" }
         'zizmor'     = @{ windows = 'pipx install zizmor';                 macos = 'brew install zizmor';     linux = 'pipx install zizmor' }
         'shellcheck' = @{ windows = 'winget install koalaman.shellcheck';  macos = 'brew install shellcheck'; linux = 'sudo apt-get install shellcheck' }
         'gitleaks'   = @{ windows = 'winget install Gitleaks.Gitleaks';    macos = 'brew install gitleaks';   linux = 'download a release from https://github.com/gitleaks/gitleaks/releases and put gitleaks on PATH' }
@@ -1201,7 +1203,7 @@ if ($results.missing.Count -eq 0) {
         'Node.js'    = @{ winget = 'OpenJS.NodeJS';        brew = 'node';       apt = 'nodejs';     dnf = 'nodejs' }
         'npm'        = @{ winget = 'OpenJS.NodeJS';        brew = 'node';       apt = 'npm';        dnf = 'npm' }
         'ast-grep'   = @{ winget = 'ast-grep.ast-grep';    brew = 'ast-grep';   npm = '@ast-grep/cli' }
-        'actionlint' = @{ winget = 'rhysd.actionlint';     brew = 'actionlint'; go = 'github.com/rhysd/actionlint/cmd/actionlint@latest' }
+        'actionlint' = @{ winget = 'rhysd.actionlint';     brew = 'actionlint'; go = "github.com/rhysd/actionlint/cmd/actionlint@v$actionlintVersion" }
         'zizmor'     = @{ winget = 'zizmor.zizmor';        brew = 'zizmor';     pipx = 'zizmor' }
         'shellcheck' = @{ winget = 'koalaman.shellcheck';  brew = 'shellcheck'; apt = 'shellcheck'; dnf = 'ShellCheck' }
         'gitleaks'   = @{ winget = 'Gitleaks.Gitleaks';    brew = 'gitleaks' }

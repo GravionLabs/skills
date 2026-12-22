@@ -21,7 +21,7 @@ What each skill does and the constraints across skills. Read before changing a s
 - `ratchet`: a check against a baseline that can only shrink. The runner fails a baseline that grew against the base branch.
 - `secret-scan`: gitleaks in the gate and in CI.
 - `ui-styleguide`: short UI style guide; modes `sync`, `audit`, `extends`.
-- `wizard`: interactive script for steps only a human can take.
+- `wizard`: interactive script for steps only a human can take. Its scoping step never opens `.env*` or compose files: `scripts/env-names.sh` and `scripts/Get-EnvNames.ps1` print the names; change both.
 
 ## Across skills
 

@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 
@@ -19,7 +20,6 @@ describe('wizard skill', () => {
   });
 
   it('scopes from the repository, confirms stages and never invents UI steps', () => {
-    expect(skill).toMatch(/`\.env`, `\.env\.example`/);
     expect(skill).toContain('`secrets.*` and `vars.*`');
     expect(skill).toMatch(/Confirm; the user may add, drop or reorder/);
     expect(skill).toMatch(/Never invent UI steps/);
@@ -33,6 +33,82 @@ describe('wizard skill', () => {
   it('keeps secrets hidden, never echoed or logged', () => {
     expect(skill).toMatch(/read hidden/);
     expect(skill).toMatch(/never echoed, never logged/);
+  });
+});
+
+describe('wizard name scripts', () => {
+  const env = [
+    'FIRST=x',
+    '# comment=hidden-comment',
+    'API_KEY=sk-secret-1',
+    'export db_url = postgres://u:secret-2@host/db?sslmode=require',
+    'EMPTY=',
+    'PEM="-----BEGIN KEY-----',
+    'c2VjcmV0Mw==',
+    'escaped \\" secretFour=',
+    '-----END KEY-----"',
+    "SINGLE='first",
+    'secretFive=abc',
+    "last'",
+    'BARE=-----BEGIN KEY-----',
+    'secretSix=',
+    '-----END KEY-----',
+    'secret-seven-without-equals',
+    'AFTER="closed-secret-8"',
+  ].join('\n');
+  const compose = [
+    'services:',
+    '  db:',
+    '    image: postgres',
+    '    environment:',
+    '      POSTGRES_PASSWORD: secret-1',
+    '      - POSTGRES_USER=secret-2',
+    "      - 'QUOTED=secret-3'",
+    '      - PASS_THROUGH',
+    '      URL: "postgres://${DB_HOST:-secret-4}/pa$secretFive"',
+  ].join('\n');
+  let tmp: string;
+
+  beforeAll(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wizard-'));
+    fs.writeFileSync(path.join(tmp, '.env'), `\ufeff${env}`);
+    fs.writeFileSync(path.join(tmp, 'docker-compose.yml'), compose);
+  });
+  afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const shells: [string, string, string[]][] = [
+    ['bash', 'bash', [path.join(dir, 'scripts/env-names.sh')]],
+    ['PowerShell', 'pwsh', ['-NoProfile', '-File', path.join(dir, 'scripts/Get-EnvNames.ps1')]],
+  ];
+
+  describe.each(shells)('%s', (_shell, cmd, args) => {
+    const run = (...files: string[]) =>
+      spawnSync(cmd, [...args, ...files], { cwd: tmp, encoding: 'utf-8' });
+
+    it('prints the names of .env and compose files and no value', () => {
+      const r = run('.env', 'docker-compose.yml');
+      expect(r.status, r.stderr).toBe(0);
+      expect(r.stdout.trim().split(/\r?\n/)).toEqual([
+        'FIRST',
+        'API_KEY',
+        'db_url',
+        'EMPTY',
+        'PEM',
+        'SINGLE',
+        'BARE',
+        'AFTER',
+        'POSTGRES_PASSWORD',
+        'POSTGRES_USER',
+        'QUOTED',
+        'PASS_THROUGH',
+        'DB_HOST',
+        'URL',
+      ]);
+    });
+
+    it('fails on a missing file', () => {
+      expect(run('.env.missing').status).not.toBe(0);
+    });
   });
 });
 
