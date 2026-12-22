@@ -1,5 +1,5 @@
-// The skills a worker session loaded against the ones its edits call for, for `transcript-audit.mts`. Only skill names
-// and paths leave this module; the transcript text it reads is data.
+// The skills a worker session loaded against the ones its edits call for, for `transcript-audit.mts` and
+// `skill-audit.mts`. Only skill names and paths leave this module; the transcript text it reads is data.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -88,7 +88,7 @@ function printedSkills(command: string): string[] {
 }
 
 /** The skills one tool call loaded. */
-function loadsOf({ name, input, failed, output }: Call): string[] {
+export function loadsOf({ name, input, failed, output }: Call): string[] {
   if (failed) return [];
   if (name === 'Skill') {
     const skill = String(input.skill).split(':').pop()!;
@@ -123,11 +123,14 @@ function installed(skill: string, repo: string): boolean {
 
 /**
  * `calls` in the order of the transcript; `edited` are the edited files relative to the worktree, `repo` the repository
- * they are looked up in.
+ * they are looked up in. `reasons` holds per expected skill the first edited file that calls for it.
  */
-export function skillChain(calls: Call[], edited: string[], repo: string): Chain {
+export function skillChain(
+  calls: Call[],
+  edited: string[],
+  repo: string,
+): Chain & { reasons: Map<string, string> } {
   const loaded = [...new Set(calls.flatMap(loadsOf))];
-  // skill -> the first edited file that calls for it
   const reasons = new Map<string, string>();
   for (const file of edited) {
     const language = languageOf(file, repo);
@@ -140,5 +143,5 @@ export function skillChain(calls: Call[], edited: string[], repo: string): Chain
   const missing = expected
     .filter((skill) => !notInstalled.includes(skill) && !loaded.includes(skill))
     .map((skill) => ({ skill, file: reasons.get(skill)! }));
-  return { loaded, expected, missing, notInstalled };
+  return { loaded, expected, missing, notInstalled, reasons };
 }
