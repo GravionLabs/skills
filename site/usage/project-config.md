@@ -2,6 +2,16 @@
 
 `.agents/config.json` is the one committed project configuration that the GravionLabs skills read. Config only: runtime state never lives in `.agents/`. A JSON schema ships with the `implementation` skill (`schema/config.schema.json`); a typo in a top-level key is an error.
 
+## Deviations from a convention
+
+A language skill states house conventions, for example plain CSS. A project that does it differently says so in its `AGENTS.md` (or a file it refers to), not in `.agents/config.json`, one line per deviation:
+
+```markdown
+Styles: SCSS
+```
+
+That line wins over the convention of a `<lang>-implementation` or `<lang>-test` skill, for the implementer and for `code-review`. Security, correctness, the bar for tests, the gate and the runner contract cannot be switched off this way. `code-review` reads the deviation from the base of the diff: a pull request that adds or changes one gets a note naming the rule, and the deviation applies after the merge.
+
 ## Format override
 
 By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implementation` skill) runs the built-in commands of `ts`, `ng`, `py`, `dotnet`, `rust`, `go`, `kotlin` and `swift` (listed by `-WhatIf`). The `format` key replaces these commands per language, for example to use JetBrains tools.
