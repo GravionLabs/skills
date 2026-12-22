@@ -15,7 +15,7 @@ Requirements: Node.js 22+ (for `npx`), PowerShell 7+ (`pwsh`) for the skill scri
 2. In your agent, let it detect the stack and propose the groups (dry run first, it asks before installing):
 
    ```text
-   /skills-manage              # this project: detects ts, py, dotnet, rust, go, kotlin, swift, angular
+   /skills-manage              # this project: detects ts, py, cs, rs, go, kt, swift, angular
    /skills-manage core -g      # user-wide: shared, github, delivery, statusline
    ```
 

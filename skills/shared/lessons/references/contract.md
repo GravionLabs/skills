@@ -40,7 +40,7 @@ A lesson may carry `rule: <rule id>`, the id of an ast-grep rule (see the `ast-g
 ## Scope
 
 - `repo`: always matches.
-- `lang:<x>`: `<x>` is a language of the `detect-techstack` report (`ts`, `js`, `py`, `dotnet`, `rust`, `go`, `kotlin`, `swift`); matches when `-Lang` contains it.
+- `lang:<x>`: `<x>` is a language of the `detect-techstack` report (`ts`, `js`, `py`, `cs`, `rs`, `go`, `kt`, `swift`); matches when `-Lang` contains it.
 - `role:<r>`: `<r>` is `planner`, `implement`, `review` or `fix`; matches when `-Role` is it.
 
 Several entries: AND between kinds, OR within a kind; `repo` adds no condition.

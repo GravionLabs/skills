@@ -8,7 +8,7 @@ Template `templates/gitattributes`: `* text=auto eol=lf`; `*.sln *.cmd *.bat *.p
 
 ## .gitignore
 
-Per detected language the entries of `templates/gitignore/<lang>.gitignore` (`ts`, `py`, `dotnet`, `rust`, `go`; ts, js and ng use `ts`) that are not yet in the file, appended under a `# <lang> (project-setup)` header. Lines already present are skipped; a second run changes nothing.
+Per detected language the entries of `templates/gitignore/<lang>.gitignore` (`ts`, `py`, `cs`, `rs`, `go`; ts, js and ng use `ts`) that are not yet in the file, appended under a `# <lang> (project-setup)` header (`dotnet` for `cs`, `rust` for `rs`). Lines already present are skipped; a second run changes nothing.
 
 ## Pre-commit hook
 

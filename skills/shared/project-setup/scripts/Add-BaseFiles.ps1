@@ -50,10 +50,10 @@ function Get-Stack {
   $frameworks = @($report.frameworks)
   $keys = [System.Collections.Generic.List[string]]::new()
   foreach ($l in @($report.languages)) {
-    # detect-techstack emits the short names ts, py, dotnet, js, rust, go; the long names are accepted too
-    $k = switch ($l) { { $_ -in 'js', 'javascript', 'typescript' } { 'ts' } 'python' { 'py' } 'csharp' { 'dotnet' } default { $l } }
+    # detect-techstack emits the short names ts, py, cs, js, rs, go; the long names are accepted too
+    $k = switch ($l) { { $_ -in 'js', 'javascript', 'typescript' } { 'ts' } 'python' { 'py' } 'csharp' { 'cs' } 'rust' { 'rs' } default { $l } }
     if ($k -eq 'ts' -and $frameworks -contains 'angular') { $k = 'ng' }
-    if (@('ts', 'ng', 'py', 'dotnet', 'rust', 'go') -contains $k -and -not $keys.Contains($k)) { $keys.Add($k) }
+    if (@('ts', 'ng', 'py', 'cs', 'rs', 'go') -contains $k -and -not $keys.Contains($k)) { $keys.Add($k) }
   }
   @($keys)
 }
@@ -113,7 +113,9 @@ function Get-IgnorePlan([string[]]$Keys) {
 }
 function Write-Ignore($plan) {
   if ($plan.action -eq 'unchanged') { return 'unchanged' }
-  $blocks = @($plan.sections | ForEach-Object { "# $($_.language) (project-setup)`n" + ($_.add -join "`n") + "`n" })
+  # the header names the stack, as in the editor files
+  $labels = @{ cs = 'dotnet'; rs = 'rust' }
+  $blocks = @($plan.sections | ForEach-Object { "# $($labels[$_.language] ?? $_.language) (project-setup)`n" + ($_.add -join "`n") + "`n" })
   $text = $blocks -join "`n"
   $path = Join-Path $root '.gitignore'
   if ($plan.action -eq 'append') { $text = "`n$text" }

@@ -112,10 +112,10 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 de
     eslint: 'ts',
     biome: 'ts',
     ruff: 'py',
-    dotnet: 'dotnet',
-    cargo: 'rust',
+    dotnet: 'cs',
+    cargo: 'rs',
     gofmt: 'go',
-    ktlint: 'kotlin',
+    ktlint: 'kt',
     'swift-format': 'swift',
   };
   it.each([
@@ -129,14 +129,14 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 de
     ['a.css', 'ts'],
     ['a.html', 'ts'],
     ['b.py', 'py'],
-    ['c.cs', 'dotnet'],
-    ['c.csproj', 'dotnet'],
-    ['c.sln', 'dotnet'],
-    ['c.slnx', 'dotnet'],
-    ['d.rs', 'rust'],
+    ['c.cs', 'cs'],
+    ['c.csproj', 'cs'],
+    ['c.sln', 'cs'],
+    ['c.slnx', 'cs'],
+    ['d.rs', 'rs'],
     ['e.go', 'go'],
-    ['f.kt', 'kotlin'],
-    ['f.kts', 'kotlin'],
+    ['f.kt', 'kt'],
+    ['f.kts', 'kt'],
     ['g.swift', 'swift'],
   ])('maps %s to the %s language', async (file, language) => {
     const dir = mkRepo(`ext-${path.extname(file).slice(1)}`, [file]);
@@ -168,7 +168,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 de
     const r = await go(dir, []);
     expect(r.status).toBe(0);
     expect(r.stdout.trim()).toBe('skipped: no changed files');
-    await go(dir, ['-Language', 'kotlin', '-Extensions', '.kt', '-Command', 'ktlint {files}']);
+    await go(dir, ['-Language', 'kt', '-Extensions', '.kt', '-Command', 'ktlint {files}']);
     expect(calls()).toEqual([]);
   });
 

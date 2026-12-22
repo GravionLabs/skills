@@ -58,7 +58,7 @@ describe.skipIf(!hasPwsh)('Get-Lessons.ps1', () => {
       e: { id: 'proposed', scope: '[repo]', status: 'proposed', body: 'Not yet.' },
       f: { id: 'retired', scope: '[repo]', status: 'retired', body: 'No longer.' },
       g: { id: 'bad-scope', scope: '[team:x]', body: 'Unknown kind.' },
-      i: { id: 'kotlin-only', scope: '[lang:kotlin]', body: 'Prefer val.' },
+      i: { id: 'kt-only', scope: '[lang:kt]', body: 'Prefer val.' },
       // block list form of the scope
       h: '---\nid: block-list\nscope:\n  - lang:py\n  - lang:go\nevidence: PR #9\nstatus: approved\nversion: 2\ncreated: 2026-10-02\n---\nUse uv.\n',
     });
@@ -135,7 +135,7 @@ describe.skipIf(!hasPwsh)('Get-Lessons.ps1', () => {
     ['fix', 'ts', ['whole-repo', 'review-or-fix']],
     ['planner', 'ts', ['whole-repo']],
     ['planner', 'ts,go', ['whole-repo', 'block-list']],
-    ['planner', 'kotlin', ['whole-repo', 'kotlin-only']],
+    ['planner', 'kt', ['whole-repo', 'kt-only']],
   ])('-Role %s -Lang "%s" matches the scopes', async (role, lang, want) => {
     const args = ['-Role', role, ...(lang ? ['-Lang', lang] : [])];
     const r = await worker.run(args, { cwd: path.join(repo.basic, 'src/deep') });

@@ -35,7 +35,7 @@ brew install powershell/tap/powershell     # macOS
 | `ng`                      | Node.js 26 LTS, Angular CLI 21+ (`npm i -g @angular/cli`)                                                                                                                                 |
 | `py`                      | Python 3.14, [uv](https://docs.astral.sh/uv/)                                                                                                                                             |
 | `dotnet`                  | .NET SDK 10 (libraries multi-target `net10.0;net9.0;net8.0`)                                                                                                                              |
-| `rust`                    | [Rust](https://rustup.rs/) through `rustup` (`cargo`, `clippy`, `rustfmt`)                                                                                                                |
+| `rs`                      | [Rust](https://rustup.rs/) through `rustup` (`cargo`, `clippy`, `rustfmt`)                                                                                                                |
 | `go`                      | [Go](https://go.dev/dl/) matching the `go` directive of `go.mod`; [golangci-lint](https://golangci-lint.run/) when the project has a `.golangci.y*ml`                                     |
 | `shared`, `skill-tooling` | PowerShell and Git only                                                                                                                                                                   |
 

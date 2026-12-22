@@ -14,7 +14,7 @@
     ]
   },
   {
-    "skill": "dotnet-test",
+    "skill": "cs-test",
     "shouldTrigger": [
       "Write NUnit tests with NSubstitute and Shouldly for the OrderService",
       "How do I structure C# tests and mock a dependency with NSubstitute?"
@@ -36,7 +36,7 @@
     ]
   },
   {
-    "skill": "dotnet-implementation",
+    "skill": "cs-implementation",
     "shouldTrigger": [
       "Implement a C# repository class following the .NET conventions",
       "Which C# coding rules apply when I add a new service in this .NET project?"
@@ -114,7 +114,7 @@
     ]
   },
   {
-    "skill": "rust-implementation",
+    "skill": "rs-implementation",
     "shouldTrigger": [
       "Implement a Rust module with thiserror errors following the project rules",
       "What Rust conventions should I follow for unsafe code and clippy?"
@@ -126,7 +126,7 @@
     ]
   },
   {
-    "skill": "rust-test",
+    "skill": "rs-test",
     "shouldTrigger": [
       "Write cargo tests with mockall for this Rust trait",
       "Set up cargo nextest and proptest for my Rust crate"
@@ -162,7 +162,7 @@
     ]
   },
   {
-    "skill": "kotlin-implementation",
+    "skill": "kt-implementation",
     "shouldTrigger": [
       "Add a Tauri Android plugin command in Kotlin that resolves the invoke with the battery level",
       "Model the screen state of my Android module as a sealed interface with coroutines in Kotlin"
@@ -174,7 +174,7 @@
     ]
   },
   {
-    "skill": "kotlin-test",
+    "skill": "kt-test",
     "shouldTrigger": [
       "Write JUnit 5 tests with MockK and runTest for this Kotlin view model",
       "Add an instrumented test under src/androidTest for my Android module"

@@ -175,6 +175,8 @@ describe('transcript-audit.mts skills', () => {
     ],
     3: [...read1(skill('ts-test')), ...call('Write', { file_path: '/tmp/a.ts' })],
     4: [...edit(`${cwd}/app/src/a.ts`), ...edit(`${cwd}/app/src/a.html`), ...edit()],
+    6: ['a.rs', 'a.cs', 'a.kts'].flatMap((file) => edit(`${cwd}/${file}`)),
+    7: edit(`${cwd}/a.kt`),
   };
   let steps: Record<string, unknown>[];
 
@@ -187,7 +189,7 @@ describe('transcript-audit.mts skills', () => {
     jsonl(path.join(web, 'app', 'angular.json'), [{}]);
     jsonl(path.join(events, 'skills.jsonl'), [
       { type: 'run.started', profiles: ['deliver@3'] },
-      ...[1, 2, 3, 4, 5].map((nr) => ({
+      ...[1, 2, 3, 4, 5, 6, 7].map((nr) => ({
         type: 'deliver.session',
         deliver: {
           handle: `issue-${nr}-work-1`,
@@ -251,6 +253,19 @@ describe('transcript-audit.mts skills', () => {
         { skill: 'ts-implementation', file: 'a.ts' },
       ],
     });
+  });
+
+  it('expects the skills of the file extension for Rust, C# and Kotlin', () => {
+    const kotlin = ['kt-implementation', 'kt-test'];
+    expect(steps[5]!.expected).toEqual([
+      'implementation',
+      'rs-implementation',
+      'rs-test',
+      'cs-implementation',
+      'cs-test',
+      ...kotlin,
+    ]);
+    expect(steps[6]!.expected).toEqual(['implementation', ...kotlin]);
   });
 
   it('adds no skill field to a session without a transcript', () => {

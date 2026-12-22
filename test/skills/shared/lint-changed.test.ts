@@ -92,9 +92,9 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
   it.each([
     ['ts', 'npx --no-install eslint a.ts'],
     ['py', 'uv run ruff check e.py'],
-    ['dotnet', 'dotnet format analyzers --verify-no-changes --include F.cs'],
+    ['cs', 'dotnet format analyzers --verify-no-changes --include F.cs'],
     // clippy lints the whole crate: no file is appended
-    ['rust', 'cargo clippy --all-targets -- -D warnings'],
+    ['rs', 'cargo clippy --all-targets -- -D warnings'],
     ['go', 'golangci-lint run cmd/main.go'],
   ])('default %s runs its lint command read-only', async (lang, cmd) => {
     const r = await go(repo.langs, ['-Lint', '-Language', lang]);
@@ -180,8 +180,8 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
   });
 
   it('a configured entry replaces the default; the commands run in order on the same files', async () => {
-    lint({ dotnet: { command: ['one {files}', 'two --include={files}'] } });
-    const r = await go(repo.cfg, ['-Lint', '-Language', 'dotnet']);
+    lint({ cs: { command: ['one {files}', 'two --include={files}'] } });
+    const r = await go(repo.cfg, ['-Lint', '-Language', 'cs']);
     expect(r).toMatchObject({ status: 0, stdout: 'linted: 2 files\n' });
     // no `extensions` in the entry: those of the built-in default (.cs) apply
     expect(callLines()).toEqual(['one A.cs B.cs', 'two --include=A.cs;B.cs']);
@@ -201,23 +201,23 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
   });
 
   it('a failing command stops the run with its exit code and passes its stderr', async () => {
-    lint({ dotnet: { command: ['bad {files}', 'one {files}'] } });
-    const r = await go(repo.cfg, ['-Lint', '-Language', 'dotnet']);
+    lint({ cs: { command: ['bad {files}', 'one {files}'] } });
+    const r = await go(repo.cfg, ['-Lint', '-Language', 'cs']);
     expect(r.status).toBe(5);
     expect(r.stderr).toContain('broken');
     expect(callLines()).toEqual(['bad A.cs B.cs']);
   });
 
   it('a configured tool that is missing is an error', async () => {
-    lint({ dotnet: { command: 'nosuchlinter {files}' } });
-    const r = await go(repo.cfg, ['-Lint', '-Language', 'dotnet']);
+    lint({ cs: { command: 'nosuchlinter {files}' } });
+    const r = await go(repo.cfg, ['-Lint', '-Language', 'cs']);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('nosuchlinter not found');
   });
 
   it('an entry without command is an error', async () => {
-    lint({ dotnet: { extensions: ['.cs'] } });
-    const r = await go(repo.cfg, ['-Lint', '-Language', 'dotnet']);
+    lint({ cs: { extensions: ['.cs'] } });
+    const r = await go(repo.cfg, ['-Lint', '-Language', 'cs']);
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("has no 'command'");
   });
@@ -235,7 +235,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
   });
 
   it('-WhatIf prints the lint steps and runs nothing', async () => {
-    const r = await go(repo.langs, ['-Lint', '-Language', 'rust', '-WhatIf']);
+    const r = await go(repo.langs, ['-Lint', '-Language', 'rs', '-WhatIf']);
     expect(JSON.parse(r.stdout)).toEqual([
       {
         tool: 'cargo',

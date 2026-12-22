@@ -50,7 +50,7 @@ Load only when `detect-techstack` reports `frameworks: ["tauri"]`. Default is Ta
 - The library entry point is `lib.rs` with `#[cfg_attr(mobile, tauri::mobile_entry_point)] pub fn run()`; `main.rs` only calls `run()`; the crate type is `["staticlib", "cdylib", "rlib"]`
 - Platform code sits behind `#[cfg(mobile)]`, `#[cfg(target_os = "android")]` or `#[cfg(target_os = "ios")]`; desktop-only plugins are registered under `#[cfg(desktop)]`
 - Capabilities are scoped per platform with `"platforms": ["android", "iOS"]`
-- Mobile plugins: the Rust crate plus `android/` (Kotlin: a class annotated `@TauriPlugin` that extends `Plugin`, with `@Command` methods) and `ios/` (a SwiftPM package: a `Plugin` subclass with `@objc` methods); Rust calls them through `PluginHandle::run_mobile_plugin`; the Kotlin and Swift code follows `kotlin-implementation` and `swift-implementation`
+- Mobile plugins: the Rust crate plus `android/` (Kotlin: a class annotated `@TauriPlugin` that extends `Plugin`, with `@Command` methods) and `ios/` (a SwiftPM package: a `Plugin` subclass with `@objc` methods); Rust calls them through `PluginHandle::run_mobile_plugin`; the Kotlin and Swift code follows `kt-implementation` and `swift-implementation`
 - Commands: `tauri android dev|build` and `tauri ios dev|build`; check the prerequisites with `check-prerequisites`
 
 ## cargo-deny ignores (GTK 3)

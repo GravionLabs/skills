@@ -2,7 +2,7 @@
 
 Findings of the skills.sh audits (`https://skills.sh/GravionLabs/skills/<skill>/security/snyk`, `/socket`, `/agent-trust-hub`), read on 2026-12-22. An accepted finding stays: do not judge it again and do not "fix" it. A new finding, or one of a skill not listed for its rule, is judged on its own.
 
-No audit page yet: `app-verification`, `kotlin-implementation`, `kotlin-test`, `swift-implementation`, `swift-test`.
+No audit page yet: `app-verification`, `kt-implementation`, `kt-test`, `swift-implementation`, `swift-test`.
 
 ## Accepted
 
@@ -30,7 +30,7 @@ Accepted without that sentence: no feed of GitHub text, the audit rates each low
 | Skill                  | What it reads                                  |
 | :--------------------- | :--------------------------------------------- |
 | `github-workflow-lint` | linter output of the local workflow files      |
-| `rust-implementation`  | RustSec advisories through `cargo deny`        |
+| `rs-implementation`    | RustSec advisories through `cargo deny`        |
 | `secret-scan`          | `gitleaks` output of the local repository      |
 | `skills-manage`        | installs own and commit-pinned external skills |
 | `ts-pnpm-workflow`     | output of `pnpm install` and `pnpm build`      |

@@ -1,5 +1,5 @@
 ---
-name: kotlin-test
+name: kt-test
 description: 'Kotlin test rules: JUnit 5 and MockK unit tests, runTest, JUnit 4 instrumented tests on Android. Use when writing or running tests in a Kotlin or Android project.'
 ---
 

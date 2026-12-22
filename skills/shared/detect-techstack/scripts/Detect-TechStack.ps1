@@ -245,9 +245,10 @@ if (Get-IndicatorFile -Path $rootFull -Filter "Package.swift" -Depth 5 | Where-O
 $langPrefixMap = @{
   typescript = "ts"
   python     = "py"
-  csharp     = "dotnet"
+  csharp     = "cs"
   javascript = "js"
-  rust       = "rust"
+  rust       = "rs"
+  kotlin     = "kt"
 }
 
 for ($i = 0; $i -lt $languages.Count; $i++) {

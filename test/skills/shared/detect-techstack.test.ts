@@ -54,9 +54,9 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
     const before = fs.readFileSync(exclude, 'utf8');
     const state = path.join(dir, 'custom-state');
     const r = await detect({ ...process.env, DROMOS_STATE_DIR: state });
-    expect(r.languages).toEqual(['rust']);
-    expect(r.test).toEqual(['rust-test']);
-    expect(r.implementation).toEqual(['rust-implementation']);
+    expect(r.languages).toEqual(['rs']);
+    expect(r.test).toEqual(['rs-test']);
+    expect(r.implementation).toEqual(['rs-implementation']);
     expect(r.packageManager).toEqual(['cargo']);
     expect(r.frameworks).toEqual([]);
     expect(r.governance).toEqual(noDocs);
@@ -97,9 +97,9 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
     write('src-tauri/tauri.conf.json', '{}');
     write('src-tauri/tauri.conf.json5', '{}');
     const r = await detect();
-    expect(r.languages).toEqual(['ts', 'rust']);
-    expect(r.test).toEqual(['ts-test', 'rust-test']);
-    expect(r.implementation).toEqual(['ts-implementation', 'rust-implementation']);
+    expect(r.languages).toEqual(['ts', 'rs']);
+    expect(r.test).toEqual(['ts-test', 'rs-test']);
+    expect(r.implementation).toEqual(['ts-implementation', 'rs-implementation']);
     expect(r.frameworks).toEqual(['tauri']);
     expect(r.packageManager).toEqual(['pnpm', 'cargo']);
   });
@@ -108,7 +108,7 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
     write('src-tauri/Cargo.toml', '[package]\n');
     write('src-tauri/tauri.conf.json5', '{}');
     const r = await detect();
-    expect(r.languages).toEqual(['rust']);
+    expect(r.languages).toEqual(['rs']);
     expect(r.frameworks).toEqual(['tauri']);
     expect(r.packageManager).toEqual(['cargo']);
   });
@@ -116,7 +116,7 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
   it('reports aspire for an SDK-style AppHost csproj (attribute and element form)', async () => {
     write('src/AppHost/AppHost.csproj', '<Project Sdk="Aspire.AppHost.Sdk/13.6.0"></Project>');
     let r = await detect();
-    expect(r.languages).toEqual(['dotnet']);
+    expect(r.languages).toEqual(['cs']);
     expect(r.frameworks).toEqual(['dotnet', 'aspire']);
     fs.rmSync(path.join(dir, 'src'), { recursive: true });
     write(
@@ -133,7 +133,7 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
       '#:sdk Aspire.AppHost.Sdk@13.6.0\nvar b = DistributedApplication.CreateBuilder(args);\n',
     );
     const r = await detect();
-    expect(r.languages).toEqual(['dotnet']);
+    expect(r.languages).toEqual(['cs']);
     expect(r.frameworks).toEqual(['dotnet', 'aspire']);
   });
 
@@ -142,7 +142,11 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
     write('Program.cs', 'Console.WriteLine("hi");\n');
     for (const f of ['0001-first.md', '0002-second.md', 'README.md']) write(`docs/adr/${f}`);
     const r = await detect();
+    expect(r.languages).toEqual(['cs']);
+    expect(r.test).toEqual(['cs-test']);
+    expect(r.implementation).toEqual(['cs-implementation']);
     expect(r.frameworks).toEqual(['dotnet']);
+    expect(r.packageManager).toEqual(['dotnet']);
     // ADRs without the governance key: hint set, README is no ADR
     expect(r.governance).toEqual({ ...noDocs, adrCount: 2, hint });
   });
@@ -210,12 +214,12 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
       adrCount: 2,
       specCount: 1,
     });
-    expect(r.languages).toEqual(['py', 'rust', 'go']);
-    expect(r.test).toEqual(['py-test', 'rust-test', 'go-test']);
+    expect(r.languages).toEqual(['py', 'rs', 'go']);
+    expect(r.test).toEqual(['py-test', 'rs-test', 'go-test']);
     expect(r.packageManager).toEqual(['cargo', 'go']);
   });
 
-  it('reports neither kotlin nor swift for what Tauri generates below src-tauri/gen/', async () => {
+  it('reports neither kt nor swift for what Tauri generates below src-tauri/gen/', async () => {
     write('src-tauri/gen/android/build.gradle.kts');
     write('src-tauri/gen/android/app/build.gradle.kts');
     write('src-tauri/gen/android/app/src/main/java/com/x/MainActivity.kt');
@@ -226,30 +230,30 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
     expect(r.tools).toEqual([]);
   });
 
-  it('reports kotlin and swift with their skills for a Tauri plugin', async () => {
+  it('reports kt and swift with their skills for a Tauri plugin', async () => {
     write('android/build.gradle.kts');
     write('android/src/main/java/com/plugin/example/ExamplePlugin.kt');
     write('ios/Package.swift');
     const r = await detect();
-    expect(r.languages).toEqual(['kotlin', 'swift']);
-    expect(r.test).toEqual(['kotlin-test', 'swift-test']);
-    expect(r.implementation).toEqual(['kotlin-implementation', 'swift-implementation']);
+    expect(r.languages).toEqual(['kt', 'swift']);
+    expect(r.test).toEqual(['kt-test', 'swift-test']);
+    expect(r.implementation).toEqual(['kt-implementation', 'swift-implementation']);
     expect(r.packageManager).toEqual(['gradle', 'swiftpm']);
     expect(r.tools).toEqual(['gradle']);
   });
 
-  it('reports kotlin for a plugin android/ without a build file, ktlint and swift-format by their config', async () => {
+  it('reports kt for a plugin android/ without a build file, ktlint and swift-format by their config', async () => {
     write('plugin/Cargo.toml', '[package]\n');
     write('plugin/android/src/ExamplePlugin.kt');
     write('Package.swift');
     write('.editorconfig', '[*.kt]\nktlint_code_style = ktlint_official\n');
     write('.swift-format', '{}');
     const r = await detect();
-    expect(r.languages).toEqual(['rust', 'kotlin', 'swift']);
+    expect(r.languages).toEqual(['rs', 'kt', 'swift']);
     expect(r.tools).toEqual(['gradle', 'ktlint', 'swift-format']);
   });
 
-  it('does not report kotlin for Kotlin build scripts without .kt sources', async () => {
+  it('does not report kt for Kotlin build scripts without .kt sources', async () => {
     write('build.gradle.kts');
     write('src/main/java/App.java');
     write('node_modules/dep/android/build.gradle');

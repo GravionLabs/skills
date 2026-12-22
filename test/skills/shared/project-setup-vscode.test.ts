@@ -110,7 +110,7 @@ describe.skipIf(!hasPwsh)('New-EditorConfig.ps1', () => {
 
   it.each([
     ['py', 'debugpy', 'charliermarsh.ruff', ['test: py']],
-    ['rust', 'lldb', 'rust-lang.rust-analyzer', ['build: rust', 'test: rust']],
+    ['rs', 'lldb', 'rust-lang.rust-analyzer', ['build: rust', 'test: rust']],
     ['go', 'go', 'golang.go', ['build: go', 'test: go']],
   ])('%s: debugger %s, formatter %s', async (lang, type, formatter, labels) => {
     await run({ languages: [lang] }, ['-Apply']);
@@ -124,11 +124,11 @@ describe.skipIf(!hasPwsh)('New-EditorConfig.ps1', () => {
   it('dotnet debugs the executable project, Aspire the AppHost', async () => {
     write('src/Api/Api.csproj', '<Project Sdk="Microsoft.NET.Sdk.Web"></Project>');
     write('src/AppHost/AppHost.csproj', '<Project Sdk="Aspire.AppHost.Sdk/9.0.0"></Project>');
-    const plain = await run({ languages: ['dotnet'] });
+    const plain = await run({ languages: ['cs'] });
     expect(plain.json.files['launch.json'].content.configurations[0].projectPath).toBe(
       '${workspaceFolder}/src/Api/Api.csproj',
     );
-    const aspire = await run({ languages: ['dotnet'], frameworks: ['aspire'] });
+    const aspire = await run({ languages: ['cs'], frameworks: ['aspire'] });
     const cfg = aspire.json.files['launch.json'].content.configurations[0];
     expect(cfg.name).toContain('Aspire AppHost');
     expect(cfg.projectPath).toBe('${workspaceFolder}/src/AppHost/AppHost.csproj');

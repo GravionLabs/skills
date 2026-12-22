@@ -9,7 +9,7 @@
 .PARAMETER Role
   The reading role: planner, implement, review or fix.
 .PARAMETER Lang
-  Languages of the project as reported by detect-techstack (ts, js, py, dotnet, rust, go, kotlin, swift); several values or one comma-separated string.
+  Languages of the project as reported by detect-techstack (ts, js, py, cs, rs, go, kt, swift); several values or one comma-separated string.
 .PARAMETER Check
   Validate every `.agents/lessons/*.md` for CI instead of printing lessons.
 #>
