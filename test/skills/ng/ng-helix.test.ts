@@ -9,12 +9,13 @@ const skill = read(path.join(root, 'SKILL.md'));
 const references = readdirSync(path.join(root, 'references')).map((name) =>
   read(path.join(root, 'references', name)),
 );
-const helix = read(path.join(ng, 'ng-implementation/references/helix.md'));
 
 describe('ng-helix skill', () => {
   it('has the reference files of its table', () => {
     const files = [...skill.matchAll(/^\|[^|]+\| `(references\/[^`]+)`/gm)].map(([, f]) => f);
     expect(files).toEqual([
+      'references/controls.md',
+      'references/lint.md',
       'references/components.md',
       'references/recipes.md',
       'references/desktop.md',
@@ -79,7 +80,6 @@ describe('ng-helix skill', () => {
       '@gravionlabs/helix-lint/stylelint',
     ];
     for (const name of names) expect(migration, name).toContain(name);
-    expect(migration).toContain('`references/style-lint.md`');
     expect(migration).not.toContain('pnpm add');
   });
   it('loads the testing reference for tests and links ng-test and the Helix testing page', () => {
@@ -147,18 +147,39 @@ describe('ng-helix skill', () => {
     expect(skill).toContain('https://github.com/GravionLabs/helix/blob/main/docs/UX-RULES.md');
     expect(skill).toContain('`docs/STYLEGUIDE.md`');
   });
-  it('copies no rule text of the Helix reference', () => {
-    const rules = helix
-      .split('## Rule')[1]
-      .split('## Mapping')[0]
+  it('names a Helix selector in every row of the mapping table', () => {
+    // selectors of @gravionlabs/helix-ui 22.7
+    const selector =
+      /`(button\[hx-button\]|(input|textarea)\[hx-input\]|input\[type="checkbox"\]\[hx-(checkbox|switch)\]|hx-(select|list|input-group|message|fieldset|progress-bar)|hxDialogFooter)`/;
+    // body rows: without the header and the delimiter row
+    const rows = read(path.join(root, 'references/controls.md'))
       .split('\n')
-      .filter((line) => line.startsWith('- '))
-      .map((line) => line.slice(2));
-    expect(rules).toHaveLength(2);
-    for (const rule of rules)
-      for (const text of [skill, ...references]) expect(text).not.toContain(rule);
+      .filter((line) => line.startsWith('|'))
+      .slice(2)
+      .map((line) => line.split('|').map((cell) => cell.trim()));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const [, need, use] of rows) expect(use, need).toMatch(selector);
   });
-  it('is linked from the Helix reference of ng-implementation', () => {
-    expect(helix.split('## See also')[1]).toContain('`ng-helix`');
+  it('has fast checks that parse as JSON', () => {
+    const lint = read(path.join(root, 'references/lint.md'));
+    const config = JSON.parse(lint.split('```json\n')[1].split('```')[0]) as {
+      checks: { command: string; fast: boolean }[];
+    };
+    expect(config.checks).toHaveLength(2);
+    expect(config.checks.every((check) => check.command && check.fast)).toBe(true);
+  });
+  it('has only relative links that resolve', () => {
+    const files = [
+      path.join(root, 'SKILL.md'),
+      ...readdirSync(path.join(root, 'references')).map((name) =>
+        path.join(root, 'references', name),
+      ),
+      path.join(ng, 'ng-implementation/references/style-lint.md'),
+    ];
+    for (const file of files)
+      for (const [, target] of read(file).matchAll(/\]\((?!https?:|#)([^)#]+)[^)]*\)/g))
+        expect(existsSync(path.resolve(path.dirname(file), target)), `${file}: ${target}`).toBe(
+          true,
+        );
   });
 });
