@@ -29,7 +29,7 @@ Writes the settings that [poimen](https://gravionlabs.github.io/poimen/guide/set
    node scripts/setup.mts --apply --replace-runner   # only after a yes to step 3
    ```
 
-5. Report what was written. `deliver-loop` is not on `PATH`: say that `/skills-manage delivery` installs it.
+5. Report what was written. When the command deliver-loop is not on `PATH`, say that `/skills-manage delivery` installs it.
 
 ## Gotchas
 

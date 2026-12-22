@@ -44,20 +44,21 @@ function sandbox(config?: string, version: string | null = 'poimen 0.84.0') {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(file, config);
   }
-  const text = () => fs.readFileSync(file, 'utf8');
-  return { home, bin, dir, file, text, value: () => parse(text()).value as Settings };
+  return { home, bin, dir, file };
 }
-const setup = (box: { home: string; bin: string }, ...args: string[]) =>
+const written = (file: string) => fs.readFileSync(file, 'utf8');
+const readBack = (file: string) => parse(written(file)).value as Settings;
+const runScript = (place: { home: string; bin: string }, ...args: string[]) =>
   spawnSync(process.execPath, [SCRIPT, ...args], {
     encoding: 'utf8',
-    env: { HOME: box.home, PATH: box.bin, TMPDIR: process.env.TMPDIR },
+    env: { HOME: place.home, PATH: place.bin, TMPDIR: process.env.TMPDIR },
   });
 const names = (list: { name: string }[]) => list.map((l) => l.name);
 
 describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
   it('shows every setting in a dry run and writes nothing', () => {
     const box = sandbox();
-    const r = setup(box);
+    const r = runScript(box);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('runners (deliver-loop): add');
     expect(r.stdout).toContain('github.leadingLabels: add');
@@ -69,8 +70,8 @@ describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
 
   it('creates a missing file and starts unset lists from the defaults of poimen', () => {
     const box = sandbox();
-    expect(setup(box, '--apply').status).toBe(0);
-    expect(JSON.parse(box.text())).toEqual({
+    expect(runScript(box, '--apply').status).toBe(0);
+    expect(JSON.parse(written(box.file))).toEqual({
       runners: [RUNNER],
       github: {
         leadingLabels: [
@@ -90,13 +91,13 @@ describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
 
   it('changes nothing in a second run', () => {
     const box = sandbox('{ "theme": "dark" }');
-    setup(box, '--apply');
-    const first = box.text();
-    const r = setup(box, '--apply');
+    runScript(box, '--apply');
+    const first = written(box.file);
+    const r = runScript(box, '--apply');
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('nothing to write');
     expect(r.stdout.match(/: unchanged/g)).toHaveLength(3);
-    expect(box.text()).toBe(first);
+    expect(written(box.file)).toBe(first);
   });
 
   it('merges into the lists of the user and keeps every comment', () => {
@@ -119,9 +120,9 @@ describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
   ]
 }
 `);
-    const r = setup(box, '--apply');
+    const r = runScript(box, '--apply');
     expect(r.stdout).toContain('github.leadingLabels: merge');
-    expect(box.text()).toBe(`// my settings
+    expect(written(box.file)).toBe(`// my settings
 {
   "theme": "dark", // at night
   "github": {
@@ -153,19 +154,19 @@ describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
 
   it('puts pbi at the end without a feature level and leaves labels in another case alone', () => {
     const box = sandbox('{"github":{"leadingLabels":[{"name":"OBJECTIVE"},{"name":"epic"}]}}');
-    setup(box, '--apply');
-    expect(names(box.value().github.leadingLabels)).toEqual(['OBJECTIVE', 'epic', 'pbi']);
+    runScript(box, '--apply');
+    expect(names(readBack(box.file).github.leadingLabels)).toEqual(['OBJECTIVE', 'epic', 'pbi']);
   });
 
   it('keeps an own deliver-loop entry and replaces it only with its flag', () => {
-    const own = { ...RUNNER, command: ['/opt/deliver-loop'] };
-    const box = sandbox(JSON.stringify({ runners: [own, { name: 'x' }] }));
-    const kept = setup(box, '--apply');
+    const ownRunner = { ...RUNNER, command: ['/opt/deliver-loop'] };
+    const customBox = sandbox(JSON.stringify({ runners: [ownRunner, { name: 'x' }] }));
+    const kept = runScript(customBox, '--apply');
     expect(kept.stdout).toContain('runners (deliver-loop): differs');
     expect(kept.stdout).toContain('/opt/deliver-loop');
-    expect(box.value().runners).toEqual([own, { name: 'x' }]);
-    expect(setup(box, '--apply', '--replace-runner').status).toBe(0);
-    expect(box.value().runners).toEqual([RUNNER, { name: 'x' }]);
+    expect(readBack(customBox.file).runners).toEqual([ownRunner, { name: 'x' }]);
+    expect(runScript(customBox, '--apply', '--replace-runner').status).toBe(0);
+    expect(readBack(customBox.file).runners).toEqual([RUNNER, { name: 'x' }]);
   });
 
   it.each([
@@ -178,10 +179,10 @@ describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
     ['a label that is a number', '{ "runs": { "needsYouLabels": [1] } }'],
   ])('stops without a write: %s', (_name, text) => {
     const box = sandbox(text);
-    const r = setup(box, '--apply');
+    const r = runScript(box, '--apply');
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('config.json was not changed: ');
-    expect(box.text()).toBe(text);
+    expect(written(box.file)).toBe(text);
   });
 
   it('writes the target of a symlink, with its mode, and keeps the link', () => {
@@ -190,7 +191,7 @@ describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
     fs.writeFileSync(target, '{}', { mode: 0o600 });
     fs.mkdirSync(box.dir, { recursive: true });
     fs.symlinkSync(target, box.file);
-    expect(setup(box, '--apply').status).toBe(0);
+    expect(runScript(box, '--apply').status).toBe(0);
     expect(fs.readlinkSync(box.file)).toBe(target);
     expect(JSON.parse(fs.readFileSync(target, 'utf8')).runners).toEqual([RUNNER]);
     expect(fs.statSync(target).mode & 0o777).toBe(0o600);
@@ -201,16 +202,16 @@ describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
     ['with an old poimen', 'poimen 0.9.12', 'does not know the setting runners'],
   ])('writes nothing %s', (_name, version, reason) => {
     const box = sandbox('{}', version);
-    const r = setup(box, '--apply');
+    const r = runScript(box, '--apply');
     expect(r.status).toBe(1);
     expect(r.stderr).toContain(reason);
-    expect(box.text()).toBe('{}');
+    expect(written(box.file)).toBe('{}');
   });
 
   it('refuses --replace-runner without --apply and unknown flags', () => {
     const box = sandbox('{}');
-    expect(setup(box, '--replace-runner').status).toBe(2);
-    expect(setup(box, '--force').status).toBe(2);
+    expect(runScript(box, '--replace-runner').status).toBe(2);
+    expect(runScript(box, '--force').status).toBe(2);
   });
 
   it('does not overwrite a file that changed since it was read', () => {
@@ -218,7 +219,7 @@ describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
     const before = readConfig(box.file);
     fs.writeFileSync(box.file, '{ "theme": "light" }');
     expect(() => writeConfig(box.file, before, '{ "x": 1 }')).toThrow('changed in the meantime');
-    expect(box.text()).toBe('{ "theme": "light" }');
+    expect(written(box.file)).toBe('{ "theme": "light" }');
     expect(fs.readdirSync(box.dir)).toEqual(['config.json']);
   });
 });
