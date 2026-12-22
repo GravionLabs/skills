@@ -29,6 +29,7 @@ The official `angular-developer` skill (dependency `angular/skills`) covers the 
 - Styles: plain CSS (`.css` files, `inlineStyleLanguage` and the schematic `style` are `css`; nesting is native, tokens are custom properties). SCSS only for a file that needs a Sass feature CSS lacks (`meta.load-css`), reason in a comment at its top; never for nesting, variables or a mixin alone. Under a selector list write nested rules out (nesting wraps the list in `:is()`, changing specificity)
 - Formatting and lint: oxfmt + oxlint with `@angular-eslint/eslint-plugin` as a JS plugin, ESLint only for `.html` templates (`setup-oxc-husky`, ADR 0006 of GravionLabs/skills); projects not yet migrated keep Prettier + angular-eslint; never Biome
 - Templates: an inline `template:` of at most 3 lines is allowed, a longer template lives in a `.html` file (`templateUrl`) (ADR 0019 of GravionLabs/skills); the CSS rule stays
+- `@gravionlabs/helix-ui` in `package.json` → load `ng-helix` (if missing: see `implementation`)
 
 ## File naming
 
@@ -75,13 +76,13 @@ Load `ng-test` for TestBed setup, signal testing, mocking and async patterns.
 - Library code exported only through `public-api.ts`
 - 🟡 A new file or class named differently from what `angular.json` or the ADR of a drift case declares (File naming), or a class name that shadows a DOM/JS global
 - New or changed behavior has tests per `ng-test`
-- If the project depends on `@gravionlabs/helix-ui` → read `references/helix.md` before writing or reviewing templates and component CSS (Helix primitives, no raw controls)
+- `@gravionlabs/helix-ui` in `package.json` → apply the review rules of `ng-helix`
 
 ## Scaffolding
 
 - New standalone component → read `references/component.md`
 - New NgRx Signal Store for feature state → read `references/signal-store.md`
-- Enforce style tokens (no raw colors or font sizes) with Stylelint → read `references/style-lint.md`
+- Style tokens (no raw colors or font sizes) with Stylelint → read `references/style-lint.md`
 
 ## Related Skills
 
