@@ -248,7 +248,7 @@ export function writeConfig(file: string, before: string | undefined, text: stri
 /** Why the installed poimen cannot take the settings, else its version. */
 function checkPoimen(): { version: string } | { problem: string } {
   const run = spawnSync('poimen', ['--version'], { encoding: 'utf8', timeout: 10_000 });
-  if ((run.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT')
+  if (run.error && 'code' in run.error && run.error.code === 'ENOENT')
     return { problem: 'poimen is not on PATH' };
   const version = /\d+\.\d+\.\d+/.exec(run.stdout ?? '')?.[0];
   if (!version) return { problem: '`poimen --version` names no version' };
