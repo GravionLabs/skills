@@ -111,8 +111,8 @@ Never create the tag by hand and never open a new release PR. `Get-ReleaseState.
 
 A hotfix goes straight into `main` and must come back into `release/next`, otherwise `finish` stops (`main` is not an ancestor of `release/next`; `Get-ReleaseState.ps1` reports `defaultIsAncestor` and `mergeConflicts`). The back-merge is a real merge commit, not a squash, which would drop the ancestry:
 
-1. Branch from `release/next`, merge `origin/main`, take the content of `release/next` on conflicts.
-2. Open a PR into `release/next` with `Closes #<issue>` in the body.
+1. Branch from `release/next`, merge `origin/main`. `CHANGELOG.md` takes the side of `main`, which holds the released entries. Every other conflict is resolved by content, so that the hotfix keeps its effect; when that is not clear, the skill stops and shows you the conflicting files and the commits of `main`.
+2. Open a PR into `release/next` with `Closes #<issue>` in the body. The body lists each conflict and how it was resolved.
 3. Allow the `merge` method in the ruleset for this one PR, merge with `gh pr merge <nr> --merge`, set the ruleset back to `squash` only.
 
 With a [merge queue](#merge-queue) on the branch, merge the back-merge past it with `gh pr merge <nr> --merge --admin` (you need to be in the bypass list of the ruleset); the ruleset stays as it is.
