@@ -51,19 +51,16 @@ Runner, layout, naming, structure and mocking live in `dotnet-test`.
 
 ## Minimal APIs
 
-House convention: endpoints are organized with Carter modules, not scattered `app.MapGet` calls in `Program.cs`:
+Follow the endpoint structure of the project. When there is none yet, group routes with `MapGroup` in an extension method:
 
 ```csharp
-public class <Feature>Module : ICarterModule
+public static IEndpointRouteBuilder Map<Feature>Endpoints(this IEndpointRouteBuilder app)
 {
-    public void AddRoutes(IEndpointRouteBuilder app)
-    {
-        var group = app.MapGroup("/api/<feature>").WithTags("<Feature>");
-        group.MapGet("/", Handle).WithName("<Name>").WithOpenApi();
-    }
+    var group = app.MapGroup("/api/<feature>").WithTags("<Feature>");
+    group.MapGet("/", Handle).WithName("<Name>");
+    return app;
 }
 ```
 
-- Register with `builder.Services.AddCarter()` and `app.MapCarter()`
 - Typed request/response records; OpenAPI metadata (`.WithSummary()`, `.Produces<T>()`, `.ProducesProblem()`)
 - Return `TypedResults`, not `Results.Ok(...)`; validate input (FluentValidation or Data Annotations)
