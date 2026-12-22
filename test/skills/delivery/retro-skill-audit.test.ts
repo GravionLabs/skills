@@ -140,13 +140,43 @@ describe('skill-audit.mts', () => {
       start('/work/elsewhere'),
       ...copilotCall('create', { path: 'a.ts' }),
     ]);
+    // main starts `one` (which only starts `two`) and `three`, whose call is not recorded
+    jsonl(path.join(copilotDir, 'g3', 'events.jsonl'), [
+      start(repo),
+      invoked('deliver'),
+      event('tool.execution_start', { toolCallId: 't1', toolName: 'task' }),
+      invoked('ts-test'),
+      event('subagent.started', { toolCallId: 't1' }, 'one'),
+      event('tool.execution_start', { toolCallId: 't2', toolName: 'task' }, 'one'),
+      event('subagent.started', { toolCallId: 't2' }, 'two'),
+      ...copilotCall('create', { path: 'x"] --> evil["`<b>.ts' }, {}, 'two'),
+      ...copilotCall('create', { path: 'y.ts' }, {}, 'two'),
+      invoked('ts-test', 'two'),
+      invoked('lessons', 'three'),
+    ]);
+    // a Claude Code session with a subagent of a subagent
+    jsonl(claudeFile(repo, 'c3.jsonl'), [
+      ...claudeCall('Skill', { skill: 'deliver' }),
+      claudeRow('assistant', [{ type: 'tool_use', id: 'spawn1', name: 'Agent', input: {} }]),
+    ]);
+    const sub = (agent: string, meta: object, rows: unknown[]) => {
+      jsonl(claudeFile(repo, 'c3', 'subagents', `agent-${agent}.jsonl`), rows);
+      writeFileSync(
+        claudeFile(repo, 'c3', 'subagents', `agent-${agent}.meta.json`),
+        JSON.stringify(meta),
+      );
+    };
+    sub('p', { toolUseId: 'spawn1' }, claudeCall('Skill', { skill: 'implementation' }));
+    sub('q', { parentAgentId: 'p' }, claudeCall('Skill', { skill: 'lessons' }));
     report = read('--since', '2026-01-01');
   });
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
   it('lists only the agents that worked in the repository', () => {
     expect(
-      report.sessions.map((s: Record<string, unknown>) => [s.harness, s.session, s.agent, s.edits]),
+      report.sessions
+        .filter((s: { session: string }) => !['c3', 'g3'].includes(s.session))
+        .map((s: Record<string, unknown>) => [s.harness, s.session, s.agent, s.edits]),
     ).toEqual([
       ['claude', 'c1', null, 1],
       ['claude', 'c1', 'a2', 1],
@@ -215,14 +245,85 @@ describe('skill-audit.mts', () => {
   it('filters by client, session and time', () => {
     const names = (...args: string[]) =>
       read(...args).sessions.map((s: { session: string }) => s.session);
-    expect(names('--harness', 'copilot')).toEqual(['g1', 'g1']);
+    expect(names('--harness', 'copilot', '--session', 'g1')).toEqual(['g1', 'g1']);
+    expect(names('--harness', 'copilot')).not.toContain('c1');
     expect(names('--session', 'c1')).toEqual(['c1', 'c1']);
     expect(names('--since', '2999-01-01')).toEqual([]);
+  });
+
+  describe('--format mermaid', () => {
+    const draw = (...args: string[]) => {
+      const result = run('--format', 'mermaid', '--since', '2026-01-01', ...args);
+      expect(result.status, result.stderr).toBe(0);
+      return result.stdout;
+    };
+    /** The arrows of a diagram with the labels of their nodes. */
+    const arrows = (diagram: string) => {
+      const labels = new Map(
+        [...diagram.matchAll(/^ {2}(\w+)[[({/]+"(.*)"[\])}/]+(:::\w+)?$/gm)].map((m) => [
+          m[1],
+          `${m[2]}${m[3] ?? ''}`,
+        ]),
+      );
+      return [...diagram.matchAll(/^ {2}(\w+) (-.*?>(?:\|.*?\|)?) (\w+)$/gm)].map((m) =>
+        [labels.get(m[1]), m[2], labels.get(m[3])].join(' '),
+      );
+    };
+
+    it('draws a session: a late skill, and a missing one at the edit that called for it', () => {
+      const found = arrows(draw('--session', 'c1'));
+      expect(found).toEqual(
+        expect.arrayContaining([
+          'claude c1 --> implementation',
+          'implementation --> 1 edit: src/a.ts',
+          '1 edit: src/a.ts -. missing .-> ts-test:::missing',
+          '1 edit: src/a.ts --> ts-implementation (late):::late',
+        ]),
+      );
+    });
+
+    it('hangs a subagent at the call that started it, else dotted at its caller', () => {
+      expect(arrows(draw('--session', 'g3'))).toEqual(
+        expect.arrayContaining([
+          'deliver --> ts-test',
+          'deliver --> subagent one',
+          'subagent one --> subagent two',
+          'copilot g3 -.-> subagent three',
+        ]),
+      );
+      expect(arrows(draw('--session', 'c3'))).toEqual(
+        expect.arrayContaining(['deliver --> subagent p', 'subagent p -.-> subagent q']),
+      );
+    });
+
+    it('keeps a file name of the log inside its label', () => {
+      const line = draw('--session', 'g3')
+        .split('\n')
+        .find((l) => l.includes('evil'));
+      expect(line).toMatch(/^ {2}n\d+\[\/"2 edits: [^"<>`]*evil[^"<>`]*"\/\]$/);
+    });
+
+    it('draws the totals of the repository per client', () => {
+      const found = arrows(draw());
+      expect(found).toContain(
+        'implementation<br/>1 missing:::late -->|"0 of 2"| ts-implementation<br/>1 missing<br/>1 late:::missing',
+      );
+      expect(found.filter((arrow) => /^(claude|copilot) /.test(arrow))).toHaveLength(2);
+    });
+
+    it('says so when no session matches', () => {
+      for (const args of [
+        ['--session', 'nope'],
+        ['--since', '2999-01-01'],
+      ])
+        expect(draw(...args)).toContain('no matching session');
+    });
   });
 
   it.each([
     [['--harness', 'cursor'], 'unknown harness cursor'],
     [['--since', 'soon'], '--since soon'],
+    [['--format', 'svg'], 'unknown format svg'],
     [['--repo', root], 'no git repository'],
   ])('refuses %j', (args, message) => {
     const result = run(...args);

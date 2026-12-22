@@ -18,6 +18,20 @@ Results on the arrows come from `gh` and the `deliver` report: blocking findings
 4. With `--milestone`, a last block shows the `release-review` call.
 5. The diagram is a separate block; it does not count towards the 40 lines of the report.
 
+## Skill flow
+
+Which skills an agent loaded, and where the chain broke. Print the output of the script in a `mermaid` block, unchanged; it is measured, so never add a node by hand:
+
+```powershell
+node scripts/skill-audit.mts --format mermaid --session <id>   # one session with its subagents
+node scripts/skill-audit.mts --format mermaid                  # all sessions of the repository, last 30 days
+```
+
+- One session: skills in the order of their first load, the edits between them, a subagent as a branch where it was started. Dashed red: missing, at the edit that called for it. Orange: loaded only after that edit. A dotted branch: the client recorded the caller but not the call.
+- Repository: `<in time> of <expected>` per skill and client, counted per agent. Red: never in time, orange: not always.
+
+Show it for a session or repository with a `missing` or `late` skill, not for each one.
+
 ## Example
 
 ```mermaid

@@ -6,14 +6,21 @@ import type { Call } from '../skill-chain.mts';
 import { claude } from './claude.mts';
 import { copilot } from './copilot.mts';
 
-/** One thing an agent did, in the order of the log: a tool call (`Call`, with the tool names of Claude Code) or an edit. */
-export type Act = { call: Call } | { edit: string };
+/**
+ * One thing an agent did, in the order of the log: a tool call (`Call`, with the tool names of Claude Code), an edit, or
+ * the start of a subagent (`spawn` is the id of the tool call).
+ */
+export type Act = { call: Call } | { edit: string } | { spawn: string };
 
 /** What one agent did in one session. A subagent has a context of its own, so its skills are its own as well. */
 export type Transcript = {
   session: string;
   /** Null: the main agent. */
   agent: string | null;
+  /** The agent that started a subagent; null: the main agent (or there is none). */
+  parent: string | null;
+  /** The tool call that started a subagent, if the client recorded it. */
+  spawnedBy: string | null;
   cwd: string;
   /** ISO time of the first entry. */
   started: string;

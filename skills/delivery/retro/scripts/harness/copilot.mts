@@ -41,7 +41,7 @@ function editsOf(tool: string, input: unknown, recorded: unknown): string[] {
 function transcripts(file: string, session: string, inside: Query['inside']): Transcript[] {
   let cwd: string | undefined;
   const agents = new Map<string | null, Transcript>();
-  const started = new Map<string, { tool: string; input: unknown }>();
+  const started = new Map<string, { tool: string; input: unknown; by: string | null }>();
   for (const { type, agentId, timestamp, data } of rows<Row>(file)) {
     if (type === 'session.start' && typeof data?.context?.cwd === 'string') {
       cwd = data.context.cwd;
@@ -52,7 +52,15 @@ function transcripts(file: string, session: string, inside: Query['inside']): Tr
     const agent = typeof agentId === 'string' ? agentId : null;
     let one = agents.get(agent);
     if (!one) {
-      one = { session, agent, cwd, started: String(timestamp), acts: [] };
+      one = {
+        session,
+        agent,
+        parent: null,
+        spawnedBy: null,
+        cwd,
+        started: String(timestamp),
+        acts: [],
+      };
       agents.set(agent, one);
     }
     if (type === 'skill.invoked' || type === 'skill.invoked_ref') {
@@ -60,7 +68,12 @@ function transcripts(file: string, session: string, inside: Query['inside']): Tr
       const call: Call = { name: 'Skill', input: { skill: data.name }, failed: false, output: '' };
       one.acts.push({ call });
     } else if (type === 'tool.execution_start') {
-      started.set(String(data.toolCallId), { tool: String(data.toolName), input: data.arguments });
+      const tool = String(data.toolName);
+      started.set(String(data.toolCallId), { tool, input: data.arguments, by: agent });
+      if (tool === 'task') one.acts.push({ spawn: String(data.toolCallId) });
+    } else if (type === 'subagent.started' && agent !== null) {
+      one.spawnedBy = String(data.toolCallId);
+      one.parent = started.get(one.spawnedBy)?.by ?? null;
     } else if (type === 'tool.execution_complete') {
       const start = started.get(String(data.toolCallId));
       if (!start || data.success !== true) continue;
