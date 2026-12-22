@@ -39,8 +39,16 @@ Parameters: `-SolutionName` (required), `-ProjectType` (classlib/console/webapi/
 | `src/Directory.Build.props`        | Imports root props, sets `OutputPath`                                                                                                                                                    |
 | `test/Directory.Build.props`       | Imports root, `IsPackable=false`, test `PackageReference`s without versions, global `Using NUnit.Framework`                                                                              |
 | `.editorconfig`                    | From `project-setup` (`templates/dotnet.editorconfig`; its warning when not installed): C# style: file-scoped namespaces, primary constructors, `_camelCase` fields, analyzer severities |
-| `.github/workflows/ci-library.yml` | NuGet library CI via the `GravionLabs/ci` reusable workflow (build, test, pack, publish)                                                                                                 |
+| `.github/workflows/ci-library.yml` | NuGet library CI via `GravionLabs/ci`: build, test, pack, publish and a wiki sync (see "Library CI")                                                                                     |
 | `.github/workflows/ci-app.yml`     | Application CI: `dotnet build` + `dotnet test` with test results reporter                                                                                                                |
+
+## Library CI
+
+Jobs of `ci-library.yml`:
+
+- `check` (pull request, merge queue): build, test, pack and verify with `GravionLabs/ci` actions; no secret, no `contents` or `packages` write.
+- `package` (push to `main`, `workflow_dispatch`): `nuget-package.yml`; publishes and releases on `main` or with `force-publish`.
+- `wiki` (on `main`): `sync-wiki.yml` copies `docs/` and `README.md` (as `Home`) into the GitHub Wiki, overwriting pages of the same name; it has `contents: write`. Name it in the report.
 
 ## Constraints
 
