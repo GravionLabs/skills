@@ -5,6 +5,46 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.47.0] — 2026-12-22
+
+### Bug Fixes
+- **github-release**: Risks above plan reads a label nothing sets (#1813) (#1897)
+- Deliver loop keeps merged worktrees that hold only .agents/proof screenshots (#1844) (#1900)
+- **deliver**: The loop frees old-layout worktrees, serializes fetches and stashes left-over changes (#1833) (#1903)
+- **dotnet**: Drop the Carter and test-name rules and the deprecated WithOpenApi (#1923) (#1931)
+- **ng-helix**: The desktop reference names the replaced package helix-desktop (#1920) (#1932)
+
+
+### Documentation
+- **adr**: ADR 0030 the loop stacks an overlapping issue on an approved predecessor's branch (#1881) (#1898)
+- **adr**: An opt-in macOS LaunchAgent for check-prerequisites -Limits (#1913) (#1917)
+
+
+### Features
+- **deliver**: The loop deletes the branch of a merged pull request (#1815) (#1899)
+- **deliver**: The loop finds and retargets a pull request of an issue into another issue's branch (#1882) (#1901)
+- **deliver**: Shared docs files in Touches: are no overlap, the worker merges a docs conflict (#1885) (#1902)
+- **deliver**: A stacked issue works on its predecessor's branch and merges only after the retarget and CI on the base (#1883) (#1904)
+- **deliver**: The loop starts an overlapping issue stacked once its predecessor is approved (#1884) (#1905)
+- **check-prerequisites**: -Limits and -Check set VITEST_MAX_WORKERS from the cores and RAM of the machine (#1909) (#1912)
+- **check-prerequisites**: -Limits merges the Cargo jobs and Gradle workers of the machine (#1910) (#1918)
+- **implementation**: A deviation in the project's AGENTS.md wins over the language skill (#1925) (#1933)
+
+
+### Performance
+- **deliver**: The loop reads repositories of the same owner and trusted ones through pinax (#1889) (#1906)
+
+
+### Refactoring
+- **ng**: The Helix rules live in ng-helix only (#1921) (#1934)
+- **ng-helix**: Link the Helix docs instead of copying API and token tables (#1922) (#1935)
+- **implementation**: Format, gate and lint are stated once, not in every language skill (#1924) (#1936)
+- **ts,py,go**: The skills drop general language knowledge (#1926) (#1937)
+- **rust,kotlin,swift**: The skills drop general language knowledge (#1927) (#1938)
+- **ng**: Ng-implementation and ng-test keep only what Angular 22.3 and the house need (#1928) (#1939)
+- **ng-ag-grid**: Gotchas stay, the API reference comes from ag-mcp (#1929) (#1940)
+
+
 ## [6.46.0] — 2026-12-20
 
 ### Documentation
