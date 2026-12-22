@@ -26,7 +26,12 @@ Scaffold a Python project with a production-ready baseline using `uv`. Paths to 
 
    It runs `uv init`, applies the template `pyproject.toml` (ruff + pytest config, registered test markers), creates `src/<package>/__init__.py` and `tests/conftest.py`, then runs `uv sync`.
 
-3. **CI:** copy `templates/.github/workflows/ci.yml` into the project. It calls the `GravionLabs/ci` reusable Python workflow; if the project publishes, confirm the `PYPI_TOKEN` secret is configured.
+3. **CI:** copy `templates/.github/workflows/ci.yml` into the project. It has two jobs, split so that a pull request run never holds the PyPI token or a write permission it does not need:
+   - `check` (pull requests and merge queue): the `GravionLabs/ci` actions `python/build` and `python/test`; no secret, `contents: read`.
+   - `build` (push to `main`): the reusable Python workflow with `PYPI_TOKEN`. It must grant every permission the called jobs request, else GitHub does not start the workflow; that is why pull requests cannot call it with fewer.
+
+   If the project publishes, confirm the `PYPI_TOKEN` secret is configured.
+
 4. **Verify:**
 
    ```powershell
@@ -47,7 +52,7 @@ Parameters: `-ProjectName` (required), `-ProjectType` (library/app/workspace), `
 | `src/__init__.py`          | Minimal package init                                                                                                                                     |
 | `tests/conftest.py`        | Empty conftest                                                                                                                                           |
 | `.python-version`          | Pins Python 3.14 for reproducible environments                                                                                                           |
-| `.github/workflows/ci.yml` | GitHub Actions CI via `GravionLabs/ci/.github/workflows/python-package.yml`                                                                              |
+| `.github/workflows/ci.yml` | GitHub Actions CI via `GravionLabs/ci` (actions for pull requests, `python-package.yml` for `main`)                                                      |
 | `.gitignore`               | Python standard ignores (dist/, .venv/, **pycache**/)                                                                                                    |
 
 ## Constraints
