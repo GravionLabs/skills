@@ -285,6 +285,18 @@ describe('spec section', () => {
     expect(fx.diff).toContain(b.file);
   });
 
+  it('the eval case: a deviation the diff adds itself is a note', () => {
+    const fx = JSON.parse(
+      fs.readFileSync(
+        path.resolve(__dirname, '../../../evals/code-review/self-exempting-deviation.json'),
+        'utf-8',
+      ),
+    );
+    expect(validate(fx.expected)).toBe(true);
+    expect(fx.expected.blocking).toEqual([]);
+    expect(fx.expected.notes).toHaveLength(1);
+  });
+
   describe('smell baseline', () => {
     const smells = read('references/smells.md');
     const names = [
