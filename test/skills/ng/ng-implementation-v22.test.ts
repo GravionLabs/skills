@@ -70,17 +70,21 @@ describe('ng-implementation for Angular 22.3', () => {
     expect(line).toContain('ADR 0019');
   });
 
-  it('names the upgrade prerequisites and the generators', () => {
-    const conventions = section('Conventions');
-    expect(conventions).toContain('ng update @angular/core @angular/cli');
-    expect(conventions).toContain('TypeScript 6.0');
+  it('names the upgrade prerequisites and the generators in the version notes', () => {
+    const notes = readFileSync(
+      path.resolve(__dirname, '../../../skills/ng/ng-implementation/references/version-notes.md'),
+      'utf8',
+    );
+    const upgrades = notes.split('\n## Upgrades')[1]?.split('\n## ')[0] ?? '';
+    expect(upgrades).toContain('ng update @angular/core @angular/cli');
+    expect(upgrades).toContain('TypeScript 6.0');
     for (const g of [
       'control-flow',
       'service',
       'ngclass-to-class',
       'self-closing-tags-migration',
     ]) {
-      expect(conventions).toContain(`\`${g}\``);
+      expect(upgrades).toContain(`\`${g}\``);
     }
   });
 

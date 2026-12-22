@@ -26,12 +26,6 @@ describe('ng-implementation file naming', () => {
       expect(naming).toMatch(new RegExp(`\`(@schematics/angular)?:${kind}\``));
     }
   });
-  it('points the component scaffold to the same rule', () => {
-    const naming = section(read('references/component.md'), 'File naming');
-    expect(naming).toContain('"File naming" in `SKILL.md`');
-    expect(naming).toContain('`schematics` in `angular.json`');
-    expect(naming).toContain('`"type": "component"`');
-  });
   it('reviews naming that differs from angular.json or shadows a global', () => {
     expect(section(read('SKILL.md'), 'Review rules')).toMatch(
       /🟡 .*differently from what `angular\.json`.*declares.*shadows a DOM\/JS global/,

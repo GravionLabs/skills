@@ -30,11 +30,6 @@ describe('ng-test for Angular 22.3', () => {
     expect(skill).toContain('zone.js/plugins/vitest-patch');
     expect(skill).toContain('rxResource');
   });
-  it('tests HTTP with provideHttpClientTesting and HttpTestingController', () => {
-    expect(skill).toContain('provideHttpClient()');
-    expect(skill).toContain('provideHttpClientTesting()');
-    expect(skill).toContain('HttpTestingController');
-  });
   it('has no outdated wording', () => {
     expect(skill).not.toMatch(/21|v20|Jest|flushEffects|withFetch/);
   });

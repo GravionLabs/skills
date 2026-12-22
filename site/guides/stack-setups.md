@@ -43,16 +43,16 @@ The same pattern works with `ts`, `py` and `ng`: `<lang>-create-project` or `ng-
 /skills-manage ng   # Angular only; brings angular/skills (angular-developer)
 ```
 
-| Goal                                               | Prompt                                                 | Skill                                              |
-| :------------------------------------------------- | :----------------------------------------------------- | :------------------------------------------------- |
-| Migrate from npm to pnpm                           | "Switch this project to pnpm."                         | `ts-pnpm-workflow`                                 |
-| Pre-commit linting, TS and Angular (oxlint, oxfmt) | "Set up linting and formatting with pre-commit hooks." | `setup-oxc-husky`                                  |
-| New Angular workspace                              | "Create an Angular app named shop with Vitest."        | `ng-create-project`                                |
-| Standalone component                               | "Add a product-list component under features/catalog." | `ng-implementation` (`references/component.md`)    |
-| NgRx Signal Store                                  | "Create a signal store for the cart."                  | `ng-implementation` (`references/signal-store.md`) |
-| AG Grid Enterprise                                 | "Add a grid with row grouping and Excel export."       | `ng-ag-grid`                                       |
-| Helix forms and dialogs                            | "Add a Helix settings dialog with a name field."       | `ng-helix`                                         |
-| MCP server                                         | "Generate an MCP server with a search tool."           | `ts-mcp-server-generator`                          |
+| Goal                                               | Prompt                                                 | Skill                     |
+| :------------------------------------------------- | :----------------------------------------------------- | :------------------------ |
+| Migrate from npm to pnpm                           | "Switch this project to pnpm."                         | `ts-pnpm-workflow`        |
+| Pre-commit linting, TS and Angular (oxlint, oxfmt) | "Set up linting and formatting with pre-commit hooks." | `setup-oxc-husky`         |
+| New Angular workspace                              | "Create an Angular app named shop with Vitest."        | `ng-create-project`       |
+| Standalone component                               | "Add a product-list component under features/catalog." | `ng-implementation`       |
+| NgRx Signal Store                                  | "Create a signal store for the cart."                  | `ng-implementation`       |
+| AG Grid Enterprise                                 | "Add a grid with row grouping and Excel export."       | `ng-ag-grid`              |
+| Helix forms and dialogs                            | "Add a Helix settings dialog with a name field."       | `ng-helix`                |
+| MCP server                                         | "Generate an MCP server with a search tool."           | `ts-mcp-server-generator` |
 
 ## Verify a change
 
