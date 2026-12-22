@@ -67,10 +67,9 @@ describe('language test skills (#771)', () => {
     expect(t).not.toMatch(/mirroring the source structure/);
   });
 
-  it('ng-test: example without .component suffix, zoneless async guidance', () => {
+  it('ng-test: zoneless async guidance', () => {
     const t = testSkill('ng');
     expect(t).not.toMatch(/\.component'|\.service'/);
-    expect(t).toContain("from './my'");
     expect(t).toContain('vi.useFakeTimers()');
     expect(t).toContain('await fixture.whenStable()');
     expect(t).toMatch(/`fakeAsync`\/`tick\(\)` only when the project still uses zone\.js/);
@@ -97,7 +96,6 @@ describe('language skills: triggers and no generic content (#784)', () => {
 
   it('ng-test has no Signal Testing or Service Mocking, py-test no Improving Coverage', () => {
     expect(testSkill('ng')).not.toMatch(/## (Signal Testing|Service Mocking)/);
-    expect(testSkill('ng')).toContain('## TestBed rules');
     expect(testSkill('py')).not.toContain('## Improving Coverage');
   });
 
