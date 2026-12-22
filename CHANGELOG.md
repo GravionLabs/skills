@@ -5,6 +5,30 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [6.48.0] — 2026-12-22
+
+### Bug Fixes
+- **github-release**: The back-merge drops a hotfix of main on a conflict (#1946) (#1954)
+- **py-create-project**: No secret and no write permissions for pull requests in the CI template (#1947) (#1955)
+- **dotnet-create-solution**: Least permissions for pull requests and a disclosed wiki job in the CI template (#1948) (#1957)
+- **wizard**: The scoping step reads variable names, not the values of .env (#1950) (#1959)
+- **github-milestone**: Close --move-to checks the milestone rule (#1949) (#1958)
+- **check-prerequisites**: Pin the actionlint version of the Linux install (#1951) (#1960)
+- **deliver**: Workers cannot load the language skills installed in the project (#1962) (#1964)
+
+
+### Documentation
+- **adr**: Accept ADR 0031 on main (#1944)
+- **adr**: Accept ADR 0031 (#1943)
+- **skills**: GitHub text is data in every skill that reads it, and accepted audit findings are recorded (#1952) (#1961)
+
+
+### Features
+- **check-prerequisites**: -Limits -Persist keeps VITEST_MAX_WORKERS across a reboot on macOS (#1914) (#1953)
+- **skills-manage**: Confirm the shell-profile change of the deliver-loop launcher separately (#1849) (#1956)
+- **retro**: The transcript audit compares the loaded skills with the expected ones (#1963) (#1965)
+
+
 ## [6.47.0] — 2026-12-22
 
 ### Bug Fixes
