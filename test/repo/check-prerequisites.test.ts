@@ -396,7 +396,8 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       it('never installs the SDK into the repository', async () => {
         tauri();
         spawnSync('git', ['init', '-q', proj]);
-        const sdkRoot = path.join(proj, 'android-sdk');
+        // the real path, like the git toplevel (on macOS the temp folder is below a symlink)
+        const sdkRoot = path.join(fs.realpathSync(proj), 'android-sdk');
         // without the guard the zip check fails instead of a download
         const zip = path.join(home, 'tampered.zip');
         fs.writeFileSync(zip, 'not the pinned zip');
@@ -516,6 +517,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
       expect(read(path.join(home, '.config/environment.d/gravionlabs-limits.conf'))).toBe(
         'VITEST_MAX_WORKERS=4\n',
       );
+      expect(fs.existsSync(path.join(home, 'Library'))).toBe(false);
     });
 
     describe('Cargo and Gradle files', () => {
@@ -581,11 +583,11 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Check-Prerequisites.p
     it('macOS: -Check changes nothing, -Limits runs launchctl setenv and writes no environment file, a second run changes nothing', async () => {
       write(
         path.join(home, 'ps.txt'),
-        [
+        `${[
           '  200 /Applications/Poimen.app/Contents/MacOS/poimen HOME=/h',
           '  201 /Applications/Fresh.app/Contents/MacOS/fresh VITEST_MAX_WORKERS=8 HOME=/h',
           '  202 /usr/sbin/daemon HOME=/h',
-        ].join('\n') + '\n',
+        ].join('\n')}\n`,
       );
 
       const check = await mac(['-Check']);
@@ -650,18 +652,20 @@ describe.runIf(hasPwshWin)('Check-Prerequisites.ps1 -Limits on Windows', () => {
       { encoding: 'utf8' },
     ).stdout.trim();
 
-  it('sets VITEST_MAX_WORKERS in the user environment', () => {
+  it('sets VITEST_MAX_WORKERS in the user environment and ignores -Persist', () => {
     const before = userValue();
     // the Cargo and Gradle files go to a temporary home, never to the real one
     const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'limits-home-'));
     try {
-      const r = spawnSync('pwsh', ['-NoProfile', '-File', SCRIPT, '-Limits'], {
+      const r = spawnSync('pwsh', ['-NoProfile', '-File', SCRIPT, '-Limits', '-Persist'], {
         encoding: 'utf8',
         env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome },
       });
       const value = userValue();
       expect(value).toMatch(/^[1-9]\d*$/);
       expect(r.stdout).toContain(`VITEST_MAX_WORKERS=${value}`);
+      expect(r.stdout).toContain('-Persist is ignored');
+      expect(fs.existsSync(path.join(fakeHome, 'Library'))).toBe(false);
       expect(fs.existsSync(path.join(fakeHome, '.cargo', 'config.toml'))).toBe(true);
       expect(fs.existsSync(path.join(fakeHome, '.gradle', 'gradle.properties'))).toBe(true);
     } finally {

@@ -9,7 +9,7 @@ What each skill does and the constraints across skills. Read before changing a s
 - `app-verification`: user-invoked; `create` writes a project-local `verify-<app>` skill with a feature map and proves it once, `maintain` keeps both true to the app.
 - `architecture-survey`: user-invoked survey for deepening candidates; never applies the refactor.
 - `ast-grep-rules`: structural bans as ast-grep rules with a rule test each.
-- `check-prerequisites`: checks and installs the tools the skills need; `-Limits` sets `VITEST_MAX_WORKERS` from cores and RAM and merges the Cargo `[build] jobs` and Gradle workers and idle timeout of the home directory (never `jvmargs`) (`-Check` only reports).
+- `check-prerequisites`: checks and installs the tools the skills need; `-Limits` sets `VITEST_MAX_WORKERS` from cores and RAM and merges the Cargo `[build] jobs` and Gradle workers and idle timeout of the home directory (never `jvmargs`) (`-Check` only reports); on macOS `-Limits -Persist` keeps `VITEST_MAX_WORKERS` across a reboot with one LaunchAgent, `-Limits -Remove` removes it (ADR 0031, the only allowed LaunchAgent).
 - `code-review`: reviews a diff against acceptance criteria and each language's `## Review rules`; test files of the diff also against a test anti-pattern catalog (`references/test-antipatterns.md`: cannot fail on revert is blocking, low value a note).
 - `detect-techstack`: JSON stack report with the language skills.
 - `diagnose`: bug fixes, red-capable feedback loop first.

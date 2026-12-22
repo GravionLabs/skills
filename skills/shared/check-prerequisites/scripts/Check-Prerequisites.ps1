@@ -38,15 +38,28 @@
     max(1, min(floor(cores / 2), floor(RAM in GB / 7.5))), and write it where every
     process of the user reads it: Linux ~/.config/environment.d/ plus
     systemctl --user set-environment, macOS launchctl setenv (the running login session
-    only, it does not survive a reboot), Windows the user environment.
+    only, it does not survive a reboot without -Persist), Windows the user environment.
     Only a differing value is written. Reports running GUI processes without the value.
     Also merges, as text and keeping every other key, Cargo [build] jobs =
     max(2, floor(cores / 2)) into ~/.cargo/config.toml and org.gradle.workers.max (the
     Vitest value) and org.gradle.daemon.idletimeout=900000 into ~/.gradle/gradle.properties.
     org.gradle.jvmargs is never written.
 
+.PARAMETER Persist
+    With -Limits, macOS only: also writes one LaunchAgent plist to ~/Library/LaunchAgents/ that
+    runs `launchctl setenv VITEST_MAX_WORKERS <n>` once at each login, so the value survives a
+    reboot. Without this switch no plist is ever written. Linux and Windows ignore it with a
+    message: their value survives a reboot anyway.
+
+.PARAMETER Remove
+    With -Limits, macOS only: undoes -Persist and writes no limit. Deletes the plist, removes the
+    agent from the login session (launchctl bootout) and unsets VITEST_MAX_WORKERS. Linux and
+    Windows ignore it with a message and change nothing.
+
 .PARAMETER Check
-    Like -Limits, but changes nothing: reports each differing value and exits 1 when one differs.
+    Like -Limits, but changes nothing (also with -Persist or -Remove): reports each differing value
+    and the state of the LaunchAgent, and exits 1 when a value differs. A LaunchAgent that is not
+    installed is no difference.
 
 .EXAMPLE
     pwsh scripts/Check-Prerequisites.ps1
@@ -61,6 +74,9 @@
     pwsh scripts/Check-Prerequisites.ps1 -Limits
     # Sets VITEST_MAX_WORKERS from cores and RAM (-Check only reports)
 
+    pwsh scripts/Check-Prerequisites.ps1 -Limits -Persist
+    # macOS: also keeps VITEST_MAX_WORKERS across a reboot (-Limits -Remove undoes it)
+
 .LINK
     https://github.com/GravionLabs/skills/blob/main/site/prerequisites.md
 #>
@@ -68,6 +84,8 @@ param(
     [switch]$Full,
     [switch]$AutoInstall,
     [switch]$Limits,
+    [switch]$Persist,
+    [switch]$Remove,
     [switch]$Check,
     [switch]$Help
 )
@@ -75,6 +93,15 @@ param(
 if ($Help) {
     Get-Help $PSCommandPath -Full
     exit 0
+}
+
+if (($Persist -or $Remove) -and -not $Limits) {
+    Write-Host '✗ -Persist and -Remove only work together with -Limits; nothing was changed.' -ForegroundColor Red
+    exit 1
+}
+if ($Persist -and $Remove) {
+    Write-Host '✗ Use either -Persist or -Remove, not both; nothing was changed.' -ForegroundColor Red
+    exit 1
 }
 
 $results = @{
@@ -401,17 +428,115 @@ function Get-ToolLimitTargets {
     return $targets
 }
 
+# The opt-in LaunchAgent of -Limits -Persist: sets VITEST_MAX_WORKERS once at login and exits.
+# persistence-allowed: docs/adr/0031-an-opt-in-macos-launchagent-for-check-prerequisites-limits.md
+$limitsAgentLabel = 'com.gravionlabs.check-prerequisites.limits'
+
+function Get-LimitsAgentFile {
+    return Join-Path $env:HOME "Library/LaunchAgents/$limitsAgentLabel.plist"
+}
+
+function Get-LimitsAgentText {
+    param([string]$Name, [string]$Value)
+
+    return @(
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+        '<plist version="1.0">'
+        '<dict>'
+        '  <key>Label</key>'
+        "  <string>$limitsAgentLabel</string>"
+        '  <key>ProgramArguments</key>'
+        '  <array>'
+        '    <string>/bin/launchctl</string>'
+        '    <string>setenv</string>'
+        "    <string>$Name</string>"
+        "    <string>$Value</string>"
+        '  </array>'
+        '  <key>RunAtLoad</key>'
+        '  <true/>'
+        '</dict>'
+        '</plist>'
+        ''
+    ) -join "`n"
+}
+
+# the value the installed agent sets; $null without an agent, 'other content' when the plist is not the one of this script
+function Get-LimitsAgentValue {
+    param([string]$Name)
+
+    $file = Get-LimitsAgentFile
+    if (-not (Test-Path -LiteralPath $file)) { return $null }
+    $text = [IO.File]::ReadAllText($file)
+    $m = [regex]::Match($text, "<string>$([regex]::Escape($Name))</string>\s*<string>(\d+)</string>")
+    if ($m.Success -and $text -ceq (Get-LimitsAgentText $Name $m.Groups[1].Value)) { return $m.Groups[1].Value }
+    return 'other content'
+}
+
+# undoes -Limits -Persist; returns the number of failed steps
+function Remove-LimitsAgent {
+    param([string]$Name)
+
+    $failed = 0
+    $file = Get-LimitsAgentFile
+    try {
+        if (Test-Path -LiteralPath $file) {
+            Remove-Item -LiteralPath $file -Force -ErrorAction Stop
+            Write-Host "  ✓ Deleted $file" -ForegroundColor Green
+        } else {
+            Write-Host "  ✓ No LaunchAgent at $file" -ForegroundColor Green
+        }
+    } catch {
+        Write-Host "  ✗ Deleting $file failed: $_" -ForegroundColor Red
+        $failed++
+    }
+
+    # bootout also fails for an agent that is not loaded (written since the last login): only one that stays loaded is a failure
+    $service = "gui/$("$(& id -u)".Trim())/$limitsAgentLabel"
+    $null = & launchctl bootout $service 2>&1
+    $bootout = $LASTEXITCODE
+    $stillLoaded = $false
+    if ($bootout -ne 0) {
+        $null = & launchctl print $service 2>&1
+        $stillLoaded = $LASTEXITCODE -eq 0
+    }
+    if ($stillLoaded) {
+        Write-Host "  ✗ launchctl bootout $service exited $bootout" -ForegroundColor Red
+        $failed++
+    } else {
+        Write-Host "  ✓ $service is not loaded" -ForegroundColor Green
+    }
+
+    $null = & launchctl unsetenv $Name 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "  ✗ launchctl unsetenv $Name exited $LASTEXITCODE" -ForegroundColor Red
+        $failed++
+    } else {
+        Write-Host "  ✓ $Name is unset (running apps keep it until they restart)" -ForegroundColor Green
+    }
+    return $failed
+}
+
 # compares (with -Check) or writes (-Limits) the machine limits; returns the number of differing values (-Check) or failed writes
 function Invoke-Limits {
-    param([switch]$ReportOnly)
+    param([switch]$ReportOnly, [switch]$Persist, [switch]$Remove)
 
     Write-Host "`n=== Machine limits ===" -ForegroundColor Cyan
+    $name = 'VITEST_MAX_WORKERS'
+    if ($ReportOnly -and ($Persist -or $Remove)) {
+        Write-Host "  ! -Check changes nothing: $($Persist ? '-Persist' : '-Remove') is ignored" -ForegroundColor Yellow
+    } elseif ($Remove) {
+        if ($OS_MacOS) { return Remove-LimitsAgent $name }
+        Write-Host '  ! -Remove is ignored: it undoes -Persist, which exists on macOS only. Nothing was changed.' -ForegroundColor Yellow
+        return 0
+    } elseif ($Persist -and -not $OS_MacOS) {
+        Write-Host '  ! -Persist is ignored: it is for macOS only, the value written here survives a reboot without it' -ForegroundColor Yellow
+    }
     $machine = Get-MachineResources
     if ($machine.MemoryGB -le 0) {
         Write-Host "  ✗ The RAM of this machine could not be read; nothing is $($ReportOnly ? 'checked' : 'written')." -ForegroundColor Red
         return 1
     }
-    $name = 'VITEST_MAX_WORKERS'
     $value = "$(Get-VitestMaxWorkers $machine.Cores $machine.MemoryGB)"
     Write-Host ("  {0} cores, {1:0.#} GB RAM → {2}={3} (max(1, min(floor(cores / 2), floor(GB / 7.5))))" -f $machine.Cores, $machine.MemoryGB, $name, $value)
 
@@ -451,8 +576,27 @@ function Invoke-Limits {
             Current = "$(& launchctl getenv $name 2>$null)".Trim()
             Write = { & launchctl setenv $name $value; if ($LASTEXITCODE -ne 0) { throw "launchctl exited $LASTEXITCODE" } }.GetNewClosure()
         }
-        # nothing persistent on macOS: a value set at login needs its own ADR (persistence check)
-        Write-Host "  ! macOS: launchctl setenv applies to the running login session only; it does not survive a reboot, run -Limits again after one" -ForegroundColor Yellow
+        # the LaunchAgent is written with -Persist only (ADR 0031); without it an existing one is reported, never changed
+        $agentFile = Get-LimitsAgentFile
+        $agentValue = Get-LimitsAgentValue $name
+        if (($Persist -and -not $ReportOnly) -or ($ReportOnly -and $null -ne $agentValue)) {
+            $agentText = Get-LimitsAgentText $name $value
+            $targets += [pscustomobject]@{
+                Where = "LaunchAgent $agentFile"
+                Current = $agentValue
+                Write = {
+                    $null = New-Item -ItemType Directory -Path (Split-Path $agentFile) -Force
+                    [IO.File]::WriteAllText($agentFile, $agentText)
+                }.GetNewClosure()
+            }
+        }
+        if ($Persist -and -not $ReportOnly) {
+            Write-Host '  The LaunchAgent sets the value at each login; -Limits -Remove removes it'
+        } elseif ($null -eq $agentValue) {
+            Write-Host '  ! macOS: no LaunchAgent installed: launchctl setenv applies to the running login session only and does not survive a reboot. Run -Limits again after one, or keep the value with -Limits -Persist' -ForegroundColor Yellow
+        } elseif ($agentValue -ne $value) {
+            Write-Host "  ! The LaunchAgent is stale ($agentValue, should be $value): -Limits -Persist updates it, -Limits -Remove removes it" -ForegroundColor Yellow
+        }
     } else {
         $targets += [pscustomobject]@{
             Where = 'user environment'
@@ -1012,13 +1156,14 @@ if ($Full) {
 }
 
 # ===== Machine limits: opt-in =====
-$limitProblems = ($Limits -or $Check) ? (Invoke-Limits -ReportOnly:$Check) : 0
+$limitProblems = ($Limits -or $Check) ? (Invoke-Limits -ReportOnly:$Check -Persist:$Persist -Remove:$Remove) : 0
 
 # ===== Summary =====
 Write-Host "`n=== Summary ===" -ForegroundColor Cyan
 
 if ($limitProblems) {
-    $limitNote = $Check ? 'differ (run with -Limits to write them)' : 'could not be written'
+    $agentHint = $OS_MacOS ? ', a stale LaunchAgent with -Limits -Persist' : ''
+    $limitNote = $Check ? "differ (run with -Limits to write them$agentHint)" : $Remove ? 'could not be removed' : 'could not be written'
     Write-Host "✗ $limitProblems machine limit value(s) $limitNote" -ForegroundColor Red
 }
 
