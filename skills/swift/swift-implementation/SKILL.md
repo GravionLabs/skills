@@ -19,7 +19,7 @@ swift-format is formatter and linter; `.swift-format` at the package root sets i
 
 ## Review rules
 
-- 🔴 The lint run is strict, in `implementation` and in `code-review`: add `-Command 'swift format lint --strict {files}'` to the `-Lint -Language swift` call of `Format-Changed.ps1` (shared skill `implementation`); without `--strict` it exits 0 on findings. Every finding blocks
+- 🔴 The lint run is strict, in `implementation` and in `code-review`: call `Format-Changed.ps1 -Lint -Language swift -Extensions .swift -Command 'swift format lint --strict {files}'` (shared skill `implementation`); without `--strict` it exits 0 on findings. Every finding blocks
 - 🔴 `!`, `try!` or `as!` outside tests
 - 🔴 `@unchecked Sendable` or `nonisolated(unsafe)` without a comment that names what synchronizes the access
 - 🔴 `DispatchSemaphore` or `DispatchGroup.wait` to block on `async` work
