@@ -10,7 +10,11 @@ Do not use it for steps the agent can run itself (a CLI call, a file edit, `gh s
 ## Steps
 
 1. Scope the procedure from the repository first, do not ask cold:
-   - Setup: `.env`, `.env.example`, `.env.*`, README, `docker-compose*`, framework config, and every `secrets.*` and `vars.*` reference in `.github/workflows/*` (each is a value a stage must produce).
+   - Setup: `.env.example`, README, framework config, and every `secrets.*` and `vars.*` reference in `.github/workflows/*` (each is a value a stage must produce).
+   - `.env`, `.env.*` (not `.env.example`), `docker-compose*` and `compose*.yml` can hold values: never open, print or search them. Take the names only, with the files as arguments:
+     - bash: `bash <skill-dir>/scripts/env-names.sh .env docker-compose.yml`
+     - PowerShell: `pwsh <skill-dir>/scripts/Get-EnvNames.ps1 .env docker-compose.yml`
+     - An `.env` file gives the name before `=`; a line without `=` and the rest of a multi-line value print nothing. A compose file gives its `${NAME}` references and uppercase keys; inline values and defaults are left out.
    - Migration or cutover: current state, target state and the irreversible actions between them.
 2. Show the user the ordered stages with, per captured value: where the human gets it, where it is written (`.env`, a GitHub secret, both, nowhere) and whether it is secret. Confirm; the user may add, drop or reorder.
 3. Map each stage to a concrete path ("Settings → Developers → API keys → copy"). Never invent UI steps: where you do not know the current UI or the command, check the docs or ask the user.
