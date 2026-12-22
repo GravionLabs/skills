@@ -16,7 +16,6 @@ Defaults below; override: `implementation`.
 - **Run all**: `swift test`
 - **Targeted run** (per commit): `swift test --filter '<Target>.<Suite>'`; unknown mapping: `swift test --filter <Target>`
 - **iOS-only package**: `xcodebuild test -scheme <Package> -destination 'platform=iOS Simulator,name=<device>'`
-- **Coverage**: `swift test --enable-code-coverage`
 
 ### Layout and Naming
 
@@ -25,10 +24,7 @@ Defaults below; override: `implementation`.
 
 ## Writing Tests
 
-- `@Suite struct <Type>Tests` groups; `init` and, for a `class` or `actor` suite, `deinit` set up and tear down
-- `@Test("condition and result")`; data variants of one branch are one `@Test(arguments:)`
-- `#expect` for checks, `try #require` for preconditions and unwrapping
-- Errors: `#expect(throws: StorageError.notFound) { try store.load(id) }` (the error type is `Equatable`)
+- `@Suite struct <Type>Tests` groups; `@Test("condition and result")`; data variants of one branch are one `@Test(arguments:)`
 - Tests run in parallel: no shared mutable state; `.serialized` only when a resource cannot be copied
 - Mocking: a protocol you own plus a hand-written fake; no mocking library
 

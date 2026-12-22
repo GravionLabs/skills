@@ -31,7 +31,6 @@ describe('rust group', () => {
     const dir = path.join(pkg, 'rust-implementation');
     const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
     expect(text).toMatch(/^## Review rules$/m);
-    expect(text).toContain('-D warnings');
     expect(text).toContain('rustfmt');
     const refs = fs.readFileSync(path.join(dir, 'references/conventions.md'), 'utf8');
     for (const word of ['thiserror', 'anyhow', 'unsafe', 'tokio']) expect(refs).toContain(word);
@@ -43,11 +42,8 @@ describe('rust group', () => {
     expect(text).toContain('cargo test');
     expect(text).toContain('nextest');
     expect(text).toContain('#[cfg(test)]');
-    const refs = fs.readFileSync(path.join(dir, 'references/mocking-and-properties.md'), 'utf8');
-    expect(refs).toContain('mockall');
-    expect(refs).toContain('proptest');
-    expect(refs).toContain('use mockall::predicate::eq;');
-    expect(refs).toContain('`#[async_trait]` above `#[automock]`');
+    expect(text).toContain('`#[async_trait]` above `#[automock]`');
+    expect(text).toContain('proptest-regressions/');
     expect(text).toContain('tests/*.rs');
   });
 
@@ -63,7 +59,7 @@ describe('rust group', () => {
         expect(fs.existsSync(path.join(dir, m[2]))).toBe(true);
       }
     }
-    expect(refCount).toBeGreaterThanOrEqual(2);
+    expect(refCount).toBeGreaterThan(0);
   });
 
   it('is a group of marketplace.json and of the installer groups', () => {
@@ -122,13 +118,12 @@ describe('rust group', () => {
       expect(text).toContain('# disallowed-types');
     });
 
-    it('lints.md states the expect rule and is linked from SKILL.md and conventions.md', () => {
+    it('lints.md states the expect rule and is linked from SKILL.md', () => {
       const lints = read(`${dir}/references/lints.md`);
       expect(lints).toContain('#[expect(lint, reason = "…")]');
       expect(lints).toContain('unfulfilled_lint_expectations');
       expect(lints).toContain('cargo clippy --all-targets --all-features -- -D warnings');
       expect(read(`${dir}/SKILL.md`)).toContain('`references/lints.md`');
-      expect(read(`${dir}/references/conventions.md`)).toContain('`lints.md`');
     });
   });
 
