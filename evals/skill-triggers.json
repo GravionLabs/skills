@@ -43,7 +43,7 @@
     ],
     "shouldNotTrigger": [
       "Implement a Python service class using pytest",
-      "Scaffold a new .NET solution with Central Package Management"
+      "Add Aspire to this repo so the C# API and Postgres start together"
     ]
   },
   {
