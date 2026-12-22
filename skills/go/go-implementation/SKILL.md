@@ -7,9 +7,7 @@ metadata:
 
 ## Framework
 
-- **Build**: `go build ./...`
 - **Static checks**: `go vet ./...` is mandatory; `golangci-lint run` when the project has a `.golangci.y*ml`
-- **Module**: `go.mod` at the module root; `go mod tidy` after changing imports
 
 ## Review rules
 

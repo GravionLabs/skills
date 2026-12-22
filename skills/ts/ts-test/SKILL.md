@@ -5,10 +5,6 @@ description: >
   coverage). Use when writing or running tests in a TypeScript or Node.js project.
 ---
 
-## Prerequisites
-
-- Project root with `vitest.config.ts`
-
 ## Test Runner
 
 Defaults below; override: `implementation`.
@@ -33,19 +29,10 @@ npx vitest run --coverage
 - Requires `@vitest/coverage-v8` as a devDependency (`ts-create-project` adds it and the `test:ci` script)
 - Output: `coverage/` directory; CI publishes `cobertura-coverage.xml`
 
-### Mocking
-
-- Function-level: `vi.fn()`
-- Module-level: `vi.mock("module-path")` — only when unavoidable; avoid when inline mocking suffices
-- Reset mocks in `beforeEach` (`vi.clearAllMocks()`) so tests stay isolated
-
 ## Gotchas
 
-- Tests must be hermetic — no network calls, no shared state
-- Use `vi.useFakeTimers()` for timer-dependent code
-- Coverage threshold may be enforced in CI
-- Assert directly in test methods, no test logic in helpers
-- No debug code or `console.log` in committed tests
+- `vi.mock("module-path")` only when unavoidable; prefer inline mocking
+- Assert directly in the test, no test logic in helpers
 
 ## Review rules
 

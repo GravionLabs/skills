@@ -28,7 +28,7 @@ describe('oxc setup (ADR 0006, #770)', () => {
     expect(ng.jsPlugins).toEqual(['@angular-eslint/eslint-plugin']);
     expect(ng.rules['@angular-eslint/component-max-inline-declarations']).toEqual([
       'error',
-      // inline templates up to 3 lines (ADR 0013); the default limits for styles (3) and animations (15) are lifted (#790)
+      // inline templates up to 3 lines (ADR 0019); the default limits for styles (3) and animations (15) are lifted (#790)
       { template: 3, styles: 1000, animations: 1000 },
     ]);
     expect(ng.ignorePatterns).toContain('lint-probe/**');

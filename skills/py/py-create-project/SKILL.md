@@ -3,7 +3,6 @@ name: py-create-project
 description: 'Scaffold a new Python 3.14 project using uv with src layout, ruff, pytest, asyncio support, and a GitHub Actions CI workflow. Use when asked to create or scaffold a new Python project.'
 disable-model-invocation: true
 metadata:
-  requires: py-implementation
   opencode/autoinvoke: 'false'
 ---
 
@@ -36,7 +35,7 @@ Scaffold a Python project with a production-ready baseline using `uv`. Paths to 
    uv build              # package builds (library/app)
    ```
 
-5. **Next steps:** add dependencies with `uv add <package>`; uv flag reference in `py-implementation/references/uv-cli.md`
+5. **Next steps:** add dependencies with `uv add <package>`; uv flags: `py-implementation`
 
 Parameters: `-ProjectName` (required), `-ProjectType` (library/app/workspace), `-OutputDirectory`, `-Upgrade` (resolve latest compatible versions)
 

@@ -24,5 +24,4 @@ metadata:
 
 - `strict: true` in `tsconfig.json`
 - ESM `import` only; `path.join`/`path.resolve` for file paths
-- No `eval()`/`new Function()`; validate input before queries, paths, shell commands
-- Tests isolated with specific assertions (not just `toBeTruthy()`) — rules in `ts-test`
+- Tests follow `ts-test`
