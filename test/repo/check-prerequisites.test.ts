@@ -651,6 +651,14 @@ describe('install commands of Check-Prerequisites.ps1', () => {
     expect(unpinned).toEqual([]);
   });
 
+  it('names a version in every catalog go = entry the install runs, never @latest', () => {
+    // the -AutoInstall path runs `go install $installer.go`: its module is the catalog value
+    const goEntries = [...text.matchAll(/\bgo = ["']([^"']+)["']/g)].map((m) => m[1]);
+    expect(goEntries.length).toBeGreaterThan(0);
+    const unpinned = goEntries.filter((v) => !/@v(\d+\.\d+\.\d+|\$\w+)$/.test(v));
+    expect(unpinned).toEqual([]);
+  });
+
   it('pins actionlint to the version of the CI workflow', () => {
     const pinned = /\$actionlintVersion = '([^']+)'/.exec(text)?.[1];
     const inCi = /ACTIONLINT_VERSION: (\S+)/.exec(ci)?.[1];
