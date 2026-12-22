@@ -129,19 +129,32 @@ describe('ng-helix skill', () => {
     for (const word of ['Colors', 'spacing', 'font sizes', 'dark mode', 'density'])
       expect(row).toContain(word);
   });
-  it('names the surface roles of the accepted ADR 0004 and both scales', () => {
-    const theming = read(path.join(root, 'references/theming.md'));
-    const roles = theming.split('## Surface roles')[1].split('\n## ')[0];
-    expect(roles).toMatch(/ADR 0004\]\([^)]+\) of Helix \(Accepted/);
-    const names = [
-      ...['frame', 'panel', 'card', 'overlay', 'hover'].map((role) => `surface-${role}`),
-      'border-panel',
-      'border-divider',
-    ];
-    for (const name of names) expect(roles, name).toContain(`\`--h-${name}\``);
-    for (const step of ['xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'])
-      expect(theming).toContain(`\`--h-font-size-${step}\``);
-    for (let step = 1; step <= 8; step++) expect(theming).toContain(`\`--h-space-${step}\``);
+  it('indexes each component with class, entry point and Helix page, without API columns', () => {
+    const rows = read(path.join(root, 'references/components.md'))
+      .split('\n')
+      .filter((line) => line.startsWith('|'))
+      .map((line) =>
+        line
+          .split('|')
+          .slice(1, -1)
+          .map((cell) => cell.trim()),
+      );
+    expect(rows[0]).toEqual(['Need or component', 'Class', 'Entry point', 'Page']);
+    const page = /\]\(https:\/\/github\.com\/GravionLabs\/helix\/blob\/main\/docs\/[^)]+\.md/;
+    expect(rows.slice(2).filter((row) => !page.test(row[3]))).toEqual([]);
+  });
+  it('keeps surface roles and replacements but no token values in theming', () => {
+    const lines = read(path.join(root, 'references/theming.md')).split('\n');
+    expect(lines.filter((line) => line.startsWith('## '))).toEqual(
+      expect.arrayContaining([
+        '## Surface roles',
+        '## Type scale and spacing',
+        '## Replacing hard-coded values',
+        '## Overriding a token',
+      ]),
+    );
+    const headers = lines.filter((line, i) => /^\|[ -]+\|/.test(lines[i + 1] ?? ''));
+    expect(headers.map((line) => line.split('|').length - 2)).toEqual([2, 2]);
   });
   it('links the UX rules and the style guide of the project', () => {
     expect(skill).toContain('https://github.com/GravionLabs/helix/blob/main/docs/UX-RULES.md');
