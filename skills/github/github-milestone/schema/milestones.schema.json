@@ -93,6 +93,10 @@
           "type": "string",
           "description": "Only for M<n> closed by this run: the x.y.z of the new title M<n> [<Topic>] (x.y.z)."
         },
+        "dryRun": {
+          "const": true,
+          "description": "Only with -DryRun: nothing was written; the other fields report what a run would do."
+        },
         "closed": {
           "type": "boolean",
           "description": "true: this run closed the milestone. false: it was already closed, or open issues remain (see openIssues)."

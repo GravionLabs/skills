@@ -12,5 +12,5 @@ The release job of GravionLabs/ci (`close-milestones`) normally closes the miles
 5. Confirmation: one question that lists the leftovers to close, the issues `--move-to` moves and the next milestone name. With `--yes` ask nothing. A fork without `--yes` never asks: it reports the plan and the commands and does steps 6 to 8 only with `--yes`.
 6. `Get-Milestones.ps1 -Mode create` for the next `M<nnn+1>` (skip when it exists); legacy: the next `x.y.z`.
 7. Close the unclosed PBIs/Bugs before the move: `gh issue close <nr> --comment "Released in v<x.y.z>"`.
-8. `Get-Milestones.ps1 -Mode close -Name <milestone> -Version <x.y.z> -MoveTo <next>` (a plain close without open issues).
+8. `Get-Milestones.ps1 -Mode close -Name <milestone> -Version <x.y.z> -MoveTo <next>` (a plain close without open issues). Exit 1 for the milestone rule (an Epic, or a PBI or Bug with a parent issue, among the open issues): nothing was moved or closed; report the issue and stop, never pass `-Force` yourself.
 9. Report: the closed milestone with its new title, issues closed and moved, the next milestone with the count of its ready issues (`-Mode issues`, group ready) and the hint to cut `release/next` (`/github-release cut`).
