@@ -1,10 +1,11 @@
 // deliver: a worker brief names the skill files of the loop's own installation, in a checkout and in a flat
 // installation, so a worker never follows an older copy it finds on disk (#1243).
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
+  languageSkills,
   SKILL_DIR,
   skillBrief,
   skillFile,
@@ -78,5 +79,80 @@ describe('skill files of the deliver installation', () => {
     expect(text).toContain(`\`${path.join(root, 'shared')}\``);
     expect(text).toContain(`\`${path.join(root, 'github')}\``);
     expect(text).not.toContain('<group>');
+  });
+});
+
+describe('language skills of a worker brief (#1962)', () => {
+  let count = 0;
+  /** An installation of `deliver` without language skills, a worktree and the checkout of the loop. */
+  const setup = () => {
+    const base = `lang-${++count}`;
+    for (const name of ['deliver', 'implementation']) skill(base, 'home', name);
+    const at = (...parts: string[]) => path.join(tmp, base, ...parts);
+    const own = at('home/deliver');
+    const found = () => languageSkills([at('wt'), at('repo')], own);
+    const brief = () =>
+      skillBrief('deliver', '/deliver 7', ['implementation'], own, found()).join('\n');
+    return { at, found, brief, add: (...parts: string[]) => skill(base, ...parts) };
+  };
+
+  it('names the skills of the worktree, and no other skill of the project', () => {
+    const { add, at, brief } = setup();
+    for (const name of ['ts-implementation', 'ts-test', 'implementation', 'verify-app'])
+      add('wt/.agents/skills', name);
+    const text = brief();
+    for (const name of ['ts-implementation', 'ts-test'])
+      expect(text).toContain(`\`${name}\` \`${at('wt/.agents/skills', name, 'SKILL.md')}\``);
+    expect(text).toContain('before your first edit of a language');
+    expect(text).not.toContain(at('wt/.agents/skills/implementation'));
+    expect(text).not.toContain('verify-app');
+  });
+
+  it('takes the first hit: installation, .agents and .claude of the worktree, then of the checkout', () => {
+    const { add, at, found } = setup();
+    const places = [
+      'repo/.claude/skills',
+      'repo/.agents/skills',
+      'wt/.claude/skills',
+      'wt/.agents/skills',
+      'home',
+    ];
+    for (const place of places) {
+      add(place, 'ts-implementation');
+      expect([...found()]).toEqual([
+        ['ts-implementation', at(place, 'ts-implementation/SKILL.md')],
+      ]);
+    }
+  });
+
+  it('lists a linked skill once and skips a link without a target', () => {
+    const { add, at, found } = setup();
+    add('wt/.agents/skills', 'ts-test');
+    mkdirSync(at('wt/.claude/skills'), { recursive: true });
+    symlinkSync(at('wt/.agents/skills/ts-test'), at('wt/.claude/skills/ts-test'), 'dir');
+    symlinkSync(at('gone'), at('wt/.claude/skills/go-test'), 'dir');
+    expect([...found()]).toEqual([['ts-test', at('wt/.agents/skills/ts-test/SKILL.md')]]);
+  });
+
+  it('finds a skill that is only a link', () => {
+    const { add, at, found } = setup();
+    add('store', 'py-test');
+    mkdirSync(at('wt/.claude/skills'), { recursive: true });
+    symlinkSync(at('store/py-test'), at('wt/.claude/skills/py-test'), 'dir');
+    expect([...found().keys()]).toEqual(['py-test']);
+  });
+
+  it('has no line without a language skill', () => {
+    const { found, brief } = setup();
+    expect(found().size).toBe(0);
+    expect(brief()).not.toContain('Language skills');
+  });
+
+  it('finds those of a grouped checkout', () => {
+    const root = path.resolve(import.meta.dirname, '../../../skills');
+    const found = languageSkills([]);
+    expect(found.get('ts-implementation')).toBe(path.join(root, 'ts/ts-implementation/SKILL.md'));
+    expect(found.get('rust-test')).toBe(path.join(root, 'rust/rust-test/SKILL.md'));
+    expect(found.has('implementation')).toBe(false);
   });
 });

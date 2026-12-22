@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Tier, TIERS } from '../resolve-model.mts';
-import { SKILL_DIR, skillBrief } from '../skill-path.mts';
+import { languageSkills, SKILL_DIR, skillBrief } from '../skill-path.mts';
 import type { CheckState, IssueGitHub, IssueText, PullOfIssue, PullState } from './github.mts';
 import { mergeMethodFor, stderrOf } from './github.mts';
 import { type ReviewVerdict, type WorkerResult, parseReviewVerdict } from './results.mts';
@@ -64,6 +64,10 @@ export type DeliverIssueInput = {
   log?(text: string, tone?: Tone): void;
   /** The `deliver` skill folder whose skills the sessions follow. */
   skillDir?: string;
+  /** The checkout the loop runs in: its language skills count when the worktree has none (#1962). */
+  root?: string;
+  /** Called for each worker session whose brief lists no language skill. */
+  onNoLanguageSkill?(): void;
   /** The approved issue this one is stacked on (ADR 0030): its branch, and what became of it in this run. */
   stack?: { issue: number; branch: string; predecessor(): 'approved' | 'merged' | 'lost' };
   /** Where the issue is (ADR 0030): `merging` only for the approved head; the loop stacks a follow-up on it. */
@@ -243,12 +247,15 @@ async function worker(
   const reviewArg = reviewFile ? ` --review-file ${reviewFile}` : '';
   const command = `/deliver ${run.issue} --base ${base} --issue-file ${run.issueFile}${reviewArg}`;
   const { model, effort } = run.model('implement', tier);
+  const skillDir = run.skillDir ?? SKILL_DIR;
+  const languages = languageSkills([placed.dir, ...(run.root ? [run.root] : [])], skillDir);
+  if (languages.size === 0) run.onNoLanguageSkill?.();
   run.log?.(`#${run.issue} worker session ${n} of ${BUDGET} (${tier}, ${model})`);
   const result = await run.session<WorkerResult>(
     {
       // the skill file of this installation, the worktree guard and the scratch rule
       prompt: [
-        ...skillBrief('deliver', command, ['implementation', 'lessons'], run.skillDir ?? SKILL_DIR),
+        ...skillBrief('deliver', command, ['implementation', 'lessons'], skillDir, languages),
         GUARD_BRIEF,
         SCRATCH_BRIEF,
       ].join('\n\n'),
@@ -256,7 +263,7 @@ async function worker(
       ...(effort && { effort }),
       cwd: placed.dir,
       env: await run.sessionEnv?.(),
-      schema: path.join(run.skillDir ?? SKILL_DIR, 'schema', 'worker-result.schema.json'),
+      schema: path.join(skillDir, 'schema', 'worker-result.schema.json'),
       parse: parseWorkerResult,
       logFile: path.join(run.dir, `worker-${n}.log`),
       signal: run.signal,

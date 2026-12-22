@@ -108,11 +108,15 @@ type Ledger = {
   /** Wakes `drive` to read the selection again: an issue was approved. */
   wake(): void;
   noResults: number;
+  /** The run said that no language skill is installed. */
+  noLanguageSkill?: boolean;
   failed?: string;
 };
 
 type Context = {
   options: Options;
+  /** The checkout the loop runs in. */
+  root: string;
   base: string;
   repo: string;
   world: World & { clock: Clock };
@@ -326,6 +330,12 @@ function start(
       clock: ctx.world.clock,
       signal: ctx.controller.signal,
       log: ctx.log,
+      root: ctx.root,
+      onNoLanguageSkill: () => {
+        if (!ledger.noLanguageSkill)
+          ctx.log('no language skill is installed: run `/skills-manage <stack>`', 'warn');
+        ledger.noLanguageSkill = true;
+      },
       ...(stack && { stack }),
       onState: (state, pull) => {
         const was = ledger.states.get(nr);
@@ -702,6 +712,7 @@ async function run(input: {
   const dir = slotsDirectory() ?? path.join(runDir, 'slots');
   const ctx: Context = {
     options,
+    root,
     base,
     repo,
     world: { ...world, clock: stoppable(world.clock ?? realClock, controller.signal) },

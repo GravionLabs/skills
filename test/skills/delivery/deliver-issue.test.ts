@@ -1,7 +1,7 @@
 // deliver: `deliverIssue` of `scripts/loop/issue.mts` (#1770) with a fake GitHub, a fake session and a fake clock. One
 // case per row of the state table of ADR 0029, then the rules of the issue: budget, tiers, files, restart, approval,
 // green checks, base red, merge refusals, the time limit and needs you.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -1158,5 +1158,38 @@ describe('deliverIssue: the review (#1804)', () => {
     sessions.reviews.push(FakeSessions.changes);
     await deliverIssue(input);
     expect(worktrees.compared).toEqual([]);
+  });
+});
+
+describe('language skills of the worker brief (#1962)', () => {
+  it('lists those of the checkout of the loop; without one each worker session reports it', async () => {
+    const dir = path.join(root, 'language');
+    const add = (...parts: string[]) => {
+      mkdirSync(path.join(dir, ...parts), { recursive: true });
+      writeFileSync(path.join(dir, ...parts, 'SKILL.md'), '---\n---\n');
+    };
+    for (const name of ['deliver', 'implementation', 'lessons']) add('home', name);
+    const workerRun = async () => {
+      const { input, sessions } = fresh();
+      sessions.reviews.push(FakeSessions.changes);
+      let missing = 0;
+      await deliverIssue({
+        ...input,
+        skillDir: path.join(dir, 'home/deliver'),
+        root: path.join(dir, 'repo'),
+        onNoLanguageSkill: () => missing++,
+      });
+      return { missing, prompts: sessions.of('worker').map((c) => c.input.prompt) };
+    };
+    const without = await workerRun();
+    expect(without.missing).toBe(2);
+    expect(without.prompts.join()).not.toContain('Language skills');
+
+    add('repo/.claude/skills', 'ts-test');
+    const listed = await workerRun();
+    expect(listed.missing).toBe(0);
+    expect(listed.prompts).toHaveLength(2);
+    for (const prompt of listed.prompts)
+      expect(prompt).toContain(path.join(dir, 'repo/.claude/skills/ts-test/SKILL.md'));
   });
 });

@@ -1,6 +1,6 @@
 # Skill composition
 
-One skill owns a workflow; the others delegate to it by name. Nothing is hard-coded per language: `detect-techstack` names the language skills at run time.
+One skill owns a workflow; the others delegate to it by name. Nothing is hard-coded per language: `detect-techstack` names the language skills at run time; for its workers `deliver-loop` lists the installed ones by path instead.
 
 ```mermaid
 flowchart TD
