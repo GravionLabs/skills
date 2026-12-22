@@ -10,7 +10,7 @@ metadata:
 - **Language**: Kotlin 2.x
 - **Build**: `./gradlew assembleDebug`, or `./gradlew :<module>:compileDebugKotlin` for one module; always the wrapper of the project
 - **Gradle**: Kotlin DSL (`*.gradle.kts`); versions, libraries and plugins in the version catalog `gradle/libs.versions.toml`, no version literal in a module build file
-- **Conventions** (null safety, state types, coroutines, errors, Gradle): read `references/conventions.md` (relative to this skill's directory)
+- **Conventions** (state types, coroutines, errors, Gradle): read `references/conventions.md` (relative to this skill's directory)
 - **Tauri Android plugin** (a class annotated `@TauriPlugin`): read `references/tauri-android-plugin.md`
 
 ## ktlint

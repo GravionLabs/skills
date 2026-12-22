@@ -10,7 +10,7 @@ metadata:
 - **Language**: Swift 6 language mode (strict concurrency) where the package's `swift-tools-version` and dependencies allow it; never lower an existing setting
 - **Build**: `swift build`, or `swift build --target <Target>`; an iOS-only package (imports `UIKit`) builds with `xcodebuild -scheme <Package> -destination 'generic/platform=iOS Simulator' build`
 - **Layout**: SwiftPM: `Package.swift`, `Sources/<Target>/`, `Tests/<Target>Tests/`
-- **Conventions** (concurrency, value types, optionals, errors, package manifest): read `references/conventions.md` (relative to this skill's directory)
+- **Conventions** (types and state, concurrency, errors, package manifest): read `references/conventions.md` (relative to this skill's directory)
 - **Tauri iOS plugin** (a class that extends `Plugin` with `import Tauri`): read `references/tauri-ios-plugin.md`
 
 ## swift-format
