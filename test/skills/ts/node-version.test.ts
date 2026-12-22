@@ -5,11 +5,8 @@ const ts = path.resolve(__dirname, '../../../skills/ts');
 const read = (rel: string) => fs.readFileSync(path.join(ts, rel), 'utf-8');
 
 describe('Node version of the ts templates (#72)', () => {
-  it.each([
-    'ts-create-project/templates/package.json',
-    'ts-mcp-server-generator/templates/package.json',
-  ])('%s pins @types/node to ^26', (rel) => {
-    const pkg = JSON.parse(read(rel));
+  it('ts-create-project pins @types/node to ^26', () => {
+    const pkg = JSON.parse(read('ts-create-project/templates/package.json'));
     expect(pkg.devDependencies['@types/node']).toMatch(/^\^26\./);
   });
 

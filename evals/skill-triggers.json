@@ -43,7 +43,7 @@
     ],
     "shouldNotTrigger": [
       "Implement a Python service class using pytest",
-      "Generate an MCP server project in C#"
+      "Add Aspire to this repo so the C# API and Postgres start together"
     ]
   },
   {
