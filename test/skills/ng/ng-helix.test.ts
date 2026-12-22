@@ -34,12 +34,33 @@ describe('ng-helix skill', () => {
       'HxAppShell HxAppToolbar HxActivityBar HxMobileShell HxBottomBar HxStatusBar HxStatusItem',
       'HxStatusPopover HxStatusVersion HxStatusZoom HelixView getHxPlatform setHxPlatform',
       'HxUpdateService HX_UPDATE_BACKEND tauriUpdateBackend HxStatusUpdate HxStatusAppVersion',
-      'provideHxAppInfo providePlatform isTauri',
+      'provideHxAppInfo providePlatform isTauri provideTauriUpdater provideTauriAppInfo',
     ]
       .join(' ')
       .split(' ');
     for (const name of names) expect(desktop, name).toContain(name);
     expect(desktop).toContain('no window controls and no title bar');
+  });
+  it('imports in the desktop recipe only exports of the current Helix packages', () => {
+    // Checked against the public APIs of GravionLabs/helix `main`.
+    const exported: Record<string, string[]> = {
+      '@gravionlabs/helix-app': ['HxUpdateService'],
+      '@gravionlabs/helix-app/frame': [
+        'HxActivityBar',
+        'HxActivityBarItem',
+        'HxAppShell',
+        'HxStatusAppVersion',
+        'HxStatusBar',
+        'HxStatusUpdate',
+      ],
+      '@gravionlabs/helix-tauri': ['providePlatform', 'provideTauriAppInfo', 'provideTauriUpdater'],
+    };
+    const desktop = read(path.join(root, 'references/desktop.md'));
+    const imports = [...desktop.matchAll(/^import \{([^}]*)\} from '(@gravionlabs\/[^']+)';$/gm)];
+    expect([...new Set(imports.map(([, , from]) => from))].sort()).toEqual(Object.keys(exported));
+    for (const [, list, from] of imports)
+      for (const name of list.split(',').map((n) => n.replace('type ', '').trim()))
+        if (name) expect(exported[from], `${name} from ${from}`).toContain(name);
   });
   it('loads the migration reference for migration, lint preset and allowlist', () => {
     const row = skill.split('\n').find((line) => line.includes('`references/migration.md`'));
