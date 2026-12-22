@@ -24,7 +24,7 @@ Defaults below; override: `implementation`.
 
 - File naming: `{ClassName}Tests.cs` in the `test/<Project>.Tests` project, mirroring `src/`
 - Namespace matches the source project with `.Tests` suffix
-- Test method naming: `Should_<expected>_when_<condition>`
+- Test method naming: follow the test names of the project
 - Categories: `[Category("UnitTest")]` for unit, `[Category("IntegrationTest")]` for integration, `[Category("ManualTest")]` + `[Explicit]` for manual
 - One test class per source class; one test method per scenario; AAA structure
 
@@ -33,7 +33,7 @@ Defaults below; override: `implementation`.
 ```csharp
 [Test]
 [Category("UnitTest")]
-public async Task Should_return_user_when_valid_id()
+public async Task GetUserAsyncReturnsUserForValidId()
 {
     repo.GetByIdAsync("123", Arg.Any<CancellationToken>()).Returns(new User { Id = "123" });
     var result = await sut.GetUserAsync("123");
