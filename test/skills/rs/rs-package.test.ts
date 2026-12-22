@@ -4,18 +4,18 @@ import * as path from 'path';
 import { groupSkills } from '../../helpers/marketplace';
 
 const root = path.resolve(__dirname, '../../..');
-const pkg = path.join(root, 'skills', 'rust');
-const skills = ['rust-implementation', 'rust-test'];
+const pkg = path.join(root, 'skills', 'rs');
+const skills = ['rs-implementation', 'rs-test'];
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 
-describe('rust group', () => {
-  it('rust-test description explains purpose, not just keywords', () => {
-    const text = read('skills/rust/rust-test/SKILL.md');
+describe('rs group', () => {
+  it('rs-test description explains purpose, not just keywords', () => {
+    const text = read('skills/rs/rs-test/SKILL.md');
     expect(/^description: (.*)$/m.exec(text)![1].length).toBeGreaterThan(60);
   });
 
-  it('README knows rust', () => {
-    expect(read('README.md')).toMatch(/^\| `rust`\s+\| `rust-implementation`, `rust-test`/m);
+  it('README knows rs', () => {
+    expect(read('README.md')).toMatch(/^\| `rs`\s+\| `rs-implementation`, `rs-test`/m);
   });
 
   it.each(skills)('%s has valid frontmatter and size', (name) => {
@@ -27,8 +27,8 @@ describe('rust group', () => {
     expect(text.split('\n').length).toBeLessThanOrEqual(100);
   });
 
-  it('rust-implementation has Review rules and clippy/rustfmt/unsafe/thiserror/anyhow guidance', () => {
-    const dir = path.join(pkg, 'rust-implementation');
+  it('rs-implementation has Review rules and clippy/rustfmt/unsafe/thiserror/anyhow guidance', () => {
+    const dir = path.join(pkg, 'rs-implementation');
     const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
     expect(text).toMatch(/^## Review rules$/m);
     expect(text).toContain('rustfmt');
@@ -36,8 +36,8 @@ describe('rust group', () => {
     for (const word of ['thiserror', 'anyhow', 'unsafe', 'tokio']) expect(refs).toContain(word);
   });
 
-  it('rust-test covers cargo test, nextest, mockall and proptest', () => {
-    const dir = path.join(pkg, 'rust-test');
+  it('rs-test covers cargo test, nextest, mockall and proptest', () => {
+    const dir = path.join(pkg, 'rs-test');
     const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
     expect(text).toContain('cargo test');
     expect(text).toContain('nextest');
@@ -48,10 +48,10 @@ describe('rust group', () => {
   });
 
   it('manifest lists exactly the skills on disk and every referenced file exists', () => {
-    expect(groupSkills('rust').sort()).toEqual([...skills].sort());
+    expect(groupSkills('rs').sort()).toEqual([...skills].sort());
     let refCount = 0;
     for (const name of skills) {
-      const text = read(`skills/rust/${name}/SKILL.md`);
+      const text = read(`skills/rs/${name}/SKILL.md`);
       // `<skill>` `references/x.md` points into that shared skill, a bare path into this one
       for (const m of text.matchAll(/(?:`([\w-]+)` )?`(references\/[\w.-]+)`/g)) {
         refCount++;
@@ -64,11 +64,11 @@ describe('rust group', () => {
 
   it('is a group of marketplace.json and of the installer groups', () => {
     const groups = JSON.parse(read('skills/delivery/skills-manage/scripts/groups.json'));
-    expect(groups.rust).toEqual([...skills].sort());
+    expect(groups.rs).toEqual([...skills].sort());
   });
 
   describe('lint set', () => {
-    const dir = 'skills/rust/rust-implementation';
+    const dir = 'skills/rs/rs-implementation';
     // Minimal TOML reader: [tables] and key = value lines (values kept as text).
     const parse = (text: string) => {
       const out: Record<string, Record<string, string>> = {};
@@ -128,7 +128,7 @@ describe('rust group', () => {
   });
 
   describe('cargo-deny template', () => {
-    const dir = 'skills/rust/rust-implementation';
+    const dir = 'skills/rs/rs-implementation';
 
     it('deny.toml has the four sections and the required keys', () => {
       const text = read(`${dir}/templates/deny.toml`);
@@ -163,10 +163,10 @@ describe('rust group', () => {
   });
 
   describe('Tauri conventions', () => {
-    const impl = () => read('skills/rust/rust-implementation/SKILL.md');
-    const ref = () => read('skills/rust/rust-implementation/references/tauri.md');
+    const impl = () => read('skills/rs/rs-implementation/SKILL.md');
+    const ref = () => read('skills/rs/rs-implementation/references/tauri.md');
 
-    it('rust-implementation loads the reference only for framework tauri', () => {
+    it('rs-implementation loads the reference only for framework tauri', () => {
       const line = impl()
         .split('\n')
         .find((l) => l.includes('references/tauri.md'))!;
@@ -204,8 +204,8 @@ describe('rust group', () => {
       expect(ref()).toContain('untrusted');
     });
 
-    it('rust-test names the command strategy conditionally and delegates frontend to ts-test', () => {
-      const t = read('skills/rust/rust-test/SKILL.md');
+    it('rs-test names the command strategy conditionally and delegates frontend to ts-test', () => {
+      const t = read('skills/rs/rs-test/SKILL.md');
       const line = t.split('\n').find((l) => l.includes('tauri::test'))!;
       expect(line).toContain('frameworks: ["tauri"]');
       expect(line).toContain('pure functions');

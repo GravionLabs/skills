@@ -78,12 +78,20 @@ Renamed when moving from GravionLabs/apm-hub:
 
 Renamed since:
 
-| Old name               | New name        | Note                                                                                                                                                                             |
-| :--------------------- | :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ng-ag-grid-developer` | `ng-ag-grid`    | same skill; `npx skills remove ng-ag-grid-developer`, then `add` `ng-ag-grid`                                                                                                    |
-| `skills-install`       | `skills-manage` | removed in v3.0.0; `npx skills remove skills-install`                                                                                                                            |
-| `skill-manage`         | `skills-manage` | removed in v3.0.0; `npx skills remove skill-manage`                                                                                                                              |
-| `deliver-min`          | `deliver`       | takes the name of the removed old skill; `npx skills remove deliver-min`, then `add` `deliver`; `DELIVER_MIN_*` variables are read as `DELIVER_*` for one release with a warning |
+| Old name                | New name            | Note                                                                                                                                                                             |
+| :---------------------- | :------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ng-ag-grid-developer`  | `ng-ag-grid`        | same skill; `npx skills remove ng-ag-grid-developer`, then `add` `ng-ag-grid`                                                                                                    |
+| `skills-install`        | `skills-manage`     | removed in v3.0.0; `npx skills remove skills-install`                                                                                                                            |
+| `skill-manage`          | `skills-manage`     | removed in v3.0.0; `npx skills remove skill-manage`                                                                                                                              |
+| `deliver-min`           | `deliver`           | takes the name of the removed old skill; `npx skills remove deliver-min`, then `add` `deliver`; `DELIVER_MIN_*` variables are read as `DELIVER_*` for one release with a warning |
+| `rust-implementation`   | `rs-implementation` | `npx skills remove rust-implementation`, then `add` `rs-implementation`                                                                                                          |
+| `rust-test`             | `rs-test`           | `npx skills remove rust-test`, then `add` `rs-test`                                                                                                                              |
+| `dotnet-implementation` | `cs-implementation` | group `dotnet` stays; `npx skills remove dotnet-implementation`, then `add` `cs-implementation`                                                                                  |
+| `dotnet-test`           | `cs-test`           | group `dotnet` stays; `npx skills remove dotnet-test`, then `add` `cs-test`                                                                                                      |
+| `kotlin-implementation` | `kt-implementation` | `npx skills remove kotlin-implementation`, then `add` `kt-implementation`                                                                                                        |
+| `kotlin-test`           | `kt-test`           | `npx skills remove kotlin-test`, then `add` `kt-test`                                                                                                                            |
+| `rust` (group)          | `rs` (group)        | `npx skills remove rust-implementation rust-test`, then `/skills-manage rs`                                                                                                      |
+| `kotlin` (group)        | `kt` (group)        | `npx skills remove kotlin-implementation kotlin-test`, then `/skills-manage kt`                                                                                                  |
 
 ## Issues
 

@@ -77,15 +77,20 @@ describe.skipIf(!hasPwsh)('Add-BaseFiles.ps1', () => {
       expect(text).toContain('# py (project-setup)\n__pycache__/');
       expect(text.match(/\(project-setup\)/g)).toHaveLength(2);
     });
+    it('names the stack in the header of cs and rs', async () => {
+      await run(['cs', 'rs'], ['-Apply']);
+      const headers = read('.gitignore').match(/^# .*\(project-setup\)$/gm);
+      expect(headers).toEqual(['# dotnet (project-setup)', '# rust (project-setup)']);
+    });
     it('skips entries that exist and does not repeat on a second run', async () => {
       write('.gitignore', 'node_modules/\nbin/\n');
-      const first = await run(['ts', 'dotnet'], ['-Apply']);
+      const first = await run(['ts', 'cs'], ['-Apply']);
       const ts = first.json.gitignore.sections.find((s: any) => s.language === 'ts');
       expect(ts.add).not.toContain('node_modules/');
       const lines = read('.gitignore').split('\n');
       expect(lines.filter((l) => l === 'node_modules/')).toHaveLength(1);
       expect(lines.filter((l) => l === 'bin/')).toHaveLength(1);
-      const second = await run(['ts', 'dotnet'], ['-Apply']);
+      const second = await run(['ts', 'cs'], ['-Apply']);
       expect(second.json.gitignore.result).toBe('unchanged');
     });
   });
@@ -126,10 +131,10 @@ describe.skipIf(!hasPwsh)('Add-BaseFiles.ps1', () => {
       expect(json.hook.tool).toBe('lefthook');
       expect(read('lefthook.yml')).toContain('-Language py -Check -Staged');
     });
-    it('detects a csharp repository as dotnet and keeps languages an array', async () => {
+    it('detects a csharp repository as cs and keeps languages an array', async () => {
       write('App.csproj', '<Project Sdk="Microsoft.NET.Sdk"></Project>');
       const r = await worker.run(['-ProjectRoot', dir], { cwd: dir });
-      expect(JSON.parse(r.stdout).languages).toEqual(['dotnet']);
+      expect(JSON.parse(r.stdout).languages).toEqual(['cs']);
     });
     it('does not write the hook in the dry run', async () => {
       await run(['py']);

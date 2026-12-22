@@ -1,5 +1,5 @@
 ---
-name: dotnet-implementation
+name: cs-implementation
 description: 'C#/.NET implementation and test rules extending `implementation`. Use when writing or changing C# code.'
 metadata:
   requires: implementation
@@ -34,7 +34,7 @@ The official `dotnet` plugin skills (dependency `dotnet/skills`) cover general C
 - `CancellationToken` propagated through async call chains
 - Nullable reference types respected; no swallowed exceptions
 - `record` for DTOs; dependencies injected via interfaces
-- Tests follow `dotnet-test` conventions
+- Tests follow `cs-test` conventions
 
 ## Minimal APIs
 

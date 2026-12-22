@@ -84,7 +84,7 @@ describe('skill-audit.mts', () => {
       cpSync(path.join(skills, name), path.join(root, 'flat', name), { recursive: true });
     mkdirSync(repo);
     expect(spawnSync('git', ['init', '-q', repo]).status).toBe(0);
-    for (const name of ['implementation', 'ts-implementation', 'ts-test', 'rust-implementation'])
+    for (const name of ['implementation', 'ts-implementation', 'ts-test', 'rs-implementation'])
       jsonl(path.join(repo, '.agents', 'skills', name, 'SKILL.md'), []);
 
     // the worktree is gone from git, its sessions still count
@@ -216,8 +216,8 @@ describe('skill-audit.mts', () => {
   it('separates a Copilot subagent and reads edits the client did not record', () => {
     expect(of('g1', 'sub')).toMatchObject({
       loaded: ['implementation'],
-      missing: [{ skill: 'rust-implementation', file: 'src/lib.rs' }],
-      notInstalled: ['rust-test'],
+      missing: [{ skill: 'rs-implementation', file: 'src/lib.rs' }],
+      notInstalled: ['rs-test'],
     });
   });
 
@@ -233,7 +233,7 @@ describe('skill-audit.mts', () => {
     });
     expect(report.skills).toContainEqual({
       harness: 'copilot',
-      skill: 'rust-test',
+      skill: 'rs-test',
       expected: 1,
       inTime: 0,
       late: 0,

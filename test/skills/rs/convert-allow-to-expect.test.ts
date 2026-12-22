@@ -6,7 +6,7 @@ import { PwshWorker } from '../../helpers/pwsh-worker';
 
 const SCRIPT = path.resolve(
   __dirname,
-  '../../../skills/rust/rust-implementation/scripts/Convert-AllowToExpect.ps1',
+  '../../../skills/rs/rs-implementation/scripts/Convert-AllowToExpect.ps1',
 );
 const DEFAULT = 'legacy suppression, migrated from allow';
 

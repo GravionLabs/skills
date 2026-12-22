@@ -1,5 +1,5 @@
 ---
-name: rust-test
+name: rs-test
 description: 'Write and run Rust tests: unit and tests/ integration, cargo test, mockall, proptest. Use when writing or running tests in a Rust project.'
 ---
 

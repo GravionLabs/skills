@@ -14,7 +14,7 @@ That line wins over the convention of a `<lang>-implementation` or `<lang>-test`
 
 ## Format override
 
-By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implementation` skill) runs the built-in commands of `ts`, `ng`, `py`, `dotnet`, `rust`, `go`, `kotlin` and `swift` (listed by `-WhatIf`). The `format` key replaces these commands per language, for example to use JetBrains tools.
+By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implementation` skill) runs the built-in commands of `ts`, `ng`, `py`, `cs`, `rs`, `go`, `kt` and `swift` (listed by `-WhatIf`). The `format` key replaces these commands per language, for example to use JetBrains tools.
 
 ## Deliver
 
@@ -108,7 +108,7 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 {
   "$schema": "https://raw.githubusercontent.com/GravionLabs/skills/main/skills/shared/implementation/schema/config.schema.json",
   "format": {
-    "dotnet": {
+    "cs": {
       "extensions": [".cs"],
       "format": "jb cleanupcode --include={files} MySolution.sln",
       "check": ["jb inspectcode MySolution.sln --include={files} --output=.agents/inspect.xml"]
@@ -118,16 +118,16 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 ```
 
 - `deliver`: `{ "base": "main" }`, see above.
-- `format`: `false` skips every format and check call (`skipped: disabled`, exit 0), or a map keyed by language (`ts`, `ng`, `py`, `dotnet`, ...), as passed with `-Language` by the language skill (`js` without an entry of its own uses the `ts` entry, here and in `lint`). No `format` key keeps the defaults.
+- `format`: `false` skips every format and check call (`skipped: disabled`, exit 0), or a map keyed by language (`ts`, `ng`, `py`, `cs`, ...), as passed with `-Language` by the language skill (`js` without an entry of its own uses the `ts` entry, here and in `lint`). No `format` key keeps the defaults.
 - `extensions`: files to keep (optional; absent needs `-Extensions` on the call).
 - `format` (entry): command for the format step; `check`: command for the read-only check (what CI or the caller runs). Each is a string or an array run in order; the first non-zero exit stops. `{files}` is replaced by the changed files, repo-relative, one argument each; inside a token (`--include={files}`) the files are joined by `;`.
 
-- `lint`: `false` skips every lint call (`skipped: disabled`), or a map keyed by language. An entry has `command` (string or array, run in order, `{files}` as for `format`; a command without `{files}` runs as it is) and optional `extensions` (absent: those of the built-in default). No `lint` key keeps the per-language default (`references/lint.md` of the `implementation` skill): eslint or biome lint (ts, ng), `ruff check` (py), `dotnet format analyzers` (dotnet), `cargo clippy` (rust), `golangci-lint` (go), `ktlint` (kotlin), `swift format lint` (swift). `Format-Changed.ps1 -Lint` runs it on the changed files; `code-review` reports the findings.
+- `lint`: `false` skips every lint call (`skipped: disabled`), or a map keyed by language. An entry has `command` (string or array, run in order, `{files}` as for `format`; a command without `{files}` runs as it is) and optional `extensions` (absent: those of the built-in default). No `lint` key keeps the per-language default (`references/lint.md` of the `implementation` skill): eslint or biome lint (ts, ng), `ruff check` (py), `dotnet format analyzers` (cs), `cargo clippy` (rs), `golangci-lint` (go), `ktlint` (kt), `swift format lint` (swift). `Format-Changed.ps1 -Lint` runs it on the changed files; `code-review` reports the findings.
 
 ```json
 {
   "lint": {
-    "dotnet": {
+    "cs": {
       "extensions": [".cs"],
       "command": "jb inspectcode MySolution.sln --no-build --include={files} -o=obj/inspect.sarif"
     }
@@ -196,7 +196,7 @@ dotnet tool install -g JetBrains.ReSharper.GlobalTools
 ```json
 {
   "format": {
-    "dotnet": {
+    "cs": {
       "extensions": [".cs"],
       "format": "jb cleanupcode --include={files} MySolution.sln",
       "check": ["jb cleanupcode --include={files} MySolution.sln", "git diff --exit-code"]

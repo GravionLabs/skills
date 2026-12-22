@@ -1,6 +1,6 @@
 # Tauri Android plugin
 
-Load only for Kotlin code of a Tauri 2 mobile plugin (`android/` of the plugin crate). The Rust side follows `rust-implementation`.
+Load only for Kotlin code of a Tauri 2 mobile plugin (`android/` of the plugin crate). The Rust side follows `rs-implementation`.
 
 ## Plugin class
 

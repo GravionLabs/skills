@@ -1,6 +1,6 @@
 # Tauri iOS plugin
 
-Load only for Swift code of a Tauri 2 mobile plugin (`ios/` of the plugin crate). The Rust side follows `rust-implementation`.
+Load only for Swift code of a Tauri 2 mobile plugin (`ios/` of the plugin crate). The Rust side follows `rs-implementation`.
 
 ## Package
 

@@ -16,7 +16,7 @@ describe('rust gate mapping and review rules', () => {
   });
 
   it('the lint set, not the review rules, covers allow, missing reason and panics', () => {
-    const lints = read('skills/rust/rust-implementation/templates/workspace-lints.toml');
+    const lints = read('skills/rs/rs-implementation/templates/workspace-lints.toml');
     for (const lint of [
       'unwrap_used',
       'expect_used',
@@ -26,7 +26,7 @@ describe('rust gate mapping and review rules', () => {
     ]) {
       expect(lints).toMatch(new RegExp(`^${lint} = "warn"$`, 'm'));
     }
-    const text = read('skills/rust/rust-implementation/SKILL.md');
+    const text = read('skills/rs/rs-implementation/SKILL.md');
     const rules = text.slice(text.indexOf('## Review rules'));
     expect(rules).toContain('cargo deny check');
     expect(text.split('\n').length).toBeLessThanOrEqual(100);

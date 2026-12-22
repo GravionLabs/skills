@@ -113,8 +113,8 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
       expect(rows).toEqual({
         ts: ['biome', 'biome'],
         py: ['ruff', 'ruff'],
-        dotnet: ['dotnet-format', expect.toBeOneOf([null, 'jb'])],
-        rust: ['cargo-fmt', null],
+        cs: ['dotnet-format', expect.toBeOneOf([null, 'jb'])],
+        rs: ['cargo-fmt', null],
         go: ['gofmt', null],
       });
       for (const l of r.json.languages) expect(l.options).toContain('custom');
@@ -149,8 +149,8 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
     });
 
     it('lists the JetBrains option for dotnet', async () => {
-      use(['dotnet']);
-      expect(lang((await run()).json, 'dotnet').options).toEqual(['dotnet-format', 'jb', 'custom']);
+      use(['cs']);
+      expect(lang((await run()).json, 'cs').options).toEqual(['dotnet-format', 'jb', 'custom']);
     });
   });
 
@@ -180,7 +180,7 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
     });
 
     it('writes only non-default choices under test and keeps other keys', async () => {
-      use(['ts', 'py', 'rust'], ['vitest']);
+      use(['ts', 'py', 'rs'], ['vitest']);
       write('.agents/config.json', JSON.stringify({ format: { go: { format: 'x' } } }));
       const r = await run(['-Apply', '-TestChoice', 'ts=jest']);
       expect(r.json.test).toBe('written');
@@ -227,31 +227,31 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
 
   describe('lint key', () => {
     it('plans the lint options per language without writing in a dry run', async () => {
-      use(['dotnet', 'py']);
+      use(['cs', 'py']);
       write('App.slnx');
-      const r = await run(['-LintChoice', 'dotnet=jb']);
+      const r = await run(['-LintChoice', 'cs=jb']);
       expect(lang(r.json, 'py').lint).toMatchObject({
         default: 'ruff',
         options: ['ruff', 'pyright', 'mypy', 'custom'],
         write: false,
       });
-      expect(lang(r.json, 'dotnet').lint.options).toEqual(['dotnet-analyzers', 'jb', 'custom']);
-      expect(lang(r.json, 'dotnet').lint.entry.command).toBe(
+      expect(lang(r.json, 'cs').lint.options).toEqual(['dotnet-analyzers', 'jb', 'custom']);
+      expect(lang(r.json, 'cs').lint.entry.command).toBe(
         'jb inspectcode App.slnx --no-build --include={files} -o=obj/inspect.sarif',
       );
       expect(exists('.agents/config.json')).toBe(false);
     });
 
     it('writes only non-default choices under lint and keeps other keys', async () => {
-      use(['dotnet', 'py', 'rust']);
+      use(['cs', 'py', 'rs']);
       write('App.slnx');
       write('.agents/config.json', JSON.stringify({ format: { go: { format: 'x' } } }));
-      const r = await run(['-Apply', '-LintChoice', 'dotnet=jb'], withFakeJb());
+      const r = await run(['-Apply', '-LintChoice', 'cs=jb'], withFakeJb());
       expect(r.json.lint).toBe('written');
       expect(JSON.parse(read('.agents/config.json'))).toEqual({
         format: { go: { format: 'x' } },
         lint: {
-          dotnet: {
+          cs: {
             extensions: ['.cs'],
             command: 'jb inspectcode App.slnx --no-build --include={files} -o=obj/inspect.sarif',
           },
@@ -279,23 +279,23 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
     });
 
     it('jb without a solution file, an unknown option and lint false are handled', async () => {
-      use(['dotnet']);
-      const nosln = await run(['-LintChoice', 'dotnet=jb']);
+      use(['cs']);
+      const nosln = await run(['-LintChoice', 'cs=jb']);
       expect(nosln.status).toBe(1);
       expect(nosln.stderr).toContain('solution');
-      const unknown = await run(['-LintChoice', 'dotnet=nope']);
+      const unknown = await run(['-LintChoice', 'cs=nope']);
       expect(unknown.status).toBe(1);
       write('App.slnx');
       write('.agents/config.json', '{"lint": false}');
-      const off = await run(['-Apply', '-LintChoice', 'dotnet=jb']);
+      const off = await run(['-Apply', '-LintChoice', 'cs=jb']);
       expect(off.json.lint).toMatch(/^skipped: lint is false/);
       expect(JSON.parse(read('.agents/config.json'))).toEqual({ lint: false });
     });
 
     it('reports a missing jb with its install hint', async () => {
-      use(['dotnet']);
+      use(['cs']);
       write('App.slnx');
-      const r = await run(['-LintChoice', 'dotnet=jb'], { ...process.env, PATH: pathWithout() });
+      const r = await run(['-LintChoice', 'cs=jb'], { ...process.env, PATH: pathWithout() });
       expect(r.json.warnings.join(' ')).toContain(
         'dotnet tool install -g JetBrains.ReSharper.GlobalTools',
       );
@@ -313,8 +313,8 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
 
     it('default choices write no format key', async () => {
       ts();
-      use(['ts', 'rust']);
-      const r = await run(['-Apply', '-Choice', 'ts=default', '-Choice', 'rust=cargo-fmt']);
+      use(['ts', 'rs']);
+      const r = await run(['-Apply', '-Choice', 'ts=default', '-Choice', 'rs=cargo-fmt']);
       expect(r.status).toBe(0);
       expect(r.json.format).toBe('unchanged');
       expect(exists('.agents/config.json')).toBe(false);
@@ -322,7 +322,7 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
 
     it('merges a non-default choice into the existing config and validates against the schema', async () => {
       ts();
-      use(['ts', 'dotnet']);
+      use(['ts', 'cs']);
       write('App.sln');
       write(
         '.agents/config.json',
@@ -337,17 +337,17 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
       expect(cfg.governance).toEqual({ adrDir: 'docs/adr' });
       expect(cfg.format.py).toEqual({ format: 'black {files}' });
       expect(cfg.format.ts.format).toBe('npx biome check --write --no-errors-on-unmatched {files}');
-      expect(cfg.format.dotnet).toBeUndefined();
+      expect(cfg.format.cs).toBeUndefined();
       expect(validate(cfg), JSON.stringify(validate.errors)).toBe(true);
     });
 
     it('writes jb for dotnet with the solution and the dotnet format check, and validates', async () => {
       write('App.csproj');
-      use(['dotnet']);
+      use(['cs']);
       write('App.sln');
-      const r = await run(['-Apply', '-Choice', 'dotnet=jb'], withFakeJb());
+      const r = await run(['-Apply', '-Choice', 'cs=jb'], withFakeJb());
       const cfg = JSON.parse(read('.agents/config.json'));
-      expect(cfg.format.dotnet).toEqual({
+      expect(cfg.format.cs).toEqual({
         extensions: ['.cs'],
         format: 'jb cleanupcode --include={files} App.sln',
         check: 'dotnet format --verify-no-changes --include {files}',
@@ -359,11 +359,11 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
 
     it('reports a missing jb with its install hint and still installs nothing', async () => {
       write('App.csproj');
-      use(['dotnet']);
+      use(['cs']);
       write('App.sln');
       const env = { ...process.env, PATH: pathWithout() };
-      const r = await run(['-Choice', 'dotnet=jb'], env);
-      expect(lang(r.json, 'dotnet').tools[0]).toMatchObject({ name: 'jb', found: false });
+      const r = await run(['-Choice', 'cs=jb'], env);
+      expect(lang(r.json, 'cs').tools[0]).toMatchObject({ name: 'jb', found: false });
       expect(r.json.warnings).toEqual([
         'jb not found: dotnet tool install -g JetBrains.ReSharper.GlobalTools',
       ]);
@@ -420,9 +420,9 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
       expect(bad.status).toBe(1);
       expect(bad.stderr).toMatch(/not valid JSON/);
       write('App.csproj');
-      use(['dotnet']);
+      use(['cs']);
       fs.rmSync(path.join(dir, '.agents'), { recursive: true });
-      const jb = await run(['-Choice', 'dotnet=jb']);
+      const jb = await run(['-Choice', 'cs=jb']);
       expect(jb.status).toBe(1);
       expect(jb.stderr).toMatch(/needs a solution file/);
     });
@@ -553,7 +553,7 @@ describe.skipIf(!hasPwsh)('Set-ProjectSetup.ps1', () => {
   describe('.editorconfig', () => {
     it('creates the dotnet template plus the sections of the other languages on -Apply only', async () => {
       write('App.csproj');
-      use(['dotnet', 'ts', 'rust']);
+      use(['cs', 'ts', 'rs']);
 
       const dry = await run();
       expect(dry.json.editorconfig.action).toBe('create');

@@ -8,7 +8,7 @@ Set up a repository for a stack, then verify a change. Each scenario starts from
 /skills-manage dotnet
 ```
 
-or without the installer: `npx skills add GravionLabs/skills --skill dotnet-implementation --skill dotnet-test --skill dotnet-create-solution --skill implementation --skill detect-techstack --skill code-review`.
+or without the installer: `npx skills add GravionLabs/skills --skill cs-implementation --skill cs-test --skill dotnet-create-solution --skill implementation --skill detect-techstack --skill code-review`.
 
 1. **Scaffold the solution**
 
@@ -24,7 +24,7 @@ or without the installer: `npx skills add GravionLabs/skills --skill dotnet-impl
    Implement a PaymentProcessor that validates IBANs.
    ```
 
-   `implementation` loads `dotnet-implementation` and `dotnet-test`: every change comes with NUnit tests using NSubstitute and Shouldly.
+   `implementation` loads `cs-implementation` and `cs-test`: every change comes with NUnit tests using NSubstitute and Shouldly.
 
 3. **Review before committing**
 
@@ -32,7 +32,7 @@ or without the installer: `npx skills add GravionLabs/skills --skill dotnet-impl
    Review the current diff.
    ```
 
-   `code-review` applies the `## Review rules` of `dotnet-implementation` and reports blocking findings and notes. It never edits.
+   `code-review` applies the `## Review rules` of `cs-implementation` and reports blocking findings and notes. It never edits.
 
 The same pattern works with `ts`, `py` and `ng`: `<lang>-create-project` or `ng-create-project` to scaffold, `implementation` to build, `code-review` to check.
 

@@ -179,9 +179,9 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Invoke-Tests.ps1', ()
 
   it.each([
     ['py', { 'pyproject.toml': '[tool.pytest.ini_options]\n' }, 'uv run pytest'],
-    ['rust', { 'Cargo.toml': '[package]\n' }, 'cargo test'],
+    ['rs', { 'Cargo.toml': '[package]\n' }, 'cargo test'],
     ['go', { 'go.mod': 'module x\n' }, 'go test ./...'],
-    ['dotnet', { 'App.csproj': '<Project/>' }, 'dotnet test'],
+    ['cs', { 'App.csproj': '<Project/>' }, 'dotnet test'],
   ])('default %s', async (lang, files, cmd) => {
     const d = mkRepo(files);
     expect(await plan(d, ['-Language', lang])).toEqual([
@@ -200,9 +200,9 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Invoke-Tests.ps1', ()
     expect(calls()).toEqual(['./gradlew test', 'swift test']);
   });
 
-  it('kotlin without the wrapper and swift without a package fail: no guess', async () => {
+  it('kt without the wrapper and swift without a package fail: no guess', async () => {
     const d = mkRepo({ 'build.gradle': '' });
-    for (const lang of ['kotlin', 'swift']) {
+    for (const lang of ['kt', 'swift']) {
       const r = await go(d, ['-Language', lang]);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain(`no test command for '${lang}'`);
@@ -222,7 +222,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Invoke-Tests.ps1', ()
 
   it('"test": false disables every run', async () => {
     const d = mkRepo({ 'Cargo.toml': '[package]\n', ...cfg({ test: false }) });
-    const r = await go(d, ['-Language', 'rust']);
+    const r = await go(d, ['-Language', 'rs']);
     expect(r).toMatchObject({ status: 0, stdout: 'skipped: disabled\n' });
     expect(calls()).toEqual([]);
   });

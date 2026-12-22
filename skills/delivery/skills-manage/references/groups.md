@@ -9,9 +9,9 @@ A group is a plugin in `.claude-plugin/marketplace.json` of GravionLabs/skills; 
 | `delivery`   | `deliver`, `planner`, `grill-me`, `retro`, `skills-manage`; uses `github` and `shared`                  | project or `-g` |
 | `statusline` | `context-statusline` (status line and context warning hook)                                             | `-g`            |
 | `ts`, `py`   | `<lang>-implementation`, `<lang>-test`, project scaffolding                                             | per project     |
-| `rust`       | `rust-implementation`, `rust-test`                                                                      | per project     |
+| `rs`         | `rs-implementation`, `rs-test`                                                                          | per project     |
 | `go`         | `go-implementation`, `go-test`                                                                          | per project     |
-| `kotlin`     | `kotlin-implementation`, `kotlin-test`                                                                  | per project     |
+| `kt`         | `kt-implementation`, `kt-test`                                                                          | per project     |
 | `swift`      | `swift-implementation`, `swift-test`                                                                    | per project     |
 | `ng`         | Angular skills, plus `angular/skills` (`angular-developer`)                                             | per project     |
 | `vault`      | external: notes vault skills of GravionLabs/nixe (`vault-inbox`, ...), through `vault-setup`            | per vault       |
@@ -35,4 +35,4 @@ Groups only exist at install time: `npx skills` records single skills in `skills
 
 ## Detection mapping
 
-detect-techstack emits `ts`, `js`, `py`, `dotnet`, `rust`, `go`, `kotlin`, `swift`: `ts` and `js` map to `ts`, the others to the group of the same name. angular framework: `ng` (next to `ts`). notes vault (`.nixe/` or `.obsidian/` folder in the project root, no build file such as `package.json`, `Cargo.toml`, `go.mod`, `*.csproj`): `vault`, plus `school` when `Profile.md` exists in the root or `.nixe/config.json` has `files.school-profile`, plus `teacher` when `Teacher.md` or `Lehrkraft.md` exists in the root or it has `files.teacher-profile`. tauri framework: informational, no group; a Tauri project reports `rust` and usually `ts`, so both are proposed.
+detect-techstack emits `ts`, `js`, `py`, `cs`, `rs`, `go`, `kt`, `swift`: `ts` and `js` map to `ts`, `cs` to `dotnet`, the others to the group of the same name. angular framework: `ng` (next to `ts`). notes vault (`.nixe/` or `.obsidian/` folder in the project root, no build file such as `package.json`, `Cargo.toml`, `go.mod`, `*.csproj`): `vault`, plus `school` when `Profile.md` exists in the root or `.nixe/config.json` has `files.school-profile`, plus `teacher` when `Teacher.md` or `Lehrkraft.md` exists in the root or it has `files.teacher-profile`. tauri framework: informational, no group; a Tauri project reports `rs` and usually `ts`, so both are proposed.

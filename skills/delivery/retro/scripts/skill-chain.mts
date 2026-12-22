@@ -25,12 +25,12 @@ const LANGUAGES: Record<string, string> = {
   '.tsx': 'ts',
   '.mts': 'ts',
   '.cts': 'ts',
-  '.rs': 'rust',
+  '.rs': 'rs',
   '.py': 'py',
   '.go': 'go',
-  '.cs': 'dotnet',
-  '.kt': 'kotlin',
-  '.kts': 'kotlin',
+  '.cs': 'cs',
+  '.kt': 'kt',
+  '.kts': 'kt',
   '.swift': 'swift',
 };
 const SKILL_PATH = /(?:^|[/\\])([a-z0-9-]+)[/\\]SKILL\.md$/;

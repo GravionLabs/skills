@@ -2,7 +2,7 @@
 .SYNOPSIS
   Plans (default, dry run) or applies the project setup: the `format`, `lint` and `test` keys of .agents/config.json per language, the `governance` key and the .editorconfig.
 .DESCRIPTION
-  Runs detect-techstack, maps its languages to the keys of `format` (ts, ng, py, dotnet, rust, go) and prints the plan as JSON:
+  Runs detect-techstack, maps its languages to the keys of `format` (ts, ng, py, cs, rs, go) and prints the plan as JSON:
   per language the default formatter, the detected tool, the options and the choice; the .editorconfig action; tool checks.
   Without -Apply nothing is written. With -Apply only non-default choices are written under `format` (other keys of the file stay,
   an existing entry of a language stays unless it gets a new non-default choice); an existing .editorconfig is never overwritten
@@ -12,14 +12,14 @@
 .PARAMETER ProjectRoot
   Project root (default: current directory).
 .PARAMETER Choice
-  `lang=option` entries, e.g. 'dotnet=jb','ts=biome','py=custom'. `default` (or no entry) keeps the default.
+  `lang=option` entries, e.g. 'cs=jb','ts=biome','py=custom'. `default` (or no entry) keeps the default.
   Options per language are listed in the plan (`options`).
 .PARAMETER FormatCommand
   `lang=command` for a `custom` choice (the format command, {files} placeholder).
 .PARAMETER CheckCommand
   `lang=command` for a `custom` choice (the read-only check command). Required for `custom`.
 .PARAMETER LintChoice
-  `lang=option` entries for the linter, e.g. 'dotnet=jb','py=pyright'. `default` (or no entry) keeps the default. Options are listed in the plan (`languages[].lint.options`).
+  `lang=option` entries for the linter, e.g. 'cs=jb','py=pyright'. `default` (or no entry) keeps the default. Options are listed in the plan (`languages[].lint.options`).
 .PARAMETER LintCommand
   `lang=command` for a `custom` lint choice (the lint command, {files} placeholder).
 .PARAMETER TestChoice
@@ -92,7 +92,7 @@ function Get-Stack {
   foreach ($l in @($report.languages)) {
     $k = switch ($l) { 'js' { 'ts' } default { $l } }
     if ($k -eq 'ts' -and $frameworks -contains 'angular') { $k = 'ng' }
-    if (@('ts', 'ng', 'py', 'dotnet', 'rust', 'go') -contains $k -and -not $keys.Contains($k)) { $keys.Add($k) }
+    if (@('ts', 'ng', 'py', 'cs', 'rs', 'go') -contains $k -and -not $keys.Contains($k)) { $keys.Add($k) }
   }
   $gov = if ($report.PSObject.Properties.Name -contains 'governance') { $report.governance } else { $null }
   [pscustomobject]@{ Keys = @($keys); Tools = @($report.tools); Governance = $gov }
@@ -123,7 +123,7 @@ $oxcFmt = @('npx --no-install oxfmt --no-error-on-unmatched-pattern {files}', 'n
 $oxcChk = @('npx --no-install oxfmt --check --no-error-on-unmatched-pattern {files}', 'npx --no-install oxlint --no-error-on-unmatched-pattern {files}')
 $oxlintCmd = 'npx --no-install oxlint --no-error-on-unmatched-pattern {files}'
 $defaultExt = @{
-  ts = $webExt + '.jsx'; ng = $webExt; py = @('.py', '.pyi'); dotnet = @('.cs'); rust = @('.rs'); go = @('.go')
+  ts = $webExt + '.jsx'; ng = $webExt; py = @('.py', '.pyi'); cs = @('.cs'); rs = @('.rs'); go = @('.go')
 }
 
 function Find-Solution {
@@ -145,7 +145,7 @@ function Get-DetectedTool([string]$Lang, [string[]]$Tools) {
       ((Test-Path -LiteralPath (Join-Path $root 'pyproject.toml')) -and ((Get-Content -LiteralPath (Join-Path $root 'pyproject.toml') -Raw) -match '(?m)^\[tool\.ruff'))
       if ($ruff) { return 'ruff' } else { return $null }
     }
-    'dotnet' { if (Test-Tool 'jb') { return 'jb' } else { return $null } }
+    'cs' { if (Test-Tool 'jb') { return 'jb' } else { return $null } }
     default { return $null }
   }
 }
@@ -170,7 +170,7 @@ function Get-FormatOptions([string]$Lang, [string[]]$Tools) {
       $opts['oxc'] = if ($defaultId -eq 'oxc') { $null } else { $oxc }
     }
     'py' { $opts['ruff'] = $null; $defaultId = 'ruff' }
-    'dotnet' {
+    'cs' {
       $opts['dotnet-format'] = $null
       $sln = Find-Solution
       # cleanupcode has no read-only mode (jb cleanupcode --help): the check stays dotnet format --verify-no-changes
@@ -182,7 +182,7 @@ function Get-FormatOptions([string]$Lang, [string[]]$Tools) {
       }
       $defaultId = 'dotnet-format'
     }
-    'rust' { $opts['cargo-fmt'] = $null; $defaultId = 'cargo-fmt' }
+    'rs' { $opts['cargo-fmt'] = $null; $defaultId = 'cargo-fmt' }
     'go' { $opts['gofmt'] = $null; $defaultId = 'gofmt' }
   }
   $opts['custom'] = 'custom'
@@ -209,7 +209,7 @@ function Get-FormatPlan($Stack, $Choices, $Formats, $Checks) {
       }
     }
     $tools = @()
-    if ($lang -eq 'dotnet') { $tools += , (Get-ToolStatus 'jb' $jbHint ($want -eq 'jb')) }
+    if ($lang -eq 'cs') { $tools += , (Get-ToolStatus 'jb' $jbHint ($want -eq 'jb')) }
     if ($want -eq 'custom') {
       $first = ($Formats[$lang] -split '\s+')[0]
       $tools += , (Get-ToolStatus $first $null $true)
@@ -245,7 +245,7 @@ function Get-LintOptions([string]$Lang, [string[]]$Tools) {
       $opts['mypy'] = [ordered]@{ extensions = @('.py', '.pyi'); command = 'uv run mypy {files}' }
       $defaultId = 'ruff'
     }
-    'dotnet' {
+    'cs' {
       $opts['dotnet-analyzers'] = $null
       $sln = Find-Solution
       # inspectcode writes SARIF; whether it exits non-zero on findings is not verified (references/lint.md of implementation)
@@ -256,7 +256,7 @@ function Get-LintOptions([string]$Lang, [string[]]$Tools) {
       }
       $defaultId = 'dotnet-analyzers'
     }
-    'rust' { $opts['clippy'] = $null; $defaultId = 'clippy' }
+    'rs' { $opts['clippy'] = $null; $defaultId = 'clippy' }
     'go' { $opts['golangci-lint'] = $null; $defaultId = 'golangci-lint' }
   }
   $opts['custom'] = 'custom'
@@ -328,8 +328,8 @@ function Get-TestOptions([string]$Lang, [string[]]$Tools) {
       foreach ($k in $all.Keys) { $opts[$k] = if ($k -eq $defaultId) { $null } else { $all[$k] } }
     }
     'py' { $opts['pytest'] = $null; $defaultId = 'pytest' }
-    'dotnet' { $opts['dotnet-test'] = $null; $defaultId = 'dotnet-test' }
-    'rust' { $opts['cargo-test'] = $null; $defaultId = 'cargo-test' }
+    'cs' { $opts['dotnet-test'] = $null; $defaultId = 'dotnet-test' }
+    'rs' { $opts['cargo-test'] = $null; $defaultId = 'cargo-test' }
     'go' { $opts['go-test'] = $null; $defaultId = 'go-test' }
   }
   $opts['custom'] = 'custom'
@@ -541,10 +541,10 @@ function Write-GovernancePlan($Plan) {
 function Get-EditorconfigText($Stack) {
   $t = Join-Path $skillDir 'templates'
   $read = { param($f) (Get-Content -LiteralPath (Join-Path $t $f) -Raw) -replace "`r`n", "`n" }
-  $text = if ($Stack.Keys -contains 'dotnet') { & $read 'dotnet.editorconfig' } else { & $read 'base.editorconfig' }
+  $text = if ($Stack.Keys -contains 'cs') { & $read 'dotnet.editorconfig' } else { & $read 'base.editorconfig' }
   $done = @()
   foreach ($k in $Stack.Keys) {
-    $sec = switch ($k) { 'ng' { 'ts' } { $_ -in 'py', 'rust', 'go', 'ts' } { $_ } default { $null } }
+    $sec = switch ($k) { 'ng' { 'ts' } { $_ -in 'py', 'rs', 'go', 'ts' } { $_ } default { $null } }
     if ($sec -and $sec -notin $done) { $done += $sec; $text = $text.TrimEnd("`n") + "`n" + (& $read "sections/$sec.editorconfig") }
   }
   $text

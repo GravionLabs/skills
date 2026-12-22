@@ -72,11 +72,13 @@ describe.skipIf(!hasPwsh)('New-EditorConfig.ps1 -Editor jetbrains', () => {
   });
 
   it.each([
-    ['rust', 'Debug_cargo_run.run.xml', 'CargoCommandRunConfiguration'],
+    ['rs', 'Debug_cargo_run.run.xml', 'CargoCommandRunConfiguration'],
     ['go', 'Debug_Go.run.xml', 'GoApplicationRunConfiguration'],
   ])('%s: start configuration of the IDE type', async (lang, file, type) => {
     await run({ languages: [lang] }, ['-Apply']);
     expect(runFiles()).toContain(file);
+    // the stack names the build file, not the id
+    expect(runFiles()).toContain(`build_${lang === 'rs' ? 'rust' : lang}.run.xml`);
     expect(read(`.run/${file}`)).toContain(`type="${type}"`);
   });
 

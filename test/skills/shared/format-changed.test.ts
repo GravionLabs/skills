@@ -379,7 +379,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
   });
 
   it.each([
-    ['a language without changed files', ['-Language', 'rust']],
+    ['a language without changed files', ['-Language', 'rs']],
     ['only other extensions changed', ['-Extensions', '.ts', '-Command', 'fmt {files}']],
   ])('skips with no changed files for %s', async (_n, args) => {
     const r = await go(repo.clean, args);
@@ -419,7 +419,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     conf({
       config: {
         format: {
-          dotnet: {
+          cs: {
             extensions: ['.cs'],
             format: ['jb fmt {files}', 'two {files}'],
             check: 'jb chk {files}',
@@ -430,7 +430,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     // bins.bad: a probe would fail, the override runs without one
     const args = [
       '-Language',
-      'dotnet',
+      'cs',
       '-Extensions',
       '.ts',
       '-Command',
@@ -440,10 +440,10 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     ];
     const f = await go(repo.cfg, args, bins.bad);
     expect(f).toMatchObject({ status: 0, stdout: 'formatted: 1 files\n' });
-    expect(f.stderr).toContain("notice: running commands from .agents/config.json for 'dotnet'");
+    expect(f.stderr).toContain("notice: running commands from .agents/config.json for 'cs'");
     expect(callLines()).toEqual(['jb fmt A.cs', 'two A.cs']);
     fs.rmSync(log());
-    const c = await go(repo.cfg, ['-Language', 'dotnet', '-Check']);
+    const c = await go(repo.cfg, ['-Language', 'cs', '-Check']);
     expect(c).toMatchObject({ status: 0, stdout: 'checked: 1 files\n' });
     expect(callLines()).toEqual(['jb chk A.cs']);
   });

@@ -1,5 +1,5 @@
 ---
-name: dotnet-test
+name: cs-test
 description: >
   .NET / C# test rules using NUnit with NSubstitute and Shouldly (structure, mocking,
   assertions, coverage). Use when writing or running tests in a .NET project.

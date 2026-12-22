@@ -152,7 +152,7 @@ describe('language skills of a worker brief (#1962)', () => {
     const root = path.resolve(import.meta.dirname, '../../../skills');
     const found = languageSkills([]);
     expect(found.get('ts-implementation')).toBe(path.join(root, 'ts/ts-implementation/SKILL.md'));
-    expect(found.get('rust-test')).toBe(path.join(root, 'rust/rust-test/SKILL.md'));
+    expect(found.get('rs-test')).toBe(path.join(root, 'rs/rs-test/SKILL.md'));
     expect(found.has('implementation')).toBe(false);
   });
 });

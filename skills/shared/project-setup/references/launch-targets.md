@@ -4,13 +4,13 @@ The mapping language or framework to start target, build and test command and de
 
 | Key (detect-techstack) | Start target                                                              | Build / test                              | Debugger type                          |
 | :--------------------- | :------------------------------------------------------------------------ | :---------------------------------------- | :------------------------------------- |
-| `dotnet`               | first `*.csproj` that is an executable or web project                     | `dotnet build` / `dotnet test`            | `dotnet` (C# Dev Kit), `projectPath`   |
-| `dotnet` + `aspire`    | the `*.csproj` with `Aspire.AppHost.Sdk` (the AppHost)                    | as dotnet                                 | `dotnet`, `projectPath` of the AppHost |
+| `cs`                   | first `*.csproj` that is an executable or web project                     | `dotnet build` / `dotnet test`            | `dotnet` (C# Dev Kit), `projectPath`   |
+| `cs` + `aspire`        | the `*.csproj` with `Aspire.AppHost.Sdk` (the AppHost)                    | as cs                                     | `dotnet`, `projectPath` of the AppHost |
 | `ts`, `js`             | script `dev`, else `start` of the root `package.json`                     | `<pm> run build` / `<pm> exec vitest run` | `node` via the package manager         |
 | `ng` (ts + angular)    | script `start` (`ng serve`), else `dev`                                   | as ts                                     | `node` via the package manager         |
 | ts/ng with Vitest      | extra configuration `Debug Vitest` (`node_modules/vitest/vitest.mjs run`) | -                                         | `node`                                 |
 | `py`                   | the current file (`${file}`)                                              | no build / `pytest`                       | `debugpy`                              |
-| `rust`                 | `cargo build` then run                                                    | `cargo build` / `cargo test`              | `lldb` (CodeLLDB)                      |
+| `rs`                   | `cargo build` then run                                                    | `cargo build` / `cargo test`              | `lldb` (CodeLLDB)                      |
 | `go`                   | `${workspaceFolder}` (mode auto)                                          | `go build ./...` / `go test ./...`        | `go` (delve)                           |
 
 `<pm>` is the first of `pnpm`, `yarn`, `bun` in `packageManager` of the report, else `npm`.
@@ -23,25 +23,25 @@ The mapping language or framework to start target, build and test command and de
 
 ## VS Code files
 
-- `settings.json`: `editor.formatOnSave` and per language id `editor.defaultFormatter`: ts/ng `oxc.oxc-vscode`, `biomejs.biome` or `esbenp.prettier-vscode` (the `format` key of `.agents/config.json`, else the detected tool: oxfmt before Biome, else Prettier); py `charliermarsh.ruff`; dotnet `ms-dotnettools.csdevkit`; rust `rust-lang.rust-analyzer`; go `golang.go`.
-- `extensions.json`: formatter, language support, `vitest.explorer` with Vitest, `angular.ng-template` for ng, `vadimcn.vscode-lldb` for rust.
-- `tasks.json`: `build: <key>` and `test: <key>`. `launch.json`: the start targets.
+- `settings.json`: `editor.formatOnSave` and per language id `editor.defaultFormatter`: ts/ng `oxc.oxc-vscode`, `biomejs.biome` or `esbenp.prettier-vscode` (the `format` key of `.agents/config.json`, else the detected tool: oxfmt before Biome, else Prettier); py `charliermarsh.ruff`; cs `ms-dotnettools.csdevkit`; rs `rust-lang.rust-analyzer`; go `golang.go`.
+- `extensions.json`: formatter, language support, `vitest.explorer` with Vitest, `angular.ng-template` for ng, `vadimcn.vscode-lldb` for rs.
+- `tasks.json`: `build: <label>` and `test: <label>` (`label` of `targets.json`: `dotnet` for `cs`, `rust` for `rs`; else the key). `launch.json`: the start targets.
 - An existing file is never changed or merged: the plan shows `missing` (settings keys, extension ids, task labels, configuration names), the user adds them by hand. Comments in the existing file are tolerated for the comparison.
 
 ## Zed files
 
 `-Editor zed` writes `.zed/settings.json`, `tasks.json` and `debug.json` from the same mapping (same commands, same start targets, no second mapping).
 
-- `settings.json`: `format_on_save: on` and per Zed language a `formatter`: ts/ng `oxfmt` as external formatter (`npx --no-install oxfmt --stdin-filepath {buffer_path}`), `prettier` or the `biome` language server (same choice as VS Code), py ruff, dotnet OmniSharp, rust rust-analyzer, go gopls (language servers).
-- `tasks.json`: array with `build: <key>` and `test: <key>`.
-- `debug.json`: array of the start targets with Zed adapters: ts/ng `JavaScript` (dev server, `Debug Vitest`), py `Debugpy`, rust `CodeLLDB`, go `Delve`. dotnet gets no debug entry (Zed has no built-in .NET adapter), with a note.
+- `settings.json`: `format_on_save: on` and per Zed language a `formatter`: ts/ng `oxfmt` as external formatter (`npx --no-install oxfmt --stdin-filepath {buffer_path}`), `prettier` or the `biome` language server (same choice as VS Code), py ruff, cs OmniSharp, rs rust-analyzer, go gopls (language servers).
+- `tasks.json`: array with `build: <label>` and `test: <label>`.
+- `debug.json`: array of the start targets with Zed adapters: ts/ng `JavaScript` (dev server, `Debug Vitest`), py `Debugpy`, rs `CodeLLDB`, go `Delve`. cs gets no debug entry (Zed has no built-in .NET adapter), with a note.
 - An existing file is never changed; the plan shows `missing` (settings keys, task labels, debug labels).
 
 ## JetBrains files
 
 `-Editor jetbrains` writes shared run configurations to `.run/<name>.run.xml` (Rider, WebStorm, PyCharm, RustRover and GoLand read them) from the same mapping; templates in `templates/jetbrains/`.
 
-- `build_<key>` and `test_<key>`: shell script configurations with the same commands as the tasks.
-- Start targets (debug with the Debug button): the dotnet project (also the Aspire AppHost), the ts/ng npm script (`dev`, else `start`), rust `cargo run`, the go application (project directory).
+- `build_<label>` and `test_<label>`: shell script configurations with the same commands as the tasks.
+- Start targets (debug with the Debug button): the cs project (also the Aspire AppHost), the ts/ng npm script (`dev`, else `start`), rs `cargo run`, the go application (project directory).
 - py: no file for the start target (current file, JetBrains needs a script path), with a note; build and test stay.
 - An existing file is never overwritten; the plan shows `exists`. `.idea/` and plugins are not touched.
