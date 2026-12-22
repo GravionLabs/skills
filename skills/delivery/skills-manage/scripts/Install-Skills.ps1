@@ -387,6 +387,10 @@ if (-not $Global -and (Test-Path -LiteralPath $gitignore -PathType Leaf)) {
   }
 }
 
+if (-not $failed -and $wanted.Contains('delivery') -and (Get-Command poimen -CommandType Application -ErrorAction SilentlyContinue)) {
+  $notes.Add('poimen is installed: after the install, `/poimen-setup` adds the runner deliver-loop and the labels of these skills to its settings. It is not run here.')
+}
+
 Add-OldSkillNote
 $result = [ordered]@{ dryRun = [bool]$DryRun; groups = @($wanted) }
 $result[$(if ($DryRun) { 'wouldInstall' } else { 'installed' })] = @($done)
