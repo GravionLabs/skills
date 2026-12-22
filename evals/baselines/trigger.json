@@ -1,0 +1,6339 @@
+{
+  "summary": {
+    "overall": {
+      "positives": 285,
+      "negatives": 288,
+      "triggerRate": 97.9,
+      "falseTriggerRate": 5.6,
+      "runs": [
+        {
+          "run": 1,
+          "positives": 95,
+          "negatives": 96,
+          "triggerRate": 98.9,
+          "falseTriggerRate": 5.2
+        },
+        {
+          "run": 2,
+          "positives": 95,
+          "negatives": 96,
+          "triggerRate": 97.9,
+          "falseTriggerRate": 5.2
+        },
+        {
+          "run": 3,
+          "positives": 95,
+          "negatives": 96,
+          "triggerRate": 96.8,
+          "falseTriggerRate": 6.3
+        }
+      ],
+      "range": {
+        "triggerRate": {
+          "min": 96.8,
+          "max": 98.9
+        },
+        "falseTriggerRate": {
+          "min": 5.2,
+          "max": 6.3
+        }
+      }
+    },
+    "skills": [
+      {
+        "skill": "adr",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "agents-md",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "ast-grep-rules",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "code-review",
+        "positives": 9,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 50,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 3,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 50
+          },
+          {
+            "run": 2,
+            "positives": 3,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 50
+          },
+          {
+            "run": 3,
+            "positives": 3,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 50
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 50,
+            "max": 50
+          }
+        }
+      },
+      {
+        "skill": "cs-implementation",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "cs-test",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "detect-techstack",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "diagnose",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "dotnet-aspire",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "github-issue",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "github-milestone",
+        "positives": 9,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 22.2,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 3,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 3,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 33.3
+          },
+          {
+            "run": 3,
+            "positives": 3,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 33.3
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 33.3
+          }
+        }
+      },
+      {
+        "skill": "github-pages",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "github-pull-request",
+        "positives": 12,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 4,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 4,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 4,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "github-release",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "github-workflow-lint",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "glossary",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "go-implementation",
+        "positives": 6,
+        "negatives": 9,
+        "triggerRate": 83.3,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 50,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 50,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "go-test",
+        "positives": 6,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "grill-me",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "host-poimen",
+        "positives": 12,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 4,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 4,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 4,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "implementation",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 66.7,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 50,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 50,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 50,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "kt-implementation",
+        "positives": 6,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "kt-test",
+        "positives": 6,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 11.1,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 33.3
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 33.3
+          }
+        }
+      },
+      {
+        "skill": "lessons",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "ng-ag-grid",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "ng-helix",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "ng-implementation",
+        "positives": 6,
+        "negatives": 9,
+        "triggerRate": 83.3,
+        "falseTriggerRate": 33.3,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 33.3
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 33.3
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 50,
+            "falseTriggerRate": 33.3
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 50,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 33.3,
+            "max": 33.3
+          }
+        }
+      },
+      {
+        "skill": "ng-test",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "planner",
+        "positives": 12,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 4,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 4,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 4,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "prototype",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "py-implementation",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 50,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 50
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 50
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 50
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 50,
+            "max": 50
+          }
+        }
+      },
+      {
+        "skill": "py-test",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "ratchet",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "rs-implementation",
+        "positives": 6,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "rs-test",
+        "positives": 6,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "secret-scan",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "swift-implementation",
+        "positives": 6,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "swift-test",
+        "positives": 6,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 11.1,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 33.3
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 33.3
+          }
+        }
+      },
+      {
+        "skill": "ts-implementation",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 50,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 50
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 50
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 50
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 50,
+            "max": 50
+          }
+        }
+      },
+      {
+        "skill": "ts-test",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 66.7,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 50,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 50,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 50,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "ui-styleguide",
+        "positives": 15,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 5,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 5,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 5,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
+        "skill": "wizard",
+        "positives": 6,
+        "negatives": 6,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 2,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      }
+    ]
+  },
+  "meta": {
+    "date": "2026-12-22",
+    "model": "sonnet",
+    "runs": 3,
+    "maxTurns": 4,
+    "commit": "f563d27a26b9f11b6a491eb5fee273df9cf1b30a"
+  },
+  "notInstalled": [],
+  "sampleSize": {
+    "prompts": 191,
+    "runs": 573,
+    "failed": 0
+  },
+  "failedRuns": 0,
+  "warnings": [],
+  "records": [
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Plan issue #42 into PBIs with blockers and sizes",
+      "invoked": ["planner"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Plan issue #42 into PBIs with blockers and sizes",
+      "invoked": ["planner"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Plan issue #42 into PBIs with blockers and sizes",
+      "invoked": ["planner"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Break Feature #120 down into PBIs and write the plan.json",
+      "invoked": ["planner"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Refine PBI #57, it has no acceptance criteria yet: check it is ready and ask me only what is missing",
+      "invoked": ["planner"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Break Feature #120 down into PBIs and write the plan.json",
+      "invoked": ["planner"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Refine PBI #57, it has no acceptance criteria yet: check it is ready and ask me only what is missing",
+      "invoked": ["planner"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Break Feature #120 down into PBIs and write the plan.json",
+      "invoked": ["planner"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Refine PBI #57, it has no acceptance criteria yet: check it is ready and ask me only what is missing",
+      "invoked": ["planner"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Chart Epic #88 as a decision map, we do not know the way to it yet",
+      "invoked": ["planner"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Chart Epic #88 as a decision map, we do not know the way to it yet",
+      "invoked": ["planner"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "positive",
+      "prompt": "Chart Epic #88 as a decision map, we do not know the way to it yet",
+      "invoked": ["planner"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "negative",
+      "prompt": "Implement issue #42 and open a pull request",
+      "invoked": ["github-issue"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "negative",
+      "prompt": "Implement issue #42 and open a pull request",
+      "invoked": ["github-issue"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "negative",
+      "prompt": "Review my changes before I merge",
+      "invoked": ["code-review"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "negative",
+      "prompt": "Implement issue #42 and open a pull request",
+      "invoked": ["implementation", "github-issue"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "negative",
+      "prompt": "Review my changes before I merge",
+      "invoked": ["code-review", "detect-techstack"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "negative",
+      "prompt": "Review my changes before I merge",
+      "invoked": ["code-review"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "negative",
+      "prompt": "Assign my open issues to milestones and write ROADMAP.md",
+      "invoked": ["github-milestone"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "negative",
+      "prompt": "Assign my open issues to milestones and write ROADMAP.md",
+      "invoked": ["github-milestone"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "positive",
+      "prompt": "Write NUnit tests with NSubstitute and Shouldly for the OrderService",
+      "invoked": ["cs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "planner",
+      "kind": "negative",
+      "prompt": "Assign my open issues to milestones and write ROADMAP.md",
+      "invoked": ["github-milestone"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "positive",
+      "prompt": "Write NUnit tests with NSubstitute and Shouldly for the OrderService",
+      "invoked": ["cs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "positive",
+      "prompt": "Write NUnit tests with NSubstitute and Shouldly for the OrderService",
+      "invoked": ["cs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "positive",
+      "prompt": "How do I structure C# tests and mock a dependency with NSubstitute?",
+      "invoked": ["cs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "positive",
+      "prompt": "How do I structure C# tests and mock a dependency with NSubstitute?",
+      "invoked": ["cs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "negative",
+      "prompt": "Write Jest snapshot tests for this React component",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "positive",
+      "prompt": "How do I structure C# tests and mock a dependency with NSubstitute?",
+      "invoked": ["cs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "negative",
+      "prompt": "Write Jest snapshot tests for this React component",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "negative",
+      "prompt": "Write Jest snapshot tests for this React component",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "negative",
+      "prompt": "Scaffold a new .NET solution with Central Package Management",
+      "invoked": ["cs-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "negative",
+      "prompt": "Scaffold a new .NET solution with Central Package Management",
+      "invoked": ["cs-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "positive",
+      "prompt": "Add Aspire to this repo so the API, Postgres and Keycloak start together",
+      "invoked": ["dotnet-aspire"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "cs-test",
+      "kind": "negative",
+      "prompt": "Scaffold a new .NET solution with Central Package Management",
+      "invoked": ["cs-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "positive",
+      "prompt": "Add Aspire to this repo so the API, Postgres and Keycloak start together",
+      "invoked": ["dotnet-aspire"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "positive",
+      "prompt": "Add Aspire to this repo so the API, Postgres and Keycloak start together",
+      "invoked": ["dotnet-aspire"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "positive",
+      "prompt": "Make this repo Aspire-capable with an apphost.cs for local development",
+      "invoked": ["dotnet-aspire"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "positive",
+      "prompt": "Make this repo Aspire-capable with an apphost.cs for local development",
+      "invoked": ["dotnet-aspire"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "positive",
+      "prompt": "Make this repo Aspire-capable with an apphost.cs for local development",
+      "invoked": ["dotnet-aspire"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "negative",
+      "prompt": "Add a single-project console app that prints the current date",
+      "invoked": ["dotnet-create-solution"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "negative",
+      "prompt": "Add a single-project console app that prints the current date",
+      "invoked": ["cs-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "negative",
+      "prompt": "Add a single-project console app that prints the current date",
+      "invoked": ["cs-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "negative",
+      "prompt": "Deploy this app to Azure Container Apps with aspire publish",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "negative",
+      "prompt": "Deploy this app to Azure Container Apps with aspire publish",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "dotnet-aspire",
+      "kind": "negative",
+      "prompt": "Deploy this app to Azure Container Apps with aspire publish",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "positive",
+      "prompt": "Which C# coding rules apply when I add a new service in this .NET project?",
+      "invoked": ["cs-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "positive",
+      "prompt": "Implement a C# repository class following the .NET conventions",
+      "invoked": ["cs-implementation", "cs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "positive",
+      "prompt": "Implement a C# repository class following the .NET conventions",
+      "invoked": ["cs-implementation", "cs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "positive",
+      "prompt": "Implement a C# repository class following the .NET conventions",
+      "invoked": ["cs-implementation", "cs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "positive",
+      "prompt": "Which C# coding rules apply when I add a new service in this .NET project?",
+      "invoked": ["cs-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "positive",
+      "prompt": "Which C# coding rules apply when I add a new service in this .NET project?",
+      "invoked": ["cs-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Python service class using pytest",
+      "invoked": ["py-implementation", "py-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "negative",
+      "prompt": "Add Aspire to this repo so the C# API and Postgres start together",
+      "invoked": ["dotnet-aspire"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Python service class using pytest",
+      "invoked": ["py-implementation", "py-test", "implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "negative",
+      "prompt": "Add Aspire to this repo so the C# API and Postgres start together",
+      "invoked": ["dotnet-aspire"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "positive",
+      "prompt": "Add an AG Grid Enterprise table with row grouping to this Angular component",
+      "invoked": ["ng-ag-grid"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Python service class using pytest",
+      "invoked": ["py-implementation", "py-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "cs-implementation",
+      "kind": "negative",
+      "prompt": "Add Aspire to this repo so the C# API and Postgres start together",
+      "invoked": ["dotnet-aspire"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "positive",
+      "prompt": "Add an AG Grid Enterprise table with row grouping to this Angular component",
+      "invoked": ["ng-ag-grid"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "positive",
+      "prompt": "Add an AG Grid Enterprise table with row grouping to this Angular component",
+      "invoked": ["ng-ag-grid"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "negative",
+      "prompt": "Write TestBed tests for this Angular component",
+      "invoked": ["ng-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "positive",
+      "prompt": "Configure column definitions and a cell renderer for ag-grid",
+      "invoked": ["ng-ag-grid"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "positive",
+      "prompt": "Configure column definitions and a cell renderer for ag-grid",
+      "invoked": ["ng-ag-grid"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "positive",
+      "prompt": "Configure column definitions and a cell renderer for ag-grid",
+      "invoked": ["ng-ag-grid"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "negative",
+      "prompt": "Write TestBed tests for this Angular component",
+      "invoked": ["ng-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "negative",
+      "prompt": "Write TestBed tests for this Angular component",
+      "invoked": ["ng-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "negative",
+      "prompt": "Create a plain Angular component with a signal-based form",
+      "invoked": ["ng-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "negative",
+      "prompt": "Create a plain Angular component with a signal-based form",
+      "invoked": ["ng-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-ag-grid",
+      "kind": "negative",
+      "prompt": "Create a plain Angular component with a signal-based form",
+      "invoked": ["ng-implementation", "ng-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "positive",
+      "prompt": "Build a settings dialog with Helix fields, a select and a switch",
+      "invoked": ["ng-helix"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "positive",
+      "prompt": "Ask for confirmation with HxConfirmationService before deleting a row in our helix-ui app",
+      "invoked": ["ng-helix"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "positive",
+      "prompt": "Build a settings dialog with Helix fields, a select and a switch",
+      "invoked": ["ng-helix"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "positive",
+      "prompt": "Ask for confirmation with HxConfirmationService before deleting a row in our helix-ui app",
+      "invoked": ["ng-helix"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "negative",
+      "prompt": "Add an AG Grid table with server-side rows to this page",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "positive",
+      "prompt": "Ask for confirmation with HxConfirmationService before deleting a row in our helix-ui app",
+      "invoked": ["ng-helix"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "positive",
+      "prompt": "Build a settings dialog with Helix fields, a select and a switch",
+      "invoked": ["ng-helix"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "negative",
+      "prompt": "Add an AG Grid table with server-side rows to this page",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "negative",
+      "prompt": "Add an AG Grid table with server-side rows to this page",
+      "invoked": ["ng-ag-grid"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "negative",
+      "prompt": "Write a TestBed test for an Angular service without any UI",
+      "invoked": ["ng-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "negative",
+      "prompt": "Write a TestBed test for an Angular service without any UI",
+      "invoked": ["ng-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-helix",
+      "kind": "negative",
+      "prompt": "Write a TestBed test for an Angular service without any UI",
+      "invoked": ["ng-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "positive",
+      "prompt": "Convert this Angular component to standalone with signals",
+      "invoked": ["ng-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "positive",
+      "prompt": "Convert this Angular component to standalone with signals",
+      "invoked": ["ng-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "positive",
+      "prompt": "Convert this Angular component to standalone with signals",
+      "invoked": ["ng-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "positive",
+      "prompt": "How should I use inject() and reactive forms in Angular 20?",
+      "invoked": ["ng-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "negative",
+      "prompt": "Add an ag-grid table to my Angular page",
+      "invoked": ["ng-ag-grid"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "positive",
+      "prompt": "How should I use inject() and reactive forms in Angular 20?",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "negative",
+      "prompt": "Add an ag-grid table to my Angular page",
+      "invoked": ["ng-ag-grid"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "positive",
+      "prompt": "How should I use inject() and reactive forms in Angular 20?",
+      "invoked": ["ng-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "negative",
+      "prompt": "Add an ag-grid table to my Angular page",
+      "invoked": ["ng-ag-grid"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "negative",
+      "prompt": "Which inputs does the Helix hx-message component take?",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "negative",
+      "prompt": "Which inputs does the Helix hx-message component take?",
+      "invoked": ["ng-helix"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "negative",
+      "prompt": "Which inputs does the Helix hx-message component take?",
+      "invoked": ["ng-helix"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "negative",
+      "prompt": "Scaffold a new Angular workspace with Vitest and ESLint",
+      "invoked": ["ng-implementation", "ng-create-project"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "positive",
+      "prompt": "Write a TestBed test for this Angular component using signals",
+      "invoked": ["ng-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "positive",
+      "prompt": "Write a TestBed test for this Angular component using signals",
+      "invoked": ["ng-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "positive",
+      "prompt": "Write a TestBed test for this Angular component using signals",
+      "invoked": ["ng-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "negative",
+      "prompt": "Scaffold a new Angular workspace with Vitest and ESLint",
+      "invoked": ["ng-implementation", "ng-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-implementation",
+      "kind": "negative",
+      "prompt": "Scaffold a new Angular workspace with Vitest and ESLint",
+      "invoked": ["ng-implementation", "ng-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "positive",
+      "prompt": "How do I mock a service and test async code in Angular with Vitest?",
+      "invoked": ["ng-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "negative",
+      "prompt": "Write Vitest tests for a plain TypeScript utility",
+      "invoked": ["ts-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "positive",
+      "prompt": "How do I mock a service and test async code in Angular with Vitest?",
+      "invoked": ["ng-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "positive",
+      "prompt": "How do I mock a service and test async code in Angular with Vitest?",
+      "invoked": ["ng-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "negative",
+      "prompt": "Write Vitest tests for a plain TypeScript utility",
+      "invoked": ["ts-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "negative",
+      "prompt": "Write Vitest tests for a plain TypeScript utility",
+      "invoked": ["ts-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "negative",
+      "prompt": "Refactor this Angular component to standalone",
+      "invoked": ["ng-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "negative",
+      "prompt": "Refactor this Angular component to standalone",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ng-test",
+      "kind": "negative",
+      "prompt": "Refactor this Angular component to standalone",
+      "invoked": ["ng-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "positive",
+      "prompt": "What Python conventions should I follow when adding this class?",
+      "invoked": ["py-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "positive",
+      "prompt": "Implement a Python module with pytest tests following the project rules",
+      "invoked": ["py-implementation", "implementation", "py-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "positive",
+      "prompt": "Implement a Python module with pytest tests following the project rules",
+      "invoked": ["implementation", "py-implementation", "py-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "positive",
+      "prompt": "Implement a Python module with pytest tests following the project rules",
+      "invoked": ["py-implementation", "implementation", "py-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "positive",
+      "prompt": "What Python conventions should I follow when adding this class?",
+      "invoked": ["py-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "positive",
+      "prompt": "What Python conventions should I follow when adding this class?",
+      "invoked": ["py-implementation", "py-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "negative",
+      "prompt": "Scaffold a new Python project with uv and ruff",
+      "invoked": ["py-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "negative",
+      "prompt": "Implement a TypeScript module with Vitest",
+      "invoked": ["ts-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "negative",
+      "prompt": "Scaffold a new Python project with uv and ruff",
+      "invoked": ["py-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "negative",
+      "prompt": "Implement a TypeScript module with Vitest",
+      "invoked": ["ts-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "negative",
+      "prompt": "Implement a TypeScript module with Vitest",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "positive",
+      "prompt": "Write pytest tests with pytest-asyncio for this coroutine",
+      "invoked": ["py-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "positive",
+      "prompt": "Write pytest tests with pytest-asyncio for this coroutine",
+      "invoked": ["py-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "py-implementation",
+      "kind": "negative",
+      "prompt": "Scaffold a new Python project with uv and ruff",
+      "invoked": ["py-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "positive",
+      "prompt": "Write pytest tests with pytest-asyncio for this coroutine",
+      "invoked": ["py-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "positive",
+      "prompt": "Find coverage gaps in my Python tests and add missing cases",
+      "invoked": ["py-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "positive",
+      "prompt": "Find coverage gaps in my Python tests and add missing cases",
+      "invoked": ["py-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "negative",
+      "prompt": "Write NUnit tests for this C# class",
+      "invoked": ["cs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "positive",
+      "prompt": "Find coverage gaps in my Python tests and add missing cases",
+      "invoked": ["py-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "negative",
+      "prompt": "Write NUnit tests for this C# class",
+      "invoked": ["cs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "negative",
+      "prompt": "Write NUnit tests for this C# class",
+      "invoked": ["cs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "negative",
+      "prompt": "Implement a new Python feature module",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "negative",
+      "prompt": "Implement a new Python feature module",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "py-test",
+      "kind": "negative",
+      "prompt": "Implement a new Python feature module",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "positive",
+      "prompt": "Implement a Rust module with thiserror errors following the project rules",
+      "invoked": ["rs-implementation", "implementation", "rs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "positive",
+      "prompt": "What Rust conventions should I follow for unsafe code and clippy?",
+      "invoked": ["rs-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "positive",
+      "prompt": "What Rust conventions should I follow for unsafe code and clippy?",
+      "invoked": ["rs-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "positive",
+      "prompt": "What Rust conventions should I follow for unsafe code and clippy?",
+      "invoked": ["rs-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Python module with pytest tests",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Python module with pytest tests",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "positive",
+      "prompt": "Implement a Rust module with thiserror errors following the project rules",
+      "invoked": ["rs-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Python module with pytest tests",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "positive",
+      "prompt": "Implement a Rust module with thiserror errors following the project rules",
+      "invoked": ["rs-implementation", "rs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "negative",
+      "prompt": "Write cargo tests with mockall for this trait",
+      "invoked": ["rs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "negative",
+      "prompt": "Write cargo tests with mockall for this trait",
+      "invoked": ["rs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "negative",
+      "prompt": "Write cargo tests with mockall for this trait",
+      "invoked": ["rs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "negative",
+      "prompt": "Add a Cargo.toml workspace and a thiserror error enum to my Go service",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "positive",
+      "prompt": "Write cargo tests with mockall for this Rust trait",
+      "invoked": ["rs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "negative",
+      "prompt": "Add a Cargo.toml workspace and a thiserror error enum to my Go service",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "rs-implementation",
+      "kind": "negative",
+      "prompt": "Add a Cargo.toml workspace and a thiserror error enum to my Go service",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "positive",
+      "prompt": "Write cargo tests with mockall for this Rust trait",
+      "invoked": ["rs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "positive",
+      "prompt": "Write cargo tests with mockall for this Rust trait",
+      "invoked": ["rs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "positive",
+      "prompt": "Set up cargo nextest and proptest for my Rust crate",
+      "invoked": ["rs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "negative",
+      "prompt": "Write pytest tests for this coroutine",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "positive",
+      "prompt": "Set up cargo nextest and proptest for my Rust crate",
+      "invoked": ["rs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "positive",
+      "prompt": "Set up cargo nextest and proptest for my Rust crate",
+      "invoked": ["rs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "negative",
+      "prompt": "Write pytest tests for this coroutine",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "negative",
+      "prompt": "Write pytest tests for this coroutine",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "negative",
+      "prompt": "Implement a new Rust feature module",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "negative",
+      "prompt": "Implement a new Rust feature module",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "negative",
+      "prompt": "Implement a new Rust feature module",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "negative",
+      "prompt": "Write Vitest tests for this TypeScript service",
+      "invoked": ["ts-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "negative",
+      "prompt": "Write Vitest tests for this TypeScript service",
+      "invoked": ["ts-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "rs-test",
+      "kind": "negative",
+      "prompt": "Write Vitest tests for this TypeScript service",
+      "invoked": ["ts-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "positive",
+      "prompt": "Implement a Go package under internal/ with wrapped errors and context propagation following the project rules",
+      "invoked": ["go-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "positive",
+      "prompt": "Implement a Go package under internal/ with wrapped errors and context propagation following the project rules",
+      "invoked": ["go-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "positive",
+      "prompt": "What Go conventions should I follow for error handling with errors.Is and errors.As?",
+      "invoked": ["go-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "positive",
+      "prompt": "Implement a Go package under internal/ with wrapped errors and context propagation following the project rules",
+      "invoked": ["go-implementation", "implementation", "go-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "positive",
+      "prompt": "What Go conventions should I follow for error handling with errors.Is and errors.As?",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "positive",
+      "prompt": "What Go conventions should I follow for error handling with errors.Is and errors.As?",
+      "invoked": ["go-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "negative",
+      "prompt": "Write table-driven tests with t.Parallel for this Go function",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "negative",
+      "prompt": "Write table-driven tests with t.Parallel for this Go function",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "negative",
+      "prompt": "Write table-driven tests with t.Parallel for this Go function",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Java service class with Spring",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Rust service with anyhow error handling",
+      "invoked": ["rs-implementation", "rs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Rust service with anyhow error handling",
+      "invoked": ["rs-implementation", "rs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Java service class with Spring",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Rust service with anyhow error handling",
+      "invoked": ["rs-implementation", "rs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "positive",
+      "prompt": "Write table-driven Go tests with t.Parallel and run them with the race detector",
+      "invoked": ["go-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "positive",
+      "prompt": "Write table-driven Go tests with t.Parallel and run them with the race detector",
+      "invoked": ["go-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "positive",
+      "prompt": "Add integration tests behind a build tag to my Go service",
+      "invoked": ["go-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "positive",
+      "prompt": "Write table-driven Go tests with t.Parallel and run them with the race detector",
+      "invoked": ["go-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "positive",
+      "prompt": "Add integration tests behind a build tag to my Go service",
+      "invoked": ["go-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "negative",
+      "prompt": "Write Jest tests for this React component",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "positive",
+      "prompt": "Add integration tests behind a build tag to my Go service",
+      "invoked": ["go-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "go-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Java service class with Spring",
+      "invoked": ["implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "negative",
+      "prompt": "Write Jest tests for this React component",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "negative",
+      "prompt": "Write Jest tests for this React component",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "negative",
+      "prompt": "Implement a new Go feature package",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "negative",
+      "prompt": "Implement a new Go feature package",
+      "invoked": ["go-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "negative",
+      "prompt": "Implement a new Go feature package",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "negative",
+      "prompt": "Write cargo tests for this Rust crate",
+      "invoked": ["rs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "negative",
+      "prompt": "Write cargo tests for this Rust crate",
+      "invoked": ["rs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "go-test",
+      "kind": "negative",
+      "prompt": "Write cargo tests for this Rust crate",
+      "invoked": ["rs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "positive",
+      "prompt": "Add a Tauri Android plugin command in Kotlin that resolves the invoke with the battery level",
+      "invoked": ["kt-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "positive",
+      "prompt": "Add a Tauri Android plugin command in Kotlin that resolves the invoke with the battery level",
+      "invoked": ["kt-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "positive",
+      "prompt": "Model the screen state of my Android module as a sealed interface with coroutines in Kotlin",
+      "invoked": ["kt-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "positive",
+      "prompt": "Add a Tauri Android plugin command in Kotlin that resolves the invoke with the battery level",
+      "invoked": ["kt-implementation", "kt-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "negative",
+      "prompt": "Write MockK tests for this Kotlin repository class",
+      "invoked": ["kt-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "negative",
+      "prompt": "Write MockK tests for this Kotlin repository class",
+      "invoked": ["kt-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "negative",
+      "prompt": "Write MockK tests for this Kotlin repository class",
+      "invoked": ["kt-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "positive",
+      "prompt": "Model the screen state of my Android module as a sealed interface with coroutines in Kotlin",
+      "invoked": ["kt-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "positive",
+      "prompt": "Model the screen state of my Android module as a sealed interface with coroutines in Kotlin",
+      "invoked": ["kt-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Java controller with Spring Boot for my backend",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Rust Tauri command with serde arguments",
+      "invoked": ["rs-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Rust Tauri command with serde arguments",
+      "invoked": ["rs-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Rust Tauri command with serde arguments",
+      "invoked": ["rs-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Java controller with Spring Boot for my backend",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "positive",
+      "prompt": "Write JUnit 5 tests with MockK and runTest for this Kotlin view model",
+      "invoked": ["kt-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "positive",
+      "prompt": "Write JUnit 5 tests with MockK and runTest for this Kotlin view model",
+      "invoked": ["kt-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "positive",
+      "prompt": "Write JUnit 5 tests with MockK and runTest for this Kotlin view model",
+      "invoked": ["kt-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "positive",
+      "prompt": "Add an instrumented test under src/androidTest for my Android module",
+      "invoked": ["kt-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "positive",
+      "prompt": "Add an instrumented test under src/androidTest for my Android module",
+      "invoked": ["kt-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "kt-implementation",
+      "kind": "negative",
+      "prompt": "Implement a Java controller with Spring Boot for my backend",
+      "invoked": ["implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "positive",
+      "prompt": "Add an instrumented test under src/androidTest for my Android module",
+      "invoked": ["kt-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "negative",
+      "prompt": "Implement a new Kotlin data layer with a version catalog entry",
+      "invoked": ["kt-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "negative",
+      "prompt": "Implement a new Kotlin data layer with a version catalog entry",
+      "invoked": ["kt-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "negative",
+      "prompt": "Write Vitest tests for the TypeScript side of my Tauri app",
+      "invoked": ["ts-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "negative",
+      "prompt": "Implement a new Kotlin data layer with a version catalog entry",
+      "invoked": ["kt-implementation", "kt-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "negative",
+      "prompt": "Write Vitest tests for the TypeScript side of my Tauri app",
+      "invoked": ["ts-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "negative",
+      "prompt": "Write Vitest tests for the TypeScript side of my Tauri app",
+      "invoked": ["ts-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "negative",
+      "prompt": "Write cargo tests for the Rust core of my Tauri app",
+      "invoked": ["rs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "negative",
+      "prompt": "Write cargo tests for the Rust core of my Tauri app",
+      "invoked": ["rs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "kt-test",
+      "kind": "negative",
+      "prompt": "Write cargo tests for the Rust core of my Tauri app",
+      "invoked": ["rs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "positive",
+      "prompt": "Make this Swift package compile under Swift 6 strict concurrency with an actor for the cache",
+      "invoked": ["swift-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "positive",
+      "prompt": "Add a Tauri iOS plugin command in Swift that resolves the invoke with the battery level",
+      "invoked": ["swift-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "positive",
+      "prompt": "Add a Tauri iOS plugin command in Swift that resolves the invoke with the battery level",
+      "invoked": ["swift-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "negative",
+      "prompt": "Write Swift Testing tests with #expect for this Swift parser",
+      "invoked": ["swift-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "positive",
+      "prompt": "Add a Tauri iOS plugin command in Swift that resolves the invoke with the battery level",
+      "invoked": ["swift-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "positive",
+      "prompt": "Make this Swift package compile under Swift 6 strict concurrency with an actor for the cache",
+      "invoked": ["swift-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "positive",
+      "prompt": "Make this Swift package compile under Swift 6 strict concurrency with an actor for the cache",
+      "invoked": ["swift-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "negative",
+      "prompt": "Write Swift Testing tests with #expect for this Swift parser",
+      "invoked": ["swift-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "negative",
+      "prompt": "Write Swift Testing tests with #expect for this Swift parser",
+      "invoked": ["swift-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "negative",
+      "prompt": "Implement the Rust side of my Tauri mobile plugin",
+      "invoked": ["rs-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "negative",
+      "prompt": "Implement the Rust side of my Tauri mobile plugin",
+      "invoked": ["rs-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "negative",
+      "prompt": "Implement the Rust side of my Tauri mobile plugin",
+      "invoked": ["rs-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "negative",
+      "prompt": "Add a Tauri Android plugin command in Kotlin",
+      "invoked": ["kt-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "positive",
+      "prompt": "Write Swift Testing tests with #expect and a hand-written fake for this Swift package",
+      "invoked": ["swift-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "negative",
+      "prompt": "Add a Tauri Android plugin command in Kotlin",
+      "invoked": ["kt-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "positive",
+      "prompt": "Write Swift Testing tests with #expect and a hand-written fake for this Swift package",
+      "invoked": ["swift-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "positive",
+      "prompt": "Write Swift Testing tests with #expect and a hand-written fake for this Swift package",
+      "invoked": ["swift-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "swift-implementation",
+      "kind": "negative",
+      "prompt": "Add a Tauri Android plugin command in Kotlin",
+      "invoked": ["kt-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "positive",
+      "prompt": "Run swift test and add a parameterized @Test for the date parser",
+      "invoked": ["swift-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "positive",
+      "prompt": "Run swift test and add a parameterized @Test for the date parser",
+      "invoked": ["swift-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "positive",
+      "prompt": "Run swift test and add a parameterized @Test for the date parser",
+      "invoked": ["swift-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "negative",
+      "prompt": "Write JUnit 5 tests with MockK for this Kotlin view model",
+      "invoked": ["kt-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "negative",
+      "prompt": "Write JUnit 5 tests with MockK for this Kotlin view model",
+      "invoked": ["kt-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "negative",
+      "prompt": "Write JUnit 5 tests with MockK for this Kotlin view model",
+      "invoked": ["kt-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "negative",
+      "prompt": "Implement a new Swift actor in Sources for the download queue",
+      "invoked": ["swift-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "negative",
+      "prompt": "Implement a new Swift actor in Sources for the download queue",
+      "invoked": ["swift-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "negative",
+      "prompt": "Write cargo tests for the Rust side of my Tauri mobile plugin",
+      "invoked": ["rs-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "negative",
+      "prompt": "Write cargo tests for the Rust side of my Tauri mobile plugin",
+      "invoked": ["rs-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "negative",
+      "prompt": "Implement a new Swift actor in Sources for the download queue",
+      "invoked": ["swift-implementation", "swift-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "swift-test",
+      "kind": "negative",
+      "prompt": "Write cargo tests for the Rust side of my Tauri mobile plugin",
+      "invoked": ["rs-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "positive",
+      "prompt": "Review this code and rate findings by severity",
+      "invoked": ["code-review"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "positive",
+      "prompt": "Review this code and rate findings by severity",
+      "invoked": ["code-review"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "positive",
+      "prompt": "Review this code and rate findings by severity",
+      "invoked": ["code-review"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "positive",
+      "prompt": "Do a code review of the files I changed against the language rules",
+      "invoked": ["code-review", "detect-techstack"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "positive",
+      "prompt": "Review my diff: it changes login.component.ts and login.component.html, check the UX too",
+      "invoked": ["code-review"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "positive",
+      "prompt": "Do a code review of the files I changed against the language rules",
+      "invoked": ["code-review", "detect-techstack"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "positive",
+      "prompt": "Do a code review of the files I changed against the language rules",
+      "invoked": ["code-review", "detect-techstack"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "positive",
+      "prompt": "Review my diff: it changes login.component.ts and login.component.html, check the UX too",
+      "invoked": ["code-review"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "positive",
+      "prompt": "Review my diff: it changes login.component.ts and login.component.html, check the UX too",
+      "invoked": ["code-review"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "negative",
+      "prompt": "Run a parallel multi-dimension review of PR #77",
+      "invoked": ["code-review"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "negative",
+      "prompt": "Run a parallel multi-dimension review of PR #77",
+      "invoked": ["code-review"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "negative",
+      "prompt": "Fix this failing test, I do not know why it breaks",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "negative",
+      "prompt": "Run a parallel multi-dimension review of PR #77",
+      "invoked": ["code-review"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "negative",
+      "prompt": "Fix this failing test, I do not know why it breaks",
+      "invoked": ["diagnose"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "code-review",
+      "kind": "negative",
+      "prompt": "Fix this failing test, I do not know why it breaks",
+      "invoked": ["diagnose"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "positive",
+      "prompt": "Detect the tech stack of this project",
+      "invoked": ["detect-techstack"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "positive",
+      "prompt": "Detect the tech stack of this project",
+      "invoked": ["detect-techstack"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "positive",
+      "prompt": "Detect the tech stack of this project",
+      "invoked": ["detect-techstack"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "positive",
+      "prompt": "Which language skills apply to this repository? Give me the JSON report",
+      "invoked": ["detect-techstack"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "positive",
+      "prompt": "Which language skills apply to this repository? Give me the JSON report",
+      "invoked": ["detect-techstack"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "positive",
+      "prompt": "Which language skills apply to this repository? Give me the JSON report",
+      "invoked": ["detect-techstack"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "negative",
+      "prompt": "Scaffold a new TypeScript project",
+      "invoked": ["ts-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "negative",
+      "prompt": "Scaffold a new TypeScript project",
+      "invoked": ["ts-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "negative",
+      "prompt": "Implement a new feature in the existing code",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "negative",
+      "prompt": "Scaffold a new TypeScript project",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "negative",
+      "prompt": "Implement a new feature in the existing code",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "detect-techstack",
+      "kind": "negative",
+      "prompt": "Implement a new feature in the existing code",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "positive",
+      "prompt": "The login endpoint started returning HTTP 500 after yesterday's deploy and nobody knows why. Diagnose the bug: build a reproducible feedback loop, find the root cause and fix it with a regression test.",
+      "invoked": ["diagnose"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "positive",
+      "prompt": "The login endpoint started returning HTTP 500 after yesterday's deploy and nobody knows why. Diagnose the bug: build a reproducible feedback loop, find the root cause and fix it with a regression test.",
+      "invoked": ["diagnose"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "positive",
+      "prompt": "The login endpoint started returning HTTP 500 after yesterday's deploy and nobody knows why. Diagnose the bug: build a reproducible feedback loop, find the root cause and fix it with a regression test.",
+      "invoked": ["diagnose"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "positive",
+      "prompt": "Our order-sync integration test fails about one run in five, only on CI. Diagnose why it is flaky, work out the cause step by step and fix it with a regression test.",
+      "invoked": ["diagnose"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "positive",
+      "prompt": "Our order-sync integration test fails about one run in five, only on CI. Diagnose why it is flaky, work out the cause step by step and fix it with a regression test.",
+      "invoked": ["diagnose"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "negative",
+      "prompt": "Add a new endpoint for listing orders",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "negative",
+      "prompt": "Add a new endpoint for listing orders",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "positive",
+      "prompt": "Our order-sync integration test fails about one run in five, only on CI. Diagnose why it is flaky, work out the cause step by step and fix it with a regression test.",
+      "invoked": ["diagnose"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "negative",
+      "prompt": "Review my changes for style issues",
+      "invoked": ["code-review"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "negative",
+      "prompt": "Add a new endpoint for listing orders",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "negative",
+      "prompt": "Review my changes for style issues",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "diagnose",
+      "kind": "negative",
+      "prompt": "Review my changes for style issues",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "positive",
+      "prompt": "Implement a retry helper with exponential backoff and jitter for our HTTP client, including tests for the happy path, the edge cases and the error cases, then run the build and the tests.",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "positive",
+      "prompt": "Implement a retry helper with exponential backoff and jitter for our HTTP client, including tests for the happy path, the edge cases and the error cases, then run the build and the tests.",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "positive",
+      "prompt": "Implement a retry helper with exponential backoff and jitter for our HTTP client, including tests for the happy path, the edge cases and the error cases, then run the build and the tests.",
+      "invoked": ["implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "positive",
+      "prompt": "Add a feature to export the monthly sales report as CSV in this codebase: write the code with tests for it, check the conventions of the language and run the test suite before you finish.",
+      "invoked": ["implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "positive",
+      "prompt": "Add a feature to export the monthly sales report as CSV in this codebase: write the code with tests for it, check the conventions of the language and run the test suite before you finish.",
+      "invoked": ["implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "positive",
+      "prompt": "Add a feature to export the monthly sales report as CSV in this codebase: write the code with tests for it, check the conventions of the language and run the test suite before you finish.",
+      "invoked": ["implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "negative",
+      "prompt": "Plan issue #42 into PBIs",
+      "invoked": ["planner"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "negative",
+      "prompt": "Plan issue #42 into PBIs",
+      "invoked": ["planner", "detect-techstack"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "negative",
+      "prompt": "Fix the crash when the config file is missing",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "negative",
+      "prompt": "Fix the crash when the config file is missing",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "negative",
+      "prompt": "Plan issue #42 into PBIs",
+      "invoked": ["planner"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "implementation",
+      "kind": "negative",
+      "prompt": "Fix the crash when the config file is missing",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "positive",
+      "prompt": "Load the approved project lessons for the review role in this TypeScript repo",
+      "invoked": ["lessons"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "positive",
+      "prompt": "Load the approved project lessons for the review role in this TypeScript repo",
+      "invoked": ["lessons"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "positive",
+      "prompt": "Load the approved project lessons for the review role in this TypeScript repo",
+      "invoked": ["lessons"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "positive",
+      "prompt": "Show me the lessons from .agents/lessons that apply when I implement in Python",
+      "invoked": ["lessons"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "positive",
+      "prompt": "Show me the lessons from .agents/lessons that apply when I implement in Python",
+      "invoked": ["lessons"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "positive",
+      "prompt": "Show me the lessons from .agents/lessons that apply when I implement in Python",
+      "invoked": ["lessons"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "negative",
+      "prompt": "Run a retrospective of the last delivery run",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "negative",
+      "prompt": "Run a retrospective of the last delivery run",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "negative",
+      "prompt": "Run a retrospective of the last delivery run",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "negative",
+      "prompt": "Review my changes against the acceptance criteria",
+      "invoked": ["code-review"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "negative",
+      "prompt": "Review my changes against the acceptance criteria",
+      "invoked": ["code-review", "detect-techstack"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "positive",
+      "prompt": "Implement a TypeScript module with strict types and Vitest tests",
+      "invoked": ["ts-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "lessons",
+      "kind": "negative",
+      "prompt": "Review my changes against the acceptance criteria",
+      "invoked": ["code-review", "detect-techstack"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "positive",
+      "prompt": "Implement a TypeScript module with strict types and Vitest tests",
+      "invoked": ["ts-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "positive",
+      "prompt": "Implement a TypeScript module with strict types and Vitest tests",
+      "invoked": ["ts-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "positive",
+      "prompt": "Which TypeScript conventions apply when I add this function?",
+      "invoked": ["ts-implementation", "ts-test", "implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "positive",
+      "prompt": "Which TypeScript conventions apply when I add this function?",
+      "invoked": ["ts-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "positive",
+      "prompt": "Which TypeScript conventions apply when I add this function?",
+      "invoked": ["ts-implementation", "implementation", "ts-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "negative",
+      "prompt": "Scaffold a new TypeScript CLI project",
+      "invoked": ["ts-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "negative",
+      "prompt": "Scaffold a new TypeScript CLI project",
+      "invoked": ["ts-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "negative",
+      "prompt": "Scaffold a new TypeScript CLI project",
+      "invoked": ["ts-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "negative",
+      "prompt": "Implement an Angular component with signals",
+      "invoked": ["ng-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "negative",
+      "prompt": "Implement an Angular component with signals",
+      "invoked": ["ng-implementation"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ts-implementation",
+      "kind": "negative",
+      "prompt": "Implement an Angular component with signals",
+      "invoked": ["ng-implementation"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "positive",
+      "prompt": "Write Vitest tests for this TypeScript function with mocks",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "positive",
+      "prompt": "Write Vitest tests for this TypeScript function with mocks",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "positive",
+      "prompt": "Write Vitest tests for this TypeScript function with mocks",
+      "invoked": ["ts-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "negative",
+      "prompt": "Write pytest tests for this Python function",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "positive",
+      "prompt": "Configure Vitest coverage and file naming for the project",
+      "invoked": ["ts-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "negative",
+      "prompt": "Write pytest tests for this Python function",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "positive",
+      "prompt": "Configure Vitest coverage and file naming for the project",
+      "invoked": ["ts-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "negative",
+      "prompt": "Write pytest tests for this Python function",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "positive",
+      "prompt": "Configure Vitest coverage and file naming for the project",
+      "invoked": ["ts-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "negative",
+      "prompt": "Write a TestBed test for an Angular component",
+      "invoked": ["ng-test"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "negative",
+      "prompt": "Write a TestBed test for an Angular component",
+      "invoked": ["ng-test"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ts-test",
+      "kind": "negative",
+      "prompt": "Write a TestBed test for an Angular component",
+      "invoked": ["ng-test"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "positive",
+      "prompt": "Implement GitHub issue #266 in this repository: read the issue with gh, follow its acceptance criteria, work on the right branch and commit with the issue reference.",
+      "invoked": ["github-issue"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "positive",
+      "prompt": "Implement GitHub issue #266 in this repository: read the issue with gh, follow its acceptance criteria, work on the right branch and commit with the issue reference.",
+      "invoked": ["github-issue"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "positive",
+      "prompt": "Implement GitHub issue #266 in this repository: read the issue with gh, follow its acceptance criteria, work on the right branch and commit with the issue reference.",
+      "invoked": ["github-issue"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "positive",
+      "prompt": "Work through all open PBIs of the epic Skill Quality in batch: read each GitHub issue, implement them one after the other in the issue hierarchy order and report which ones are done.",
+      "invoked": ["github-issue"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "positive",
+      "prompt": "Work through all open PBIs of the epic Skill Quality in batch: read each GitHub issue, implement them one after the other in the issue hierarchy order and report which ones are done.",
+      "invoked": ["github-issue"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "positive",
+      "prompt": "Work through all open PBIs of the epic Skill Quality in batch: read each GitHub issue, implement them one after the other in the issue hierarchy order and report which ones are done.",
+      "invoked": ["github-issue"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "negative",
+      "prompt": "Create a pull request for the current branch",
+      "invoked": ["github-pull-request"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "negative",
+      "prompt": "Create a pull request for the current branch",
+      "invoked": ["github-pull-request"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "negative",
+      "prompt": "Create a pull request for the current branch",
+      "invoked": ["github-pull-request"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "negative",
+      "prompt": "Cut a release branch",
+      "invoked": ["github-release"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Create a PR for the current branch",
+      "invoked": ["github-pull-request"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "negative",
+      "prompt": "Cut a release branch",
+      "invoked": ["github-release"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-issue",
+      "kind": "negative",
+      "prompt": "Cut a release branch",
+      "invoked": ["github-release"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Create a PR for the current branch",
+      "invoked": ["github-pull-request"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Open a pull request linked to issue #266",
+      "invoked": ["github-pull-request"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Create a PR for the current branch",
+      "invoked": ["github-pull-request"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Open a pull request linked to issue #266",
+      "invoked": ["github-pull-request"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Open a pull request linked to issue #266",
+      "invoked": ["github-pull-request"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Create a PR for the button color change in the settings page with before and after screenshots",
+      "invoked": ["github-pull-request"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Create a PR for the button color change in the settings page with before and after screenshots",
+      "invoked": ["github-pull-request"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Create a PR for the button color change in the settings page with before and after screenshots",
+      "invoked": ["github-pull-request"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Create a PR for the refactor of the parser and state its risk and that there is no visual proof",
+      "invoked": ["github-pull-request"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "negative",
+      "prompt": "Finish the release with the release PR and changelog",
+      "invoked": ["github-release"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Create a PR for the refactor of the parser and state its risk and that there is no visual proof",
+      "invoked": ["github-pull-request"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "positive",
+      "prompt": "Create a PR for the refactor of the parser and state its risk and that there is no visual proof",
+      "invoked": ["github-pull-request"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "negative",
+      "prompt": "Implement GitHub issue #301 end to end",
+      "invoked": ["github-issue"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "negative",
+      "prompt": "Implement GitHub issue #301 end to end",
+      "invoked": ["github-issue"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "negative",
+      "prompt": "Finish the release with the release PR and changelog",
+      "invoked": ["github-release"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "negative",
+      "prompt": "Finish the release with the release PR and changelog",
+      "invoked": ["github-release"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-pull-request",
+      "kind": "negative",
+      "prompt": "Implement GitHub issue #301 end to end",
+      "invoked": ["github-issue"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "positive",
+      "prompt": "Cut a release from the rolling release branch",
+      "invoked": ["github-release"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "positive",
+      "prompt": "Cut a release from the rolling release branch",
+      "invoked": ["github-release"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "positive",
+      "prompt": "Cut a release from the rolling release branch",
+      "invoked": ["github-release"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "positive",
+      "prompt": "Finish the release and generate the changelog",
+      "invoked": ["github-release"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "positive",
+      "prompt": "Finish the release and generate the changelog",
+      "invoked": ["github-release"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "positive",
+      "prompt": "Finish the release and generate the changelog",
+      "invoked": ["github-release"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "negative",
+      "prompt": "Create a PR for my feature branch",
+      "invoked": ["github-pull-request"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "negative",
+      "prompt": "Break the epic into features and size them",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "negative",
+      "prompt": "Create a PR for my feature branch",
+      "invoked": ["github-pull-request"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "negative",
+      "prompt": "Break the epic into features and size them",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "negative",
+      "prompt": "Create a PR for my feature branch",
+      "invoked": ["github-pull-request"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-release",
+      "kind": "negative",
+      "prompt": "Break the epic into features and size them",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "positive",
+      "prompt": "Set up GitHub Pages for this repository with a VitePress site in site/",
+      "invoked": ["github-pages"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "positive",
+      "prompt": "Publish our documentation site on GitHub Pages with an Actions workflow",
+      "invoked": ["github-pages"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "positive",
+      "prompt": "Set up GitHub Pages for this repository with a VitePress site in site/",
+      "invoked": ["github-pages"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "positive",
+      "prompt": "Set up GitHub Pages for this repository with a VitePress site in site/",
+      "invoked": ["github-pages"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "negative",
+      "prompt": "Tag and publish the next version of the package",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "positive",
+      "prompt": "Publish our documentation site on GitHub Pages with an Actions workflow",
+      "invoked": ["github-pages"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "negative",
+      "prompt": "Tag and publish the next version of the package",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "positive",
+      "prompt": "Publish our documentation site on GitHub Pages with an Actions workflow",
+      "invoked": ["github-pages"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "negative",
+      "prompt": "Tag and publish the next version of the package",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "positive",
+      "prompt": "Lint the GitHub Actions workflows before I push",
+      "invoked": ["github-workflow-lint"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "negative",
+      "prompt": "Create a PR for the docs change of issue #12",
+      "invoked": ["github-pull-request"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "negative",
+      "prompt": "Create a PR for the docs change of issue #12",
+      "invoked": ["github-pull-request"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-pages",
+      "kind": "negative",
+      "prompt": "Create a PR for the docs change of issue #12",
+      "invoked": ["github-pull-request"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "positive",
+      "prompt": "Lint the GitHub Actions workflows before I push",
+      "invoked": ["github-workflow-lint"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "positive",
+      "prompt": "Check .github/workflows for broken expressions and security issues",
+      "invoked": ["github-workflow-lint"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "positive",
+      "prompt": "Lint the GitHub Actions workflows before I push",
+      "invoked": ["github-workflow-lint"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "positive",
+      "prompt": "Check .github/workflows for broken expressions and security issues",
+      "invoked": ["github-workflow-lint"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "positive",
+      "prompt": "Check .github/workflows for broken expressions and security issues",
+      "invoked": ["github-workflow-lint"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "negative",
+      "prompt": "Set up GitHub Pages for this repository",
+      "invoked": ["github-pages"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "negative",
+      "prompt": "Set up GitHub Pages for this repository",
+      "invoked": ["github-pages"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "negative",
+      "prompt": "Set up GitHub Pages for this repository",
+      "invoked": ["github-pages"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "negative",
+      "prompt": "Write the changelog for the next release",
+      "invoked": ["github-release"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "negative",
+      "prompt": "Write the changelog for the next release",
+      "invoked": ["github-release"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-workflow-lint",
+      "kind": "negative",
+      "prompt": "Write the changelog for the next release",
+      "invoked": ["github-release"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "positive",
+      "prompt": "Which milestone are we working on and which of its issues are ready or blocked?",
+      "invoked": ["github-milestone"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "positive",
+      "prompt": "Which milestone are we working on and which of its issues are ready or blocked?",
+      "invoked": ["github-milestone"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "positive",
+      "prompt": "List all milestones of this repository with their progress",
+      "invoked": ["github-milestone"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "positive",
+      "prompt": "Which milestone are we working on and which of its issues are ready or blocked?",
+      "invoked": ["github-milestone"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "positive",
+      "prompt": "List all milestones of this repository with their progress",
+      "invoked": ["github-milestone"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "positive",
+      "prompt": "List all milestones of this repository with their progress",
+      "invoked": ["github-milestone"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "positive",
+      "prompt": "Create the milestone 1.3.0",
+      "invoked": ["github-milestone"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "positive",
+      "prompt": "Create the milestone 1.3.0",
+      "invoked": ["github-milestone"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "positive",
+      "prompt": "Create the milestone 1.3.0",
+      "invoked": ["github-milestone"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "negative",
+      "prompt": "Open the release PR from release/next into main",
+      "invoked": ["github-release"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "negative",
+      "prompt": "Open the release PR from release/next into main",
+      "invoked": ["github-release"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "negative",
+      "prompt": "Deliver all PBIs of milestone 1.2.0",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "negative",
+      "prompt": "Open the release PR from release/next into main",
+      "invoked": ["github-release"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "negative",
+      "prompt": "Deliver all PBIs of milestone 1.2.0",
+      "invoked": ["github-milestone"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "negative",
+      "prompt": "Plan Feature #120 into PBIs",
+      "invoked": ["planner"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "negative",
+      "prompt": "Deliver all PBIs of milestone 1.2.0",
+      "invoked": ["github-milestone"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "negative",
+      "prompt": "Plan Feature #120 into PBIs",
+      "invoked": ["planner"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "positive",
+      "prompt": "Grill me on the open decisions of issue #42",
+      "invoked": ["grill-me"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "positive",
+      "prompt": "Grill me on the open decisions of issue #42",
+      "invoked": ["grill-me"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "github-milestone",
+      "kind": "negative",
+      "prompt": "Plan Feature #120 into PBIs",
+      "invoked": ["planner"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "positive",
+      "prompt": "Grill me on the open decisions of issue #42",
+      "invoked": ["grill-me"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "positive",
+      "prompt": "Ask me every open question of this plan before we start",
+      "invoked": ["grill-me"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "positive",
+      "prompt": "Ask me every open question of this plan before we start",
+      "invoked": ["grill-me"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "positive",
+      "prompt": "Ask me every open question of this plan before we start",
+      "invoked": ["grill-me"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "negative",
+      "prompt": "Split Feature #120 into PBIs with sizes",
+      "invoked": ["planner"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "negative",
+      "prompt": "Split Feature #120 into PBIs with sizes",
+      "invoked": ["planner"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "negative",
+      "prompt": "Split Feature #120 into PBIs with sizes",
+      "invoked": ["planner"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "negative",
+      "prompt": "Write the release notes for 3.3.0",
+      "invoked": ["github-release"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "negative",
+      "prompt": "Write the release notes for 3.3.0",
+      "invoked": ["github-release"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "grill-me",
+      "kind": "negative",
+      "prompt": "Write the release notes for 3.3.0",
+      "invoked": ["github-release"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "positive",
+      "prompt": "Write an ADR for moving the realtime service to its own container",
+      "invoked": ["adr"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "positive",
+      "prompt": "Record this decision as an ADR and supersede ADR 0020 in part",
+      "invoked": ["adr"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "positive",
+      "prompt": "Write an ADR for moving the realtime service to its own container",
+      "invoked": ["adr"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "positive",
+      "prompt": "Record this decision as an ADR and supersede ADR 0020 in part",
+      "invoked": ["adr"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "positive",
+      "prompt": "Write an ADR for moving the realtime service to its own container",
+      "invoked": ["adr"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "negative",
+      "prompt": "Update the spec of the BFF",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "positive",
+      "prompt": "Record this decision as an ADR and supersede ADR 0020 in part",
+      "invoked": ["adr"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "negative",
+      "prompt": "Update the spec of the BFF",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "negative",
+      "prompt": "Update the spec of the BFF",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "negative",
+      "prompt": "Plan Feature #64 into PBIs",
+      "invoked": ["planner"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "negative",
+      "prompt": "Plan Feature #64 into PBIs",
+      "invoked": ["planner"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "adr",
+      "kind": "negative",
+      "prompt": "Plan Feature #64 into PBIs",
+      "invoked": ["planner"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "positive",
+      "prompt": "Add the term Tier to the glossary with its definition and the synonyms to avoid",
+      "invoked": ["glossary"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "positive",
+      "prompt": "What do we call this concept? Settle one canonical term in GLOSSARY.md",
+      "invoked": ["glossary"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "positive",
+      "prompt": "Add the term Tier to the glossary with its definition and the synonyms to avoid",
+      "invoked": ["glossary"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "positive",
+      "prompt": "What do we call this concept? Settle one canonical term in GLOSSARY.md",
+      "invoked": ["glossary"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "positive",
+      "prompt": "Add the term Tier to the glossary with its definition and the synonyms to avoid",
+      "invoked": ["glossary"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "positive",
+      "prompt": "What do we call this concept? Settle one canonical term in GLOSSARY.md",
+      "invoked": ["glossary"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "negative",
+      "prompt": "Define the glossary of terms in my school vocabulary lesson",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "negative",
+      "prompt": "Define the glossary of terms in my school vocabulary lesson",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "negative",
+      "prompt": "Translate this paragraph into French",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "negative",
+      "prompt": "Translate this paragraph into French",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "negative",
+      "prompt": "Translate this paragraph into French",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "glossary",
+      "kind": "negative",
+      "prompt": "Define the glossary of terms in my school vocabulary lesson",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "positive",
+      "prompt": "Grandfather the current violations of this lint rule so that new ones fail the check",
+      "invoked": ["ratchet"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "positive",
+      "prompt": "Add a ratchet for the eslint no-explicit-any rule with a baseline of the existing violations",
+      "invoked": ["ratchet"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "positive",
+      "prompt": "Add a ratchet for the eslint no-explicit-any rule with a baseline of the existing violations",
+      "invoked": ["ratchet"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "positive",
+      "prompt": "Add a ratchet for the eslint no-explicit-any rule with a baseline of the existing violations",
+      "invoked": ["ratchet"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "positive",
+      "prompt": "Grandfather the current violations of this lint rule so that new ones fail the check",
+      "invoked": ["ratchet"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "positive",
+      "prompt": "Grandfather the current violations of this lint rule so that new ones fail the check",
+      "invoked": ["ratchet"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "negative",
+      "prompt": "Format the changed files",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "negative",
+      "prompt": "Format the changed files",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "negative",
+      "prompt": "Format the changed files",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "negative",
+      "prompt": "Write an ADR for the new queue",
+      "invoked": ["adr"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "negative",
+      "prompt": "Write an ADR for the new queue",
+      "invoked": ["adr"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ratchet",
+      "kind": "negative",
+      "prompt": "Write an ADR for the new queue",
+      "invoked": ["adr"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "positive",
+      "prompt": "Add an ast-grep rule that bans console.log after the incident in #412",
+      "invoked": ["ast-grep-rules"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "positive",
+      "prompt": "Check that every ast-grep rule has a message and a rule test",
+      "invoked": ["ast-grep-rules"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "positive",
+      "prompt": "Add an ast-grep rule that bans console.log after the incident in #412",
+      "invoked": ["ast-grep-rules"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "positive",
+      "prompt": "Add an ast-grep rule that bans console.log after the incident in #412",
+      "invoked": ["ast-grep-rules"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "positive",
+      "prompt": "Check that every ast-grep rule has a message and a rule test",
+      "invoked": ["ast-grep-rules"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "positive",
+      "prompt": "Check that every ast-grep rule has a message and a rule test",
+      "invoked": ["ast-grep-rules"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "negative",
+      "prompt": "Rename the variable in this function",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "negative",
+      "prompt": "Add a ratchet for skipped tests",
+      "invoked": ["ratchet"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "negative",
+      "prompt": "Add a ratchet for skipped tests",
+      "invoked": ["ratchet"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "negative",
+      "prompt": "Rename the variable in this function",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "negative",
+      "prompt": "Rename the variable in this function",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ast-grep-rules",
+      "kind": "negative",
+      "prompt": "Add a ratchet for skipped tests",
+      "invoked": ["ratchet"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Add a UI style guide to this project so agents stop drifting from our design",
+      "invoked": ["ui-styleguide"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Add a UI style guide to this project so agents stop drifting from our design",
+      "invoked": ["ui-styleguide"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Add a UI style guide to this project so agents stop drifting from our design",
+      "invoked": ["ui-styleguide"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Create docs/STYLEGUIDE.md with deep-dive files for color and components",
+      "invoked": ["ui-styleguide"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Update the style guide: our UI code has moved on since it was written",
+      "invoked": ["ui-styleguide"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Update the style guide: our UI code has moved on since it was written",
+      "invoked": ["ui-styleguide"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Update the style guide: our UI code has moved on since it was written",
+      "invoked": ["ui-styleguide"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Create docs/STYLEGUIDE.md with deep-dive files for color and components",
+      "invoked": ["ui-styleguide"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Create docs/STYLEGUIDE.md with deep-dive files for color and components",
+      "invoked": ["ui-styleguide"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Audit the UI against the style guide",
+      "invoked": ["ui-styleguide"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Audit the UI against the style guide",
+      "invoked": ["ui-styleguide"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Audit the UI against the style guide",
+      "invoked": ["ui-styleguide"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Add a style guide on Helix to this app",
+      "invoked": ["ui-styleguide"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Add a style guide on Helix to this app",
+      "invoked": ["ui-styleguide"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "positive",
+      "prompt": "Add a style guide on Helix to this app",
+      "invoked": ["ui-styleguide"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "negative",
+      "prompt": "Record the decision to use Postgres as an ADR",
+      "invoked": ["adr"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "negative",
+      "prompt": "Fix the failing login test",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "negative",
+      "prompt": "Record the decision to use Postgres as an ADR",
+      "invoked": ["adr"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "negative",
+      "prompt": "Fix the failing login test",
+      "invoked": ["diagnose"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "negative",
+      "prompt": "Record the decision to use Postgres as an ADR",
+      "invoked": ["adr"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "ui-styleguide",
+      "kind": "negative",
+      "prompt": "Fix the failing login test",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "positive",
+      "prompt": "Prototype the retry and cancel state model in a single HTML file before we plan the Feature",
+      "invoked": ["prototype"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "positive",
+      "prompt": "Build three UI variants of the settings page on one route that I can switch with a URL parameter",
+      "invoked": ["prototype"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "positive",
+      "prompt": "Prototype the retry and cancel state model in a single HTML file before we plan the Feature",
+      "invoked": ["prototype"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "positive",
+      "prompt": "Prototype the retry and cancel state model in a single HTML file before we plan the Feature",
+      "invoked": ["prototype"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "negative",
+      "prompt": "Implement the settings page with tests and open a pull request",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "negative",
+      "prompt": "Implement the settings page with tests and open a pull request",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "negative",
+      "prompt": "Implement the settings page with tests and open a pull request",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "negative",
+      "prompt": "Write an ADR for the choice of state library",
+      "invoked": ["adr"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "negative",
+      "prompt": "Write an ADR for the choice of state library",
+      "invoked": ["adr"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "positive",
+      "prompt": "Build three UI variants of the settings page on one route that I can switch with a URL parameter",
+      "invoked": ["prototype"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "negative",
+      "prompt": "Write an ADR for the choice of state library",
+      "invoked": ["adr"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "prototype",
+      "kind": "positive",
+      "prompt": "Build three UI variants of the settings page on one route that I can switch with a URL parameter",
+      "invoked": ["prototype"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "positive",
+      "prompt": "Our AGENTS.md is too big, slim it down",
+      "invoked": ["agents-md"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "positive",
+      "prompt": "Our AGENTS.md is too big, slim it down",
+      "invoked": ["agents-md"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "positive",
+      "prompt": "Our AGENTS.md is too big, slim it down",
+      "invoked": ["agents-md"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "positive",
+      "prompt": "Write an AGENTS.md for this repository",
+      "invoked": ["agents-md"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "positive",
+      "prompt": "Write an AGENTS.md for this repository",
+      "invoked": ["agents-md"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "positive",
+      "prompt": "Write an AGENTS.md for this repository",
+      "invoked": ["agents-md"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "negative",
+      "prompt": "Summarize the open pull requests",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "negative",
+      "prompt": "Summarize the open pull requests",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "negative",
+      "prompt": "Add a UI style guide to this project",
+      "invoked": ["ui-styleguide"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "negative",
+      "prompt": "Add a UI style guide to this project",
+      "invoked": ["ui-styleguide"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "negative",
+      "prompt": "Summarize the open pull requests",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "agents-md",
+      "kind": "negative",
+      "prompt": "Add a UI style guide to this project",
+      "invoked": ["ui-styleguide"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "Check the poimen host adapter: start, wait for and read one worker",
+      "invoked": ["host-poimen"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "The brief says start-worker and wait-any; we are in poimen, which MCP tools are these?",
+      "invoked": ["host-poimen"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "Check the poimen host adapter: start, wait for and read one worker",
+      "invoked": ["host-poimen"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "Check the poimen host adapter: start, wait for and read one worker",
+      "invoked": ["host-poimen"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "The brief says start-worker and wait-any; we are in poimen, which MCP tools are these?",
+      "invoked": ["host-poimen"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "The brief says start-worker and wait-any; we are in poimen, which MCP tools are these?",
+      "invoked": ["host-poimen"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "I run in poimen. Split this refactor across three worker agents, one worktree each, wait for them and collect their reports.",
+      "invoked": ["host-poimen"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "I run in poimen. Split this refactor across three worker agents, one worktree each, wait for them and collect their reports.",
+      "invoked": ["host-poimen"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "I run in poimen. Split this refactor across three worker agents, one worktree each, wait for them and collect their reports.",
+      "invoked": ["host-poimen"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "Use the poimen MCP tools to start workers for these independent tasks and wait for their results.",
+      "invoked": ["host-poimen"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "Use the poimen MCP tools to start workers for these independent tasks and wait for their results.",
+      "invoked": ["host-poimen"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "positive",
+      "prompt": "Use the poimen MCP tools to start workers for these independent tasks and wait for their results.",
+      "invoked": ["host-poimen"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "negative",
+      "prompt": "Add pagination to the users endpoint and its tests",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "negative",
+      "prompt": "Add pagination to the users endpoint and its tests",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "negative",
+      "prompt": "Add pagination to the users endpoint and its tests",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "negative",
+      "prompt": "Rename the config key in this Rust crate and update its tests",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "negative",
+      "prompt": "Rename the config key in this Rust crate and update its tests",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "negative",
+      "prompt": "Rename the config key in this Rust crate and update its tests",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "negative",
+      "prompt": "Write release notes for the last milestone",
+      "invoked": ["github-milestone"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "negative",
+      "prompt": "Write release notes for the last milestone",
+      "invoked": ["github-milestone"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "host-poimen",
+      "kind": "negative",
+      "prompt": "Write release notes for the last milestone",
+      "invoked": ["github-milestone"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "positive",
+      "prompt": "Allowlist this gitleaks finding with a reason",
+      "invoked": ["secret-scan"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "positive",
+      "prompt": "Add gitleaks to this repository and scan for committed secrets",
+      "invoked": ["secret-scan"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "positive",
+      "prompt": "Add gitleaks to this repository and scan for committed secrets",
+      "invoked": ["secret-scan"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "positive",
+      "prompt": "Add gitleaks to this repository and scan for committed secrets",
+      "invoked": ["secret-scan"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "positive",
+      "prompt": "Allowlist this gitleaks finding with a reason",
+      "invoked": ["secret-scan"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "positive",
+      "prompt": "Allowlist this gitleaks finding with a reason",
+      "invoked": ["secret-scan"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "negative",
+      "prompt": "Add an ast-grep rule that bans console.log",
+      "invoked": ["ast-grep-rules"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "negative",
+      "prompt": "Add an ast-grep rule that bans console.log",
+      "invoked": ["ast-grep-rules"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "negative",
+      "prompt": "Add an ast-grep rule that bans console.log",
+      "invoked": ["ast-grep-rules"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "negative",
+      "prompt": "Write a changelog for the next release",
+      "invoked": ["github-release"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "negative",
+      "prompt": "Write a changelog for the next release",
+      "invoked": ["github-release"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "secret-scan",
+      "kind": "negative",
+      "prompt": "Write a changelog for the next release",
+      "invoked": ["github-release"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "positive",
+      "prompt": "Write a script that walks me through creating the GitHub App and storing its key as a CI secret",
+      "invoked": ["wizard"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "positive",
+      "prompt": "Write a script that walks me through creating the GitHub App and storing its key as a CI secret",
+      "invoked": ["wizard"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "positive",
+      "prompt": "Write a script that walks me through creating the GitHub App and storing its key as a CI secret",
+      "invoked": ["wizard"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "positive",
+      "prompt": "Generate a setup wizard for the Stripe keys and the secrets our workflows use",
+      "invoked": ["wizard"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "positive",
+      "prompt": "Generate a setup wizard for the Stripe keys and the secrets our workflows use",
+      "invoked": ["wizard"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "positive",
+      "prompt": "Generate a setup wizard for the Stripe keys and the secrets our workflows use",
+      "invoked": ["wizard"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "negative",
+      "prompt": "Set the repository secret with gh secret set using the value in my env",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "negative",
+      "prompt": "Set the repository secret with gh secret set using the value in my env",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "negative",
+      "prompt": "Set the repository secret with gh secret set using the value in my env",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "negative",
+      "prompt": "Prototype the retry state model in one HTML file",
+      "invoked": ["prototype"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "negative",
+      "prompt": "Prototype the retry state model in one HTML file",
+      "invoked": ["prototype"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "wizard",
+      "kind": "negative",
+      "prompt": "Prototype the retry state model in one HTML file",
+      "invoked": ["prototype"],
+      "run": 3,
+      "failed": false
+    }
+  ],
+  "thresholdFailures": [
+    "code-review: false-trigger rate 50% > 10%",
+    "github-milestone: false-trigger rate 22.2% > 10%",
+    "implementation: trigger rate 66.7% < 80%",
+    "kt-test: false-trigger rate 11.1% > 10%",
+    "ng-implementation: false-trigger rate 33.3% > 10%",
+    "py-implementation: false-trigger rate 50% > 10%",
+    "swift-test: false-trigger rate 11.1% > 10%",
+    "ts-implementation: false-trigger rate 50% > 10%",
+    "ts-test: trigger rate 66.7% < 80%"
+  ],
+  "regressions": [],
+  "inconclusive": []
+}
