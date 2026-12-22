@@ -80,14 +80,13 @@
     },
     {
       "name": "ts",
-      "description": "TypeScript and Node.js: implementation conventions and review rules, Vitest testing, project scaffolding, oxlint/oxfmt with Husky, pnpm workflow, MCP server generator.",
+      "description": "TypeScript and Node.js: implementation conventions and review rules, Vitest testing, project scaffolding, oxlint/oxfmt with Husky, pnpm workflow.",
       "source": "./",
       "strict": false,
       "skills": [
         "./skills/ts/setup-oxc-husky",
         "./skills/ts/ts-create-project",
         "./skills/ts/ts-implementation",
-        "./skills/ts/ts-mcp-server-generator",
         "./skills/ts/ts-pnpm-workflow",
         "./skills/ts/ts-test"
       ]
@@ -118,14 +117,13 @@
     },
     {
       "name": "dotnet",
-      "description": "C#/.NET: implementation conventions and review rules, NUnit/NSubstitute/Shouldly testing, solution scaffolding with Central Package Management, MCP server generator. skills-manage adds the dotnet plugin of dotnet/skills.",
+      "description": "C#/.NET: implementation conventions and review rules, NUnit/NSubstitute/Shouldly testing, solution scaffolding with Central Package Management. skills-manage adds the dotnet plugin of dotnet/skills.",
       "source": "./",
       "strict": false,
       "skills": [
         "./skills/dotnet/dotnet-aspire",
         "./skills/dotnet/dotnet-create-solution",
         "./skills/dotnet/dotnet-implementation",
-        "./skills/dotnet/dotnet-mcp-server-generator",
         "./skills/dotnet/dotnet-test"
       ]
     },

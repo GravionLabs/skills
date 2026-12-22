@@ -84,11 +84,10 @@ describe('language skills: triggers and no generic content (#784)', () => {
     expect(fm).toMatch(/Use when/);
   });
 
-  it('no runtime pin in test, implementation, pnpm-workflow and mcp-generator skills', () => {
+  it('no runtime pin in test, implementation and pnpm-workflow skills', () => {
     const files = [
       ...langs.flatMap((l) => [testSkill(l), read(`${l}/${l}-implementation/SKILL.md`)]),
       read('ts/ts-pnpm-workflow/SKILL.md'),
-      read('ts/ts-mcp-server-generator/SKILL.md'),
     ];
     for (const t of files) expect(t).not.toMatch(/Node\.js 22|Python 3\.14\+/);
     expect(testSkill('py')).toContain('`.python-version` or `requires-python`');

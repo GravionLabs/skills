@@ -90,5 +90,5 @@
   "test/skills/ts/minimum-release-age.test.ts": 3,
   "test/skills/ts/node-version.test.ts": 3,
   "test/skills/ts/oxc-setup.test.ts": 27,
-  "test/skills/ts/skill-facts.test.ts": 10
+  "test/skills/ts/skill-facts.test.ts": 3
 }

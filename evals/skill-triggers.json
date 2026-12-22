@@ -43,7 +43,7 @@
     ],
     "shouldNotTrigger": [
       "Implement a Python service class using pytest",
-      "Generate an MCP server project in C#"
+      "Scaffold a new .NET solution with Central Package Management"
     ]
   },
   {
