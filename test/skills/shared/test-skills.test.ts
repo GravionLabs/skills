@@ -2,9 +2,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const packages = path.resolve(__dirname, '../../../skills');
-const langs = ['ts', 'py', 'dotnet', 'rust', 'ng', 'kotlin', 'swift'];
+const langs = ['ts', 'py', 'cs', 'rs', 'ng', 'kt', 'swift'];
 const read = (rel: string) => fs.readFileSync(path.join(packages, rel), 'utf-8');
-const testSkill = (l: string) => read(`${l}/${l}-test/SKILL.md`);
+// the C# skills are in the group of their platform
+const groupOf = (l: string) => (l === 'cs' ? 'dotnet' : l);
+const testSkill = (l: string) => read(`${groupOf(l)}/${l}-test/SKILL.md`);
 
 // walk every SKILL.md and reference of all packages
 const allFiles = (dir: string): string[] =>
@@ -34,12 +36,12 @@ describe('language test skills (#771)', () => {
     expect(fm).toMatch(/\bUse\b/);
   });
 
-  it.each(['ts', 'py', 'dotnet', 'rust'])('%s-test has no generic "read the code" steps', (l) => {
+  it.each(['ts', 'py', 'cs', 'rs'])('%s-test has no generic "read the code" steps', (l) => {
     expect(testSkill(l)).not.toMatch(/Read target code|Identify (test )?cases|Choose test type/i);
   });
 
-  it('dotnet-test uses UnitTest in convention and filter', () => {
-    const t = testSkill('dotnet');
+  it('cs-test uses UnitTest in convention and filter', () => {
+    const t = testSkill('cs');
     expect(t).toContain('[Category("UnitTest")]');
     expect(t).toContain('--filter "TestCategory=UnitTest"');
     expect(t).not.toContain('TestCategory=Unit"');
@@ -52,8 +54,8 @@ describe('language test skills (#771)', () => {
     expect(t).not.toContain('auto-discovered');
   });
 
-  it('rust-test keeps the Result and tauri steps', () => {
-    const t = testSkill('rust');
+  it('rs-test keeps the Result and tauri steps', () => {
+    const t = testSkill('rs');
     expect(t).toContain('assert on `Result` values');
     expect(t).toContain('frameworks: ["tauri"]');
   });
@@ -80,13 +82,13 @@ describe('language test skills (#771)', () => {
 
 describe('language skills: triggers and no generic content (#784)', () => {
   it.each(langs)('%s-implementation description contains "Use when"', (l) => {
-    const fm = /^---\n([\s\S]*?)\n---/.exec(read(`${l}/${l}-implementation/SKILL.md`))![1];
+    const fm = /^---\n([\s\S]*?)\n---/.exec(read(`${groupOf(l)}/${l}-implementation/SKILL.md`))![1];
     expect(fm).toMatch(/Use when/);
   });
 
   it('no runtime pin in test, implementation and pnpm-workflow skills', () => {
     const files = [
-      ...langs.flatMap((l) => [testSkill(l), read(`${l}/${l}-implementation/SKILL.md`)]),
+      ...langs.flatMap((l) => [testSkill(l), read(`${groupOf(l)}/${l}-implementation/SKILL.md`)]),
       read('ts/ts-pnpm-workflow/SKILL.md'),
     ];
     for (const t of files) expect(t).not.toMatch(/Node\.js 22|Python 3\.14\+/);
@@ -98,8 +100,8 @@ describe('language skills: triggers and no generic content (#784)', () => {
     expect(testSkill('py')).not.toContain('## Improving Coverage');
   });
 
-  it('dotnet-test keeps only the three non-obvious lines in its example', () => {
-    const t = testSkill('dotnet');
+  it('cs-test keeps only the three non-obvious lines in its example', () => {
+    const t = testSkill('cs');
     expect(t).toContain('Arg.Any<CancellationToken>()');
     expect(t).toContain('.ShouldBe(');
     expect(t).not.toContain('[TestFixture]');

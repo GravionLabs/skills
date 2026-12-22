@@ -1,5 +1,5 @@
 ---
-name: kotlin-implementation
+name: kt-implementation
 description: 'Kotlin implementation rules (Android Gradle modules, Tauri Android plugins, ktlint) extending `implementation`. Use when writing or changing Kotlin code.'
 metadata:
   requires: implementation
@@ -33,4 +33,4 @@ ktlint_code_style = android_studio
 - 🟡 State as nullable fields or boolean flags instead of a `sealed` type; `var` or a mutable collection exposed in a public API
 - 🟡 Version literal in a build file although the project has `gradle/libs.versions.toml`
 - 🟡 `@Suppress` without a justifying comment
-- 🟢 Tests follow `kotlin-test`
+- 🟢 Tests follow `kt-test`

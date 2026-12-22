@@ -25,7 +25,7 @@ Retrospective on a finished run: measures it, ranks improvements to the agent en
 - nothing: the newest run; without one the skill asks for the issue number.
 - `help` (also `--help`, `-h`): print this text.
 
-What it measures (seven columns, `n/a` when there is no source, never estimated; `~` stays an estimate): cost, main peak (context), requests, roles by cost, review rounds, fix rounds, CI / duration. Sources: the events of the run first, `agentlens` and `gh` for what they lack (each column names its source). The run report (issues, worker sessions with their cause, reviews, needs-you reasons) is rendered per run. Without a run the report says so and uses `agentlens` and `gh`.
+What it measures (seven columns, `n/a` when there is no source, never estimated; `~` stays an estimate): cost, main peak (context), requests, roles by cost, review rounds, fix rounds, CI / duration. Sources: the events of the run first, `agentlens` and `gh` for what they lack (each column names its source). The run report (issues, worker sessions with their cause, reviews, needs-you reasons) is rendered per run. Without a run the report says so and uses `agentlens` and `gh`; `scripts/skill-audit.mts` compares the loaded skills with the expected ones for Claude Code and GitHub Copilot CLI sessions.
 
 Output: a report of at most 40 lines (metrics table, candidates ranked by severity with evidence, escalation lines) plus a separate Mermaid flow diagram of the agent calls per PBI (order, round numbers, results; "flow not measured" without a source; it does not count towards the 40 lines), then on request:
 

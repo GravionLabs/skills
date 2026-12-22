@@ -86,7 +86,7 @@ describe.skipIf(!hasPwsh)('New-EditorConfig.ps1 -Editor zed', () => {
 
   it.each([
     ['py', 'Python', 'Debugpy', 'Debug current Python file'],
-    ['rust', 'Rust', 'CodeLLDB', 'Debug cargo run'],
+    ['rs', 'Rust', 'CodeLLDB', 'Debug cargo run'],
     ['go', 'Go', 'Delve', 'Debug Go'],
   ])('%s: language formatter, adapter and debug entry', async (lang, zedLang, adapter, label) => {
     await run({ languages: [lang === 'py' ? 'python' : lang] }, ['-Apply']);
@@ -100,7 +100,7 @@ describe.skipIf(!hasPwsh)('New-EditorConfig.ps1 -Editor zed', () => {
 
   it('dotnet gets tasks and a formatter but no debug file, with a note', async () => {
     write('App/App.csproj', '<Project Sdk="Microsoft.NET.Sdk.Web"></Project>');
-    const r = await run({ languages: ['dotnet'] }, ['-Apply']);
+    const r = await run({ languages: ['cs'] }, ['-Apply']);
     expect(labels('.zed/tasks.json')).toEqual(['build: dotnet', 'test: dotnet']);
     expect(fs.existsSync(path.join(dir, '.zed/debug.json'))).toBe(false);
     expect(r.json.notes.join(' ')).toContain('Zed has no built-in .NET debug adapter');

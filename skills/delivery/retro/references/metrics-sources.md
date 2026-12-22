@@ -69,6 +69,27 @@ Skill chain (the report shows it per issue, one line per step: `#12 work-1: impl
 - Edits are `Edit`, `Write`, `MultiEdit` and `NotebookEdit` calls below the `cwd`. An edit made by a shell command is not seen, so `ok` does not prove there was none.
 - A pipe hides the exit code of the gate: failure lines of its output count before the error flag of the call.
 
+## Skill audit without a run
+
+Which skills did the sessions of a repository load, and which did their edits call for? For sessions outside a deliver run and for GitHub Copilot CLI, which the loop never starts:
+
+```powershell
+node scripts/skill-audit.mts                                 # the repository of the current directory, last 30 days, all clients
+node scripts/skill-audit.mts --repo <dir> --since 7d         # --since <n>d or a date
+node scripts/skill-audit.mts --harness copilot --session <id>
+node scripts/skill-audit.mts --format mermaid                # a diagram instead of JSON, see flow.md
+```
+
+Output: `repo`, `since`, `skills` and `sessions`.
+
+- `sessions`: one row per agent context, `agent` is null for the main agent, `parent` the subagent that started it (null: the main agent): a subagent has its own context, so what its caller loaded does not count for it. `loaded`, `expected`, `missing` and `notInstalled` as in the skill chain above; `late`: loaded only after the first edit that called for it. A session without an edit or a loaded skill is left out.
+- `skills`: per client and skill, how many contexts expected it, and of these `inTime`, `late`, `missing` and `notInstalled`.
+- A skill with many `missing` or `late` contexts is one finding of category `checks`, with the counts and one session id as evidence. The numbers say where the chain breaks, not why.
+
+Limits: a session counts when it started in the repository or a worktree of it. Installed means installed today, not at the time of the session. Skill text that a client puts into a subagent without a tool call is not seen. An edit by a shell command is not seen. Copilot Chat in VS Code is not read.
+
+Sources: `~/.claude/projects` (`CLAUDE_CONFIG_DIR`, `--claude-dir`) and `~/.copilot/session-state` (`COPILOT_HOME`, `--copilot-dir`). Each client has one reader in `scripts/harness/`.
+
 ## Merged pull requests
 
 Did the loop merge only what its review approved? Below the metrics table, show every row with a `problem` with its link and the problem, else `merged audit: no problem`; each problem is a finding of category `checks`. `merged-audit.mts` only reads; run it inside the repository:

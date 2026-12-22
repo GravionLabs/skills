@@ -3,11 +3,11 @@
   Runs the tests of the project with the configured command, never with a guessed tool.
   Precedence per language: the `test.<Language>` entry of `.agents/config.json` (`"test": false` disables), then `scripts.test` of
   package.json (ts, ng: `npm test`), then the default of the detected test tool (vitest: `npx vitest run`, jest: `npx jest`;
-  py: `uv run pytest`; rust: `cargo test`; go: `go test ./...`; dotnet: `dotnet test`; kotlin: `./gradlew test` (Windows: `./gradlew.bat test`) when
+  py: `uv run pytest`; rs: `cargo test`; go: `go test ./...`; cs: `dotnet test`; kt: `./gradlew test` (Windows: `./gradlew.bat test`) when
   build.gradle[.kts] and the wrapper are in the root; swift: `swift test` with a root Package.swift). Without a source and without a detectable tool the run fails: no guess.
-  Without -Language every language found in the repository root runs (package.json: ts, or ng with angular.json; pyproject.toml, pytest.ini or setup.py: py; Cargo.toml: rust; go.mod: go; *.sln, *.slnx, *.csproj: dotnet; build.gradle[.kts] with the Gradle wrapper: kotlin; Package.swift: swift).
+  Without -Language every language found in the repository root runs (package.json: ts, or ng with angular.json; pyproject.toml, pytest.ini or setup.py: py; Cargo.toml: rs; go.mod: go; *.sln, *.slnx, *.csproj: cs; build.gradle[.kts] with the Gradle wrapper: kt; Package.swift: swift).
 .PARAMETER Language
-  Key into `test` of `<repo>/.agents/config.json` (ts, ng, py, dotnet, rust, go, kotlin, swift).
+  Key into `test` of `<repo>/.agents/config.json` (ts, ng, py, cs, rs, go, kt, swift).
 .PARAMETER Targeted
   The targeted run of a commit: the `targeted` command of the entry (or of the tool default: vitest, jest, pytest) with {files} replaced by -Files;
   without -Files or without such a command the full command runs.
@@ -27,11 +27,26 @@ $ErrorActionPreference = 'Stop'
 function Stop-Fail([string]$Message) { Write-Error "error: $Message" -ErrorAction Continue; exit 1 }
 function Test-JsonObject($Value) { $null -ne $Value -and $Value.GetType().Name -eq 'PSCustomObject' }
 
+# #1969: an old language id stops the run before anything else does
+$renamed = [ordered]@{ rust = 'rs'; dotnet = 'cs'; kotlin = 'kt' }
+$guide = 'https://gravionlabs.github.io/skills/guides/migrate-v7'
+if ($Language -and $renamed.Contains($Language)) { Stop-Fail "-Language $Language is now -Language $($renamed[$Language]) (see $guide)" }
+
 $root = (& git rev-parse --show-toplevel 2>$null)
 if ($LASTEXITCODE -ne 0 -or -not $root) { Write-Output 'skipped: not a git repository'; exit 0 }
 function Test-RootFile([string]$Pattern) { [bool](Get-ChildItem -LiteralPath $root -Filter $Pattern -File -ErrorAction SilentlyContinue | Select-Object -First 1) }
 
 # --- config
+# an old key would be skipped silently and the defaults would run
+$oldFile = Join-Path $root '.agents/config.json'
+if (Test-Path -LiteralPath $oldFile -PathType Leaf) {
+  # invalid JSON is reported where the config is read
+  try { $oldCfg = Get-Content -LiteralPath $oldFile -Raw | ConvertFrom-Json -ErrorAction Stop } catch { $oldCfg = $null }
+  $old = @(foreach ($s in 'format', 'lint', 'test') {
+      foreach ($id in $renamed.Keys) { if ($oldCfg.$s -and $oldCfg.$s.PSObject.Properties[$id]) { "'$s.$id' is now '$s.$($renamed[$id])'" } }
+    })
+  if ($old) { Stop-Fail ".agents/config.json: $($old -join ', ') (see $guide)" }
+}
 $testCfg = $null; $haveCfg = $false
 $configFile = Join-Path $root '.agents/config.json'
 if (Test-Path -LiteralPath $configFile -PathType Leaf) {
@@ -65,10 +80,10 @@ else {
   $pkg = Test-Path -LiteralPath (Join-Path $root 'package.json') -PathType Leaf
   if ($pkg) { $languages += $(if (Test-Path -LiteralPath (Join-Path $root 'angular.json') -PathType Leaf) { 'ng' } else { 'ts' }) }
   if ((Test-RootFile 'pyproject.toml') -or (Test-RootFile 'pytest.ini') -or (Test-RootFile 'setup.py')) { $languages += 'py' }
-  if (Test-RootFile 'Cargo.toml') { $languages += 'rust' }
+  if (Test-RootFile 'Cargo.toml') { $languages += 'rs' }
   if (Test-RootFile 'go.mod') { $languages += 'go' }
-  if ((Test-RootFile '*.sln') -or (Test-RootFile '*.slnx') -or (Test-RootFile '*.csproj')) { $languages += 'dotnet' }
-  if ($hasGradle) { $languages += 'kotlin' }
+  if ((Test-RootFile '*.sln') -or (Test-RootFile '*.slnx') -or (Test-RootFile '*.csproj')) { $languages += 'cs' }
+  if ($hasGradle) { $languages += 'kt' }
   if ($hasSwiftPackage) { $languages += 'swift' }
   if ($languages.Count -eq 0) {
     if ($WhatIf) { ConvertTo-Json -InputObject @() } else { Write-Output 'skipped: no test command (no language detected)' }
@@ -135,16 +150,16 @@ function Resolve-Plan([string]$Lang) {
         if ($tool) { $targeted = $toolDefaults[$tool].Targeted }
       }
       'py' { $full = @($toolDefaults.pytest.Full); $targeted = $toolDefaults.pytest.Targeted; $source = 'default' }
-      'rust' { $full = @($toolDefaults.cargo.Full); $source = 'default' }
+      'rs' { $full = @($toolDefaults.cargo.Full); $source = 'default' }
       'go' { $full = @($toolDefaults.go.Full); $source = 'default' }
-      'dotnet' { $full = @($toolDefaults.dotnet.Full); $source = 'default' }
-      'kotlin' { if ($hasGradle) { $full = @($toolDefaults.gradle.Full); $source = 'default' } }
+      'cs' { $full = @($toolDefaults.dotnet.Full); $source = 'default' }
+      'kt' { if ($hasGradle) { $full = @($toolDefaults.gradle.Full); $source = 'default' } }
       'swift' { if ($hasSwiftPackage) { $full = @($toolDefaults.swift.Full); $source = 'default' } }
-      default { Stop-Fail "unknown language '$Lang' (ts, ng, py, dotnet, rust, go, kotlin, swift)" }
+      default { Stop-Fail "unknown language '$Lang' (ts, ng, py, cs, rs, go, kt, swift)" }
     }
     if (-not $full) {
       $hint = switch ($Lang) {
-        'kotlin' { "add build.gradle(.kts) and $gradlew to the repository root" }
+        'kt' { "add build.gradle(.kts) and $gradlew to the repository root" }
         'swift' { 'add Package.swift to the repository root' }
         default { 'add scripts.test to package.json or install a test tool (vitest, jest)' }
       }

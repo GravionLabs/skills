@@ -11,10 +11,10 @@
     "skills-manage"
   ],
   "dotnet": [
+    "cs-implementation",
+    "cs-test",
     "dotnet-aspire",
-    "dotnet-create-solution",
-    "dotnet-implementation",
-    "dotnet-test"
+    "dotnet-create-solution"
   ],
   "github": [
     "github-issue",
@@ -31,9 +31,9 @@
     "go-implementation",
     "go-test"
   ],
-  "kotlin": [
-    "kotlin-implementation",
-    "kotlin-test"
+  "kt": [
+    "kt-implementation",
+    "kt-test"
   ],
   "ng": [
     "ng-ag-grid",
@@ -47,9 +47,9 @@
     "py-implementation",
     "py-test"
   ],
-  "rust": [
-    "rust-implementation",
-    "rust-test"
+  "rs": [
+    "rs-implementation",
+    "rs-test"
   ],
   "shared": [
     "adr",

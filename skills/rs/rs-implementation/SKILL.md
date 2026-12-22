@@ -1,5 +1,5 @@
 ---
-name: rust-implementation
+name: rs-implementation
 description: 'Rust implementation rules (clippy, rustfmt) extending `implementation`. Use when writing or changing Rust code.'
 metadata:
   requires: implementation
@@ -20,4 +20,4 @@ metadata:
 - 🟡 `anyhow` in a library's public API, or stringly-typed errors instead of `thiserror`
 - 🟡 clippy or rustfmt not clean
 - 🟢 Missing `Debug` derive or doc comment on public items
-- Tests follow `rust-test`
+- Tests follow `rs-test`

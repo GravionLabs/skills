@@ -74,9 +74,9 @@ $pm = @('pnpm', 'yarn', 'bun') | Where-Object { $pms -contains $_ } | Select-Obj
 if (-not $pm) { $pm = 'npm' }
 $keys = [System.Collections.Generic.List[string]]::new()
 foreach ($l in @(Get-Prop $report 'languages')) {
-  $k = switch ($l) { { $_ -in 'js', 'javascript', 'typescript' } { 'ts' } 'python' { 'py' } 'csharp' { 'dotnet' } default { $l } }
+  $k = switch ($l) { { $_ -in 'js', 'javascript', 'typescript' } { 'ts' } 'python' { 'py' } 'csharp' { 'cs' } 'rust' { 'rs' } default { $l } }
   if ($k -eq 'ts' -and $frameworks -contains 'angular') { $k = 'ng' }
-  if (@('ts', 'ng', 'py', 'dotnet', 'rust', 'go') -contains $k) { if (-not $keys.Contains($k)) { $keys.Add($k) } } else { $notes.Add("language '$l' has no launch target, skipped") }
+  if (@('ts', 'ng', 'py', 'cs', 'rs', 'go') -contains $k) { if (-not $keys.Contains($k)) { $keys.Add($k) } } else { $notes.Add("language '$l' has no launch target, skipped") }
 }
 foreach ($f in $frameworks) {
   if ($map.frameworksWithoutTarget -contains $f) { $notes.Add("framework '$f' has no start target, only the language targets are written") }
@@ -116,6 +116,8 @@ function Add-Ext([string[]]$Ids) { foreach ($i in $Ids) { if (-not $extensions.C
 foreach ($k in $keys) {
   $t = $map[$k]
   $formatter = $t.formatter
+  # the files name the stack (dotnet, rust), so an existing file still matches
+  $label = $t['label'] ?? $k
   Add-Ext @($t.extensions)
   if ($k -in 'ts', 'ng') {
     $which = Get-TsFormatter $k
@@ -130,12 +132,12 @@ foreach ($k in $keys) {
   foreach ($id in $t.languageIds) { $settings["[$id]"] = [ordered]@{ 'editor.defaultFormatter' = $formatter } }
   foreach ($kind in 'build', 'test') {
     if (-not $t[$kind]) { continue }
-    $tasks.Add([ordered]@{ label = "${kind}: $k"; type = 'shell'; command = $t[$kind].Replace('{pm}', $pm); group = $kind; problemMatcher = @() })
-    $zedTasks.Add([ordered]@{ label = "${kind}: $k"; command = $t[$kind].Replace('{pm}', $pm); use_new_terminal = $false; reveal = 'always' })
+    $tasks.Add([ordered]@{ label = "${kind}: $label"; type = 'shell'; command = $t[$kind].Replace('{pm}', $pm); group = $kind; problemMatcher = @() })
+    $zedTasks.Add([ordered]@{ label = "${kind}: $label"; command = $t[$kind].Replace('{pm}', $pm); use_new_terminal = $false; reveal = 'always' })
   }
   switch ($k) {
-    'dotnet' {
-      if ($Editor -eq 'zed') { $notes.Add('dotnet: Zed has no built-in .NET debug adapter, no debug entry') }
+    'cs' {
+      if ($Editor -eq 'zed') { $notes.Add('cs: Zed has no built-in .NET debug adapter, no debug entry') }
       $aspire = $frameworks -contains 'aspire'
       $proj = $null
       foreach ($p in Get-SourceFiles '*.csproj') {
@@ -144,10 +146,10 @@ foreach ($k in $keys) {
         if (-not $aspire -and -not $proj -and $text -match '<OutputType>Exe|Sdk="Microsoft\.NET\.Sdk\.Web"') { $proj = $p }
       }
       if ($proj) {
-        $label = if ($aspire) { 'Debug Aspire AppHost' } else { 'Debug dotnet' }
-        $jbConfigs.Add(@{ tpl = 'dotnet'; name = "$label ($($proj.BaseName))"; project = (Get-Rel $proj.FullName) })
-        $configs.Add([ordered]@{ name = "$label ($($proj.BaseName))"; type = 'dotnet'; request = 'launch'; projectPath = '${workspaceFolder}/' + (Get-Rel $proj.FullName) })
-      } else { $notes.Add('dotnet: no startable project found (executable or Aspire AppHost), no launch configuration') }
+        $debug = if ($aspire) { 'Debug Aspire AppHost' } else { 'Debug dotnet' }
+        $jbConfigs.Add(@{ tpl = 'dotnet'; name = "$debug ($($proj.BaseName))"; project = (Get-Rel $proj.FullName) })
+        $configs.Add([ordered]@{ name = "$debug ($($proj.BaseName))"; type = 'dotnet'; request = 'launch'; projectPath = '${workspaceFolder}/' + (Get-Rel $proj.FullName) })
+      } else { $notes.Add('cs: no startable project found (executable or Aspire AppHost), no launch configuration') }
     }
     { $_ -in 'ts', 'ng' } {
       $pkg = Join-Path $root 'package.json'
@@ -169,7 +171,7 @@ foreach ($k in $keys) {
     'py' { $jbNoStart = 'py: the start target is the current file, JetBrains needs a script path, no run configuration'
       $configs.Add([ordered]@{ name = 'Debug current Python file'; type = 'debugpy'; request = 'launch'; program = '${file}'; console = 'integratedTerminal' })
       $zedDebug.Add([ordered]@{ label = 'Debug current Python file'; adapter = 'Debugpy'; request = 'launch'; program = '$ZED_FILE' }) }
-    'rust' { $jbConfigs.Add(@{ tpl = 'cargo'; name = 'Debug cargo run' })
+    'rs' { $jbConfigs.Add(@{ tpl = 'cargo'; name = 'Debug cargo run' })
       $configs.Add([ordered]@{ name = 'Debug cargo run'; type = 'lldb'; request = 'launch'; cargo = [ordered]@{ args = @('build') }; args = @(); cwd = '${workspaceFolder}' })
       $zedDebug.Add([ordered]@{ label = 'Debug cargo run'; adapter = 'CodeLLDB'; request = 'launch'; cargo = [ordered]@{ args = @('build') }; cwd = '$ZED_WORKTREE_ROOT' }) }
     'go' { $jbConfigs.Add(@{ tpl = 'go'; name = 'Debug Go' })
@@ -191,7 +193,7 @@ if ($Editor -eq 'jetbrains') {
   foreach ($k in $keys) {
     foreach ($kind in 'build', 'test') {
       if (-not $map[$k][$kind]) { continue }
-      $n = "${kind}: $k"
+      $n = "${kind}: $($map[$k]['label'] ?? $k)"
       $files[(Get-FileName $n)] = Get-RunFile 'shell' @{ name = $n; command = $map[$k][$kind].Replace('{pm}', $pm) }
     }
   }

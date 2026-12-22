@@ -142,6 +142,15 @@ describe('language skills of a worker brief (#1962)', () => {
     expect([...found().keys()]).toEqual(['py-test']);
   });
 
+  it('leaves out an old skill only when the new one is found (#1969)', () => {
+    const { add, brief } = setup();
+    add('wt/.agents/skills', 'rust-test');
+    expect(brief()).toContain('`rust-test`');
+    add('repo/.claude/skills', 'rs-test');
+    expect(brief()).toContain('`rs-test`');
+    expect(brief()).not.toContain('`rust-test`');
+  });
+
   it('has no line without a language skill', () => {
     const { found, brief } = setup();
     expect(found().size).toBe(0);
@@ -152,7 +161,7 @@ describe('language skills of a worker brief (#1962)', () => {
     const root = path.resolve(import.meta.dirname, '../../../skills');
     const found = languageSkills([]);
     expect(found.get('ts-implementation')).toBe(path.join(root, 'ts/ts-implementation/SKILL.md'));
-    expect(found.get('rust-test')).toBe(path.join(root, 'rust/rust-test/SKILL.md'));
+    expect(found.get('rs-test')).toBe(path.join(root, 'rs/rs-test/SKILL.md'));
     expect(found.has('implementation')).toBe(false);
   });
 });

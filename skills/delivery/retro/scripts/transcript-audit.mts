@@ -183,7 +183,7 @@ function audit(
       run = { line, id: String(block.id) };
     }
   }
-  const chain = skillChain(
+  const { reasons: _, ...chain } = skillChain(
     calls.map(({ block }): Call => {
       const answer = results.get(String(block.id));
       return {

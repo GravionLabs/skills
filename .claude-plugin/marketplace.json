@@ -121,20 +121,20 @@
       "source": "./",
       "strict": false,
       "skills": [
+        "./skills/dotnet/cs-implementation",
+        "./skills/dotnet/cs-test",
         "./skills/dotnet/dotnet-aspire",
-        "./skills/dotnet/dotnet-create-solution",
-        "./skills/dotnet/dotnet-implementation",
-        "./skills/dotnet/dotnet-test"
+        "./skills/dotnet/dotnet-create-solution"
       ]
     },
     {
-      "name": "rust",
+      "name": "rs",
       "description": "Rust: implementation conventions and review rules, cargo test / nextest testing with mockall and proptest.",
       "source": "./",
       "strict": false,
       "skills": [
-        "./skills/rust/rust-implementation",
-        "./skills/rust/rust-test"
+        "./skills/rs/rs-implementation",
+        "./skills/rs/rs-test"
       ]
     },
     {
@@ -148,13 +148,13 @@
       ]
     },
     {
-      "name": "kotlin",
+      "name": "kt",
       "description": "Kotlin: implementation conventions and review rules for Android Gradle modules and Tauri Android plugins, JUnit 5 / MockK testing.",
       "source": "./",
       "strict": false,
       "skills": [
-        "./skills/kotlin/kotlin-implementation",
-        "./skills/kotlin/kotlin-test"
+        "./skills/kt/kt-implementation",
+        "./skills/kt/kt-test"
       ]
     },
     {

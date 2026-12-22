@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const group = path.resolve(__dirname, '../../../skills/kotlin');
+const group = path.resolve(__dirname, '../../../skills/kt');
 
-describe.each(['kotlin-implementation', 'kotlin-test'])('%s', (name) => {
+describe.each(['kt-implementation', 'kt-test'])('%s', (name) => {
   const skill = readFileSync(path.join(group, name, 'SKILL.md'), 'utf8');
 
   it('has one Review rules section and stays within 100 lines', () => {

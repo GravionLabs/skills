@@ -179,9 +179,9 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Invoke-Tests.ps1', ()
 
   it.each([
     ['py', { 'pyproject.toml': '[tool.pytest.ini_options]\n' }, 'uv run pytest'],
-    ['rust', { 'Cargo.toml': '[package]\n' }, 'cargo test'],
+    ['rs', { 'Cargo.toml': '[package]\n' }, 'cargo test'],
     ['go', { 'go.mod': 'module x\n' }, 'go test ./...'],
-    ['dotnet', { 'App.csproj': '<Project/>' }, 'dotnet test'],
+    ['cs', { 'App.csproj': '<Project/>' }, 'dotnet test'],
   ])('default %s', async (lang, files, cmd) => {
     const d = mkRepo(files);
     expect(await plan(d, ['-Language', lang])).toEqual([
@@ -200,9 +200,9 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Invoke-Tests.ps1', ()
     expect(calls()).toEqual(['./gradlew test', 'swift test']);
   });
 
-  it('kotlin without the wrapper and swift without a package fail: no guess', async () => {
+  it('kt without the wrapper and swift without a package fail: no guess', async () => {
     const d = mkRepo({ 'build.gradle': '' });
-    for (const lang of ['kotlin', 'swift']) {
+    for (const lang of ['kt', 'swift']) {
       const r = await go(d, ['-Language', lang]);
       expect(r.status).toBe(1);
       expect(r.stderr).toContain(`no test command for '${lang}'`);
@@ -222,7 +222,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Invoke-Tests.ps1', ()
 
   it('"test": false disables every run', async () => {
     const d = mkRepo({ 'Cargo.toml': '[package]\n', ...cfg({ test: false }) });
-    const r = await go(d, ['-Language', 'rust']);
+    const r = await go(d, ['-Language', 'rs']);
     expect(r).toMatchObject({ status: 0, stdout: 'skipped: disabled\n' });
     expect(calls()).toEqual([]);
   });
@@ -238,6 +238,30 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Invoke-Tests.ps1', ()
     const r2 = await go(empty, ['-Language', 'ts']);
     expect(r2.status).toBe(1);
     expect(r2.stderr).toContain("no 'command'");
+  });
+
+  // #1969: an old language id is an error, never a silent fall back to the defaults
+  it.each([
+    ['lint', 'rust', 'rs'],
+    ['test', 'dotnet', 'cs'],
+    ['format', 'kotlin', 'kt'],
+  ])('config key %s.%s stops the run and names the new one', async (key, old, id) => {
+    const d = mkRepo({
+      'Cargo.toml': '[package]\n',
+      ...cfg({ [key]: { [old]: { command: 'one' } } }),
+    });
+    const r = await go(d);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('.agents/config.json');
+    expect(r.stderr).toContain(`'${key}.${old}' is now '${key}.${id}'`);
+    expect(calls()).toEqual([]);
+  });
+
+  it('an old -Language value stops the run and names the new one', async () => {
+    const r = await go(mkRepo({ 'Cargo.toml': '[package]\n' }), ['-Language', 'rust']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('-Language rust is now -Language rs');
+    expect(calls()).toEqual([]);
   });
 
   it('nothing configured and nothing detected: a clear skip, no guess', async () => {

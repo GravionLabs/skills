@@ -13,7 +13,7 @@ import { eventsDirectory } from '../../deliver/scripts/event-dir.mts';
 import { type IssueRun, type Run, endOf, findRun, issuesOf } from './run-numbers.mts';
 
 /** Text for Mermaid labels and table cells: no quote, markup or cell border left in it. */
-const clean = (text: string): string =>
+export const clean = (text: string): string =>
   text
     .replace(/["<>`|\\@]/g, ' ')
     .replace(/\s+/g, ' ')

@@ -11,7 +11,7 @@
   is installed from there; `/vault-setup <profile>` (para, school, teacher) installs the skills of the profile.
 
   Without -Groups (project install) the installed detect-techstack script maps the stack to groups
-  (ts/js -> ts, py -> py, dotnet -> dotnet, rust -> rust, go -> go, kotlin -> kotlin,
+  (ts/js -> ts, py -> py, cs -> dotnet, rs -> rs, go -> go, kt -> kt,
   swift -> swift, angular -> ng). It is looked up in the
   user's own skill directories first; a copy that only exists in the project is repository code and runs
   only with -TrustProject. The base groups shared, github, delivery are added when their marker skill is
@@ -32,7 +32,7 @@
   npx output goes to stderr, so stdout is pure JSON.
 
 .PARAMETER Groups
-  Comma-separated groups or presets: shared, github, delivery, statusline, ts, py, ng, dotnet, rust, go, kotlin, swift,
+  Comma-separated groups or presets: shared, github, delivery, statusline, ts, py, ng, dotnet, rs, go, kt, swift,
   vault, school, teacher, core, all (vault, school and teacher are not part of either preset). Skips detection.
 
 .PARAMETER Global
@@ -104,10 +104,16 @@ $vaultSource = 'GravionLabs/nixe'
 $vaultProfiles = [ordered]@{ vault = 'para'; school = 'school'; teacher = 'teacher' }
 $valid = @($groupMap.Keys | Where-Object { $_ -notin @('skill-tooling') }) + @($vaultProfiles.Keys) + @('core', 'all') | Sort-Object
 
+# #1969: the renamed language ids; the groups of rust and kotlin were renamed too, dotnet stays a group
+$renamed = [ordered]@{ rust = 'rs'; dotnet = 'cs'; kotlin = 'kt' }
+$guide = 'https://gravionlabs.github.io/skills/guides/migrate-v7'
+
 # pwsh -File passes "ts,ng" as one string: split on commas, then validate
 if ($PSBoundParameters.ContainsKey('Groups')) {
   $Groups = @($Groups | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
   if ($Groups.Count -eq 0) { [Console]::Error.WriteLine("-Groups is empty. Valid: $($valid -join ', ')"); exit 1 }
+  $old = @($Groups | Where-Object { $_ -ne 'dotnet' -and $renamed.Contains($_) } | ForEach-Object { "'$_' is now '$($renamed[$_])'" })
+  if ($old) { [Console]::Error.WriteLine("Renamed group(s): $($old -join ', ') (see $guide)"); exit 1 }
   $bad = @($Groups | Where-Object { $valid -notcontains $_ })
   if ($bad) { [Console]::Error.WriteLine("Invalid group(s): $($bad -join ', '). Valid: $($valid -join ', ')"); exit 1 }
 }
@@ -154,6 +160,18 @@ function Get-MissingRequirement([string[]]$planned) {
       if ($Matches[1] -notmatch '(?m)^[ \t]+requires:[ \t]*[''"]?([a-z0-9, -]+)') { continue }
       $missing = @($Matches[1] -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notin $planned -and -not (Test-Installed $_ $scopeBase $scopeDirs) -and -not (Test-Installed $_ $userHome $homeDirs) })
       if ($missing.Count -gt 0) { [ordered]@{ skill = $dir.Name; missing = $missing } }
+    }
+  }
+}
+
+# Skills of the target scope under an old name: listed with both commands, nothing is removed
+function Add-OldSkillNote {
+  $flag = if ($Global) { ' -g' } else { '' }
+  $spec = $source + $(if ($Ref) { "#$Ref" } else { '' })
+  foreach ($id in $renamed.Keys) {
+    foreach ($kind in 'implementation', 'test') {
+      $old = "$id-$kind"; $new = "$($renamed[$id])-$kind"
+      if (Test-Installed $old $scopeBase $scopeDirs) { $notes.Add("$old is renamed to ${new}: run ``npx skills remove $old$flag``, then ``npx skills add $spec --skill $new$flag`` (see $guide)") }
     }
   }
 }
@@ -219,6 +237,7 @@ if ($Update) {
   $uResult.newMembers = $newMembers
   $uResult.newMemberCommands = $newCmds
   $uResult.missingRequirements = @(Get-MissingRequirement @())
+  Add-OldSkillNote
   $uResult.notes = @($notes)
   $uResult | ConvertTo-Json -Depth 4
   if ($uFailed) { exit 1 }
@@ -238,7 +257,7 @@ if ($Groups) {
     $notes.Add('Global install without -Groups proposes only the base groups (no stack detection). Pass -Groups (e.g. core, ts) for more.')
   } else {
     $detect = Find-Detect
-    $langMap = @{ ts = 'ts'; js = 'ts'; typescript = 'ts'; javascript = 'ts'; py = 'py'; python = 'py'; dotnet = 'dotnet'; csharp = 'dotnet'; rust = 'rust'; go = 'go'; kotlin = 'kotlin'; swift = 'swift' }
+    $langMap = @{ ts = 'ts'; js = 'ts'; typescript = 'ts'; javascript = 'ts'; py = 'py'; python = 'py'; cs = 'dotnet'; csharp = 'dotnet'; rs = 'rs'; rust = 'rs'; go = 'go'; kt = 'kt'; kotlin = 'kt'; swift = 'swift' }
     if ($detect) {
       try {
         $out = & pwsh -NoProfile -File $detect -ProjectRoot . 2>$null | Out-String
@@ -368,6 +387,7 @@ if (-not $Global -and (Test-Path -LiteralPath $gitignore -PathType Leaf)) {
   }
 }
 
+Add-OldSkillNote
 $result = [ordered]@{ dryRun = [bool]$DryRun; groups = @($wanted) }
 $result[$(if ($DryRun) { 'wouldInstall' } else { 'installed' })] = @($done)
 $result.skipped = @($skipped)

@@ -254,6 +254,25 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     expect(r.status).toBe(0);
     expect(callLines()).toEqual([`${tool} a.ts`]);
   });
+  // #1969: an old language id is an error, never a silent fall back to the defaults
+  it.each([
+    ['lint', 'rust', 'rs'],
+    ['test', 'dotnet', 'cs'],
+    ['format', 'kotlin', 'kt'],
+  ])('config key %s.%s stops the run and names the new one', async (key, old, id) => {
+    conf({ config: { [key]: { [old]: { command: 'one', format: 'one' } } } });
+    const r = await go(repo.cfg, []);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('.agents/config.json');
+    expect(r.stderr).toContain(`'${key}.${old}' is now '${key}.${id}'`);
+    expect(callLines()).toEqual([]);
+  });
+  it('an old -Language value stops the run and names the new one', async () => {
+    const r = await go(repo.cfg, ['-Language', 'dotnet']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('-Language dotnet is now -Language cs');
+    expect(callLines()).toEqual([]);
+  });
   it('a js format entry wins over the ts entry', async () => {
     const entry = (format: string) => ({ extensions: ['.ts'], format });
     conf({ config: { format: { ts: entry('one'), js: entry('two') } } });
@@ -379,7 +398,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
   });
 
   it.each([
-    ['a language without changed files', ['-Language', 'rust']],
+    ['a language without changed files', ['-Language', 'rs']],
     ['only other extensions changed', ['-Extensions', '.ts', '-Command', 'fmt {files}']],
   ])('skips with no changed files for %s', async (_n, args) => {
     const r = await go(repo.clean, args);
@@ -419,7 +438,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     conf({
       config: {
         format: {
-          dotnet: {
+          cs: {
             extensions: ['.cs'],
             format: ['jb fmt {files}', 'two {files}'],
             check: 'jb chk {files}',
@@ -430,7 +449,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     // bins.bad: a probe would fail, the override runs without one
     const args = [
       '-Language',
-      'dotnet',
+      'cs',
       '-Extensions',
       '.ts',
       '-Command',
@@ -440,10 +459,10 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     ];
     const f = await go(repo.cfg, args, bins.bad);
     expect(f).toMatchObject({ status: 0, stdout: 'formatted: 1 files\n' });
-    expect(f.stderr).toContain("notice: running commands from .agents/config.json for 'dotnet'");
+    expect(f.stderr).toContain("notice: running commands from .agents/config.json for 'cs'");
     expect(callLines()).toEqual(['jb fmt A.cs', 'two A.cs']);
     fs.rmSync(log());
-    const c = await go(repo.cfg, ['-Language', 'dotnet', '-Check']);
+    const c = await go(repo.cfg, ['-Language', 'cs', '-Check']);
     expect(c).toMatchObject({ status: 0, stdout: 'checked: 1 files\n' });
     expect(callLines()).toEqual(['jb chk A.cs']);
   });

@@ -17,10 +17,7 @@ describe('ts skill facts (#772)', () => {
 });
 
 describe('descriptions carry a "Use" trigger (#772)', () => {
-  it.each(['rust/rust-implementation', 'py/py-create-project', 'ts/ts-create-project'])(
-    '%s',
-    (dir) => {
-      expect(description(`${dir}/SKILL.md`)).toMatch(/\bUse\b/);
-    },
-  );
+  it.each(['rs/rs-implementation', 'py/py-create-project', 'ts/ts-create-project'])('%s', (dir) => {
+    expect(description(`${dir}/SKILL.md`)).toMatch(/\bUse\b/);
+  });
 });

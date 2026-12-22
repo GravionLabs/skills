@@ -53,10 +53,10 @@ describe('dotnet-aspire skill', () => {
     expect(read('references/coexistence.md')).toContain('ADR');
   });
 
-  it('is loaded by dotnet-implementation only on the aspire framework line', () => {
+  it('is loaded by cs-implementation only on the aspire framework line', () => {
     const impl = fs
       .readFileSync(
-        path.resolve(__dirname, '../../../skills/dotnet/dotnet-implementation/SKILL.md'),
+        path.resolve(__dirname, '../../../skills/dotnet/cs-implementation/SKILL.md'),
         'utf8',
       )
       .split('\n');
