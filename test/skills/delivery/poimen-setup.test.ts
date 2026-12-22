@@ -152,6 +152,14 @@ describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
 `);
   });
 
+  it('warns about comments only when the file has some', () => {
+    const plain = runScript(sandbox('{}'));
+    const commented = runScript(sandbox('{ /* mine */ }'));
+    expect(plain.stdout).not.toContain('has comments');
+    expect(commented.stdout).toContain('warning: the file has comments');
+    expect(commented.status).toBe(0);
+  });
+
   it('puts pbi at the end without a feature level and leaves labels in another case alone', () => {
     const box = sandbox('{"github":{"leadingLabels":[{"name":"OBJECTIVE"},{"name":"epic"}]}}');
     runScript(box, '--apply');
@@ -188,13 +196,14 @@ describe.skipIf(process.platform === 'win32')('poimen-setup script', () => {
   it('writes the target of a symlink, with its mode, and keeps the link', () => {
     const box = sandbox();
     const target = path.join(path.dirname(path.dirname(box.dir)), 'dotfiles.json');
-    fs.writeFileSync(target, '{}', { mode: 0o600 });
+    fs.writeFileSync(target, '{}');
+    fs.chmodSync(target, 0o666); // more than a usual umask leaves
     fs.mkdirSync(box.dir, { recursive: true });
     fs.symlinkSync(target, box.file);
     expect(runScript(box, '--apply').status).toBe(0);
     expect(fs.readlinkSync(box.file)).toBe(target);
     expect(JSON.parse(fs.readFileSync(target, 'utf8')).runners).toEqual([RUNNER]);
-    expect(fs.statSync(target).mode & 0o777).toBe(0o600);
+    expect(fs.statSync(target).mode & 0o777).toBe(0o666);
   });
 
   it.each([

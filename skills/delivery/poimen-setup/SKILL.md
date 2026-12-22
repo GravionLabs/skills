@@ -18,7 +18,7 @@ Writes the settings that [poimen](https://gravionlabs.github.io/poimen/guide/set
    node scripts/setup.mts
    ```
 
-   Exit 1: relay the reason and stop. Never edit `config.json` by other means. `nothing to write` and no `differs`: stop.
+   Exit 1: relay the reason and stop (`it changed in the meantime`: run it again). Never edit `config.json` by other means. `nothing to write` and no `differs`: stop.
 
 2. Changes with the action `add` or `merge`: ask once whether to write all of them.
 3. `runners (deliver-loop): differs`: the user has an own entry. Ask a separate question, with both entries, whether to replace it. The default is to keep it; a yes to step 2 does not cover it.
@@ -34,4 +34,4 @@ Writes the settings that [poimen](https://gravionlabs.github.io/poimen/guide/set
 ## Gotchas
 
 - A list in `config.json` replaces the default of poimen. An unset list is therefore written with poimen's defaults and ours; later changes of those defaults no longer reach the user.
-- `it changed in the meantime`: poimen or the user saved the file during the run. Start again with step 1.
+- `warning: the file has comments`: relay it. poimen 0.84.0 ignores such a file as a whole. Never remove the comments yourself.

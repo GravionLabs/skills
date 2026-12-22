@@ -1,5 +1,5 @@
 // Edits JSON with comments as text: an insert or a replace touches only its own place, so every other key, comment and
-// line break stays. Parsing is strict apart from the comments (no trailing commas), like poimen's own reader.
+// line break stays. Parsing is strict apart from the comments (no trailing commas).
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 

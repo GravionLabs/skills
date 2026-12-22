@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import {
   closeSync,
+  fchmodSync,
   fsyncSync,
   lstatSync,
   mkdirSync,
@@ -233,6 +234,7 @@ export function writeConfig(file: string, before: string | undefined, text: stri
   try {
     const fd = openSync(tmp, 'wx', mode === undefined ? undefined : mode & 0o777);
     try {
+      if (mode !== undefined) fchmodSync(fd, mode & 0o777); // the umask cut the mode of openSync
       writeFileSync(fd, text);
       fsyncSync(fd);
     } finally {
@@ -257,6 +259,15 @@ function checkPoimen(): { version: string } | { problem: string } {
       problem: `poimen ${version} does not know the setting runners; update it to ${MIN_VERSION} or newer`,
     };
   return { version };
+}
+
+function isStrictJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function print({ setting, action, current, proposed, note }: Change) {
@@ -295,6 +306,10 @@ function main() {
     const result = plan(before ?? '{}\n', options['replace-runner']);
     console.log(`${file}${before === undefined ? ' (new file)' : ''}, poimen ${poimen.version}`);
     result.changes.forEach(print);
+    if (!isStrictJson(result.text))
+      console.log(
+        `\nwarning: the file has comments. poimen ${MIN_VERSION} cannot read it then and uses its defaults for every setting; remove the comments if your settings have no effect`,
+      );
     const changed = result.text !== (before ?? '{}\n');
     if (changed && options.apply) writeConfig(file, before, result.text);
     if (!changed) console.log('\nnothing to write');
