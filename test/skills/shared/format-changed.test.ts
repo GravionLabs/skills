@@ -254,6 +254,25 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     expect(r.status).toBe(0);
     expect(callLines()).toEqual([`${tool} a.ts`]);
   });
+  // #1969: an old language id is an error, never a silent fall back to the defaults
+  it.each([
+    ['lint', 'rust', 'rs'],
+    ['test', 'dotnet', 'cs'],
+    ['format', 'kotlin', 'kt'],
+  ])('config key %s.%s stops the run and names the new one', async (key, old, id) => {
+    conf({ config: { [key]: { [old]: { command: 'one', format: 'one' } } } });
+    const r = await go(repo.cfg, []);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('.agents/config.json');
+    expect(r.stderr).toContain(`'${key}.${old}' is now '${key}.${id}'`);
+    expect(callLines()).toEqual([]);
+  });
+  it('an old -Language value stops the run and names the new one', async () => {
+    const r = await go(repo.cfg, ['-Language', 'dotnet']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('-Language dotnet is now -Language cs');
+    expect(callLines()).toEqual([]);
+  });
   it('a js format entry wins over the ts entry', async () => {
     const entry = (format: string) => ({ extensions: ['.ts'], format });
     conf({ config: { format: { ts: entry('one'), js: entry('two') } } });

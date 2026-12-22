@@ -142,6 +142,15 @@ describe('language skills of a worker brief (#1962)', () => {
     expect([...found().keys()]).toEqual(['py-test']);
   });
 
+  it('leaves out an old skill only when the new one is found (#1969)', () => {
+    const { add, brief } = setup();
+    add('wt/.agents/skills', 'rust-test');
+    expect(brief()).toContain('`rust-test`');
+    add('repo/.claude/skills', 'rs-test');
+    expect(brief()).toContain('`rs-test`');
+    expect(brief()).not.toContain('`rust-test`');
+  });
+
   it('has no line without a language skill', () => {
     const { found, brief } = setup();
     expect(found().size).toBe(0);
