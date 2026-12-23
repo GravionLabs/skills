@@ -72,7 +72,7 @@ Run on 2026-12-22, 18 sessions, none failed, $5.36 in total (reported by the cli
 | `python` | B         | 9, 9, 9 of 9          |      9 |    $0.415 |         22 |
 | `python` | C         | 9, 8, 9 of 9          |      9 |    $0.421 |         25 |
 
-The one missed check of all 18 runs is `pwsh-worker` in run 2 of `python` C: 18 tests with single spawns. They took 8 s, within the budget.
+The one missed check of all 18 runs is `pwsh-worker` in run 2 of `python` C: 18 tests with single spawns. They took 8.7 s, within the budget.
 
 Over both tasks a run cost $0.266 with A, $0.300 with B and $0.327 with C. The longer instructions did not raise the cost here, unlike in Gloaguen et al.; with 6 runs per condition and up to $0.58 for one run this is no proof of the opposite.
 
@@ -108,5 +108,16 @@ Rule 2, runs that pass with and without the section:
 ### Limits
 
 - The checks hit the ceiling: a session with only `## Checks` already passes nearly all of them, so these tasks can show that a text is not needed, not that one helps. The agent reads neighboring files (existing tests, script headers, the Git log) that show the same conventions.
-- `time-budget` was never at risk: the slowest result took 8 s. The rule is written for files with many more cases.
+- `time-budget` was never at risk: the slowest result took 8.7 s. The rule is written for files with many more cases.
 - Two tasks, three runs, one model.
+
+### Decision
+
+The owner confirmed four removals on 2026-12-23: "change both" in `shared.md`, step 4 in `AGENTS.md`, the layout bullet and the `PwshWorker` bullet in `tests.md`. The pointer in `AGENTS.md` `## Tests` no longer names `PwshWorker`.
+
+Kept although they fail rule 2, for a draft follow-up:
+
+- `tests.md`, time budget: the task never came near the limit. Measure it with a script that needs many cases, or make it a check.
+- `AGENTS.md`, `## Tests`: `check-agents-md.mts` needs the pointer as long as `tests.md` exists.
+
+Not measured, for the same follow-up because both texts fail rule 1: the 14 group files no run opened, the other bullets of `tests.md`, the other entries of `shared.md`, `py.md`, and in `AGENTS.md` the introduction, `## Repo rules`, `## Groups and skills`, `## Skill conventions`, steps 1 to 3 of `## Adding or changing a skill` and `## See also`.
