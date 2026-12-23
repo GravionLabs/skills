@@ -1,6 +1,6 @@
 # ADR 0032: partition may deliver a repository, and its store is the state there
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-23
 - Issues: #1981
 - Amends: [ADR 0029](0029-a-small-deliver-loop-three-states-one-budget-github-as-the-only-state.md), the rule "GitHub is the only state", for repositories delivered by partition
