@@ -42,7 +42,7 @@ Only for the kind `review`; for any other kind read none of these files.
 1. Run `detect-techstack` in the application under review. Not checked out → say so and judge from its files.
 2. Propose the areas that fit: `security` and `architecture` always; `accessibility` only with a user interface (`frameworks` has `angular`, `react`, `next`, `vue`, `svelte` or `tauri`, or the repository has UI sources); `performance` for a program that can be run and measured.
 3. Ask which of them to take, with the proposal as the default.
-4. Read `references/review-<area>.md` of each chosen area only and copy its text unchanged under `## Checklists`, so the issue stands on its own. `## Severity scale` is their high, medium and low unless the user wants another.
+4. Read `references/review-<area>.md` of each chosen area only and copy its text unchanged under `## Checklists`, so the issue stands on its own. None chosen → write `None chosen.` there. `## Severity scale` is their high, medium and low unless the user wants another.
 5. A review reads and tries; it changes nothing.
 
 ## Rules
