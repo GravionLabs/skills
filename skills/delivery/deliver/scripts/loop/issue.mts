@@ -69,7 +69,13 @@ export type DeliverIssueInput = {
   /** Called for each worker session whose brief lists no language skill. */
   onNoLanguageSkill?(): void;
   /** The approved issue this one is stacked on (ADR 0030): its branch, and what became of it in this run. */
-  stack?: { issue: number; branch: string; predecessor(): 'approved' | 'merged' | 'lost' };
+  stack?: {
+    issue: number;
+    branch: string;
+    predecessor(): 'approved' | 'merged' | 'lost';
+  };
+  /** Gets the deletion of the merged head branch, to run it once no stacked issue needs the branch; without it, at once. */
+  deleteMerged?(drop: () => Promise<void>): Promise<void>;
   /** Where the issue is (ADR 0030): `merging` only for the approved head; the loop stacks a follow-up on it. */
   onState?(state: IssueState, pull?: { number: number; branch: string }): void;
 };
@@ -186,7 +192,10 @@ async function step(run: Run): Promise<IssueEnd | undefined> {
   // stacked (ADR 0030): what became of the predecessor, read between sessions
   const predecessor = run.stack && !run.retargeted ? run.stack.predecessor() : undefined;
   if (predecessor === 'lost')
-    return { end: 'waiting', reason: `stacked on #${run.stack!.issue}, which needs you` };
+    return {
+      end: 'waiting',
+      reason: `stacked on #${run.stack!.issue}, which needs you`,
+    };
   const open = pulls.filter((p) => p.state === 'open');
   if (open.length > 1)
     return needsYou(
@@ -573,7 +582,10 @@ async function finish(run: Run, pull: PullOfIssue, mergedNow: boolean): Promise<
     run.log?.(`#${run.issue} after the merge: ${(error as Error).message}`, 'warn');
   }
   // a pull request only found merged may have got commits since: its branch stays
-  if (mergedNow) await deleteBranch(run, pull.branch);
+  if (mergedNow) {
+    const drop = () => deleteBranch(run, pull.branch);
+    await (run.deleteMerged?.(drop) ?? drop());
+  }
   return { end: 'merged', pull: pull.number };
 }
 
