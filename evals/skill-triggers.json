@@ -114,6 +114,18 @@
     ]
   },
   {
+    "skill": "rs-build-cache",
+    "shouldTrigger": [
+      "Set up kache on this machine so my git worktrees share compiled Rust crates",
+      "The first cargo build in every new worktree takes minutes, check the build cache"
+    ],
+    "shouldNotTrigger": [
+      "Add a proptest strategy for this Rust parser",
+      "Refactor this Rust function so clippy stops complaining",
+      "Speed up the Docker layer cache of my Node.js image"
+    ]
+  },
+  {
     "skill": "rs-implementation",
     "shouldTrigger": [
       "Implement a Rust module with thiserror errors following the project rules",
