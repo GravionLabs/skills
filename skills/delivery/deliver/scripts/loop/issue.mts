@@ -70,7 +70,7 @@ export type DeliverIssueInput = {
   onNoLanguageSkill?(): void;
   /** The approved issue this one is stacked on (ADR 0030): its branch, and what became of it in this run. */
   stack?: { issue: number; branch: string; predecessor(): 'approved' | 'merged' | 'lost' };
-  deleteMerged?(drop: () => Promise<void>): Promise<void>;
+  deleteMerged?: (drop: () => Promise<void>) => Promise<void>;
   /** Where the issue is (ADR 0030): `merging` only for the approved head; the loop stacks a follow-up on it. */
   onState?(state: IssueState, pull?: { number: number; branch: string }): void;
 };
