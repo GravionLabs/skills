@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.2.0] — 2026-12-24
+
+### Features
+- **rs**: A skill sets up and checks the shared Rust build cache (kache) (#1993) (#1994)
+
+
 ## [7.1.2] — 2026-12-24
 
 ### Documentation
