@@ -1,6 +1,6 @@
 # ADR 0029: A small deliver loop: three states, one budget, GitHub as the only state
 
-- Status: Proposed
+- Status: Proposed; amended by [ADR 0032](0032-partition-may-deliver-a-repository-and-its-store-is-the-state-there.md): for a repository partition delivers, its store is the state
 - Date: 2026-12-15
 - Issues: #1767 (Feature #1766)
 - Supersedes: [ADR 0017](0017-one-stage-label-two-limits-and-four-classes-of-ends.md), [ADR 0018](0018-the-risk-level-is-read-from-the-pull-request.md), [ADR 0020](0020-a-pbi-carries-an-expected-risk-that-is-the-floor-of-its-pull-request.md), [ADR 0025](0025-the-bug-of-a-red-base-is-delivered-without-a-ready-mark.md), [ADR 0026](0026-a-repository-may-let-the-loop-merge-protected-paths-and-workflow-changes.md), [ADR 0027](0027-fix-round-cap-and-fast-tier.md)

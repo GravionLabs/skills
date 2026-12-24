@@ -28,6 +28,16 @@ Defaults below; override: `implementation`.
 - `mockall` only for trait boundaries you own, never internals; `proptest` for parsers, serializers and invariants over many inputs
 - Only when `detect-techstack` reports `frameworks: ["tauri"]`: keep command logic in pure functions and test those; `tauri::test` (mock runtime) is optional for the command wiring; delegate the frontend to `ts-test`
 
+## Tests that also run on Windows
+
+If the project has a Windows CI job:
+
+- A test that needs Unix (paths such as `/run/x`, symlinks, signals, a Unix-only feature) gets `#[cfg(unix)]` on the whole test, not on single lines
+- A helper behind `#[cfg(unix)]` is called only from tests behind `#[cfg(unix)]`: otherwise no test of the crate compiles on Windows. A helper that only gated tests use gets the gate too (`dead_code`)
+- Compare `Path` values, not strings with `/`: `join` inserts `\`, `canonicalize` returns `\\?\…`
+- Give `sh` a script as a file, not with `-c`: Git Bash changes backslashes and quotes in its arguments. `bash` may be the WSL launcher without a distribution, so probe it first (`echo ok`)
+- The CI job runs `cargo test --no-fail-fast`: without it each run shows the failures of one test binary only
+
 ## Stable test processes
 
 - A process a test starts inherits no variable of the tool under test (`env_remove` each, in one shared helper): a test run from inside the running tool must not reach the live instance. Point `HOME` and config paths at a temp directory
@@ -53,4 +63,5 @@ Bar for a new test: `implementation` `references/test-quality.md`; catalog: `cod
 - 🔴 A lone `assert!(r.is_ok())`
 - 🔴 `#[should_panic]` without `expected`
 - 🔴 Only `mockall` `times()` expectations
+- 🔴 A helper behind `#[cfg(unix)]` used by a test without it, when CI tests on Windows
 - 🟡 A test of a private `fn` (reached by `use super::*`) when the `pub` one covers it

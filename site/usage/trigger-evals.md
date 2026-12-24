@@ -8,15 +8,15 @@ Skill descriptions decide whether a model loads a skill. `evals/skill-triggers.j
 pnpm install                                       # Node >= 22; the scorer is plain Node, no build
 pwsh scripts/Invoke-TriggerEvals.ps1 -DryRun       # lists prompts and the command, calls nothing (also -WhatIf)
 pwsh scripts/Invoke-TriggerEvals.ps1 -Runs 3 -Out evals/results/trigger-results.json
-pwsh scripts/Invoke-TriggerEvals.ps1 -Baseline <earlier-result>.json -Out evals/results/latest.json
+pwsh scripts/Invoke-TriggerEvals.ps1 -Baseline evals/baselines/trigger.json -Out evals/results/latest.json
 pwsh scripts/Invoke-TriggerEvals.ps1 -Skill code-review,diagnose   # subset
 ```
 
-Install the skills first (`npx skills add GravionLabs/skills` in the directory you run from; `.claude/skills` and `.agents/skills`, project or home, are checked) so `claude` sees them. Each prompt goes to `claude -p <prompt> --output-format stream-json --verbose --model sonnet --max-turns 4 --tools Skill,Read,Glob,Grep --disallowedTools Edit Write MultiEdit Bash NotebookEdit Task WebFetch WebSearch` (a read-only allow-list plus a deny list keeps the model from changing the repo); Skill `tool_use` calls in the transcript are the chosen skills (a `plugin:skill` name counts as `skill`). A session without a `result` event or with an error result (auth, rate limit, crash; hitting `--max-turns` is fine) is retried once and then recorded with `failed: true`; failed runs are excluded from all rates and reported, and the scorer exits 2 when more than 10 % of the sessions failed. Exit codes: 0 ok (also with inconclusive moves), 1 threshold or baseline regression, 2 crash, bad input or too many failed sessions.
+Install the skills first (`npx skills add GravionLabs/skills` for Claude Code in the directory you run from; its `.claude/skills` is checked) so `claude` sees them. The sessions load project settings only (`--setting-sources project --strict-mcp-config`): a skill of the same name in your home directory would be loaded instead of the installed one, and `--tools` does not cover the tools of an MCP server. Each prompt goes to `claude -p <prompt> --output-format stream-json --verbose --model sonnet --max-turns 4 --setting-sources project --strict-mcp-config --tools Skill,Read,Glob,Grep --disallowedTools Edit Write MultiEdit Bash NotebookEdit Task WebFetch WebSearch` (a read-only allow-list plus a deny list keeps the model from changing the repo); Skill `tool_use` calls in the transcript are the chosen skills (a `plugin:skill` name counts as `skill`). A session without a `result` event or with an error result (auth, rate limit, crash; hitting `--max-turns` is fine) is retried once and then recorded with `failed: true`; failed runs are excluded from all rates and reported, and the scorer exits 2 when more than 10 % of the sessions failed. Exit codes: 0 ok (also with inconclusive moves), 1 threshold or baseline regression, 2 crash, bad input or too many failed sessions.
 
 ## Cost caveat
 
-Every prompt runs `-Runs` times (default 3) as a real model session: with the current set every prompt is a call. The runner uses `-Model sonnet`, `-MaxTurns 4` and runs `-ThrottleLimit 8` sessions in parallel; the model, runs and date are stored under `meta` in the result. Run it on demand, never in CI, and use `-Skill` or `-Runs 1` while iterating.
+Every prompt runs `-Runs` times (default 3) as a real model session: with the current set every prompt is a call. The runner uses `-Model sonnet`, `-MaxTurns 4` and runs `-ThrottleLimit 8` sessions in parallel; the model, runs, date and commit are stored under `meta` in the result. `commit` is the last commit that changed `skills/` or the prompts, with `-dirty` when they have uncommitted changes. Run it on demand, never in CI, and use `-Skill` or `-Runs 1` while iterating.
 
 ## Result schema
 
@@ -57,7 +57,13 @@ Every prompt runs `-Runs` times (default 3) as a real model session: with the cu
       "run": 1
     }
   ],
-  "meta": { "date": "YYYY-MM-DD", "model": "sonnet", "runs": 3, "maxTurns": 4 },
+  "meta": {
+    "date": "YYYY-MM-DD",
+    "model": "sonnet",
+    "runs": 3,
+    "maxTurns": 4,
+    "commit": "<sha>"
+  },
   "notInstalled": ["skill"],
   "sampleSize": { "prompts": 0, "runs": 0, "failed": 0 },
   "failedRuns": 0,
@@ -84,7 +90,29 @@ The numbers live in `scripts/skill-trigger-score.mjs` (plain Node, no build; `no
 
 ## Baseline
 
-No baseline is committed yet: the one of apm-hub was measured with apm-hub installs and is not carried over. Run the evals once with the skills installed, keep the result file (`evals/results/` is ignored by Git) and pass it as `-Baseline` on later runs. Skills that are not installed (`.claude/skills` and `.agents/skills` of the directory you run from and of your home) are skipped and listed under `notInstalled`, never scored 0 %. haiku rarely consults skills, so sonnet is the default. Prompts must be substantive tasks: one-line prompts are answered directly.
+`evals/baselines/trigger.json` is the committed baseline: 2026-12-22, sonnet, 3 runs per prompt, skills and prompts of commit `f563d27a`, 573 sessions, none failed. Overall it has a trigger rate of 97.9 % and a false-trigger rate of 5.6 %.
+
+```powershell
+# in an empty Git repository outside this one
+npx skills add <path-to-this-repository> --skill '*' -a claude-code -y --copy
+pwsh <path-to-this-repository>/scripts/Invoke-TriggerEvals.ps1 -Baseline <path-to-this-repository>/evals/baselines/trigger.json -Out <result>.json
+```
+
+The baseline was measured in an empty project, not in this repository: there the sessions would also load its `AGENTS.md`, depending on whether the folder is trusted.
+
+A second result of the same commit on the same day gives the measured spread:
+
+| Rate          | Baseline | Second result | Difference | Largest difference of one skill                                                   |
+| :------------ | -------: | ------------: | ---------: | :-------------------------------------------------------------------------------- |
+| Trigger       |   97.9 % |        96.1 % | 1.8 points | 33.3 points (`go-implementation` 83.3 to 50 %, `ts-implementation` 100 to 66.7 %) |
+| False trigger |    5.6 % |         4.9 % | 0.7 points | 11.1 points (`kt-test` and `swift-test`, 11.1 to 0 %)                             |
+
+- The regression limit of 5 points is above the overall spread. For one skill it is far below it, but the spread of the runs covers that: four skills moved by more than 5 points between the two results, all four were reported as inconclusive and none as a regression. `-Runs 3` stays for the same reason.
+- The absolute thresholds are not safe against noise for one skill. Most skills have 6 sessions of each kind, so one flipped session moves a rate by 16.7 points. The trigger rate of `go-implementation`, `ts-implementation` and `ts-test` and the false-trigger rate of `kt-test` and `swift-test` missed the threshold in only one of the two results. Repeat such a skill with `-Skill <name> -Runs 6` before you change its description.
+
+Refresh the baseline when skill descriptions, the prompts or the set of model-invocable skills changed on purpose and the new result is accepted, or when the default model changes. `test/repo/trigger-baseline.test.ts` fails when a skill of the eval set has no entry.
+
+Skills that are not installed (`.claude/skills` of the directory you run from) are skipped and listed under `notInstalled`, never scored 0 %. haiku rarely consults skills, so sonnet is the default. Prompts must be substantive tasks: one-line prompts are answered directly.
 
 ## Measure the spread
 
@@ -99,4 +127,4 @@ Nothing changed in between, so every difference is noise: `range` shows how far 
 
 ## When to re-run
 
-After changing a skill `description` or adding or removing a model-invocable skill. A re-run is compared against the earlier result for regressions. The offline check that the eval set matches the skills on disk (`scripts/skill-trigger-evals.mjs`; group `skill-tooling` and skills with `disable-model-invocation` are excluded, `check-prerequisites` has no case yet) runs in `pnpm test`.
+After changing a skill `description` or adding or removing a model-invocable skill. A re-run is compared against the baseline for regressions. The offline check that the eval set matches the skills on disk (`scripts/skill-trigger-evals.mjs`; group `skill-tooling` and skills with `disable-model-invocation` are excluded, `check-prerequisites` has no case yet) runs in `pnpm test`.
