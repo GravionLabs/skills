@@ -9,8 +9,7 @@ export type WriteAccess = (repo: string, login: string) => boolean | undefined;
 
 /**
  * Reads `repos/<repo>/collaborators/<login>/permission` through `read` (the route to the answer of `gh api`), once
- * per repository and login of `cache`. A failed read is not cached. `maintain` is reported as `write`, `triage` as
- * `read`.
+ * per repository and login of `cache`. A failed read is not cached. `maintain` is reported as `write`, `triage` as `read`.
  */
 export function writeAccess(
   read: (route: string) => string,

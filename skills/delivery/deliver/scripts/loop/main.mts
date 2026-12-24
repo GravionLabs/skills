@@ -105,7 +105,7 @@ type Ledger = {
   states: Map<number, { state: IssueState; branch?: string }>;
   /** A follow-up and the issue it was started stacked on. */
   stacked: Map<number, number>;
-  /** Wakes `drive` to read the selection again: an issue was approved. */
+  /** Wakes `drive` to read the selection again: an issue was approved or merged. */
   wake(): void;
   noResults: number;
   /** The run said that no language skill is installed. */
@@ -318,6 +318,7 @@ function start(
   const how = stack ? `stacked on #${on} (${branch})` : `(${open} open)`;
   ctx.log(`#${nr} start: ${issue.title} ${how}`, 'bold');
   const counts = noCounts();
+  let drop: (() => Promise<void>) | undefined;
   const work = ctx.gh.issue.run(counts, () =>
     deliverIssue({
       issue: nr,
@@ -337,6 +338,7 @@ function start(
         ledger.noLanguageSkill = true;
       },
       ...(stack && { stack }),
+      deleteMerged: async (d) => void (drop = d),
       onState: (state, pull) => {
         const was = ledger.states.get(nr);
         ledger.states.set(nr, { state, branch: pull?.branch ?? was?.branch });
@@ -348,6 +350,14 @@ function start(
         return { end: 'needs you', reason: await errorEnd(ctx, nr, message(error)) };
       })
       .then((end) => finish(ctx, ledger, nr, end, counts))
+      .then(async () => {
+        if (!drop) return; // not merged: a follow-up must see this issue end
+        ledger.wake(); // what waits for the merge starts now, not after the follow-ups
+        // to their end, not only their retarget: the short review after it reads this branch
+        const held = [...ledger.running].filter(([f]) => ledger.stacked.get(f) === nr);
+        await Promise.allSettled(held.map(([, end]) => end));
+        await drop();
+      })
       .finally(() => ledger.running.delete(nr)),
   );
   ledger.running.set(nr, work);
@@ -419,7 +429,9 @@ async function startReady(ctx: Context, ledger: Ledger): Promise<void> {
     if (ledger.running.has(nr) || ledger.merged.has(nr) || ledger.needsYou.has(nr)) continue;
     if (ctx.controller.signal.aborted) return;
     const touches = parseTouches(issue.body);
-    let { on, taken } = overlapOf(touches, [...ledger.running.keys()], ledger, (p) => {
+    // a merged one only waits to delete its branch: it holds nothing back and nothing new stacks on it
+    const busy = [...ledger.running.keys()].filter((p) => !ledger.merged.has(p));
+    let { on, taken } = overlapOf(touches, busy, ledger, (p) => {
       return ledger.states.get(p)?.state === 'merging';
     });
     let reason = taken === undefined ? undefined : `touches the files of #${taken}`;

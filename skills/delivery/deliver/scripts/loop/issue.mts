@@ -70,6 +70,7 @@ export type DeliverIssueInput = {
   onNoLanguageSkill?(): void;
   /** The approved issue this one is stacked on (ADR 0030): its branch, and what became of it in this run. */
   stack?: { issue: number; branch: string; predecessor(): 'approved' | 'merged' | 'lost' };
+  deleteMerged?: (drop: () => Promise<void>) => Promise<void>;
   /** Where the issue is (ADR 0030): `merging` only for the approved head; the loop stacks a follow-up on it. */
   onState?(state: IssueState, pull?: { number: number; branch: string }): void;
 };
@@ -573,7 +574,7 @@ async function finish(run: Run, pull: PullOfIssue, mergedNow: boolean): Promise<
     run.log?.(`#${run.issue} after the merge: ${(error as Error).message}`, 'warn');
   }
   // a pull request only found merged may have got commits since: its branch stays
-  if (mergedNow) await deleteBranch(run, pull.branch);
+  if (mergedNow) await (run.deleteMerged ?? ((d) => d()))(() => deleteBranch(run, pull.branch));
   return { end: 'merged', pull: pull.number };
 }
 
