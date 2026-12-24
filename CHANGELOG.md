@@ -5,6 +5,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.1.2] — 2026-12-24
+
+### Documentation
+- **adr**: Partition may deliver a repository (#1981) (#1982)
+- **agents-md**: An ablation decides which rules stay (#1595) (#1980)
+- **rs-test**: Rules for tests that also run on Windows (#1987) (#1988)
+
+
 ## [7.1.1] — 2026-12-24
 
 ### Bug Fixes
