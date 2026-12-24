@@ -71,7 +71,17 @@ describe('prepare-issue', () => {
 
   it.each([
     ['research', ['Question', 'What is known', 'Sources', 'Form of the answer', 'Limit of cost']],
-    ['review', ['Application', 'Scope', 'How it is started', 'Severity scale', 'Limit of cost']],
+    [
+      'review',
+      [
+        'Application',
+        'Scope',
+        'Checklists',
+        'How it is started',
+        'Severity scale',
+        'Limit of cost',
+      ],
+    ],
   ])('has the sections of the %s template', async (kind, sections) => {
     for (const s of sections) {
       const r = await run(kind, filled(kind).replace(`## ${s}\n`, ''), { dryRun: true });
@@ -79,6 +89,33 @@ describe('prepare-issue', () => {
       const missing = `## ${s}`;
       expect(r.stderr).toContain(missing);
     }
+  });
+
+  const areas = ['security', 'accessibility', 'performance', 'architecture'];
+  const checklist = (area: string) =>
+    fs.readFileSync(path.join(skillDir, `references/review-${area}.md`), 'utf8');
+
+  it.each(areas)('has a short %s checklist that SKILL.md loads by name', (area) => {
+    const text = checklist(area);
+    expect(text.trimEnd().split('\n').length).toBeLessThanOrEqual(40);
+    // a `## ` heading would cut the checklist off the section it is copied into
+    expect(text.split('\n').filter((l) => /^##? /.test(l))).toEqual([]);
+    for (const part of [/^Check,/m, /^- High:/m, /^- Medium:/m, /^- Low:/m, /^Needs a running/m]) {
+      expect(part.test(text)).toBe(true);
+    }
+    const skill = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
+    expect(skill.includes('references/review-<area>.md')).toBe(true);
+    expect(skill.includes(`\`${area}\``)).toBe(true);
+  });
+
+  it('accepts a review issue that carries all checklists', async () => {
+    const body = filled('review').replace(
+      '## Checklists\n\ntext',
+      `## Checklists\n\n${areas.map(checklist).join('\n')}`,
+    );
+    const r = await run('review', body, { dryRun: true });
+    expect(r.stderr).toBe('');
+    expect(r.status).toBe(0);
   });
 
   it.each(kinds)('accepts a filled %s issue without calling gh on a dry run', async (kind) => {

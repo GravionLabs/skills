@@ -10,6 +10,10 @@ Commit: <commit id>
 
 <parts, paths and ways through it that are looked at, and what is not>
 
+## Checklists
+
+<the chosen checklists>
+
 ## How it is started
 
 <build and start commands, or the address where it runs>
