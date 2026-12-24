@@ -76,7 +76,8 @@ describe('prepare-issue', () => {
     for (const s of sections) {
       const r = await run(kind, filled(kind).replace(`## ${s}\n`, ''), { dryRun: true });
       expect(r.status).toBe(2);
-      expect(r.stderr).toContain(`## ${s}`);
+      const missing = `## ${s}`;
+      expect(r.stderr).toContain(missing);
     }
   });
 
@@ -154,11 +155,10 @@ describe('prepare-issue', () => {
   });
 
   it('refuses an open issue with the same title', async () => {
-    const r = await run('bug', filled('bug'), {
-      open: [{ title: title('bug'), url: 'https://github.com/o/r/issues/3' }],
-    });
+    const url = 'https://github.com/o/r/issues/3';
+    const r = await run('bug', filled('bug'), { open: [{ title: title('bug'), url }] });
     expect(r.status).toBe(2);
-    expect(r.stderr).toContain('issues/3');
+    expect(r.stderr).toContain(url);
     expect(r.calls.filter((a) => a[1] === 'create')).toEqual([]);
   });
 });

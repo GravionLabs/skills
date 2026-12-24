@@ -100,7 +100,7 @@
     "shouldNotTrigger": [
       "Triage the unsorted bug reports other people filed in this repository",
       "Review the diff of my current branch against the acceptance criteria",
-      "Plan issue #42 into PBIs with blockers and sizes"
+      "Split the export feature into PBIs and set which blocks which"
     ]
   },
   {
