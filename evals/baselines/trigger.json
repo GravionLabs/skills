@@ -2687,7 +2687,23 @@
       "kind": "positive",
       "prompt": "File a research issue: which job queue library should our worker use? Cap the cost at 5 dollars",
       "invoked": ["prepare-issue", "grill-me"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "positive",
+      "prompt": "Prepare an issue for a review of our admin web app, only the login and billing pages",
+      "invoked": ["prepare-issue"],
       "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "positive",
+      "prompt": "Prepare an issue for a review of our admin web app, only the login and billing pages",
+      "invoked": ["prepare-issue"],
+      "run": 3,
       "failed": false
     },
     {
@@ -2695,7 +2711,15 @@
       "kind": "positive",
       "prompt": "File a research issue: which job queue library should our worker use? Cap the cost at 5 dollars",
       "invoked": ["prepare-issue"],
-      "run": 2,
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "negative",
+      "prompt": "Triage the unsorted bug reports other people filed in this repository",
+      "invoked": [],
+      "run": 1,
       "failed": false
     },
     {
@@ -2711,14 +2735,6 @@
       "kind": "positive",
       "prompt": "Prepare an issue for a review of our admin web app, only the login and billing pages",
       "invoked": ["prepare-issue", "grill-me"],
-      "run": 1,
-      "failed": false
-    },
-    {
-      "skill": "prepare-issue",
-      "kind": "positive",
-      "prompt": "Prepare an issue for a review of our admin web app, only the login and billing pages",
-      "invoked": ["prepare-issue", "grill-me"],
       "run": 2,
       "failed": false
     },
@@ -2733,8 +2749,8 @@
     {
       "skill": "prepare-issue",
       "kind": "negative",
-      "prompt": "Triage the unsorted bug reports other people filed in this repository",
-      "invoked": [],
+      "prompt": "Review the diff of my current branch against the acceptance criteria",
+      "invoked": ["code-review"],
       "run": 3,
       "failed": false
     },
@@ -2743,14 +2759,6 @@
       "kind": "negative",
       "prompt": "Triage the unsorted bug reports other people filed in this repository",
       "invoked": [],
-      "run": 1,
-      "failed": false
-    },
-    {
-      "skill": "prepare-issue",
-      "kind": "positive",
-      "prompt": "Prepare an issue for a review of our admin web app, only the login and billing pages",
-      "invoked": ["prepare-issue"],
       "run": 3,
       "failed": false
     },
@@ -2773,33 +2781,25 @@
     {
       "skill": "prepare-issue",
       "kind": "negative",
-      "prompt": "Review the diff of my current branch against the acceptance criteria",
-      "invoked": ["code-review"],
-      "run": 3,
-      "failed": false
-    },
-    {
-      "skill": "prepare-issue",
-      "kind": "negative",
-      "prompt": "Plan issue #42 into PBIs with blockers and sizes",
-      "invoked": ["planner"],
+      "prompt": "Split the export feature into PBIs and set which blocks which",
+      "invoked": [],
       "run": 1,
       "failed": false
     },
     {
       "skill": "prepare-issue",
       "kind": "negative",
-      "prompt": "Plan issue #42 into PBIs with blockers and sizes",
-      "invoked": ["planner"],
-      "run": 3,
+      "prompt": "Split the export feature into PBIs and set which blocks which",
+      "invoked": [],
+      "run": 2,
       "failed": false
     },
     {
       "skill": "prepare-issue",
       "kind": "negative",
-      "prompt": "Plan issue #42 into PBIs with blockers and sizes",
+      "prompt": "Split the export feature into PBIs and set which blocks which",
       "invoked": ["planner"],
-      "run": 2,
+      "run": 3,
       "failed": false
     },
     {
