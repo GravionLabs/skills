@@ -27,6 +27,7 @@ Traps and decisions of the loop (`skills/delivery/deliver/scripts/`, ADR 0029) a
 - Models, tiers and effort: roles and defaults are in `resolve-model.mts`, `config.schema.json`, `references/loop.md` and `site/usage/project-config.md`; change all.
 - Worktree removal never deletes uncommitted or unpushed work.
 - Stacked (`stack` of `deliverIssue`, ADR 0030, #1883): `merging` never merges or enables auto-merge while `pull.base` is not the run's base. After the predecessor merged, the loop retargets, then `mergeBase` merges `origin/<base>` and pushes with a plain `git push`, its only push (never rebase or force-push); it merges only a head that contains the base's tip read after the retarget.
+- A merged issue hands `deleteMerged` the deletion of its branch (#1983); the loop runs it after the follow-ups running on it ended, not at their retarget: the short review reads that branch. Until then it stays in `running` but holds nothing back, and only a merged one may wait there for its follow-ups (else both wait for each other).
 - Stacking starts (#1884): `startReady` reads only the in-memory state `deliverIssue` reports (`onState`: `merging` only for the approved head) and `ledger.stacked`, never GitHub or an event. A `waiting` end of `deliverIssue` goes into `ledger.waiting`, never into needs you; such a follow-up starts again only on its own predecessor.
 - `issueWorktrees().place` (`loop/worktree.mts`, #1833) prepares the worktree of an issue without a person in three cases. A branch held by a clean worktree outside `.worktrees/` (the old layout `<repo>-wt-<nr>`, never the checkout itself) is freed with `removeWorktree`; with unsaved work the issue stays needs you and the reason names the path. Fetches of one checkout run one at a time (a lock per checkout) and a failed one is repeated once after a pause; a failure reason carries git's `fatal:`/`error:` line, not the first (progress) line. Changed files in the issue's own worktree go into `git stash push --include-untracked -m "deliver: left by an earlier session of #<nr>"` and the log names the stash; unpushed commits still end the issue as needs you.
 
@@ -37,4 +38,4 @@ Traps and decisions of the loop (`skills/delivery/deliver/scripts/`, ADR 0029) a
 
 ## Tests
 
-`test/skills/delivery/deliver*.test.ts`; the fakes of the loop are in `deliver/` (`issue-fakes.ts`, `loop-fakes.mts` through `DELIVER_LOOP_FAKES`, a fake `claude` on PATH).
+`test/skills/delivery/deliver*.test.ts`; the fakes of the loop are in `deliver/` (`issue-fakes.ts`, `loop-fakes.mts` through `DELIVER_LOOP_FAKES`, a fake `claude` on PATH; `loop-run.ts` starts the process).

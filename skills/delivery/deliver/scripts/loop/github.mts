@@ -167,10 +167,7 @@ export type IssueGitHub = {
   issue(nr: number): Promise<IssueText>;
   /** The parent Feature of the issue; undefined without one. */
   parent(nr: number): Promise<IssueText | undefined>;
-  /**
-   * The pull requests of the issue into `base` or into a branch of another issue: the open ones and those closed since
-   * the issue was last opened.
-   */
+  /** The issue's pull requests into `base` or another issue's branch: the open ones, the closed since its last opening. */
   pulls(nr: number, base: string): Promise<PullOfIssue[]>;
   pull(number: number): Promise<PullState>;
   /** Changes the base of a pull request (#1882). */

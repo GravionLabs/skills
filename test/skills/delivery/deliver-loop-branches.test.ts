@@ -86,10 +86,10 @@ describe('loop/main.mts: the branch of a merged issue with follow-ups', () => {
         stopWhen: async (dir, stop) => {
           const calls = path.join(dir, 'calls.jsonl');
           await vi.waitFor(() => expect(readFileSync(calls, 'utf8')).toContain('removeWorktree'), {
+            // timeout: the loop is a process of its own that runs two sessions
             timeout: 10_000,
           });
           await vi.waitFor(() => expect(existsSync(path.join(dir, 'hanging'))).toBe(true));
-          await new Promise((done) => setTimeout(done, 300));
           atStop = readFileSync(calls, 'utf8');
           stop();
         },
@@ -118,6 +118,7 @@ describe('loop/main.mts: the branch of a merged issue with follow-ups', () => {
               expect(readFileSync(path.join(dir, 'calls.jsonl'), 'utf8')).toContain(
                 '"call":"close","issue":13',
               ),
+            // timeout: the loop is a process of its own that runs two sessions
             { timeout: 10_000 },
           );
           stop();

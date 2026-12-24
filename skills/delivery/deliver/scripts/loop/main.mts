@@ -32,13 +32,7 @@ import { type IssueWorktrees, issueWorktrees } from './worktree.mts';
 
 export const USAGE =
   'usage: deliver-loop <issue|feature|milestone>... [--base <branch>] [--watch] [--dry-run]';
-export const EXIT = {
-  done: 0,
-  failed: 1,
-  needsYou: 2,
-  usage: 64,
-  stopped: 130,
-} as const;
+export const EXIT = { done: 0, failed: 1, needsYou: 2, usage: 64, stopped: 130 } as const;
 /** How often `--watch` reads the selection again. */
 export const WATCH_MS = 60_000;
 /** Sessions in a row, over all issues, that end without a result before the run ends. */
@@ -46,12 +40,7 @@ export const NO_RESULT_LIMIT = 3;
 export const DEFAULT_SESSIONS = 4;
 export const PROFILE = 'deliver@3';
 
-export type Options = {
-  targets: Target[];
-  base?: string;
-  watch: boolean;
-  dryRun: boolean;
-};
+export type Options = { targets: Target[]; base?: string; watch: boolean; dryRun: boolean };
 
 /** What the loop reads and writes outside this process. Tests replace it (`DELIVER_LOOP_FAKES`). */
 export type World = {
@@ -116,10 +105,6 @@ type Ledger = {
   states: Map<number, { state: IssueState; branch?: string }>;
   /** A follow-up and the issue it was started stacked on. */
   stacked: Map<number, number>;
-  /** A running follow-up and the issue whose branch it holds. */
-  holds: Map<number, number>;
-  /** The deletions of merged branches that have not run yet, by issue. */
-  drops: Map<number, () => Promise<void>>;
   /** Wakes `drive` to read the selection again: an issue was approved. */
   wake(): void;
   noResults: number;
@@ -210,11 +195,7 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
     );
     try {
       if (ctx.controller.signal.aborted)
-        return {
-          ok: false,
-          cause: 'stopped',
-          detail: 'stopped before the session started',
-        };
+        return { ok: false, cause: 'stopped', detail: 'stopped before the session started' };
       const handle = `${task(step.issue)}-${name}`;
       const role = step.kind === 'work' ? 'implementer' : 'reviewer';
       ctx.emit('step.started', {
@@ -240,10 +221,7 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
         ...input,
         onSessionId: (id) => {
           ctx.emit('deliver.session', {
-            deliver: {
-              handle,
-              session: { harness: DEFAULT_HARNESS.name, id, cwd: input.cwd },
-            },
+            deliver: { handle, session: { harness: DEFAULT_HARNESS.name, id, cwd: input.cwd } },
           });
           input.onSessionId?.(id);
         },
@@ -262,12 +240,8 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
           task: task(step.issue),
           step: { name, n: step.n },
           outcome: result.ok ? 'succeeded' : result.cause === 'stopped' ? 'cancelled' : 'failed',
-          ...(!result.ok && {
-            text: `${result.cause}: ${result.detail}`.slice(0, 1000),
-          }),
-          ...(review && {
-            deliver: { verdict: review.verdict, head: review.head },
-          }),
+          ...(!result.ok && { text: `${result.cause}: ${result.detail}`.slice(0, 1000) }),
+          ...(review && { deliver: { verdict: review.verdict, head: review.head } }),
         },
         result.ok ? 'neutral' : 'warning',
       );
@@ -295,10 +269,7 @@ function oneMergeAtATime(ctx: Context, nr: number): IssueGitHub {
     ctx.oneMerge(async () => {
       ctx.emit('step.started', {
         task: task(nr),
-        step: {
-          name: 'merge',
-          text: `merge #${number} at ${commit.slice(0, 7)}`,
-        },
+        step: { name: 'merge', text: `merge #${number} at ${commit.slice(0, 7)}` },
       });
       const answer = await github.merge(number, commit, method);
       ctx.emit(
@@ -332,10 +303,7 @@ function start(
     if (ledger.merged.has(on!)) return 'merged' as const;
     return ledger.running.has(on!) ? ('approved' as const) : ('lost' as const);
   }
-  if (stack) {
-    ledger.stacked.set(nr, on!);
-    ledger.holds.set(nr, on!);
-  }
+  if (stack) ledger.stacked.set(nr, on!);
   ctx.emit('task.started', {
     task: task(nr),
     subject: {
@@ -350,6 +318,7 @@ function start(
   const how = stack ? `stacked on #${on} (${branch})` : `(${open} open)`;
   ctx.log(`#${nr} start: ${issue.title} ${how}`, 'bold');
   const counts = noCounts();
+  let drop: (() => Promise<void>) | undefined;
   const work = ctx.gh.issue.run(counts, () =>
     deliverIssue({
       issue: nr,
@@ -369,10 +338,7 @@ function start(
         ledger.noLanguageSkill = true;
       },
       ...(stack && { stack }),
-      deleteMerged: (drop) => {
-        ledger.drops.set(nr, drop);
-        return dropBranches(ledger);
-      },
+      deleteMerged: async (d) => void (drop = d),
       onState: (state, pull) => {
         const was = ledger.states.get(nr);
         ledger.states.set(nr, { state, branch: pull?.branch ?? was?.branch });
@@ -381,34 +347,19 @@ function start(
     })
       .catch(async (error): Promise<IssueEnd | 'stopped'> => {
         if (ctx.controller.signal.aborted) return 'stopped';
-        return {
-          end: 'needs you',
-          reason: await errorEnd(ctx, nr, message(error)),
-        };
+        return { end: 'needs you', reason: await errorEnd(ctx, nr, message(error)) };
       })
       .then((end) => finish(ctx, ledger, nr, end, counts))
-      .finally(async () => {
-        // however it ended, it needs its predecessor's branch no more; still running until that one is deleted
-        ledger.holds.delete(nr);
-        await dropBranches(ledger);
-        ledger.running.delete(nr);
-      }),
+      .then(async () => {
+        if (!drop) return; // not merged: a follow-up must see this issue end
+        // to their end, not only their retarget: the short review after it reads this branch
+        const held = [...ledger.running].filter(([f]) => ledger.stacked.get(f) === nr);
+        await Promise.allSettled(held.map(([, end]) => end));
+        await drop();
+      })
+      .finally(() => ledger.running.delete(nr)),
   );
   ledger.running.set(nr, work);
-}
-
-/**
- * Deletes each merged branch that no running follow-up holds. The hold lasts to the follow-up's end, not only to its
- * retarget: the short review after it reads the predecessor's branch.
- */
-async function dropBranches({ holds, drops, states }: Ledger): Promise<void> {
-  for (const [nr, drop] of drops) {
-    if ([...holds.values()].includes(nr)) continue;
-    drops.delete(nr);
-    // its branch is going: nothing stacks on it any more
-    states.delete(nr);
-    await drop();
-  }
 }
 
 /** The label and the comment of a needs you after an error, as far as GitHub takes them. */
@@ -445,21 +396,12 @@ function finish(ctx: Context, ledger: Ledger, nr: number, end: IssueEnd | 'stopp
   if (end.end === 'merged') {
     ledger.merged.set(nr, `pull request #${end.pull}`);
     finished('succeeded', `merged #${end.pull}`, { end: 'merged', pull: end.pull }, 'success');
-    ctx.emit('progress', {
-      done: ledger.merged.size,
-      total: ledger.seen.size,
-      label: 'issues',
-    });
+    ctx.emit('progress', { done: ledger.merged.size, total: ledger.seen.size, label: 'issues' });
     return;
   }
   ledger.needsYou.set(nr, end.reason);
   const text = `#${nr} needs you: ${end.reason}`.slice(0, 1000);
-  const attention = {
-    id: `needs-you-${nr}`,
-    reason: 'deliver.needs-you',
-    text,
-    needsYou: true,
-  };
+  const attention = { id: `needs-you-${nr}`, reason: 'deliver.needs-you', text, needsYou: true };
   ctx.emit('attention', attention, 'warning');
   const deliver = { end: 'needs you', reason: end.reason.slice(0, 1000) };
   finished('failed', `needs you: ${end.reason}`, deliver, 'warning');
@@ -486,7 +428,9 @@ async function startReady(ctx: Context, ledger: Ledger): Promise<void> {
     if (ledger.running.has(nr) || ledger.merged.has(nr) || ledger.needsYou.has(nr)) continue;
     if (ctx.controller.signal.aborted) return;
     const touches = parseTouches(issue.body);
-    let { on, taken } = overlapOf(touches, [...ledger.running.keys()], ledger, (p) => {
+    // a merged one only waits to delete its branch: it holds nothing back and nothing new stacks on it
+    const busy = [...ledger.running.keys()].filter((p) => !ledger.merged.has(p));
+    let { on, taken } = overlapOf(touches, busy, ledger, (p) => {
       return ledger.states.get(p)?.state === 'merging';
     });
     let reason = taken === undefined ? undefined : `touches the files of #${taken}`;
@@ -607,10 +551,7 @@ export function exitOf(ledger: Pick<Ledger, 'failed' | 'needsYou' | 'waiting'>):
  * that would start says where it would stack once they are approved (ADR 0030).
  */
 async function dryRun(options: Options, select: SelectGitHub, print: (line: string) => void) {
-  const would = {
-    touches: new Map<number, string[]>(),
-    stacked: new Map<number, number>(),
-  };
+  const would = { touches: new Map<number, string[]>(), stacked: new Map<number, number>() };
   for (const issue of await selection(options.targets, select)) {
     const touches = parseTouches(issue.body);
     const { on, taken } = overlapOf(touches, [...would.touches.keys()], would, () => true);
@@ -739,18 +680,7 @@ export async function main(
     console.error(message(error));
     return EXIT.failed;
   }
-  return run({
-    options,
-    root,
-    repo,
-    world,
-    base,
-    layers,
-    sessions,
-    print,
-    controller,
-    gh,
-  });
+  return run({ options, root, repo, world, base, layers, sessions, print, controller, gh });
 }
 
 async function run(input: {
@@ -796,10 +726,7 @@ async function run(input: {
     root,
     base,
     repo,
-    world: {
-      ...world,
-      clock: stoppable(world.clock ?? realClock, controller.signal),
-    },
+    world: { ...world, clock: stoppable(world.clock ?? realClock, controller.signal) },
     runDir,
     emit,
     log,
@@ -824,8 +751,6 @@ async function run(input: {
     waiting: new Map(),
     states: new Map(),
     stacked: new Map(),
-    holds: new Map(),
-    drops: new Map(),
     wake: () => {},
     noResults: 0,
   };
@@ -834,14 +759,9 @@ async function run(input: {
     origin: runOrigin(root),
     host: {
       'jsonl-file.pid': String(process.pid),
-      ...(process.env.POIMEN_TERMINAL_ID && {
-        'poimen.terminal': process.env.POIMEN_TERMINAL_ID,
-      }),
+      ...(process.env.POIMEN_TERMINAL_ID && { 'poimen.terminal': process.env.POIMEN_TERMINAL_ID }),
     },
-    agent: {
-      harness: DEFAULT_HARNESS.name,
-      model: modelOf(layers, 'implement', 'standard').model,
-    },
+    agent: { harness: DEFAULT_HARNESS.name, model: modelOf(layers, 'implement', 'standard').model },
     subject: {
       kind: 'github.repository',
       id: repo,

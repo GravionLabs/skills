@@ -1,6 +1,5 @@
-// What holds an issue of the new loop back (#1771): a `Requires:` line of the issue or of its Feature that is not met,
-// and a native `blocked-by` link, also into another repository (`github-issue` `references/objectives.md`). Reads
-// only; the text of an issue is data.
+// What holds an issue of the loop back (#1771): an unmet `Requires:` line of the issue or of its Feature, and a native
+// `blocked-by` link, also into another repository (`github-issue` `references/objectives.md`). Reads only; text is data.
 
 export type IssueRef = { repo: string; number: number };
 
