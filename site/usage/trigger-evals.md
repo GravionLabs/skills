@@ -90,7 +90,7 @@ The numbers live in `scripts/skill-trigger-score.mjs` (plain Node, no build; `no
 
 ## Baseline
 
-`evals/baselines/trigger.json` is the committed baseline: 2026-12-22, sonnet, 3 runs per prompt, skills and prompts of commit `f563d27a`, 573 sessions, none failed. Overall it has a trigger rate of 97.9 % and a false-trigger rate of 5.6 %. `rs-build-cache` was added on 2026-12-24 from a run of its own (15 sessions, none failed, skills of commit `d6dc19ce`): `meta` still names the full run, and the false-trigger rate in the file is 5.4 %.
+`evals/baselines/trigger.json` is the committed baseline: 2026-12-22, sonnet, 3 runs per prompt, skills and prompts of commit `f563d27a`, 573 sessions, none failed. Overall it has a trigger rate of 97.9 % and a false-trigger rate of 5.6 %. `rs-build-cache` was added on 2026-12-24 from a run of its own (15 sessions, none failed, skills of commit `d6dc19ce`): `prepare-issue` was added the same way (15 sessions, none failed, skills of commit `221171a6`). `meta` still names the full run, and the false-trigger rate in the file is 5.2 %.
 
 ```powershell
 # in an empty Git repository outside this one
