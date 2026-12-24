@@ -32,40 +32,8 @@ All loops, sessions and terminals of all machines share the quota of your `gh` l
 
 ## Shared Rust build cache
 
-sccache shares compiled crates between the worktrees of all loops.
+[kache](https://github.com/kunobi-ninja/kache) shares compiled crates between the worktrees of all loops, and on APFS, btrfs and XFS the worktrees share their disk space too. `/rs-build-cache` sets it up and checks it: the cache, the background service, the cargo shim in the shells your loops start from, and the cleanup of old `target/` directories.
 
-1. Install it: `cargo install sccache --locked` or the system package manager.
-2. Set it in `~/.cargo/config.toml`:
-
-   ```toml
-   [build]
-   rustc-wrapper = "sccache"
-   ```
-
-   Never in a repository's `.cargo/config.toml`: cargo fails where sccache is missing, CI included (it caches with rust-cache).
-
-3. Raise `SCCACHE_CACHE_SIZE` above the 10 GB default (for example `40G`) in the environment of the server. It applies after `sccache --stop-server`.
-4. Check the hits with `sccache --show-stats`.
-
-A cargo call through sccache starts a server when none runs, and the server inherits the environment of that call. Every session of the loop has a `TMPDIR` of its own, which the loop removes when the session ends, so a server started from inside a session breaks later. Run the server as a user service, so it is there before any session builds. Linux (systemd), `~/.config/systemd/user/sccache.service`:
-
-```ini
-[Unit]
-Description=sccache server shared by all builds
-
-[Service]
-Environment=SCCACHE_START_SERVER=1 SCCACHE_NO_DAEMON=1 SCCACHE_IDLE_TIMEOUT=0 SCCACHE_CACHE_SIZE=40G
-Environment=TMPDIR=%h/.cache/sccache-tmp
-ExecStartPre=/usr/bin/mkdir -p %h/.cache/sccache-tmp
-ExecStart=%h/.cargo/bin/sccache
-Restart=on-failure
-
-[Install]
-WantedBy=default.target
-```
-
-```sh
-sccache --stop-server; systemctl --user daemon-reload; systemctl --user enable --now sccache
-```
-
-On macOS a launchd agent with the same environment does the same. Do not share a `CARGO_TARGET_DIR` between worktrees: concurrent builds block each other on its lock.
+- The setting `rustc-wrapper` belongs in `~/.cargo/config.toml`, never in a repository's `.cargo/config.toml`: cargo fails where kache is missing, CI included (it caches with rust-cache).
+- Restart terminals, loops and the poimen server after the setup: they keep their old `PATH`.
+- Do not share a `CARGO_TARGET_DIR` between worktrees: concurrent builds block each other on its lock, and one worktree can run the code of another.
