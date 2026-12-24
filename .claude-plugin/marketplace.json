@@ -130,10 +130,11 @@
     },
     {
       "name": "rs",
-      "description": "Rust: implementation conventions and review rules, cargo test / nextest testing with mockall and proptest.",
+      "description": "Rust: implementation conventions and review rules, cargo test / nextest testing with mockall and proptest, a build cache (kache) shared by worktrees.",
       "source": "./",
       "strict": false,
       "skills": [
+        "./skills/rs/rs-build-cache",
         "./skills/rs/rs-implementation",
         "./skills/rs/rs-test"
       ]

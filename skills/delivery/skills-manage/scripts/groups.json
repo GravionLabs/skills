@@ -49,6 +49,7 @@
     "py-test"
   ],
   "rs": [
+    "rs-build-cache",
     "rs-implementation",
     "rs-test"
   ],
