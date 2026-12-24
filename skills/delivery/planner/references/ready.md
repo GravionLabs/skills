@@ -57,7 +57,7 @@ A PBI labeled `flow:research` or `flow:review` asks for a report and changes no 
 
 - No milestone (as `## PBI`).
 - The subject: research `## Question`; review `## Application` with `Repository:` and `Commit:`, and `## How it is started`.
-- The scope, what is looked at and what is not: `## Scope`; research also `## What is known` and `## Sources`.
+- The scope, what is looked at and what is not: `## Scope`; research also `## What is known` and `## Sources`; review also `## Checklists`.
 - The report: research `## Form of the answer`; review `## Severity scale` and `## Report`.
 - A line `Cost limit: <amount> USD`, the amount above 0.
 
