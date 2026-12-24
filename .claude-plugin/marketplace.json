@@ -37,7 +37,7 @@
     },
     {
       "name": "github",
-      "description": "GitHub workflow: issue hierarchy (Epic, Feature, PBI, Task, Bug) with native sub-issues, pull requests, release branches (cut, finish), GitHub quota measurement (gh wrapper and report).",
+      "description": "GitHub workflow: issue hierarchy (Epic, Feature, PBI, Task, Bug) with native sub-issues, issues for a kind of work (prepare-issue: docs, bug, risky, research, review), pull requests, release branches (cut, finish), GitHub quota measurement (gh wrapper and report).",
       "source": "./",
       "strict": false,
       "skills": [
@@ -49,7 +49,8 @@
         "./skills/github/github-quota",
         "./skills/github/github-release",
         "./skills/github/github-triage",
-        "./skills/github/github-workflow-lint"
+        "./skills/github/github-workflow-lint",
+        "./skills/github/prepare-issue"
       ]
     },
     {

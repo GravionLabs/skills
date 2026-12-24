@@ -92,6 +92,18 @@
     ]
   },
   {
+    "skill": "prepare-issue",
+    "shouldTrigger": [
+      "File a research issue: which job queue library should our worker use? Cap the cost at 5 dollars",
+      "Prepare an issue for a review of our admin web app, only the login and billing pages"
+    ],
+    "shouldNotTrigger": [
+      "Triage the unsorted bug reports other people filed in this repository",
+      "Review the diff of my current branch against the acceptance criteria",
+      "Plan issue #42 into PBIs with blockers and sizes"
+    ]
+  },
+  {
     "skill": "py-implementation",
     "shouldTrigger": [
       "Implement a Python module with pytest tests following the project rules",
