@@ -2,7 +2,8 @@
 // The `claude` of the process tests of `scripts/loop/main.mts` (#1771): plays the worker (`/deliver <nr>`) and the
 // reviewer (a brief `… of issue #<nr>`) of the session as `$FAKE_DIR/plan.json` says, per issue:
 // `{ "<nr>": { "work": ["pr" | "none" | "question" | "hang", …], "review": ["approve" | "changes", …] } }`
-// (default `pr` and `approve`; the last entry repeats). A worker `pr` pushes through `$FAKE_DIR/pushes/`; a reviewer
+// (default `pr` and `approve`; the last entry repeats). A stacked worker's `pr-late` or `question-late` acts only after
+// its predecessor merged and ended; with its `--base` branch deleted by then it is `blocked`, as `gh pr create` is. A worker `pr` pushes through `$FAKE_DIR/pushes/`; a reviewer
 // reads the head from `$FAKE_DIR/pulls.json`. Each session appends its span to `$FAKE_DIR/sessions.jsonl`.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -64,15 +65,29 @@ if (step === 'hang') {
     )
       await new Promise((wait) => setTimeout(wait, 20));
   }
+  let act = step;
+  if (step.endsWith('-late')) {
+    act = step.slice(0, -'-late'.length);
+    const calls = path.join(dir, 'calls.jsonl');
+    const has = (text) => existsSync(calls) && readFileSync(calls, 'utf8').includes(text);
+    const on = Number(/^feat\/(\d+)-/.exec(base)[1]);
+    const until = Date.now() + 10_000;
+    while (Date.now() < until && !has(`"call":"removeWorktree","issue":${on}}`))
+      await new Promise((wait) => setTimeout(wait, 20));
+    // the deletion follows the removal of the worktree at once
+    await new Promise((wait) => setTimeout(wait, 300));
+    if (has(`"call":"deleteBranch","branch":"${base}"`)) act = 'blocked';
+  }
   if (kind === 'work') {
-    if (step === 'pr') {
+    if (act === 'blocked') done({ result: 'blocked', text: 'Base ref must be a branch' });
+    else if (act === 'pr') {
       mkdirSync(path.join(dir, 'pushes'), { recursive: true });
       writeFileSync(
         path.join(dir, 'pushes', `${issue}-${n}-${process.pid}.json`),
         JSON.stringify({ issue, base }),
       );
       done({ result: 'pr', text: 'https://github.test/pull' });
-    } else if (step === 'question') done({ result: 'question', text: 'which colour?' });
+    } else if (act === 'question') done({ result: 'question', text: 'which colour?' });
     else done(undefined);
   } else {
     const pulls = JSON.parse(readFileSync(path.join(dir, 'pulls.json'), 'utf8'));

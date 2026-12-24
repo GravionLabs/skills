@@ -1,9 +1,8 @@
 // The skill files of the installation deliver-loop runs from (#1243). A worker cannot invoke `deliver` or
 // `deliver-review` (they set `disable-model-invocation`), and a brief is not expanded as a slash command, so the brief
-// names the absolute `SKILL.md` of each skill next to `deliver`: a worker never picks another, older copy it finds on
-// disk. A missing skill stops the step (`fail`) before a worker starts. Two layouts: a checkout
-// (`skills/<group>/<name>/`) and a flat installation (`<root>/<name>/`). Only language skills may come from the project
-// (#1962): they are installed per project.
+// names the absolute `SKILL.md` of each skill next to `deliver`: a worker never picks another, older copy on disk. A
+// missing skill stops the step (`fail`) before a worker starts. Two layouts: a checkout (`skills/<group>/<name>/`) and
+// a flat installation (`<root>/<name>/`). Only language skills may come from the project (#1962), installed per project.
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

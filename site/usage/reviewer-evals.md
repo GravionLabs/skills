@@ -37,7 +37,7 @@ A clean case with `changes` is a **false block**. A session without a valid verd
 
 ## When to repeat
 
-Run it again when the model of a tier changes (a new model behind `fast`, `standard` or `strong`), when `deliver-review` or `code-review` changes what it blocks, and before changing `models.roles.review`.
+Run it again when the model of a tier changes (a new model behind `fast`, `standard` or `strong`), and when `deliver-review` or `code-review` changes what it blocks. Reviews of the loop run on `strong` ([`references/loop.md`](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/loop.md)).
 
 ## Cost
 
