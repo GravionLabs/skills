@@ -5,7 +5,7 @@ import { groupSkills } from '../../helpers/marketplace';
 
 const root = path.resolve(__dirname, '../../..');
 const pkg = path.join(root, 'skills', 'rs');
-const skills = ['rs-implementation', 'rs-test'];
+const skills = ['rs-build-cache', 'rs-implementation', 'rs-test'];
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 describe('rs group', () => {

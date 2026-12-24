@@ -9,7 +9,7 @@ A group is a plugin in `.claude-plugin/marketplace.json` of GravionLabs/skills; 
 | `delivery`   | `deliver`, `planner`, `grill-me`, `retro`, `skills-manage`; uses `github` and `shared`                  | project or `-g` |
 | `statusline` | `context-statusline` (status line and context warning hook)                                             | `-g`            |
 | `ts`, `py`   | `<lang>-implementation`, `<lang>-test`, project scaffolding                                             | per project     |
-| `rs`         | `rs-implementation`, `rs-test`                                                                          | per project     |
+| `rs`         | `rs-implementation`, `rs-test`, `rs-build-cache`                                                        | per project     |
 | `go`         | `go-implementation`, `go-test`                                                                          | per project     |
 | `kt`         | `kt-implementation`, `kt-test`                                                                          | per project     |
 | `swift`      | `swift-implementation`, `swift-test`                                                                    | per project     |
