@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.1.1] — 2026-12-24
+
+### Bug Fixes
+- **rs-test**: One integration test binary and stable test processes (#1989)
+
+
 ## [7.1.0] — 2026-12-22
 
 ### Features
