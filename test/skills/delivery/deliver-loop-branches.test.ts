@@ -100,6 +100,39 @@ describe('loop/main.mts: the branch of a merged issue with follow-ups', () => {
     expect(branchCalls(o)).toEqual(['merge 100', 'delete feat/12-thing']);
   });
 
+  it('starts an issue blocked by the merged one while the worker of the follow-up still runs', async () => {
+    const o = await loop(
+      {
+        branches: [],
+        mergeMs: 400,
+        issues: [
+          issue(12, { body: 'Touches: src/a.mjs' }),
+          issue(13, { body: 'Touches: src/a.mjs' }),
+          issue(14, { body: 'Touches: docs/b.md', blockers: [{ repo: 'o/r', number: 12 }] }),
+        ],
+      },
+      ['12', '13', '14'],
+      {
+        plan: { 13: { work: ['hang'] } },
+        stopWhen: async (dir, stop) => {
+          // timeout: the loop is a process of its own that runs three sessions
+          await vi
+            .waitFor(
+              () =>
+                expect(readFileSync(path.join(dir, 'sessions.jsonl'), 'utf8')).toContain(
+                  '"issue":14',
+                ),
+              { timeout: 10_000 },
+            )
+            .finally(stop);
+        },
+      },
+    );
+    expect(o.status).toBe(130);
+    expect(o.stdout).toContain('stacked on #12');
+    expect(first(o, 14)).toMatchObject({ base: 'main' });
+  });
+
   it('stacks nothing on a merged issue whose branch is being deleted', async () => {
     const o = await loop(
       {

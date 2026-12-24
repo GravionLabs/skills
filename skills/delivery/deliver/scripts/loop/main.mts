@@ -105,7 +105,7 @@ type Ledger = {
   states: Map<number, { state: IssueState; branch?: string }>;
   /** A follow-up and the issue it was started stacked on. */
   stacked: Map<number, number>;
-  /** Wakes `drive` to read the selection again: an issue was approved. */
+  /** Wakes `drive` to read the selection again: an issue was approved or merged. */
   wake(): void;
   noResults: number;
   /** The run said that no language skill is installed. */
@@ -352,6 +352,7 @@ function start(
       .then((end) => finish(ctx, ledger, nr, end, counts))
       .then(async () => {
         if (!drop) return; // not merged: a follow-up must see this issue end
+        ledger.wake(); // what waits for the merge starts now, not after the follow-ups
         // to their end, not only their retarget: the short review after it reads this branch
         const held = [...ledger.running].filter(([f]) => ledger.stacked.get(f) === nr);
         await Promise.allSettled(held.map(([, end]) => end));
