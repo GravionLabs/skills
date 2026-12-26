@@ -8,6 +8,9 @@ Read the file statement by statement; a line or bullet can hold several. The aud
 | (b)   | is enforced by a check                   | Removed, once the failure message of the check names the limit and the fix |
 | (c)   | is enforceable but unchecked             | Stays, and goes into the pull request description as a suggested check     |
 | (d)   | is judgment that no check can make       | Stays                                                                      |
+| (e)   | tells the state of work                  | Removed, not moved to another file                                         |
+
+Class (e) is what is built so far, what is missing and what is planned (`SKILL.md` `## No state of work`). It wins over (a) to (d); a rule in the same line stays.
 
 ## Before removing a statement of class (b)
 
