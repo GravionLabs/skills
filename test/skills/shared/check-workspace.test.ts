@@ -23,18 +23,17 @@ const RULES = {
 };
 
 // Records every `run` call and fails the step named by FAIL.
-const FAKE_PNPM = `#!/usr/bin/env node
-const fs = require('fs');
-const args = process.argv.slice(2);
-if (args[0] === 'config') {
-  console.log(process.env.SETTINGS || '{}');
-} else if (args.includes('list')) {
-  const dirs = ['.', ...${JSON.stringify(Object.keys(PACKAGES))}];
-  console.log(JSON.stringify(dirs.map((d) => ({ path: require('path').resolve(d) }))));
-} else {
-  fs.appendFileSync(process.env.CALLS, args.join(' ') + '\\n');
-  if (args.at(-1) === process.env.FAIL) { console.error(args.at(-1) + ' says no'); process.exit(1); }
-}
+const FAKE_PNPM = `#!/bin/sh
+for last; do :; done
+case " $* " in
+  ' config '*) printf '%s\\n' "$SETTINGS" ;;
+  *' list '*) printf '%s\\n' "[{\\"path\\":\\"$PWD\\"}${Object.keys(PACKAGES)
+    .map((dir) => `,{\\"path\\":\\"$PWD/${dir}\\"}`)
+    .join('')}]" ;;
+  *)
+    printf '%s\\n' "$*" >> "$CALLS"
+    if [ "$last" = "$FAIL" ]; then echo "$last says no" >&2; exit 1; fi ;;
+esac
 `;
 
 describe.skipIf(!posix)('check-workspace.mts', () => {
@@ -109,6 +108,7 @@ describe.skipIf(!posix)('check-workspace.mts', () => {
         ...process.env,
         PATH: realPnpm ? process.env.PATH : `${path.join(tmp, 'bin')}:${process.env.PATH}`,
         CALLS: calls,
+        SETTINGS: '{}',
         DELIVER_BASE: '',
         ...env,
       },
@@ -207,17 +207,62 @@ describe.skipIf(!posix)('check-workspace.mts', () => {
     expect(r.out).not.toContain('secret');
   });
 
+  // Commits, away from `main`, a root package.json and the override `core: $core` of docs-site.
+  const reference = (root: object) => {
+    alias('^1.0.0');
+    write('package.json', JSON.stringify({ private: true, ...root }));
+    sh('commit', '-q', '-m', 'root', 'package.json');
+  };
+  const shown = { SETTINGS: JSON.stringify({ overrides: { core: '$ref' } }) };
+
+  it.each([
+    [{ dependencies: { ref: 'workspace:@s/shared@*' } }, shown],
+    [{ devDependencies: { ref: 'link:./packages/shared' } }, shown],
+    [
+      { optionalDependencies: { ref: 'npm:@s/shared@*' }, pnpm: { overrides: { core: '$ref' } } },
+      {},
+    ],
+    [{ resolutions: { core: 'link:./packages/shared' } }, {}],
+  ])('follows an override through the root package.json %j', (root, env) => {
+    reference(root);
+    const r = gate(['--base=HEAD'], { env });
+    expect(r.out).toContain('reached: apps/docs-site (depends on packages/shared)');
+  });
+
+  it('runs everything for an override that references no root dependency', () => {
+    reference({});
+    const r = gate(['--base=HEAD'], { env: shown });
+    expect(everything(r.log)).toEqual(ALL);
+    expect(r.out).toContain('the override "$ref" is no dependency of the root package.json');
+  });
+
+  it.each(['overrides:\n  core: link:./packages/shared\n', '"overrides": { core: "-" }\n'])(
+    'runs everything for overrides that pnpm does not show: %j',
+    (yaml) => {
+      alias('^1.0.0');
+      fs.appendFileSync(path.join(repo, 'pnpm-workspace.yaml'), yaml);
+      sh('commit', '-q', '-m', 'overrides', 'pnpm-workspace.yaml');
+      const r = gate(['--base=HEAD']);
+      expect(everything(r.log)).toEqual(ALL);
+      expect(r.out).toContain('pnpm does not show the overrides of pnpm-workspace.yaml');
+    },
+  );
+
   it('reads catalogs and overrides from the real pnpm', () => {
     sh('checkout', '-q', '--detach');
     fs.appendFileSync(
       path.join(repo, 'pnpm-workspace.yaml'),
-      'catalog:\n  core: npm:@s/shared@^1.0.0\noverrides:\n  core2: link:./packages/shared\n',
+      'catalog:\n  core: npm:@s/shared@^1.0.0\noverrides:\n  core2: link:./packages/shared\n  core3: $ref\n',
     );
     // No scripts: only the selection is under test.
-    write('package.json', JSON.stringify({ private: true }));
+    write(
+      'package.json',
+      JSON.stringify({ private: true, dependencies: { ref: 'workspace:@s/shared@*' } }),
+    );
     for (const [dir, dependencies] of [
       ['apps/docs-site', { core: 'catalog:' }],
       ['apps/web', { core2: '*' }],
+      ['packages/editor', { core3: '*' }],
     ] as const)
       write(`${dir}/package.json`, JSON.stringify({ name: PACKAGES[dir]!.name, dependencies }));
     sh('commit', '-q', '-a', '-m', 'settings');
@@ -225,6 +270,7 @@ describe.skipIf(!posix)('check-workspace.mts', () => {
     const r = gate(['--local', '--base=HEAD'], { realPnpm: true });
     expect(r.out).toContain('reached: apps/docs-site (depends on packages/shared)');
     expect(r.out).toContain('reached: apps/web (depends on packages/shared)');
+    expect(r.out).toContain('reached: packages/editor (depends on packages/shared)');
   });
 
   it.each(['everything', 'rules'])('a folder pattern with `*` matches in `%s`', (key) => {

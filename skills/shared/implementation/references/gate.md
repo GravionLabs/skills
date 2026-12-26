@@ -83,7 +83,7 @@ In this order, on the files changed against the base only (a selection by packag
 
 ## pnpm workspace
 
-`check-workspace.mts` maps each changed file to its package, adds every package that depends on it (through any of the four dependency fields, also under an alias or a `link:`, `file:` or relative path, and through a catalog entry or an override that is one of these; an override counts whatever range or parent limits it) and runs the package scripts `build` (with the dependencies of the selected packages), `typecheck`, `test` and `e2e` where a package has them. The root scripts `format:check` and `lint` and the `checks` entries always run. `pnpm -r` does not run the scripts of the root package: a root `test` or `typecheck` that must run goes into `ALWAYS`. A new package takes part through its scripts.
+`check-workspace.mts` maps each changed file to its package, adds every package that depends on it (through any of the four dependency fields, also under an alias or a `link:`, `file:` or relative path, and through a catalog entry or an override that is one of these; an override counts whatever range or parent limits it, and `$name` in it stands for that dependency of the root `package.json`) and runs the package scripts `build` (with the dependencies of the selected packages), `typecheck`, `test` and `e2e` where a package has them. The root scripts `format:check` and `lint` and the `checks` entries always run. `pnpm -r` does not run the scripts of the root package: a root `test` or `typecheck` that must run goes into `ALWAYS`. A new package takes part through its scripts.
 
 | Form                                 | Command                                              |
 | :----------------------------------- | :--------------------------------------------------- |
@@ -103,7 +103,7 @@ A session tests the changed packages and those whose tests read a changed file; 
 { "paths": ["docs/"], "tests": ["apps/site"], "why": "the site is built from docs/" }
 ```
 
-Rules the script does not understand (an unknown key, a package that does not exist, no reason, `**`) run everything, and so does a `workspace:` alias of no package or a `catalog:` specifier whose entry `pnpm config list` does not show (pnpm 9 shows none). One limit: an override that points a dependency of an external package to a workspace package is not followed; write a rule or leave that package in every run. Settings of the repository (root scripts, steps, files of the selection) are in the marked `repository-settings` block.
+Rules the script does not understand (an unknown key, a package that does not exist, no reason, `**`) run everything, and so does a `workspace:` alias of no package or a `catalog:` specifier whose entry `pnpm config list` does not show (pnpm 9 shows none), an override `$name` without that dependency in the root `package.json`, and an `overrides` key in `pnpm-workspace.yaml` when `pnpm config list` shows no overrides (pnpm 10.5 shows none, 10.10 does). One limit: an override that points a dependency of an external package to a workspace package is not followed; write a rule or leave that package in every run. Settings of the repository (root scripts, steps, files of the selection) are in the marked `repository-settings` block.
 
 In CI the job checks out with `fetch-depth: 0`, installs, and runs this step; it sets `SELECT` only for a pull request into the release branch and runs on `pull_request`, on `push` to `release/**` and from the release workflow:
 

@@ -147,11 +147,18 @@ function workspace(): Map<string, Package> {
   const root = process.cwd();
   const { catalog, catalogs, overrides } = settings();
   const manifests = new Map<string, Record<string, unknown>>();
-  // pnpm 10 and older take overrides from the root package.json too.
-  const forced: Record<string, string> = {
-    ...JSON.parse(readFileSync('package.json', 'utf8')).pnpm?.overrides,
-    ...overrides,
-  };
+  const top = JSON.parse(readFileSync('package.json', 'utf8'));
+  // Some versions of pnpm apply the overrides of this file and do not show them.
+  if (
+    !overrides &&
+    existsSync('pnpm-workspace.yaml') &&
+    /(?:^|[{,])\s*(["']?)overrides\1\s*:/m.test(readFileSync('pnpm-workspace.yaml', 'utf8'))
+  )
+    throw new Error('pnpm does not show the overrides of pnpm-workspace.yaml');
+  // pnpm 10 and older take overrides from the root package.json too. Which source wins depends on the version: all count.
+  const forced = [top.resolutions, top.pnpm?.overrides, overrides].flatMap((o) =>
+    Object.entries((o ?? {}) as Record<string, string>),
+  );
   for (const { path: dir } of JSON.parse(r.out) as { path: string }[]) {
     const rel = path.relative(root, dir).split(path.sep).join('/');
     if (rel) manifests.set(rel, JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')));
@@ -182,12 +189,21 @@ function workspace(): Map<string, Package> {
     if (!found) throw new Error(`${from} depends on "${spec}", which is no package of the workspace`);
     return found;
   };
+  // `$name` in an override stands for what the root package.json has for that dependency.
+  const referenced = (spec: string): string[] => {
+    if (!spec.startsWith('$')) return [spec];
+    const found = ['dependencies', 'devDependencies', 'optionalDependencies']
+      .map((k) => top[k]?.[spec.slice(1)] as string | undefined)
+      .filter((s) => s !== undefined);
+    if (!found.length) throw new Error(`the override "${spec}" is no dependency of the root package.json`);
+    return found;
+  };
   // What the overrides make of a dependency, whatever range or parent they are limited to. Their paths start at
   // the root.
   const overridden = (name: string) =>
-    Object.entries(forced)
+    forced
       .filter(([selector]) => /(?:^|[^ @]>)((?:@[^/]+\/)?[^@>]+)(?:@[^@]*)?$/.exec(selector)?.[1] === name)
-      .map(([, spec]) => target('', name, spec));
+      .flatMap(([, spec]) => referenced(spec).map((s) => target('', name, s)));
   return new Map(
     [...manifests].sort().map(([dir, m]) => [
       dir,
