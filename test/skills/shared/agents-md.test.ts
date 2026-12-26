@@ -25,6 +25,11 @@ describe('agents-md', () => {
     expect(skill).toContain('docs/agents-md-refs/');
   });
 
+  it('has a section for the state of work', () => {
+    const heading = 'No state of work';
+    expect(skill).toMatch(new RegExp(`^## ${heading}$`, 'm'));
+  });
+
   it.each([
     'references/audit.md',
     'references/budget.md',
