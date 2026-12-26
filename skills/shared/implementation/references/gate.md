@@ -12,7 +12,7 @@ One command checks the change of a branch before the pull request. Its name is `
 
 ## Rules of a selection
 
-A selection that is too narrow skips checks without a sign, so in doubt everything runs. They hold for a session and for CI.
+A selection that is too narrow skips checks without a sign, so in doubt everything runs. They hold for a selection by package and for every selection in CI. `templates/check-changed.mts` selects by import and is for a session only: a repository that uses it runs everything in CI.
 
 - A path that no rule and no package covers runs everything.
 - A missing base (none given, not fetched, no common commit) runs everything.
@@ -83,7 +83,7 @@ In this order, on the files changed against the base only (a selection by packag
 
 ## pnpm workspace
 
-`check-workspace.mts` maps each changed file to its package, adds every package that depends on it (through any of the four dependency fields) and runs the package scripts `build` (with the dependencies of the selected packages), `typecheck`, `test` and `e2e` where a package has them. The root scripts `format:check` and `lint` and the `checks` entries always run. A new package takes part through its scripts.
+`check-workspace.mts` maps each changed file to its package, adds every package that depends on it (through any of the four dependency fields) and runs the package scripts `build` (with the dependencies of the selected packages), `typecheck`, `test` and `e2e` where a package has them. The root scripts `format:check` and `lint` and the `checks` entries always run. `pnpm -r` does not run the scripts of the root package: a root `test` or `typecheck` that must run goes into `ALWAYS`. A new package takes part through its scripts.
 
 | Form                                 | Command                                              |
 | :----------------------------------- | :--------------------------------------------------- |
