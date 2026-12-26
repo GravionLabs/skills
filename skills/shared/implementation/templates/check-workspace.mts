@@ -124,12 +124,34 @@ function changedSince(base: string): string[] | undefined {
   return [...new Set(`${diff.out}${untracked.out}`.split('\0').filter(Boolean))];
 }
 
+interface Settings {
+  catalog?: Record<string, string>;
+  catalogs?: Record<string, Record<string, string>>;
+  overrides?: Record<string, string>;
+}
+// The catalogs and overrides as pnpm reads them. The output holds registry tokens: it is never printed.
+function settings(): Settings {
+  const r = run('pnpm', ['config', 'list', '--json']);
+  try {
+    if (r.status === 0) return JSON.parse(r.out) as Settings;
+  } catch {
+    // The message of the parser quotes the text.
+  }
+  throw new Error('pnpm cannot show its settings');
+}
+
 // The packages of the workspace by their folder, without the root.
 function workspace(): Map<string, Package> {
   const r = run('pnpm', ['-r', 'list', '--depth', '-1', '--json']);
   if (r.status !== 0) throw new Error(`pnpm cannot list the workspace: ${r.output.trim()}`);
   const root = process.cwd();
+  const { catalog, catalogs, overrides } = settings();
   const manifests = new Map<string, Record<string, unknown>>();
+  // pnpm 10 and older take overrides from the root package.json too.
+  const forced: Record<string, string> = {
+    ...JSON.parse(readFileSync('package.json', 'utf8')).pnpm?.overrides,
+    ...overrides,
+  };
   for (const { path: dir } of JSON.parse(r.out) as { path: string }[]) {
     const rel = path.relative(root, dir).split(path.sep).join('/');
     if (rel) manifests.set(rel, JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')));
@@ -137,8 +159,16 @@ function workspace(): Map<string, Package> {
   const folders = new Map([...manifests].map(([dir, m]) => [m.name as string, dir]));
   // Deepest first: a path into a package belongs to the innermost one.
   const dirs = [...manifests.keys()].sort((a, b) => b.length - a.length);
-  // The package a specifier points to whatever its key says: `workspace:` or `npm:` alias, or a path.
-  const target = (from: string, spec: string): string | undefined => {
+  // The package a specifier points to whatever its key says: `workspace:` or `npm:` alias, a path, or a catalog
+  // entry that is one of these.
+  const target = (from: string, key: string, spec: string): string | undefined => {
+    if (spec.startsWith('catalog:')) {
+      const name = spec.slice('catalog:'.length) || 'default';
+      const entry = catalogs?.[name]?.[key] ?? (name === 'default' ? catalog?.[key] : undefined);
+      if (entry === undefined || entry.startsWith('catalog:'))
+        throw new Error(`pnpm shows no entry for "${key}": "${spec}" of ${from || 'an override'}`);
+      return target(from, key, entry);
+    }
     const [, protocol, rest] = /^(workspace:|npm:|link:|file:)?(.*)$/s.exec(spec)!;
     if (protocol !== 'npm:' && (/^\.{0,2}\//.test(rest!) || /^(link|file):$/.test(protocol ?? ''))) {
       const to = path.relative(root, path.resolve(root, from, rest!)).split(path.sep).join('/');
@@ -152,6 +182,12 @@ function workspace(): Map<string, Package> {
     if (!found) throw new Error(`${from} depends on "${spec}", which is no package of the workspace`);
     return found;
   };
+  // What the overrides make of a dependency, whatever range or parent they are limited to. Their paths start at
+  // the root.
+  const overridden = (name: string) =>
+    Object.entries(forced)
+      .filter(([selector]) => /(?:^|[^ @]>)((?:@[^/]+\/)?[^@>]+)(?:@[^@]*)?$/.exec(selector)?.[1] === name)
+      .map(([, spec]) => target('', name, spec));
   return new Map(
     [...manifests].sort().map(([dir, m]) => [
       dir,
@@ -159,7 +195,9 @@ function workspace(): Map<string, Package> {
         name: m.name as string | undefined,
         uses: ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']
           .flatMap((k) => Object.entries((m[k] ?? {}) as Record<string, string>))
-          .flatMap(([n, spec]) => [folders.get(n), target(dir, spec)].filter((d) => d !== undefined)),
+          .flatMap(([n, spec]) =>
+            [folders.get(n), target(dir, n, spec), ...overridden(n)].filter((d) => d !== undefined),
+          ),
       },
     ]),
   );

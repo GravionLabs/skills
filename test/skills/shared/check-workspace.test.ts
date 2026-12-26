@@ -26,7 +26,9 @@ const RULES = {
 const FAKE_PNPM = `#!/usr/bin/env node
 const fs = require('fs');
 const args = process.argv.slice(2);
-if (args.includes('list')) {
+if (args[0] === 'config') {
+  console.log(process.env.SETTINGS || '{}');
+} else if (args.includes('list')) {
   const dirs = ['.', ...${JSON.stringify(Object.keys(PACKAGES))}];
   console.log(JSON.stringify(dirs.map((d) => ({ path: require('path').resolve(d) }))));
 } else {
@@ -180,6 +182,49 @@ describe.skipIf(!posix)('check-workspace.mts', () => {
     const r = gate(['--base=HEAD']);
     expect(everything(r.log)).toEqual(ALL);
     expect(r.out).toContain('which is no package of the workspace');
+  });
+
+  it.each([
+    ['catalog:', { catalog: { core: 'npm:@s/shared@^1.0.0' } }],
+    ['catalog:other', { catalogs: { other: { core: 'npm:@s/shared@^1.0.0' } } }],
+    ['^1.0.0', { overrides: { '@s/docs-site@>=0>core@^1': 'workspace:@s/shared@*' } }],
+    ['^1.0.0', { overrides: { core: 'catalog:' }, catalog: { core: 'npm:@s/shared@^1.0.0' } }],
+  ])('reaches a dependent of "%s" through the settings %j', (spec, settings) => {
+    alias(spec);
+    const r = gate(['--base=HEAD'], { env: { SETTINGS: JSON.stringify(settings) } });
+    expect(r.out).toContain('reached: apps/docs-site (depends on packages/shared)');
+    expect(filtered(r.log, 'test')).toContain('@s/docs-site');
+  });
+
+  it.each([
+    ['{}', 'pnpm shows no entry for "core"'],
+    ['token=secret', 'pnpm cannot show its settings'],
+  ])('runs everything for a catalog entry and the settings %s', (settings, why) => {
+    alias('catalog:');
+    const r = gate(['--base=HEAD'], { env: { SETTINGS: settings } });
+    expect(everything(r.log)).toEqual(ALL);
+    expect(r.out).toContain(why);
+    expect(r.out).not.toContain('secret');
+  });
+
+  it('reads catalogs and overrides from the real pnpm', () => {
+    sh('checkout', '-q', '--detach');
+    fs.appendFileSync(
+      path.join(repo, 'pnpm-workspace.yaml'),
+      'catalog:\n  core: npm:@s/shared@^1.0.0\noverrides:\n  core2: link:./packages/shared\n',
+    );
+    // No scripts: only the selection is under test.
+    write('package.json', JSON.stringify({ private: true }));
+    for (const [dir, dependencies] of [
+      ['apps/docs-site', { core: 'catalog:' }],
+      ['apps/web', { core2: '*' }],
+    ] as const)
+      write(`${dir}/package.json`, JSON.stringify({ name: PACKAGES[dir]!.name, dependencies }));
+    sh('commit', '-q', '-a', '-m', 'settings');
+    change('packages/shared/src/index.ts');
+    const r = gate(['--local', '--base=HEAD'], { realPnpm: true });
+    expect(r.out).toContain('reached: apps/docs-site (depends on packages/shared)');
+    expect(r.out).toContain('reached: apps/web (depends on packages/shared)');
   });
 
   it.each(['everything', 'rules'])('a folder pattern with `*` matches in `%s`', (key) => {
