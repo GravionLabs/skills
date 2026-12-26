@@ -5,6 +5,23 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.3.0] — 2026-12-26
+
+### Bug Fixes
+- **deliver**: Keep a merged branch while a stacked issue still runs (#1999)
+
+
+### Documentation
+- **deliver**: Troubleshooting, reviewer evals and config keys of the old loop (#1998)
+
+
+### Features
+- **github-issue**: Prepare an issue for a kind of work (#1985) (#1996)
+- **github-issue**: Checklists for the review of an application (#2000)
+- **agents-md**: The state of work never stands in an AGENTS.md (#2006)
+- **implementation**: Rules for a gate in CI and a template for pnpm workspaces (#2005)
+
+
 ## [7.2.0] — 2026-12-24
 
 ### Features
