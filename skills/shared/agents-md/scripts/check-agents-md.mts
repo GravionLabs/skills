@@ -1,6 +1,7 @@
 // Checks every AGENTS.md of a repository and the reference files under docs/agents-md-refs/ (of the root
 // and of each directory with an AGENTS.md): size against the budget, each file of the root named by an
-// AGENTS.md with a reading condition, each target present.
+// AGENTS.md with a reading condition, each target present. Hints (they never change the exit code): lines
+// of these files outside code fences whose wording reads like the state of work.
 // Usage: node check-agents-md.mts [repo] [--budget <n>] [--ref-budget <n>] [--json]. Exit 1 on any problem, 2 on bad usage.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -12,10 +13,16 @@ export const DEFAULT_REF_BUDGET = 8000;
 const REFS_DIR = 'docs/agents-md-refs';
 const REF_RE = /docs\/agents-md-refs\/[^\s`'"()<>[\]]+\.md/g;
 const CONDITION_RE = /\bbefore\b.+\bread\b/i;
+const STATE_RE = /\bso far\b|\b(?:not|no)(?: \w+)? yet\b(?! another\b)/i;
 
 export interface Problem {
   kind: 'over-budget' | 'ref-over-budget' | 'unreferenced' | 'no-condition' | 'missing';
   file: string;
+  message: string;
+}
+export interface Hint {
+  file: string;
+  line: number;
   message: string;
 }
 export interface FileSize {
@@ -30,6 +37,7 @@ export interface Report {
   refBudget: number;
   files: FileSize[];
   problems: Problem[];
+  hints: Hint[];
   ok: boolean;
 }
 
@@ -42,6 +50,32 @@ function walk(dir: string, visit: (file: string) => void): void {
       walk(join(dir, entry.name), visit);
     } else if (entry.isFile()) visit(join(dir, entry.name));
   }
+}
+
+// The lines outside code fences; a fence closes only with its own character, at least as long.
+function* proseLines(text: string): Generator<[line: string, number: number]> {
+  let fence = '';
+  for (const [i, line] of text.split(/\r?\n/).entries()) {
+    const [, marker = '', rest = ''] = /^\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+    if (fence) {
+      if (marker.startsWith(fence) && !rest.trim()) fence = '';
+    } else if (marker && !(marker.startsWith('`') && rest.includes('`'))) fence = marker;
+    else yield [line, i + 1];
+  }
+}
+
+function stateHints(file: string, text: string): Hint[] {
+  const hints: Hint[] = [];
+  for (const [line, number] of proseLines(text)) {
+    const words = STATE_RE.exec(line)?.[0];
+    if (words)
+      hints.push({
+        file,
+        line: number,
+        message: `${file}:${number}: "${words}" reads like the state of work; delete the statement (code and issues show it), keep it only if it is a rule`,
+      });
+  }
+  return hints;
 }
 
 export function check(
@@ -65,6 +99,7 @@ export function check(
 
   const files: FileSize[] = [];
   const problems: Problem[] = [];
+  const hints: Hint[] = [];
   const named = new Set<string>(); // reference files named with a condition by some AGENTS.md
   const mentioned = new Set<string>(); // named at all
 
@@ -80,10 +115,8 @@ export function check(
         message: `${rel}: ${characters} / ${budget} characters, ${characters - budget} over; move a section to ${REFS_DIR}/<topic>.md`,
       });
 
-    let fenced = false;
-    for (const line of text.split(/\r?\n/)) {
-      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-      if (fenced) continue;
+    hints.push(...stateHints(rel, text));
+    for (const [line] of proseLines(text)) {
       for (const target of new Set(line.match(REF_RE) ?? [])) {
         mentioned.add(target);
         if (!CONDITION_RE.test(line))
@@ -106,7 +139,9 @@ export function check(
   }
 
   for (const ref of refFiles) {
-    const characters = readFileSync(join(root, ref), 'utf8').length;
+    const text = readFileSync(join(root, ref), 'utf8');
+    hints.push(...stateHints(ref, text));
+    const characters = text.length;
     const overBudget = characters > refBudget;
     files.push({ path: ref, characters, budget: refBudget, overBudget });
     if (overBudget)
@@ -123,12 +158,13 @@ export function check(
       });
   }
 
-  return { root, budget, refBudget, files, problems, ok: problems.length === 0 };
+  return { root, budget, refBudget, files, problems, hints, ok: problems.length === 0 };
 }
 
 export function format(report: Report): string {
   const lines = report.files.map((f) => `${f.path}: ${f.characters} / ${f.budget}`);
   for (const p of report.problems) lines.push(`problem [${p.kind}] ${p.message}`);
+  for (const h of report.hints) lines.push(`hint ${h.message}`);
   if (!report.files.some((f) => f.path.endsWith('AGENTS.md'))) lines.push('no AGENTS.md found');
   return lines.join('\n');
 }

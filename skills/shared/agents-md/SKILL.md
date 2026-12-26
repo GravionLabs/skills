@@ -40,6 +40,15 @@ An agent never edits `AGENTS.md` inline to add a rule. It writes a section `Sugg
 
 Auditing an existing file: read `references/audit.md` first.
 
+## No state of work
+
+An `AGENTS.md`, nested ones and its reference files included, never holds the state of work: what is built so far, what is missing, what is planned. Code and issues show it. Such a line is soon wrong, costs every session context and is a merge conflict when sessions update it. Edit `AGENTS.md` only when a statement in it became wrong.
+
+```markdown
+Bad: | `packages/format` | file format: model and validation so far, export not yet |
+Good: | `packages/format` | file format: model, validation, export |
+```
+
 ## Moving a section out
 
 When the file is over budget or a section is only needed for some tasks:
@@ -55,7 +64,7 @@ When the file is over budget or a section is only needed for some tasks:
 node scripts/check-agents-md.mts [repo] [--budget <n>] [--ref-budget <n>] [--json]
 ```
 
-Prints `<path>: <characters> / 8000` per `AGENTS.md` (root and nested) and per reference file. Exit 1 for a file over its budget, a file under `docs/agents-md-refs/` that no `AGENTS.md` names, a reference without a reading condition and a named file that is missing.
+Prints `<path>: <characters> / 8000` per `AGENTS.md` (root and nested) and per reference file. Exit 1 for a file over its budget, a file under `docs/agents-md-refs/` that no `AGENTS.md` names, a reference without a reading condition and a named file that is missing. A `hint` line (file and line) marks wording that reads like the state of work ("so far", "not yet", "no code yet") outside code fences: delete the statement unless it is a rule. Hints do not change the exit code.
 
 ## Ratchet
 
