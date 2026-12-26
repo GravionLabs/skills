@@ -135,27 +135,43 @@ function workspace(): Map<string, Package> {
     if (rel) manifests.set(rel, JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')));
   }
   const folders = new Map([...manifests].map(([dir, m]) => [m.name as string, dir]));
+  // Deepest first: a path into a package belongs to the innermost one.
+  const dirs = [...manifests.keys()].sort((a, b) => b.length - a.length);
+  // The package a specifier points to whatever its key says: `workspace:` or `npm:` alias, or a path.
+  const target = (from: string, spec: string): string | undefined => {
+    const [, protocol, rest] = /^(workspace:|npm:|link:|file:)?(.*)$/s.exec(spec)!;
+    if (protocol !== 'npm:' && (/^\.{0,2}\//.test(rest!) || /^(link|file):$/.test(protocol ?? ''))) {
+      const to = path.relative(root, path.resolve(root, from, rest!)).split(path.sep).join('/');
+      return dirs.find((dir) => to === dir || to.startsWith(`${dir}/`));
+    }
+    if (protocol !== 'workspace:' && protocol !== 'npm:') return undefined;
+    const at = rest!.lastIndexOf('@');
+    if (protocol === 'npm:') return folders.get(at > 0 ? rest!.slice(0, at) : rest!);
+    if (at <= 0) return undefined; // only a range: the key is the name
+    const found = folders.get(rest!.slice(0, at));
+    if (!found) throw new Error(`${from} depends on "${spec}", which is no package of the workspace`);
+    return found;
+  };
   return new Map(
     [...manifests].sort().map(([dir, m]) => [
       dir,
       {
         name: m.name as string | undefined,
         uses: ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']
-          .flatMap((k) => Object.keys((m[k] ?? {}) as object))
-          .flatMap((n) => folders.get(n) ?? []),
+          .flatMap((k) => Object.entries((m[k] ?? {}) as Record<string, string>))
+          .flatMap(([n, spec]) => [folders.get(n), target(dir, spec)].filter((d) => d !== undefined)),
       },
     ]),
   );
 }
 
-// A pattern is a file, a folder that ends with `/`, or a path with `*` within one segment.
+// A pattern is a file or a folder that ends with `/`; `*` stands for any text within one segment.
 function matches(pattern: string, file: string): boolean {
-  if (pattern.endsWith('/')) return file.startsWith(pattern);
   const source = pattern
     .split('*')
     .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
     .join('[^/]*');
-  return new RegExp(`^${source}$`).test(file);
+  return new RegExp(`^${source}${pattern.endsWith('/') ? '' : '$'}`).test(file);
 }
 const hit = (rule: Rule, file: string) => rule.paths.some((p) => matches(p, file));
 
@@ -171,14 +187,19 @@ function loadRules(packages: Map<string, Package>): Rules {
   const isPackage = (dir: string) => {
     if (!packages.has(dir)) throw new Error(`a rule names "${dir}", which is no package`);
   };
+  const isPattern = (pattern: string) => {
+    if (pattern.includes('**')) throw new Error(`"**" is not supported: "${pattern}"`);
+  };
   unknown(rules, ['everything', 'rules', 'browserTests']);
   for (const rule of [...(rules.everything ?? []), ...(rules.rules ?? [])]) {
     if (!rule.why || !Array.isArray(rule.paths) || !rule.paths.length)
       throw new Error('a rule needs paths and a reason');
     unknown(rule, ['paths', 'why', 'changes', 'tests']);
+    rule.paths.forEach(isPattern);
     [...(rule.changes ?? []), ...(rule.tests ?? [])].forEach(isPackage);
   }
   Object.keys(rules.browserTests ?? {}).forEach(isPackage);
+  Object.values(rules.browserTests ?? {}).forEach(isPattern);
   return rules;
 }
 
@@ -212,7 +233,7 @@ function select(files: string[], packages: Map<string, Package>, rules: Rules): 
   }
   const browser = new Set(
     Object.entries(rules.browserTests ?? {})
-      .filter(([, folder]) => files.some((f) => f.startsWith(folder)))
+      .filter(([, folder]) => files.some((f) => matches(folder.replace(/\/?$/, '/'), f)))
       .map(([dir]) => dir),
   );
   return { changed, read, reached, browser };

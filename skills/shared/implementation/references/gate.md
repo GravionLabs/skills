@@ -83,7 +83,7 @@ In this order, on the files changed against the base only (a selection by packag
 
 ## pnpm workspace
 
-`check-workspace.mts` maps each changed file to its package, adds every package that depends on it (through any of the four dependency fields) and runs the package scripts `build` (with the dependencies of the selected packages), `typecheck`, `test` and `e2e` where a package has them. The root scripts `format:check` and `lint` and the `checks` entries always run. `pnpm -r` does not run the scripts of the root package: a root `test` or `typecheck` that must run goes into `ALWAYS`. A new package takes part through its scripts.
+`check-workspace.mts` maps each changed file to its package, adds every package that depends on it (through any of the four dependency fields, also under an alias or a `link:`, `file:` or relative path) and runs the package scripts `build` (with the dependencies of the selected packages), `typecheck`, `test` and `e2e` where a package has them. The root scripts `format:check` and `lint` and the `checks` entries always run. `pnpm -r` does not run the scripts of the root package: a root `test` or `typecheck` that must run goes into `ALWAYS`. A new package takes part through its scripts.
 
 | Form                                 | Command                                              |
 | :----------------------------------- | :--------------------------------------------------- |
@@ -93,7 +93,7 @@ In this order, on the files changed against the base only (a selection by packag
 
 A session tests the changed packages and those whose tests read a changed file; the tests of packages that are only reached are left to CI, and `e2e` runs only where the browser tests themselves changed.
 
-`changed-paths.json`, beside the script, holds the paths outside the packages. Every entry has `paths` (a file, a folder ending in `/`, or `*` within one segment) and `why`:
+`changed-paths.json`, beside the script, holds the paths outside the packages. Every entry has `paths` (a file or a folder ending in `/`; `*` stands for text within one segment) and `why`:
 
 - `everything`: a change runs everything (shared configuration, toolchain versions). Lockfile, root `package.json`, `pnpm-workspace.yaml`, `.npmrc`, workflows, `.agents/config.json` and the selection are built in.
 - `rules`: `changes` names packages (by folder) whose code or shipped files these are, so their dependents run too; `tests` names packages whose tests only read them. Without either, nothing runs for the path: search for readers before you write such a rule.
@@ -103,7 +103,7 @@ A session tests the changed packages and those whose tests read a changed file; 
 { "paths": ["docs/"], "tests": ["apps/site"], "why": "the site is built from docs/" }
 ```
 
-Rules the script does not understand (an unknown key, a package that does not exist, no reason) run everything. Settings of the repository (root scripts, steps, files of the selection) are in the marked `repository-settings` block.
+Rules the script does not understand (an unknown key, a package that does not exist, no reason, `**`) run everything, and so does a `workspace:` alias of no package. Settings of the repository (root scripts, steps, files of the selection) are in the marked `repository-settings` block.
 
 In CI the job checks out with `fetch-depth: 0`, installs, and runs this step; it sets `SELECT` only for a pull request into the release branch and runs on `pull_request`, on `push` to `release/**` and from the release workflow:
 

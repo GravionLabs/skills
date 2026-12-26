@@ -151,6 +151,55 @@ describe.skipIf(!posix)('check-workspace.mts', () => {
     expect(r.out).toContain('reached: apps/web (depends on packages/editor)');
   });
 
+  // Commits, away from `main`, a dependency of docs-site on `shared` under another key.
+  const alias = (spec: string) => {
+    sh('checkout', '-q', '--detach');
+    const file = 'apps/docs-site/package.json';
+    const manifest = JSON.parse(fs.readFileSync(path.join(repo, file), 'utf8'));
+    write(file, JSON.stringify({ ...manifest, devDependencies: { core: spec } }));
+    sh('commit', '-q', '-a', '-m', 'alias');
+    change('packages/shared/src/index.ts');
+  };
+
+  it.each([
+    'workspace:@s/shared@*',
+    'workspace:../../packages/shared',
+    'link:../../packages/shared',
+    'file:../../packages/shared',
+    '../../packages/shared',
+    'npm:@s/shared@*',
+  ])('reaches a dependent that names the package as "%s"', (spec) => {
+    alias(spec);
+    const r = gate(['--base=HEAD']);
+    expect(r.out).toContain('reached: apps/docs-site (depends on packages/shared)');
+    expect(filtered(r.log, 'test')).toContain('@s/docs-site');
+  });
+
+  it('runs everything for a workspace alias of no package', () => {
+    alias('workspace:@s/gone@*');
+    const r = gate(['--base=HEAD']);
+    expect(everything(r.log)).toEqual(ALL);
+    expect(r.out).toContain('which is no package of the workspace');
+  });
+
+  it.each(['everything', 'rules'])('a folder pattern with `*` matches in `%s`', (key) => {
+    const copy = fs.mkdtempSync(path.join(tmp, 'selector-'));
+    fs.copyFileSync(
+      path.join(templates, 'check-workspace.mts'),
+      path.join(copy, 'check-workspace.mts'),
+    );
+    const rule = { paths: ['packages/*/config/'], why: 'read by all' };
+    fs.writeFileSync(
+      path.join(copy, 'changed-paths.json'),
+      JSON.stringify({ [key]: [key === 'rules' ? { ...rule, tests: ['apps/docs-site'] } : rule] }),
+    );
+    change('packages/shared/config/x.json');
+    const r = gate(['--base=main'], { script: path.join(copy, 'check-workspace.mts') });
+    if (key === 'everything') expect(everything(r.log)).toEqual(ALL);
+    else expect(filtered(r.log, 'test')).toContain('@s/docs-site');
+    expect(r.out).toContain('read by all');
+  });
+
   it('--local leaves the tests of reached packages and the browser tests to CI', () => {
     change('packages/shared/src/index.ts');
     const r = gate(['--local', '--base=main']);
@@ -215,6 +264,7 @@ describe.skipIf(!posix)('check-workspace.mts', () => {
     ['{"rules":[{"paths":["x"],"why":"y","tests":["apps/gone"]}]}', 'no package'],
     ['{"rules":[{"paths":["x"]}]}', 'a reason'],
     ['{"ignore":[]}', 'unknown key "ignore"'],
+    ['{"everything":[{"paths":["packages/**/config/"],"why":"y"}]}', '"**" is not supported'],
   ])('unreadable rules %s run everything', (rules, why) => {
     // Rules of a base commit: a copy of the selection outside the repository, as in CI.
     const copy = fs.mkdtempSync(path.join(tmp, 'selector-'));
