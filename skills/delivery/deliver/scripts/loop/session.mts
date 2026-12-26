@@ -1,8 +1,7 @@
-// One agent session of the loop and its checked result (#1769). The only module that starts a session: the harness
-// object (`harness/`) builds the command line and reads the output; this module starts the session in a process group
-// of its own with its own temp dir, logs its output, ends it after 55 minutes or on a stop, ends whatever it left
-// running, and checks its result with `parse`. Every end maps to one result; no error is thrown, none leaves a
-// process of the session running.
+// One agent session of the loop and its checked result (#1769). The only module that starts a session: the harness object
+// (`harness/`) builds the command line and reads the output; this module starts the session in a process group of its own
+// with its own temp dir, logs its output, ends it after 55 minutes or on a stop, ends whatever it left running, and checks
+// its result with `parse`. Every end maps to one result; no error is thrown, none leaves a process of the session running.
 import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';

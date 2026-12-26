@@ -28,6 +28,7 @@ The skills work on one issue hierarchy with a fixed set of labels. `github-issue
 | `needs-decision`   | A question is open (a comment holds it) or the PBI is a decision.     | `deliver` pauses or skips it. Answer in the issue, remove the label, run `deliver` again. |
 | `interactive`      | The work needs a person in the loop, or a larger model.               | Skipped by `deliver --unattended`; delivered in an interactive session.                   |
 | `decision:<type>`  | A decision PBI of a map: `research`, `prototype`, `grilling`, `task`. | Never delivered; resolved with `planner work`.                                            |
+| `flow:<kind>`      | The kind of work: `docs`, `bug`, `risky`, `research` or `review`.     | Chooses the flow of partition; set by `/prepare-issue`, one per issue.                    |
 
 A PBI that another session claimed (assignee) is skipped too, see [delivery](../delivery.md).
 

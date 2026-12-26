@@ -101,6 +101,57 @@ describe('check-agents-md.mts', () => {
     expect(run(dir, '--ref-budget', '8001').status).toBe(0);
   });
 
+  const hinted = (dir: string): string[] =>
+    JSON.parse(run(dir, '--json').out).hints.map(
+      (h: { file: string; line: number }) => `${h.file}:${h.line}`,
+    );
+
+  it('hints at the state of work in a table row, with line and advice, and still exits 0', () => {
+    const dir = repo('row', {
+      'AGENTS.md': '| Package | Content |\n| --- | --- |\n| `apps/gateway` | no code yet |\n',
+    });
+    const r = run(dir);
+    expect(r.status).toBe(0);
+    expect(r.out).toMatch(/^hint AGENTS\.md:3: "no code yet" .+delete the statement/m);
+  });
+
+  it('hints at sentences in root, nested and reference files', () => {
+    const dir = repo('sentence', {
+      'AGENTS.md': `# P\n\nModel and format So Far.\nBefore a release, read \`${ref}\`.\n`,
+      'pkg/AGENTS.md': 'Export is not yet built.\n',
+      [ref]: '# Release\n\nSigning is not implemented yet.\n',
+    });
+    expect(hinted(dir)).toEqual(['AGENTS.md:3', 'pkg/AGENTS.md:1', `${ref}:3`]);
+  });
+
+  it('gives no hint inside code fences, also nested ones', () => {
+    const dir = repo('fence', {
+      'AGENTS.md': [
+        '````markdown',
+        '```',
+        'so far',
+        '```',
+        'not yet',
+        '````',
+        '~~~',
+        'no code yet',
+        '~~~',
+        'Built so far: the model.',
+        '',
+      ].join('\n'),
+    });
+    expect(hinted(dir)).toEqual(['AGENTS.md:10']);
+  });
+
+  it('gives no hint for a file without such wording, the template included', () => {
+    const dir = repo('clean', {});
+    fs.mkdirSync(dir);
+    const file = path.join(dir, 'AGENTS.md');
+    fs.copyFileSync(path.join(root, 'skills/shared/agents-md/templates/AGENTS.md'), file);
+    fs.appendFileSync(file, 'Do not commit yet another lock file.\nAsk, so farm it out.\n');
+    expect(hinted(dir)).toEqual([]);
+  });
+
   it.each(['--budget', '--ref-budget'])('rejects a bad %s', (option) => {
     expect(run(tmp, option, 'x').status).toBe(2);
   });

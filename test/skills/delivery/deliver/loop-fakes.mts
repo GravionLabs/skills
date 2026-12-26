@@ -42,6 +42,8 @@ type World = {
   defaultBranch?: string;
   /** A merge takes this long (ms of real time): two merges at once would overlap. */
   mergeMs?: number;
+  /** While the first branch is deleted this issue gets its ready mark, and the deletion takes a moment. */
+  readyOnDelete?: number;
 };
 type Pull = {
   number: number;
@@ -236,6 +238,11 @@ export function create({
     },
     async deleteBranch(branch: string) {
       record({ call: 'deleteBranch', branch });
+      const late = world.readyOnDelete && issues.get(world.readyOnDelete);
+      if (late && !late.ready) {
+        late.ready = true;
+        await new Promise((done) => setTimeout(done, 500));
+      }
     },
     async closeIssue(nr: number) {
       issues.get(nr)!.state = 'closed';

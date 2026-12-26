@@ -40,6 +40,6 @@ Common failure cases of the skills, each with symptom, cause and fix. The state 
 
 ## A red check blocks the merge
 
-- **Symptom:** the PBI is reported blocked, the PR stays open, or the merge is refused.
-- **Cause:** a required check is red or pending. `deliver` never merges on red and never uses `--admin`. A red caused by the diff gets fix rounds (`deliver-loop` starts a new worker session, up to its budget); a red for another reason (flake, `release/next` red too) blocks the PBI with a PR comment.
-- **Fix:** read the failed check (`gh pr checks <pr>`), fix the cause (or re-run a flaky job), then `/deliver <nr>` again. Fix a red `release/next` first.
+- **Symptom:** the issue is reported `needs you`, the PR stays open, or the merge is refused.
+- **Cause:** a required check is red or pending. `deliver` never merges on red and never uses `--admin`. A red caused by the diff gets fix rounds (`deliver-loop` starts a new worker session, up to its budget); a red for another reason (flake, base red too) is a `needs you` of the loop: the label `agent:handover` and a comment on the issue with the reason ([`references/loop.md`](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/loop.md)). A check red on the base too ends there at once. The loop cannot tell a flake from a broken check, so a worker session gets its log first; the issue ends as `needs you` when that does not get it merged (a question of the worker, the budget used up, no merge in time).
+- **Fix:** read the failed check (`gh pr checks <pr>`), fix the cause (or re-run a flaky job), then `/deliver <nr>` or `deliver-loop <nr>` again (the loop removes the label). Fix a red base first.

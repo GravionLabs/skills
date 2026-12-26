@@ -36,10 +36,7 @@ export const stripControl = (text: string): string => text.replace(CONTROL, '');
 /** `HH:MM:SS` of the local clock. */
 export const timeOf = (date: Date): string => date.toTimeString().slice(0, 8);
 
-/**
- * `#<nr> waits for <blocker>: <reason>` when the reason names an issue, else `#<nr> waits: <reason>`. An issue of
- * `repo` itself is named `#<n>`.
- */
+/** `#<nr> waits for <blocker>: <reason>` when the reason names an issue, else `#<nr> waits: <reason>`; own ones `#<n>`. */
 export function waitLine(nr: number, reason: string, repo: string): string {
   const own = reason.replaceAll(`${repo}#`, '#');
   const blocker = /(?:^|\s)((?:[\w.-]+\/[\w.-]+)?#\d+)/.exec(own)?.[1];

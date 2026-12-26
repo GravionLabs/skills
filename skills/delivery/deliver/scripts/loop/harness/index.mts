@@ -1,6 +1,5 @@
-// The seam between a session of the loop and the agent CLI that runs it (#1769). A harness is one object: its
-// command line and how its output is read. Only the files of this folder name a harness; `session.mts` takes the
-// object, never a name.
+// The seam between a session of the loop and the agent CLI that runs it (#1769). A harness is one object: its command
+// line and how its output is read. Only the files of this folder name a harness; `session.mts` takes the object, not a name.
 import { claude } from './claude.mts';
 
 /** What a session asks of the harness: the command line is built from it, never read from a repository. */

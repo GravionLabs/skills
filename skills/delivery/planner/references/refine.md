@@ -10,6 +10,7 @@
 - An Epic or Feature without children: offer the interactive plan instead of only grilling.
 - A PBI of size L: propose the split into sibling PBIs (`## Output level`), created only after approval.
 - Load `grill-me` with the gaps only. Update the body with the decisions (`## Decisions`) and the sharpened criteria and notes via `gh api -X PATCH repos/{owner}/{repo}/issues/<nr> -F body=@file`.
+- A PBI labeled `flow:research` or `flow:review`: its list is `references/ready.md` `## Research and review`; the three rules below for a missing `## Risk`, `Tier:` and `Touches:` do not apply, also in `refine M<nnn>`.
 - Missing `## Risk` (PBI or Bug): the item is not ready; assess it per `references/risk.md` and put the level to the person with the gaps.
 - Missing `Tier:` line (PBI or Bug, `references/ready.md`): add `Tier: <tier> — <reason>` to the body, the tier from the table of `references/plan-schema.md` (size S fast, M standard, L strong, else standard). Each change is listed in the report with its item and tier; an existing line is never changed. `refine M<nnn>` does this for every open PBI and Bug of the milestone and reports the items it changed (`references/ready.md`).
 - Missing `Touches:` line (PBI, `references/ready.md`): propose `Touches: <paths>` from the code, shared registration files included (`plan-schema.md`); facts, no question to the owner. An existing line is never changed.

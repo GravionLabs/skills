@@ -1,41 +1,41 @@
 {
   "summary": {
     "overall": {
-      "positives": 291,
-      "negatives": 297,
-      "triggerRate": 97.9,
-      "falseTriggerRate": 5.4,
+      "positives": 297,
+      "negatives": 306,
+      "triggerRate": 98,
+      "falseTriggerRate": 5.2,
       "runs": [
         {
           "run": 1,
-          "positives": 97,
-          "negatives": 99,
+          "positives": 99,
+          "negatives": 102,
           "triggerRate": 99,
-          "falseTriggerRate": 5.1
+          "falseTriggerRate": 4.9
         },
         {
           "run": 2,
-          "positives": 97,
-          "negatives": 99,
-          "triggerRate": 97.9,
-          "falseTriggerRate": 5.1
+          "positives": 99,
+          "negatives": 102,
+          "triggerRate": 98,
+          "falseTriggerRate": 4.9
         },
         {
           "run": 3,
-          "positives": 97,
-          "negatives": 99,
-          "triggerRate": 96.9,
-          "falseTriggerRate": 6.1
+          "positives": 99,
+          "negatives": 102,
+          "triggerRate": 97,
+          "falseTriggerRate": 5.9
         }
       ],
       "range": {
         "triggerRate": {
-          "min": 96.9,
+          "min": 97,
           "max": 99
         },
         "falseTriggerRate": {
-          "min": 5.1,
-          "max": 6.1
+          "min": 4.9,
+          "max": 5.9
         }
       }
     },
@@ -1201,6 +1201,46 @@
         }
       },
       {
+        "skill": "prepare-issue",
+        "positives": 6,
+        "negatives": 9,
+        "triggerRate": 100,
+        "falseTriggerRate": 0,
+        "runs": [
+          {
+            "run": 1,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 2,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          },
+          {
+            "run": 3,
+            "positives": 2,
+            "negatives": 3,
+            "triggerRate": 100,
+            "falseTriggerRate": 0
+          }
+        ],
+        "range": {
+          "triggerRate": {
+            "min": 100,
+            "max": 100
+          },
+          "falseTriggerRate": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      {
         "skill": "prototype",
         "positives": 6,
         "negatives": 6,
@@ -1771,8 +1811,8 @@
   },
   "notInstalled": [],
   "sampleSize": {
-    "prompts": 196,
-    "runs": 588,
+    "prompts": 201,
+    "runs": 603,
     "failed": 0
   },
   "failedRuns": 0,
@@ -2639,6 +2679,126 @@
       "kind": "negative",
       "prompt": "Refactor this Angular component to standalone",
       "invoked": ["ng-implementation"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "positive",
+      "prompt": "File a research issue: which job queue library should our worker use? Cap the cost at 5 dollars",
+      "invoked": ["prepare-issue", "grill-me"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "positive",
+      "prompt": "Prepare an issue for a review of our admin web app, only the login and billing pages",
+      "invoked": ["prepare-issue"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "positive",
+      "prompt": "Prepare an issue for a review of our admin web app, only the login and billing pages",
+      "invoked": ["prepare-issue"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "positive",
+      "prompt": "File a research issue: which job queue library should our worker use? Cap the cost at 5 dollars",
+      "invoked": ["prepare-issue"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "negative",
+      "prompt": "Triage the unsorted bug reports other people filed in this repository",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "positive",
+      "prompt": "File a research issue: which job queue library should our worker use? Cap the cost at 5 dollars",
+      "invoked": ["prepare-issue"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "positive",
+      "prompt": "Prepare an issue for a review of our admin web app, only the login and billing pages",
+      "invoked": ["prepare-issue", "grill-me"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "negative",
+      "prompt": "Triage the unsorted bug reports other people filed in this repository",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "negative",
+      "prompt": "Review the diff of my current branch against the acceptance criteria",
+      "invoked": ["code-review"],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "negative",
+      "prompt": "Triage the unsorted bug reports other people filed in this repository",
+      "invoked": [],
+      "run": 3,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "negative",
+      "prompt": "Review the diff of my current branch against the acceptance criteria",
+      "invoked": ["code-review"],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "negative",
+      "prompt": "Review the diff of my current branch against the acceptance criteria",
+      "invoked": ["code-review"],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "negative",
+      "prompt": "Split the export feature into PBIs and set which blocks which",
+      "invoked": [],
+      "run": 1,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "negative",
+      "prompt": "Split the export feature into PBIs and set which blocks which",
+      "invoked": [],
+      "run": 2,
+      "failed": false
+    },
+    {
+      "skill": "prepare-issue",
+      "kind": "negative",
+      "prompt": "Split the export feature into PBIs and set which blocks which",
+      "invoked": ["planner"],
       "run": 3,
       "failed": false
     },

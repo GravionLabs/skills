@@ -34,6 +34,8 @@ Milestone points follow [ADR 0010](https://github.com/GravionLabs/skills/blob/ma
 
 ## PBI
 
+A PBI labeled `flow:research` or `flow:review` is checked against `## Research and review` instead of this list.
+
 - No milestone (set at merge); a PBI without a parent issue may have a planned one, only when the owner named it.
 - Testable acceptance criteria.
 - `## Current behavior` and `## Desired behavior`, stated as behavior (not as steps).
@@ -48,6 +50,16 @@ Milestone points follow [ADR 0010](https://github.com/GravionLabs/skills/blob/ma
 ## Bug
 
 All PBI points (no milestone included), plus repro steps or a failing test to write first.
+
+## Research and review
+
+A PBI labeled `flow:research` or `flow:review` asks for a report and changes no file (`prepare-issue`). No `Touches:`, `Tests:`, `Size`, `Tier:` or `## Risk` is asked for, and `refine` adds none.
+
+- No milestone (as `## PBI`).
+- The subject: research `## Question`; review `## Application` with `Repository:` and `Commit:`, and `## How it is started`.
+- The scope, what is looked at and what is not: `## Scope`; research also `## What is known` and `## Sources`; review also `## Checklists`.
+- The report: research `## Form of the answer`; review `## Severity scale` and `## Report`.
+- A line `Cost limit: <amount> USD`, the amount above 0.
 
 ## Milestone
 

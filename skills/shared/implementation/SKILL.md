@@ -21,7 +21,7 @@ Test behavior through the public interface, never internals; expected values com
 - [ ] Test command: `scripts/Invoke-Tests.ps1` runs the configured one (`references/test-runner.md`); read the `test` key in `.agents/config.json` or run `detect-techstack`, never guess the tool (vitest or jest)
 - [ ] Fast checks: every `checks` entry of `.agents/config.json` (cheap static checks, `fast: true`, e.g. ratchets) runs before the targeted tests and after every fix; red: fix and rerun only the checks, no tests yet
 - [ ] Full suite: not run in a `deliver` session (CI is the full run: no end-to-end tests, no release build); run once before the pull request only outside `deliver` or with `deliver.localFullSuite: true` in `.agents/config.json`. A red check of the pull request comes back as a fix round with its job log
-- [ ] Gate: when `gate` is set in `.agents/config.json`, run `scripts/Invoke-Gate.ps1` once when the work is done instead of the single format, lint and targeted test commands above; a pass is cached, never `--no-verify` (`references/gate.md`; wording for `AGENTS.md`: `templates/agents-checks.md`). Without `gate` the checklist applies unchanged
+- [ ] Gate: when `gate` is set in `.agents/config.json`, run `scripts/Invoke-Gate.ps1` once when the work is done instead of the single format, lint and test commands above; a pass is cached, never `--no-verify` (`references/gate.md`; wording for `AGENTS.md`: `templates/agents-checks.md`). Without `gate` the checklist applies unchanged
 - [ ] Every item of an Invariants section in the PBI or Bug body has a test that exercises it
 - [ ] Changed files formatted: `scripts/Format-Changed.ps1` formats them, detecting the formatter from the file extensions when no `-Language` is given (`references/format.md`); a `format.<lang>` entry in `.agents/config.json` overrides it (`"format": false` disables)
 - [ ] Changed files linted: `scripts/Format-Changed.ps1 -Lint` runs the linter of the language on them (`references/lint.md`); a `lint.<lang>` entry in `.agents/config.json` overrides it (`"lint": false` disables); findings are fixed before the commit
@@ -30,10 +30,11 @@ Test behavior through the public interface, never internals; expected values com
 - [ ] Result carries `risk` and `visual_proof`; a visible change gets before and after screenshots under `.agents/proof/<branch>/`, never committed (`references/runner-contract.md`)
 - [ ] Never commit red
 - [ ] No debug output left in code
+- [ ] Do not record progress in `AGENTS.md`; change it only when a statement in it became wrong
 
 ## Scratch files
 
-Temporary files (copies of the repository, logs, downloads, browser installs, helper scripts) go below `$TMPDIR`, never to a fixed `/tmp/<name>` path. A fixed template such as `mktemp -d /tmp/x.XXXX` ignores `TMPDIR`: use `mktemp -d "${TMPDIR:-/tmp}/scratch.XXXXXX"`, in PowerShell a new folder below `[IO.Path]::GetTempPath()`. Before you end, also after a failure, remove what you created there, and nothing you did not create.
+Temporary files (repository copies, logs, downloads, helper scripts) go below `$TMPDIR`, never to a fixed `/tmp/<name>` path. A fixed template such as `mktemp -d /tmp/x.XXXX` ignores `TMPDIR`: use `mktemp -d "${TMPDIR:-/tmp}/scratch.XXXXXX"`, in PowerShell a new folder below `[IO.Path]::GetTempPath()`. Before you end, even after a failure, remove only what you created there.
 
 ## No background persistence
 
@@ -41,7 +42,7 @@ Apps install no background persistence and installers spawn no script hosts. Rep
 
 ## Project deviations
 
-A convention stated in the project's `AGENTS.md`, or in a file it refers to, wins over the one of a `<lang>-implementation` or `<lang>-test` skill. Not covered, so never switched off this way: security, correctness, the bar for tests, the gate and the runner contract.
+A convention stated in the project's `AGENTS.md`, or in a file it refers to, wins over the one of a `<lang>-implementation` or `<lang>-test` skill. Never switched off this way: security, correctness, the bar for tests, the gate and the runner contract.
 
 ## Language dispatch
 
@@ -54,4 +55,4 @@ After the dispatch, from the project root: `pwsh <skill-dir>/scripts/Get-Lessons
 
 ## Runner contract
 
-Started by a runner for one PBI or Bug (input is the issue body with its criteria and a worktree): load `references/runner-contract.md`. It fixes the commit rule (`Refs #<nr>`), forbids `gh` and push, and defines the JSON result of `schema/implementer.schema.json`.
+Started by a runner for one PBI or Bug (input: issue body with criteria, and a worktree): load `references/runner-contract.md`. It fixes the commit rule (`Refs #<nr>`), forbids `gh` and push, and defines the JSON result of `schema/implementer.schema.json`.

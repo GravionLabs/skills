@@ -5,7 +5,7 @@ What each skill does and the constraints across skills. Read before changing a s
 ## Skills
 
 - `adr`: writes an ADR with the next free number, Status Proposed.
-- `agents-md`: sizes and maintains an `AGENTS.md` and its reference files (8 000 characters each); a rule a check can enforce is not admitted, it becomes the check.
+- `agents-md`: sizes and maintains an `AGENTS.md` and its reference files (8 000 characters each); a rule a check can enforce is not admitted, it becomes the check. It never holds the state of work (built, missing, planned); the check hints at such wording without failing, `implementation` and `code-review` hold one line each.
 - `app-verification`: user-invoked; `create` writes a project-local `verify-<app>` skill with a feature map and proves it once, `maintain` keeps both true to the app.
 - `architecture-survey`: user-invoked survey for deepening candidates; never applies the refactor.
 - `ast-grep-rules`: structural bans as ast-grep rules with a rule test each.
@@ -14,7 +14,7 @@ What each skill does and the constraints across skills. Read before changing a s
 - `detect-techstack`: JSON stack report with the language skills.
 - `diagnose`: bug fixes, red-capable feedback loop first.
 - `glossary`: keeps `GLOSSARY.md` with canonical terms.
-- `implementation`: rules for code changes; dispatches to `<lang>-implementation` and `<lang>-test`: the files its caller lists, else those `detect-techstack` names. Bar for a new test: it fails with the change reverted and runs at the one layer that owns the behavior; a touched test below the bar is deleted, not updated (`references/test-quality.md`). Only a performance contract may count work: a `performance` test file that names the incident it guards (`references/performance-contracts.md`; `code-review` exempts it). With `governance.specMap` it keeps service specs and capability specs (requirements with WHEN/THEN scenarios) current; `scripts/Get-SpecScenarios.ps1` lists and validates those scenarios.
+- `implementation`: rules for code changes; dispatches to `<lang>-implementation` and `<lang>-test`: the files its caller lists, else those `detect-techstack` names. Bar for a new test: it fails with the change reverted and runs at the one layer that owns the behavior; a touched test below the bar is deleted, not updated (`references/test-quality.md`). Only a performance contract may count work: a `performance` test file that names the incident it guards (`references/performance-contracts.md`; `code-review` exempts it). With `governance.specMap` it keeps service specs and capability specs (requirements with WHEN/THEN scenarios) current; `scripts/Get-SpecScenarios.ps1` lists and validates those scenarios. The gate (`references/gate.md`) has two templates: `check-changed.mts` (tests that import the change) and `check-workspace.mts` with `changed-paths.json` (pnpm packages and their dependents); a selection must run everything when in doubt.
 - `lessons`: loads the approved project lessons of `.agents/lessons/` for a role.
 - `project-setup`: user-invoked setup of format, lint, base and editor files of a project.
 - `prototype`: throwaway code that answers one design question.

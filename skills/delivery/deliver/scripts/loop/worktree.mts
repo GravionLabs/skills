@@ -142,10 +142,7 @@ export function issueWorktrees(
           );
         }
         const why = await unsaved(dir, commit && branch);
-        if (why)
-          return {
-            needsYou: `the worktree ${dir} holds ${why}: save or remove that work`,
-          };
+        if (why) return { needsYou: `the worktree ${dir} holds ${why}: save or remove that work` };
         await git(dir, 'checkout', '--detach', target);
         if (commit) {
           // a worktree of the old layout (`<repo>-wt-<nr>`) may still hold the branch

@@ -1,0 +1,11 @@
+{
+  "everything": [
+    {
+      "paths": ["tsconfig.base.json", ".oxlintrc.json", ".oxfmtrc.json", ".gitattributes"],
+      "why": "shared configuration"
+    },
+    { "paths": [".nvmrc"], "why": "the version of the toolchain" }
+  ],
+  "rules": [{ "paths": [".editorconfig", ".gitignore"], "why": "no build or test reads them" }],
+  "browserTests": {}
+}

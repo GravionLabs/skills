@@ -36,9 +36,5 @@
       "command": "node skills/shared/ratchet/scripts/run-ratchets.mts --dir scripts/ratchets --fix",
       "fast": true
     }
-  ],
-  "deliver": {
-    "mergeProtected": true,
-    "requireReady": true
-  }
+  ]
 }
