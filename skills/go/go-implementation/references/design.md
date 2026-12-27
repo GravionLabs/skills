@@ -31,7 +31,7 @@ For a repository that wants one; this skill adds no tool, config or limit by its
 
   ```yaml
   # .golangci.yml
-  version: "2"
+  version: '2'
   linters:
     enable: [depguard, funlen, gocognit]
     settings:
