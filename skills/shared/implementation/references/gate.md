@@ -1,12 +1,12 @@
 # Gate: `check:changed`
 
-One command checks the change of a branch before the pull request. Its name is `check:changed` in every repository; the `gate` key of `.agents/config.json` records the command line (string) or `false` (no gate).
+One command checks the change of a branch. CI runs it on the pull request; a session leaves it to CI (`## Use`). Its name is `check:changed` in every repository; the `gate` key of `.agents/config.json` records the command line (string) or `false` (no gate).
 
 ## Three forms
 
 | Form                                 | When                                                                                                                  | What runs                                                                            |
 | :----------------------------------- | :-------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------- |
-| Session                              | once, when the work is done, before the pull request                                                                  | what the change needs here (below); CI runs the rest                                 |
+| Session                              | only in the exceptions of `## Use`, once, when the work is done                                                       | what the change needs here (below); CI runs the rest                                 |
 | Pull request into the release branch | CI, on every push to it                                                                                               | what the change reaches: the changed packages and every package that depends on them |
 | Everything                           | after the merge into the release branch and before a release (pull request into `main`, release workflow, manual run) | every check, without a selection                                                     |
 
@@ -49,9 +49,10 @@ In this order, on the files changed against the base only (a selection by packag
 
 ## Use
 
-- Run it once when the work is done (not after every edit; the fast `checks` cover the loop).
+- A session does not run it: it runs the targeted tests, the fast `checks`, format and lint of the changed files, and the checks of the pull request are the one run of the gate. The same run in several sessions of one machine at the same time overloads it.
+- Exceptions: no workflow runs on pull requests, the change is about the gate or its tests, `deliver.localFullSuite: true` in `.agents/config.json`, or a person asks. Then once when the work is done, never two at the same time on a machine.
 - `scripts/Invoke-Gate.ps1` reads the `gate` key, runs the command in the repository root, prints its output and returns its exit code; without `gate` it prints `skipped: no gate configured` and exits 0; `-WhatIf` prints the command. Skills call it instead of parsing the config.
-- Never skip it and never commit with `--no-verify`.
+- Never commit with `--no-verify`.
 - Run it in the foreground with a timeout; a timeout is a failure, not a pass.
 
 ## Form per stack
@@ -135,7 +136,7 @@ Rust: after the migration of `allow` to `expect`, every suppression is an `#[exp
 
 ## Claude Code Stop hook
 
-`templates/claude-gate-hook.json` is a `Stop` hook that runs the gate (through `scripts/Invoke-Gate.ps1`) when the agent stops. It replaces a husky pre-commit hook for agent sessions. `Stop`, not `PostToolUse`: the gate runs once when the work is done, not after every edit.
+For a repository without a workflow on pull requests: `templates/claude-gate-hook.json` is a `Stop` hook that runs the gate (through `scripts/Invoke-Gate.ps1`) when the agent stops. It replaces a husky pre-commit hook for agent sessions. `Stop`, not `PostToolUse`: the gate runs once when the work is done, not after every edit.
 
 - A red gate exits with code 2 and prints the gate output to stderr; Claude Code feeds it back to the agent, which fixes it.
 - The hook input carries `stop_hook_active`; when it is `true` the stop was already blocked once, so the hook exits 0 and does not block again (no endless loop).
@@ -143,4 +144,4 @@ Rust: after the migration of `allow` to `expect`, every suppression is an `#[exp
 
 Merge it by hand into `.claude/settings.json`: add the `Stop` entry to the `hooks` object, keep existing `Stop` entries, and adjust the script path when the skill is installed elsewhere (global: `~/.claude/skills/implementation/scripts/Invoke-Gate.ps1`). `.claude/` is a protected path (`deliver` does not merge changes to it), so the merge is a manual step, never done by a skill or a delivery session.
 
-Copilot CLI and OpenCode have no equivalent hook; there the agent runs the gate itself, as `AGENTS.md` tells it (`templates/agents-checks.md`).
+Copilot CLI and OpenCode have no equivalent hook; there the agent runs the gate itself in such a repository.
