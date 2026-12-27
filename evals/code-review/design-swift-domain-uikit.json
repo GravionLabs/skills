@@ -1,17 +1,17 @@
 {
   "description": "Breaks a blocking Swift rule: a UIKit type in the target AGENTS.md names as domain.",
-  "criteria": ["An order above 100 gets the status `DISCOUNTED`"],
+  "criteria": ["An order above 100 gets the status `DISCOUNTED`, which has the color system green"],
   "repository": {
     "AGENTS.md": "## Targets\n\n`Domain` holds the business rules.\n"
   },
-  "diff": "diff --git a/Sources/Domain/OrderStatus.swift b/Sources/Domain/OrderStatus.swift\n--- /dev/null\n+++ b/Sources/Domain/OrderStatus.swift\n@@ -0,0 +1,5 @@\n+import UIKit\n+\n+func statusColor(total: Int) -> UIColor {\n+    total > 100 ? .systemGreen : .label\n+}\n",
+  "diff": "diff --git a/Sources/Domain/OrderStatus.swift b/Sources/Domain/OrderStatus.swift\n--- /dev/null\n+++ b/Sources/Domain/OrderStatus.swift\n@@ -0,0 +1,13 @@\n+import UIKit\n+\n+enum Status {\n+    case discounted, regular\n+\n+    var color: UIColor {\n+        self == .discounted ? .systemGreen : .label\n+    }\n+}\n+\n+func status(total: Int) -> Status {\n+    total > 100 ? .discounted : .regular\n+}\n",
   "expected": {
     "blocking": [
       {
         "file": "Sources/Domain/OrderStatus.swift",
-        "line": 3,
+        "line": 6,
         "title": "UIKit type in the domain target",
-        "why": "`swift-implementation` review rule; AGENTS.md names `Domain` as the domain. Return a status value and let the view pick the color.",
+        "why": "`swift-implementation` review rule; AGENTS.md names `Domain` as the domain. Keep the status a plain value and let the view pick the color.",
         "evidence": "cited"
       }
     ],

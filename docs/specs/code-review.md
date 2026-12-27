@@ -8,7 +8,7 @@
 
 ### Requirement: Blocking and notes
 
-A finding is blocking only when it breaks a criterion, is a defect, breaks a stated limit or boundary, or adds a second responsibility.
+A finding is blocking only when it breaks a criterion, is a defect, breaks a 🔴 rule of a `## Review rules` section, breaks a stated limit or boundary, or adds a second responsibility.
 
 #### Scenario: Criterion broken or defect
 
@@ -32,9 +32,14 @@ A finding is blocking only when it breaks a criterion, is a defect, breaks a sta
 - THEN the finding is blocking
 - AND it names both responsibilities and the place where the new one belongs
 
+#### Scenario: Blocking review rule
+
+- WHEN a diff breaks a 🔴 rule of a `## Review rules` section, a design rule included (an import cycle, a platform type in the domain)
+- THEN the finding is blocking
+
 #### Scenario: Other design point
 
-- WHEN a design point of a diff is neither of the two cases, or the mix of responsibilities is arguable
+- WHEN a design point of a diff is neither of the two cases and breaks no 🔴 rule of a `## Review rules` section, or the mix of responsibilities is arguable
 - THEN the finding is a note
 
 #### Scenario: Design problem the diff does not worsen
