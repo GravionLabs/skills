@@ -48,7 +48,7 @@ Skills delegate by name instead of repeating each other. One skill owns a workfl
 - [herdr with the skills](guides/herdr.md): pane tokens, sidebar layout and the herdr plugins for `/deliver`
 - [Prerequisites](prerequisites.md): tools the skill scripts depend on
 - [LSP configuration](lsp-configuration.md): language servers for Copilot CLI
-- [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md): adding or changing skills
+- [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md): adding or changing skills ([the steps](../docs/agents-md-refs/skill-changes.md))
 
 ## Guiding principles
 

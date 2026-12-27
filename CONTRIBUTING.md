@@ -1,6 +1,6 @@
 # Contributing to GravionLabs/skills
 
-Thanks for contributing. GravionLabs/skills is a library of reusable **skills**, installed with `npx skills` and usable from Claude Code, OpenCode and GitHub Copilot. [AGENTS.md](AGENTS.md) describes the layout, groups and conventions; this file covers the contribution workflow.
+Thanks for contributing. GravionLabs/skills is a library of reusable **skills**, installed with `npx skills` and usable from Claude Code, OpenCode and GitHub Copilot. [AGENTS.md](AGENTS.md) holds the rules every task needs and names what to read before changing a skill ([skill changes](docs/agents-md-refs/skill-changes.md)); this file covers the contribution workflow.
 
 ## What belongs here
 
@@ -36,7 +36,7 @@ The repo uses pnpm (`pnpm-lock.yaml`) only.
 
    Tests of skill content and scripts live in `test/skills/<group>/`, repository checks in `test/repo/`, shared helpers in `test/helpers/`. `pnpm test` runs Vitest, `pnpm run test:ci` adds coverage (CI), a single file runs with `pnpm vitest run <path>`.
 
-5. Update the group `description` in `.claude-plugin/marketplace.json` when the group scope changed, and the group table in AGENTS.md and README.md.
+5. Update the group `description` in `.claude-plugin/marketplace.json` when the group scope changed, the file of the group in `docs/agents-md-refs/` and the group table in README.md.
 6. Open a PR with a conventional-commit title (`feat(py): …`, `fix(github): …`). The changelog is generated from commit messages with git-cliff.
 
    Every PR closes an issue (`Closes #n` in the body), also docs, roadmap and sync PRs; only release PRs from `release/**` are exempt. The `pr-checks` job of `.github/workflows/ci.yml` (readiness job of GravionLabs/ci, part of the required check `PR checks passed`) fails a PR that closes no issue or closes one labelled `needs-decision` or `needs-refinement` or blocked by an open issue. Open an issue first when there is none.

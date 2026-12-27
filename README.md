@@ -40,7 +40,7 @@ Presets of `skills-manage`: `core` (`shared`, `github`, `delivery`, `statusline`
 
 The skills for notes vaults (`vault-*`, `school-*`) live in [GravionLabs/nixe](https://github.com/GravionLabs/nixe). A notes vault is detected and proposed `vault`, plus `school` or `teacher` by its profile file; `skills-manage` installs `vault-setup` from GravionLabs/nixe for them and points to `/vault-setup <profile>`.
 
-📄 **[Skills](site/concepts/skills.md)** · 📄 **[Skill list](site/skill-list.md)** (generated) · 📄 **[Work an issue by hand](site/guides/work-an-issue-by-hand.md)** · 📄 **[Delivery](site/delivery.md)** · 📄 **[Project config](site/usage/project-config.md)** · 📄 **[External frameworks](site/frameworks.md)** · 📄 **[AGENTS.md](AGENTS.md)** for layout and conventions
+📄 **[Skills](site/concepts/skills.md)** · 📄 **[Skill list](site/skill-list.md)** (generated) · 📄 **[Work an issue by hand](site/guides/work-an-issue-by-hand.md)** · 📄 **[Delivery](site/delivery.md)** · 📄 **[Project config](site/usage/project-config.md)** · 📄 **[External frameworks](site/frameworks.md)** · 📄 **[AGENTS.md](AGENTS.md)** for the rules of working in this repository
 
 ## Contributing
 
