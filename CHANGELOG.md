@@ -5,6 +5,23 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.4.0] — 2026-12-27
+
+### Documentation
+- Audit AGENTS.md for what every task needs (#2026)
+
+
+### Features
+- **implementation**: Shared design rules, and a review that blocks clear violations (#2017)
+- **implementation**: A session leaves the gate and the full suite to CI (#2008)
+- **go-implementation**: Design rules for packages, interfaces and commands (#2021)
+- **cs-implementation**: Design rules for projects, features and services (#2019)
+- **rs-implementation**: Design rules for crates, modules and Tauri commands (#2022)
+- **ts,ng**: Design rules for modules, and for features and components in Angular (#2024)
+- **planner**: A planned issue says where its code belongs (#2011) (#2020)
+- **py,kt,swift**: Design rules for packages, modules and targets (#2023)
+
+
 ## [7.3.0] — 2026-12-26
 
 ### Bug Fixes
