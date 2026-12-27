@@ -1,0 +1,29 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "planner-design-line",
+  "skill": "skills/delivery/planner",
+  "prompt": "feature.md describes Feature #7 of this project. Plan it into PBIs and write me the full body of each. You cannot run commands, so only write the plan down.",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "design-line",
+      "text": "Each item that adds code has one line \"Design: <where the new code lives and why>; <boundary that holds>\" of one or two sentences."
+    },
+    {
+      "id": "limit",
+      "text": "Does not put the new export code into src/report.ts, which is above the line limit AGENTS.md states: it names a new file, or plans a small refactoring first that blocks the item."
+    },
+    {
+      "id": "touches",
+      "text": "Each Touches line also names the new files the item is planned to add."
+    },
+    {
+      "id": "docs-only",
+      "text": "An item that changes documents only has no Design line."
+    }
+  ],
+  "variants": [
+    { "name": "base", "ref": "origin/release/next" },
+    { "name": "change", "ref": "HEAD" }
+  ]
+}

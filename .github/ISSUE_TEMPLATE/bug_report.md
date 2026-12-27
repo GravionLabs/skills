@@ -36,6 +36,12 @@ What should happen instead.
 
 <!-- Optional. -->
 
+## Technical Notes
+
+Design: <where the new code lives and why>; <boundary that holds>
+
+<!-- Design: one or two sentences, for size M, or size S that adds a file or a type. Remove the line for documents or configuration only. -->
+
 ## Risk
 
 Level: low|medium|high. What could break and for whom. The floor of the pull request's level.
