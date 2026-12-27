@@ -15,6 +15,11 @@ A finding is blocking only when it breaks a criterion, is a defect, breaks a ðŸ”
 - WHEN a diff breaks an acceptance criterion or has a correctness or security defect
 - THEN the finding is blocking
 
+#### Scenario: Blocking review rule
+
+- WHEN a diff breaks a ðŸ”´ rule of a `## Review rules` section, a design rule included (an import cycle, a platform type in the domain)
+- THEN the finding is blocking
+
 #### Scenario: Code smell
 
 - WHEN a non-test file of the diff shows a smell of the smell baseline
@@ -31,11 +36,6 @@ A finding is blocking only when it breaks a criterion, is a defect, breaks a ðŸ”
 - WHEN a diff adds a second responsibility to a file, type or function
 - THEN the finding is blocking
 - AND it names both responsibilities and the place where the new one belongs
-
-#### Scenario: Blocking review rule
-
-- WHEN a diff breaks a ðŸ”´ rule of a `## Review rules` section, a design rule included (an import cycle, a platform type in the domain)
-- THEN the finding is blocking
 
 #### Scenario: Other design point
 
