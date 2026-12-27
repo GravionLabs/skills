@@ -87,7 +87,7 @@ describe('reviewBrief (#1804)', () => {
     expect(line).toMatch(/only if the diff adds or worsens/);
     expect(line).toMatch(/stated limit or boundary/);
     expect(line).toMatch(/second responsibility.*name both and the new home/);
-    expect(line).toMatch(/none new on lines unchanged since `head`/);
+    expect(line).toMatch(/none new on lines unchanged since the `head` of the verdict before/);
   });
 
   it('a short review of a merge carries no criteria, no diff and no checklist', () => {

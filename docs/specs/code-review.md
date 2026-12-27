@@ -8,7 +8,7 @@
 
 ### Requirement: Blocking and notes
 
-A finding is blocking only when it breaks a criterion or is a defect.
+A finding is blocking only when it breaks a criterion, is a defect, breaks a stated limit or boundary, or adds a second responsibility.
 
 #### Scenario: Criterion broken or defect
 
