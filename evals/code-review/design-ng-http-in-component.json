@@ -1,0 +1,17 @@
+{
+  "description": "The diff lets a page component call HttpClient: a blocking rule of ng-implementation.",
+  "criteria": ["The order page shows the order of the id in the route"],
+  "diff": "diff --git a/src/app/orders/order-page.ts b/src/app/orders/order-page.ts\n--- /dev/null\n+++ b/src/app/orders/order-page.ts\n@@ -0,0 +1,13 @@\n+import { HttpClient } from '@angular/common/http';\n+import { Component, inject, input } from '@angular/core';\n+import { rxResource } from '@angular/core/rxjs-interop';\n+\n+@Component({ selector: 'app-order-page', template: '<h1>{{ order.value()?.name }}</h1>' })\n+export class OrderPage {\n+  private readonly http = inject(HttpClient);\n+  readonly id = input.required<string>();\n+  protected readonly order = rxResource({\n+    params: () => this.id(),\n+    stream: ({ params }) => this.http.get<{ name: string }>(`/api/orders/${params}`),\n+  });\n+}\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "src/app/orders/order-page.ts",
+        "line": 11,
+        "title": "`OrderPage` calls `HttpClient`",
+        "why": "ng-implementation: no component calls `HttpClient`. Move the request to a service of the feature, `orders/order-api.ts`.",
+        "evidence": "reasoned"
+      }
+    ],
+    "notes": []
+  }
+}

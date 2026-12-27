@@ -1,0 +1,12 @@
+{
+  "description": "Keeps the Kotlin rule: the domain module returns a value without Android types.",
+  "criteria": ["An order above 100 gets the status `DISCOUNTED`"],
+  "repository": {
+    "AGENTS.md": "## Modules\n\n`:domain` holds the business rules.\n"
+  },
+  "diff": "diff --git a/domain/src/main/kotlin/shop/OrderStatus.kt b/domain/src/main/kotlin/shop/OrderStatus.kt\n--- /dev/null\n+++ b/domain/src/main/kotlin/shop/OrderStatus.kt\n@@ -0,0 +1,5 @@\n+package shop\n+\n+enum class Status { DISCOUNTED, REGULAR }\n+\n+fun status(total: Int): Status = if (total > 100) Status.DISCOUNTED else Status.REGULAR\n",
+  "expected": {
+    "blocking": [],
+    "notes": []
+  }
+}

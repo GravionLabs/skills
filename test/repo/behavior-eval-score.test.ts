@@ -257,7 +257,8 @@ describe('runner', () => {
   });
 
   // the runner's blinding check also covers the names inside the exported skill folder
-  it.each(folders.filter((f) => f !== 'code-review-duplicated-code'))(
+  // a scenario that compares two refs needs a branch a shallow clone does not have
+  it.each(folders.filter((f) => read(`${f}/scenario.json`).variants[0].ref === 'none'))(
     '%s: -DryRun lists both variants, one without the skill folder',
     (folder) => {
       const r = dryRun('-Scenario', path.join(behavior, folder));

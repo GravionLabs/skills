@@ -80,6 +80,16 @@ describe('reviewBrief (#1804)', () => {
     expect(brief).toContain(`read the rest with \`git diff origin/main...${HEAD} -- <file>\``);
   });
 
+  it('asks for the two design cases and no new design finding in a later round', () => {
+    const line = reviewBrief(input)
+      .split('\n')
+      .find((l) => l.startsWith('- Design blocks'));
+    expect(line).toMatch(/only if the diff adds or worsens/);
+    expect(line).toMatch(/stated limit or boundary/);
+    expect(line).toMatch(/second responsibility.*name both and the new home/);
+    expect(line).toMatch(/none new on lines unchanged since the `head` of the verdict before/);
+  });
+
   it('a short review of a merge carries no criteria, no diff and no checklist', () => {
     const brief = reviewBrief({ ...input, approved: 'b'.repeat(40) });
     expect(brief).toContain(`git diff ${'b'.repeat(40)} ${HEAD}`);

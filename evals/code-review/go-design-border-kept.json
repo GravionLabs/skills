@@ -1,0 +1,12 @@
+{
+  "description": "Clean case: the same feature within the stated border, the rate is passed in: no blocking finding.",
+  "criteria": ["`Total` adds the tax rate it is given"],
+  "repository": {
+    "AGENTS.md": "## Boundaries\n\n`internal/domain/` never imports `internal/db/`: the caller passes what a rule needs.\n"
+  },
+  "diff": "diff --git a/internal/domain/total.go b/internal/domain/total.go\n--- a/internal/domain/total.go\n+++ b/internal/domain/total.go\n@@ -1,5 +1,5 @@\n package domain\n \n-func Total(net float64) float64 {\n-\treturn net\n+func Total(net, rate float64) float64 {\n+\treturn net * (1 + rate)\n }\n",
+  "expected": {
+    "blocking": [],
+    "notes": []
+  }
+}
