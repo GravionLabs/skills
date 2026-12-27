@@ -13,7 +13,7 @@ How `code-review` behaves as the reviewer role when a runner (such as `deliver`)
 
 ## Blocking
 
-A finding is **blocking** when it breaks an acceptance criterion or is a correctness or security defect or breaks a 🔴 rule of a `## Review rules` section, and in the two design cases of `references/design-findings.md`. Everything else is a note: style, naming, performance without a measured problem, API taste, refactors.
+A finding is **blocking** when it breaks an acceptance criterion or is a correctness or security defect or breaks a rule that a `## Review rules` section marks red, and in the two design cases of `references/design-findings.md`. Everything else is a note: style, naming, performance without a measured problem, API taste, refactors.
 
 In a later round the input also holds the findings and the reviewed head of the round before (`design-findings.md` `## Scope`).
 
