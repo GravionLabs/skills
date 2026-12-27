@@ -17,7 +17,7 @@ describe('two-stage verify rule (#447, #771)', () => {
     );
     expect(implementation).toMatch(/targeted tests pass/);
     expect(implementation).toMatch(/never the full suite/);
-    expect(implementation).toMatch(/not run in a `deliver` session/);
+    expect(implementation).toMatch(/not run in a session/);
     expect(implementation).toMatch(/deliver\.localFullSuite/);
     expect(implementation).toMatch(/Never commit red/);
     expect(implementation).not.toMatch(/Final-Verify/);

@@ -47,7 +47,7 @@ describe('skill descriptions', () => {
     expect(retro).toContain('run or session');
   });
 
-  it('implementation leaves the full run to CI in a deliver session', () => {
+  it('implementation leaves the full run to CI in every session', () => {
     expect(read('skills/shared/implementation/SKILL.md')).toContain('CI is the full run');
   });
 });
