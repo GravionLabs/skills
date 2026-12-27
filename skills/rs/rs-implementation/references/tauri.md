@@ -5,7 +5,7 @@ Load only when `detect-techstack` reports `frameworks: ["tauri"]`. Default is Ta
 ## Layout and separation
 
 - Backend is Rust in `src-tauri/` (`Cargo.toml`, `tauri.conf.json`, `capabilities/`); the frontend is plain JS/TS and follows `ts-implementation` or `ng-implementation`
-- Keep business logic in plain modules or a library crate; `#[tauri::command]` functions are thin adapters that parse input, call the logic and map errors
+- Keep business logic in plain modules or a library crate; `#[tauri::command]` functions are thin adapters that parse input, call the logic and map errors; where state and rules belong: `design.md`
 - The frontend reaches the filesystem, shell and network only through your commands or granted plugin APIs; everything crosses the IPC boundary as a command or event
 - Treat every command argument as untrusted input: validate paths (no traversal outside an allowed root), never build shell commands from strings, and keep a strict CSP in `tauri.conf.json`
 - Run cargo commands in `src-tauri/`; `pnpm tauri dev` and `pnpm tauri build` run from the project root

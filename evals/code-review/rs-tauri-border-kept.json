@@ -1,0 +1,12 @@
+{
+  "description": "Clean case: the price rule is a plain function of the crate without Tauri, tested there, and the command only calls it: no blocking finding.",
+  "criteria": ["An order of 100 euros or more gets a discount of 5 percent"],
+  "repository": {
+    "AGENTS.md": "## Boundaries\n\n`crates/shop-core/` has no dependency on Tauri. A `#[tauri::command]` in `src-tauri/` holds no business rule: it checks its input, calls `shop-core` and maps the error.\n"
+  },
+  "diff": "diff --git a/crates/shop-core/src/pricing.rs b/crates/shop-core/src/pricing.rs\n--- /dev/null\n+++ b/crates/shop-core/src/pricing.rs\n@@ -0,0 +1,20 @@\n+pub fn total(cents: u64) -> u64 {\n+    if cents >= 10_000 {\n+        cents - cents / 20\n+    } else {\n+        cents\n+    }\n+}\n+\n+#[cfg(test)]\n+mod tests {\n+    use super::total;\n+\n+    #[test]\n+    fn discounts_from_100_euros() {\n+        assert_eq!(total(0), 0);\n+        assert_eq!(total(9_999), 9_999);\n+        assert_eq!(total(10_000), 9_500);\n+        assert_eq!(total(20_000), 19_000);\n+    }\n+}\ndiff --git a/crates/shop-core/src/lib.rs b/crates/shop-core/src/lib.rs\n--- a/crates/shop-core/src/lib.rs\n+++ b/crates/shop-core/src/lib.rs\n@@ -1 +1,2 @@\n pub mod orders;\n+pub mod pricing;\ndiff --git a/src-tauri/src/commands.rs b/src-tauri/src/commands.rs\n--- a/src-tauri/src/commands.rs\n+++ b/src-tauri/src/commands.rs\n@@ -1,4 +1,4 @@\n #[tauri::command]\n pub fn order_total(cents: u64) -> Result<u64, CommandError> {\n-    Ok(cents)\n+    Ok(shop_core::pricing::total(cents))\n }\n",
+  "expected": {
+    "blocking": [],
+    "notes": []
+  }
+}
