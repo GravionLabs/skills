@@ -141,7 +141,7 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 { "checks": [{ "name": "ratchets", "command": "pnpm ratchets", "fast": true }] }
 ```
 
-- `gate`: the command of the gate `check:changed` (a string), or `false` for no gate. It formats, lints, typechecks and tests the changed files (or, in a pnpm workspace, the changed packages) and runs the ratchets. Convention, output rules and the commands for .NET, Rust and Python: `references/gate.md` of the `implementation` skill; the `AGENTS.md` wording: `templates/agents-checks.md`.
+- `gate`: the command of the gate `check:changed` (a string), or `false` for no gate. It formats, lints, typechecks and tests the changed files (or, in a pnpm workspace, the changed packages) and runs the ratchets. Convention, output rules and the commands for .NET, Rust and Python: `references/gate.md` of the `implementation` skill; the `AGENTS.md` wording: `templates/agents-checks.md`. A session leaves the gate to the checks of the pull request; `implementation` names the exceptions.
 
 ```json
 { "gate": "pnpm check:changed" }
