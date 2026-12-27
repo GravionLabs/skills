@@ -46,6 +46,7 @@ A PBI labeled `flow:research` or `flow:review` is checked against `## Research a
 - A `## Risk` section with `Level: low|medium|high.` and a reason (`risk.md`); without it the item is not ready, and `refine --check` reports it as a question.
 - A `Tier: <tier> — <reason>` line (`refine` adds a missing one).
 - A `Touches: <path>, <dir>/, …` line (`plan-schema.md`), shared registration files included. A missing line is a gap: `refine` proposes it from the code (the files of the change and how the last comparable change was made), asks the owner nothing; `refine --check` reports it.
+- A `Design: <where the new code lives and why>; <boundary that holds>` line when the PBI adds code (`slicing.md`, "Design": size M or L, or size S that adds a file or a type; documents or configuration only need none). A missing line is no gap and the item stays ready: `refine` adds it from the code, asks the owner nothing; `refine --check` reports it as a hint.
 
 ## Bug
 
@@ -53,7 +54,7 @@ All PBI points (no milestone included), plus repro steps or a failing test to wr
 
 ## Research and review
 
-A PBI labeled `flow:research` or `flow:review` asks for a report and changes no file (`prepare-issue`). No `Touches:`, `Tests:`, `Size`, `Tier:` or `## Risk` is asked for, and `refine` adds none.
+A PBI labeled `flow:research` or `flow:review` asks for a report and changes no file (`prepare-issue`). No `Touches:`, `Design:`, `Tests:`, `Size`, `Tier:` or `## Risk` is asked for, and `refine` adds none.
 
 - No milestone (as `## PBI`).
 - The subject: research `## Question`; review `## Application` with `Repository:` and `Commit:`, and `## How it is started`.
@@ -63,7 +64,7 @@ A PBI labeled `flow:research` or `flow:review` asks for a report and changes no 
 
 ## Milestone
 
-`refine M<nnn>`: read the open PBIs and Bugs of the milestone (`github-milestone` `Get-Milestones.ps1 -Mode issues`). Per item without a `Tier:` line add `Tier: <tier> — <reason>` (tier table of `plan-schema.md`; without a clear match the size fallback: S fast, M standard, L strong), then report `#<nr> Tier: <tier> — <reason>` for each changed item and `unchanged` for the rest.
+`refine M<nnn>`: read the open PBIs and Bugs of the milestone (`github-milestone` `Get-Milestones.ps1 -Mode issues`). Per item without a `Tier:` line add `Tier: <tier> — <reason>` (tier table of `plan-schema.md`; without a clear match the size fallback: S fast, M standard, L strong), then report `#<nr> Tier: <tier> — <reason>` for each changed item and `unchanged` for the rest. A missing `Design:` line is added and reported the same way (`refine.md`), but not to an item with a valid ready mark.
 
 ## Ready mark
 

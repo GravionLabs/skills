@@ -27,6 +27,8 @@ Each entry of `items[].labels` except `checked` is added with one more `--label`
 
 An item with a `decision:<type>` label is a decision PBI (`decision-map.md`): it gets the label `needs-decision` too, its body needs `## Question` only, and the four sections below are not required. Any other `pbi` body (and a `bug` split) carries `## Current behavior`, `## Desired behavior`, `## Risk` and `## Out of scope` (templates `pbi.md`, `bug_report.md`); symbols and interfaces are named, never line numbers. A body without them is not created: add them first. `## Risk` is `Level: low|medium|high.` and a reason (`planner` `references/risk.md`); it is the floor of the pull request's `## Risk` (ADR 0020) and sets its review tier.
 
+A `pbi` body (and a `bug` split) that adds code keeps its `Design:` line (templates `pbi.md`, `bug_report.md`; rule: `planner` `references/slicing.md`, "Design"); documents or configuration only have none.
+
 The body is used as given; its first line is already `Parent …: #N` (none for a split of an issue without parent).
 
 A split of a PBI or Bug (`input_type` `pbi` or `bug`): `p1` is not created, it replaces the title and body of `parent_issue` (`gh issue edit <parent_issue> --title "<its level prefix> <title>" --body-file -`, `$created['p1'] = <parent_issue>`); the other items are created as `[PBI]`s.

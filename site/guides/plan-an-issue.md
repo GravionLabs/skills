@@ -64,6 +64,14 @@ refine 42
 - Is an existing file overwritten? — No, fail with a clear error
 ```
 
+A planned PBI that adds code (size M, or size S with a new file or type) says where the code belongs:
+
+```text
+Design: <where the new code lives and why>; <boundary that holds>
+```
+
+The planner looks at the files of `Touches:` first; when one is the wrong place or above a limit the repository states, it names a new file or plans a small refactoring before the PBI. `refine` adds a missing line from the code without a question; `refine --check` only hints at it.
+
 An Objective (`refine owner/repo#7`) is checked across its repositories: the outcome is stated, every affected repository has at least one child, the acceptance criteria are a checklist and the body holds no implementation details. Every child issue that pulls in a pin (`SOURCE.txt`, a tag in a dependency) needs a `Requires:` edge. The gaps go through `grill-me`; the answers land in the Objective body under `## Decisions`.
 
 Labels ([issue model](../concepts/issue-model.md#labels)) follow the result: a ready issue loses `needs-refinement`; with an open decision it gets `needs-decision` and the question as a comment. A size L PBI gets a proposed split into sibling PBIs, created only after approval. `/deliver` skips issues labelled `needs-refinement`.
