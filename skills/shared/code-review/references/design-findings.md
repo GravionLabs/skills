@@ -1,6 +1,7 @@
 # Design findings
 
 Loaded for every non-test file of the diff (`SKILL.md` `## Blocking`). Design blocks in two cases only; every other design point, each smell of `smells.md` included, is a note.
+A 🔴 rule of a `## Review rules` section blocks by its own severity; this file does not turn it into a note.
 
 ## The two cases
 

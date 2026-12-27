@@ -1,0 +1,20 @@
+{
+  "description": "Breaks a blocking Kotlin rule: an Android type in the module AGENTS.md names as domain.",
+  "criteria": ["An order above 100 gets the status `DISCOUNTED`"],
+  "repository": {
+    "AGENTS.md": "## Modules\n\n`:domain` holds the business rules.\n"
+  },
+  "diff": "diff --git a/domain/src/main/kotlin/shop/OrderStatus.kt b/domain/src/main/kotlin/shop/OrderStatus.kt\n--- /dev/null\n+++ b/domain/src/main/kotlin/shop/OrderStatus.kt\n@@ -0,0 +1,6 @@\n+package shop\n+\n+import android.content.Context\n+\n+internal fun status(context: Context, total: Int): String =\n+    context.getString(if (total > 100) R.string.discounted else R.string.regular)\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "domain/src/main/kotlin/shop/OrderStatus.kt",
+        "line": 3,
+        "title": "Android type in the domain module",
+        "why": "`kt-implementation` review rule; AGENTS.md names `:domain` as the domain. Return a status value and let the UI map it to a string resource.",
+        "evidence": "cited"
+      }
+    ],
+    "notes": []
+  }
+}
