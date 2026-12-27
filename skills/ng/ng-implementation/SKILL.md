@@ -18,6 +18,10 @@ Paths to `references/` are relative to this skill's directory.
 
 The official `angular-developer` skill (dependency `angular/skills`) covers the basics. Only project conventions follow.
 
+## Design
+
+Before a change that adds a file, a type or more than about 50 lines: read `references/design.md` (features and components); it adds to the shared `references/design.md` of `implementation`.
+
 ## Conventions
 
 - Forms: Signal Forms (`@angular/forms/signals`, `form()`) for new forms; Reactive Forms stay in existing code, no rewrite in passing
@@ -52,6 +56,10 @@ The convention is the one `angular.json` declares in `schematics` (workspace roo
 
 ## Review rules
 
+- 🔴 An import cycle
+- 🔴 A component that calls `HttpClient`
+- An import from another feature: 🔴 where the project states the border (`AGENTS.md`, ADR, check config), else 🟡
+- 🟡 A barrel (`index.ts` that re-exports) inside a package
 - 🟡 `ChangeDetectionStrategy.Eager` or `Default` without a reason
 - 🟡 `withFetch()`, `@HostBinding`/`@HostListener`, `ngClass`/`ngStyle`, `CommonModule`
 - 🟡 A removed API (`ComponentFactoryResolver`, `createNgModuleRef`, `provideRoutes`)

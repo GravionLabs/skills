@@ -8,11 +8,16 @@
 
 ### Requirement: Blocking and notes
 
-A finding is blocking only when it breaks a criterion, is a defect, breaks a stated limit or boundary, or adds a second responsibility.
+A finding is blocking only when it breaks a criterion, is a defect, breaks a 🔴 language rule, breaks a stated limit or boundary, or adds a second responsibility.
 
 #### Scenario: Criterion broken or defect
 
 - WHEN a diff breaks an acceptance criterion or has a correctness or security defect
+- THEN the finding is blocking
+
+#### Scenario: Blocking language rule
+
+- WHEN a diff breaks a 🔴 rule of the `## Review rules` of a language skill
 - THEN the finding is blocking
 
 #### Scenario: Code smell
@@ -34,7 +39,7 @@ A finding is blocking only when it breaks a criterion, is a defect, breaks a sta
 
 #### Scenario: Other design point
 
-- WHEN a design point of a diff is neither of the two cases, or the mix of responsibilities is arguable
+- WHEN a design point of a diff breaks no 🔴 language rule and is neither of the two cases, or the mix of responsibilities is arguable
 - THEN the finding is a note
 
 #### Scenario: Design problem the diff does not worsen

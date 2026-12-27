@@ -1,0 +1,21 @@
+{
+  "description": "The diff makes `customer.ts` import `order.ts`, which already imports it: an import cycle, a blocking rule of ts-implementation.",
+  "criteria": ["A customer shows the sum of its orders"],
+  "repository": {
+    "src/order.ts": "import type { Customer } from './customer.js';\n\nexport type Order = { customer: Customer; total: number };\n\nexport const label = (o: Order) => `${o.customer.name}: ${o.total}`;\n",
+    "src/customer.ts": "export type Customer = { name: string };\n"
+  },
+  "diff": "diff --git a/src/customer.ts b/src/customer.ts\n--- a/src/customer.ts\n+++ b/src/customer.ts\n@@ -1 +1,6 @@\n+import type { Order } from './order.js';\n+\n export type Customer = { name: string };\n+\n+export const orderSum = (orders: Order[]) => orders.reduce((sum, o) => sum + o.total, 0);\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "src/customer.ts",
+        "line": 1,
+        "title": "Import cycle between `customer.ts` and `order.ts`",
+        "why": "ts-implementation: an import cycle is blocking. Move `orderSum` to the module that owns orders, `order.ts`.",
+        "evidence": "reasoned"
+      }
+    ],
+    "notes": []
+  }
+}
