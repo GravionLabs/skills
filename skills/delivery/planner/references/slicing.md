@@ -25,6 +25,19 @@ Per item the plan names the public interface its tests go through (`items[].seam
 - Few seams: ideally one per item; every extra seam is a reason to look again.
 - A new seam is one with no existing test at that interface and not obvious from the code. It becomes a question in `questions[]` (`questions.md`): the options are the new seam and the existing one, the existing one is `recommended`, `blocks` lists the item.
 
+## Design
+
+A `pbi` or `bug` body that adds code has one line in its Technical notes, one or two sentences:
+
+`Design: <where the new code lives and why>; <boundary that holds>`
+
+The boundary is what must stay true, for example which module does not import which, or which interface stays the only entry. It is needed for size M or L, and for size S that adds a file or a type. Documents or configuration only: no line.
+
+Before you write it, look at the size and the responsibilities of the existing files in `Touches:`. The limit of a repository is one it states (`AGENTS.md` or a file it refers to, an ADR, the config of a check such as a line limit), never a number of your own. When a file is the wrong place for the new code, or is above that limit:
+
+- name a new file in `Design:` and in `Touches:`, or
+- when the new code only fits after existing code is moved, plan a small `refactor:` item first, which `blocked_by` puts before this one.
+
 ## Wide refactors
 
 A change touching many call sites is never one item. Plan it as:
