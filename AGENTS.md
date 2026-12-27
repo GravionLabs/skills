@@ -30,9 +30,10 @@ Before adding or changing a test, read `docs/agents-md-refs/tests.md` (layout, 1
 
 ## Checks
 
-- Run `pnpm run check:changed` once when the work is done.
-- Never skip it and never commit with `--no-verify`.
-- Run it in the foreground with a timeout.
+- Before a commit, run the tests of what you changed and format and lint of the changed files. Leave `pnpm run check:changed` and the full suite to the checks of the pull request.
+- Run it here only when the change is about these checks themselves or a person asks for it, once and never two at the same time. Then in the foreground with a timeout.
+- When a check of the pull request fails, run that test or step here before you push the fix.
+- Never commit with `--no-verify`.
 
 ## Adding or changing a skill
 

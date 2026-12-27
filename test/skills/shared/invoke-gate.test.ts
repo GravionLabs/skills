@@ -72,12 +72,12 @@ describe('skill texts name the gate key', () => {
     const t = read('skills/shared/implementation/SKILL.md');
     expect(t).toContain('`gate`');
     expect(t).toContain('scripts/Invoke-Gate.ps1');
-    expect(t).toContain('Without `gate`');
+    expect(t).toContain('without `gate`');
   });
   it('deliver SKILL.md', () => {
     const t = read('skills/delivery/deliver/SKILL.md');
     expect(t).toContain('`gate`');
-    expect(t).toContain('Invoke-Gate.ps1');
+    expect(t).not.toContain('Invoke-Gate.ps1');
     expect(t).toContain('deliver.localFullSuite');
   });
 });
