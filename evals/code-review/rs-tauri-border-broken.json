@@ -1,0 +1,20 @@
+{
+  "description": "The diff puts a price rule into a Tauri command although AGENTS.md states the border: a blocking finding.",
+  "criteria": ["An order of 100 euros or more gets a discount of 5 percent"],
+  "repository": {
+    "AGENTS.md": "## Boundaries\n\n`crates/shop-core/` has no dependency on Tauri. A `#[tauri::command]` in `src-tauri/` holds no business rule: it checks its input, calls `shop-core` and maps the error.\n"
+  },
+  "diff": "diff --git a/src-tauri/src/commands.rs b/src-tauri/src/commands.rs\n--- a/src-tauri/src/commands.rs\n+++ b/src-tauri/src/commands.rs\n@@ -1,4 +1,8 @@\n #[tauri::command]\n pub fn order_total(cents: u64) -> Result<u64, CommandError> {\n-    Ok(cents)\n+    if cents >= 10_000 {\n+        Ok(cents - cents / 20)\n+    } else {\n+        Ok(cents)\n+    }\n }\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "src-tauri/src/commands.rs",
+        "line": 3,
+        "title": "Discount rule inside a `#[tauri::command]`",
+        "why": "Stated boundary of AGENTS.md (\"A `#[tauri::command]` in `src-tauri/` holds no business rule\"): move the discount into `crates/shop-core` and call it from the command.",
+        "evidence": "cited"
+      }
+    ],
+    "notes": []
+  }
+}
