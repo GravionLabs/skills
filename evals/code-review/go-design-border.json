@@ -1,0 +1,20 @@
+{
+  "description": "The diff imports the database into the domain package, a border AGENTS.md states: a blocking finding that names the rule.",
+  "criteria": ["`Total` adds the tax rate of the country"],
+  "repository": {
+    "AGENTS.md": "## Boundaries\n\n`internal/domain/` never imports `internal/db/`: the caller passes what a rule needs.\n"
+  },
+  "diff": "diff --git a/internal/domain/total.go b/internal/domain/total.go\n--- a/internal/domain/total.go\n+++ b/internal/domain/total.go\n@@ -1,5 +1,15 @@\n package domain\n \n-func Total(net float64) float64 {\n-\treturn net\n+import (\n+\t\"fmt\"\n+\n+\t\"example.com/shop/internal/db\"\n+)\n+\n+func Total(net float64, country string) (float64, error) {\n+\trate, err := db.TaxRate(country)\n+\tif err != nil {\n+\t\treturn 0, fmt.Errorf(\"tax rate for %s: %w\", country, err)\n+\t}\n+\treturn net * (1 + rate), nil\n }\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "internal/domain/total.go",
+        "line": 6,
+        "title": "`internal/domain` imports `internal/db`",
+        "why": "Stated boundary of AGENTS.md (\"`internal/domain/` never imports `internal/db/`\"): pass the rate in and read it in the caller.",
+        "evidence": "cited"
+      }
+    ],
+    "notes": []
+  }
+}
