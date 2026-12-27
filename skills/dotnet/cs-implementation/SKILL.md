@@ -22,6 +22,10 @@ The official `dotnet` plugin skills (dependency `dotnet/skills`) cover general C
 - Upgrades: bump versions centrally in `Directory.Build.props` / `Directory.Packages.props`; no prerelease unless requested; build and test after each step
 - **Aspire**: only when `detect-techstack` reports `frameworks: ["aspire"]`, load `dotnet-aspire`
 
+## Design
+
+Before a change that adds a project, a type, a dependency or an endpoint, read `references/design.md`; it builds on `implementation` `references/design.md`, which it does not repeat.
+
 ## EF Core
 
 - Fluent API in `IEntityTypeConfiguration<T>`, not data annotations
@@ -33,8 +37,11 @@ The official `dotnet` plugin skills (dependency `dotnet/skills`) cover general C
 - No `.Result`, `.Wait()`, or `async void` (except event handlers)
 - `CancellationToken` propagated through async call chains
 - Nullable reference types respected; no swallowed exceptions
-- `record` for DTOs; dependencies injected via interfaces
+- `record` for DTOs; dependencies injected through the constructor (when an interface is due: `references/design.md`)
 - Tests follow `cs-test` conventions
+- A reference from the domain to infrastructure (EF Core, ASP.NET Core, a client library): 🔴 where the project states the layers, else 🟡
+- A business rule in an endpoint or controller: 🔴 where the project states the layers, else 🟡
+- 🟡 A generic repository around `DbContext` without a reason
 
 ## Minimal APIs
 

@@ -1,0 +1,20 @@
+{
+  "description": "C# (#2013): the diff makes the domain use EF Core where AGENTS.md states the layers: blocking by the Review rules of cs-implementation.",
+  "criteria": ["An order can be cancelled unless it is shipped"],
+  "repository": {
+    "AGENTS.md": "## Layers\n\n`Shop.Domain` is the domain; `Shop.Infrastructure` and `Shop.Api` reference it, never the other way round.\n"
+  },
+  "diff": "diff --git a/src/Shop.Domain/Orders/OrderCancellation.cs b/src/Shop.Domain/Orders/OrderCancellation.cs\n--- /dev/null\n+++ b/src/Shop.Domain/Orders/OrderCancellation.cs\n@@ -0,0 +1,14 @@\n+using Microsoft.EntityFrameworkCore;\n+\n+namespace Shop.Domain.Orders;\n+\n+internal sealed class OrderCancellation(DbContext db)\n+{\n+    public async Task<bool> CancelAsync(int id, CancellationToken cancellationToken = default)\n+    {\n+        var order = await db.Set<Order>().SingleAsync(o => o.Id == id, cancellationToken);\n+        if (!order.Cancel()) return false;\n+        await db.SaveChangesAsync(cancellationToken);\n+        return true;\n+    }\n+}\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "src/Shop.Domain/Orders/OrderCancellation.cs",
+        "line": 1,
+        "title": "The domain references EF Core",
+        "why": "Stated layers of AGENTS.md (\"`Shop.Infrastructure` and `Shop.Api` reference it, never the other way round\") and the Review rules of cs-implementation: move the loading and saving out of `Shop.Domain`.",
+        "evidence": "cited"
+      }
+    ],
+    "notes": []
+  }
+}
