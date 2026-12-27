@@ -47,11 +47,8 @@ cognitive-complexity-threshold = 15 # default 25
 - A dependency in the wrong crate: a `cargo-deny` ban, run with `cargo deny check bans`. `wrappers` names every crate that may depend on it directly: the app crate and each crate that needs it itself, also third-party ones such as `tauri-plugin-*`.
 
 ```toml
-[bans]
-deny = [
-  { crate = "tauri", wrappers = [
-    "my-app",
-    "tauri-plugin-dialog",
-  ], reason = "core crates work without Tauri" },
-]
+[[bans.deny]]
+crate = "tauri"
+wrappers = ["my-app", "tauri-plugin-dialog"]
+reason = "core crates work without Tauri"
 ```
