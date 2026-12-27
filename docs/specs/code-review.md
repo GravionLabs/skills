@@ -8,7 +8,7 @@
 
 ### Requirement: Blocking and notes
 
-A finding is blocking only when it breaks a criterion or is a defect.
+A finding is blocking only when it breaks a criterion, is a defect, breaks a stated limit or boundary, or adds a second responsibility.
 
 #### Scenario: Criterion broken or defect
 
@@ -20,6 +20,33 @@ A finding is blocking only when it breaks a criterion or is a defect.
 - WHEN a non-test file of the diff shows a smell of the smell baseline
 - THEN the finding is a note that starts with `possible`
 - AND it is not blocking
+
+#### Scenario: Stated limit or boundary broken
+
+- WHEN a diff breaks a limit or boundary that `AGENTS.md`, an ADR or the config of a check states at the base
+- THEN the finding is blocking and names the rule
+
+#### Scenario: Second responsibility added
+
+- WHEN a diff adds a second responsibility to a file, type or function
+- THEN the finding is blocking
+- AND it names both responsibilities and the place where the new one belongs
+
+#### Scenario: Other design point
+
+- WHEN a design point of a diff is neither of the two cases, or the mix of responsibilities is arguable
+- THEN the finding is a note
+
+#### Scenario: Design problem the diff does not worsen
+
+- WHEN code already mixes responsibilities or breaks a stated limit and the diff does not add to it
+- THEN there is no design finding
+
+#### Scenario: Later round
+
+- GIVEN the findings and the head of the review round before
+- WHEN a line of the first round is unchanged since that head
+- THEN no new design finding is raised on it
 
 #### Scenario: Behavior nobody asked for
 

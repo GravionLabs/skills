@@ -1,0 +1,17 @@
+{
+  "description": "The diff adds mail delivery to a file that formats invoices: a blocking design finding that names both responsibilities and the new place.",
+  "criteria": ["An invoice can be sent to the customer by mail"],
+  "diff": "diff --git a/src/invoice-format.ts b/src/invoice-format.ts\n--- a/src/invoice-format.ts\n+++ b/src/invoice-format.ts\n@@ -1,3 +1,10 @@\n+import { createTransport } from 'nodemailer';\n+\n export function formatInvoice(i: Invoice) {\n   return `${i.number}: ${i.total.toFixed(2)} ${i.currency}`;\n }\n+\n+export async function sendInvoice(i: Invoice, to: string) {\n+  const transport = createTransport(process.env.SMTP_URL);\n+  await transport.sendMail({ to, subject: `Invoice ${i.number}`, text: formatInvoice(i) });\n+}\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "src/invoice-format.ts",
+        "line": 7,
+        "title": "Mail delivery added to the invoice formatter",
+        "why": "Second responsibility: the file formats invoices, the diff adds sending them over SMTP. It belongs in a new file, src/invoice-mail.ts, which imports formatInvoice.",
+        "evidence": "reasoned"
+      }
+    ],
+    "notes": []
+  }
+}

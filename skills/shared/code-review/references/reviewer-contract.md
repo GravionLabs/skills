@@ -13,7 +13,9 @@ How `code-review` behaves as the reviewer role when a runner (such as `deliver`)
 
 ## Blocking
 
-A finding is **blocking** when it breaks an acceptance criterion or is a correctness or security defect. Everything else is a note: style, naming, performance without a measured problem, API taste, refactors.
+A finding is **blocking** when it breaks an acceptance criterion or is a correctness or security defect, and in the two design cases of `references/design-findings.md`. Everything else is a note: style, naming, performance without a measured problem, API taste, refactors.
+
+In a later round the input also holds the findings and the reviewed head of the round before (`design-findings.md` `## Scope`).
 
 Security is part of every review: injection, unvalidated input, secrets in code or logs, broken authorization, unsafe deserialization, path traversal. A confirmed defect is blocking; a doubt goes into `notes`.
 
