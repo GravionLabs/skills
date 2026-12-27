@@ -13,17 +13,21 @@ Every implementation change MUST include tests. No test = no commit. Cover three
 
 Test behavior through the public interface, never internals; expected values come from a literal, example or the spec, never recomputed like the code; a new test fails with the change reverted; a behavior is tested at one layer, the cheapest that owns it; a touched test below this bar is deleted, not updated; one failing test → minimal code → next test (vertical slices); refactor after green, not inside the loop. Details: `references/test-quality.md`.
 
+## Design
+
+Before a change that adds a file, a type or more than about 50 lines: read `references/design.md` and decide where the code belongs.
+
 ## Before commit
 
 - [ ] Tests for every new or modified function
-- [ ] Tests follow the good-tests rules (fails with the change reverted, no internals coupling, no tautological assertions)
+- [ ] Tests follow the good-tests rules above
 - [ ] Build passes when the stack compiles and compiled sources changed; targeted tests pass (test files of the changed paths and direct neighbours, `<lang>-test` "Targeted run"; unknown mapping: the fast/unit group, never the full suite)
 - [ ] Test command: `scripts/Invoke-Tests.ps1` runs the configured one (`references/test-runner.md`); read the `test` key in `.agents/config.json` or run `detect-techstack`, never guess the tool (vitest or jest)
 - [ ] Fast checks: every `checks` entry of `.agents/config.json` (cheap static checks, `fast: true`, e.g. ratchets) runs before the targeted tests and after every fix; red: fix and rerun only the checks, no tests yet
 - [ ] Full suite: not run in a `deliver` session (CI is the full run: no end-to-end tests, no release build); run once before the pull request only outside `deliver` or with `deliver.localFullSuite: true` in `.agents/config.json`. A red check of the pull request comes back as a fix round with its job log
 - [ ] Gate: when `gate` is set in `.agents/config.json`, run `scripts/Invoke-Gate.ps1` once when the work is done instead of the single format, lint and test commands above; a pass is cached, never `--no-verify` (`references/gate.md`; wording for `AGENTS.md`: `templates/agents-checks.md`). Without `gate` the checklist applies unchanged
 - [ ] Every item of an Invariants section in the PBI or Bug body has a test that exercises it
-- [ ] Changed files formatted: `scripts/Format-Changed.ps1` formats them, detecting the formatter from the file extensions when no `-Language` is given (`references/format.md`); a `format.<lang>` entry in `.agents/config.json` overrides it (`"format": false` disables)
+- [ ] Changed files formatted: `scripts/Format-Changed.ps1` formats them (`references/format.md`); a `format.<lang>` entry in `.agents/config.json` overrides it (`"format": false` disables)
 - [ ] Changed files linted: `scripts/Format-Changed.ps1 -Lint` runs the linter of the language on them (`references/lint.md`); a `lint.<lang>` entry in `.agents/config.json` overrides it (`"lint": false` disables); findings are fixed before the commit
 - [ ] `governance.specMap` in `.agents/config.json`: spec and its WHEN/THEN scenarios updated with the code, new service gets a spec (`references/specs.md`)
 - [ ] Workflows reference `GravionLabs/ci` at the major tag `@v<major>` (today `@v1`), never `@main` or a commit SHA; third-party actions stay SHA-pinned where the repository requires it

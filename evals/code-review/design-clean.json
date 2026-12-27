@@ -1,0 +1,12 @@
+{
+  "description": "Clean case: the new step of the same responsibility stays in its file and the mail delivery gets a file of its own, within the stated boundary: no blocking finding.",
+  "criteria": ["An invoice shows its due date", "An invoice can be sent to the customer by mail"],
+  "repository": {
+    "AGENTS.md": "## Boundaries\n\n`src/domain/` never imports from `src/db/`: the caller passes what a rule needs.\n"
+  },
+  "diff": "diff --git a/src/invoice-format.ts b/src/invoice-format.ts\n--- a/src/invoice-format.ts\n+++ b/src/invoice-format.ts\n@@ -1,3 +1,3 @@\n export function formatInvoice(i: Invoice) {\n-  return `${i.number}: ${i.total.toFixed(2)} ${i.currency}`;\n+  return `${i.number}: ${i.total.toFixed(2)} ${i.currency}, due ${i.due.toISOString().slice(0, 10)}`;\n }\ndiff --git a/src/invoice-mail.ts b/src/invoice-mail.ts\n--- /dev/null\n+++ b/src/invoice-mail.ts\n@@ -0,0 +1,7 @@\n+import { createTransport } from 'nodemailer';\n+import { formatInvoice } from './invoice-format';\n+\n+export async function sendInvoice(i: Invoice, to: string) {\n+  const transport = createTransport(process.env.SMTP_URL);\n+  await transport.sendMail({ to, subject: `Invoice ${i.number}`, text: formatInvoice(i) });\n+}\n",
+  "expected": {
+    "blocking": [],
+    "notes": []
+  }
+}

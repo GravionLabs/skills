@@ -1,0 +1,20 @@
+{
+  "description": "The diff imports the database into the domain layer, a boundary AGENTS.md states at the base: a blocking design finding that names the rule.",
+  "criteria": ["`totalWithTax` adds the tax rate stored for the country"],
+  "repository": {
+    "AGENTS.md": "## Boundaries\n\n`src/domain/` never imports from `src/db/`: the caller passes what a rule needs.\n"
+  },
+  "diff": "diff --git a/src/domain/total.ts b/src/domain/total.ts\n--- a/src/domain/total.ts\n+++ b/src/domain/total.ts\n@@ -1,3 +1,6 @@\n-export function totalWithTax(net: number) {\n-  return net;\n+import { taxRates } from '../db/tax-rates';\n+\n+export async function totalWithTax(net: number, country: string) {\n+  const rate = await taxRates.find(country);\n+  return net * (1 + rate);\n }\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "src/domain/total.ts",
+        "line": 1,
+        "title": "`src/domain/total.ts` imports from `src/db/`",
+        "why": "Stated boundary of AGENTS.md (\"`src/domain/` never imports from `src/db/`\"): pass the rate in and read it in the caller.",
+        "evidence": "cited"
+      }
+    ],
+    "notes": []
+  }
+}

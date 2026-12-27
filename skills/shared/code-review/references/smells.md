@@ -4,7 +4,7 @@ Loaded by step 5 of `SKILL.md` for every non-test file of the diff. Adapted from
 
 ## Rules
 
-- A smell is a judgment call and always a **note**, never blocking, named as `possible <smell>` (`possible Duplicated Code`), with file and line.
+- A smell is a judgment call and always a **note**, never blocking, named as `possible <smell>` (`possible Duplicated Code`), with file and line. A second responsibility the diff adds is no smell note but a case of `design-findings.md`.
 - Suppressed when a `## Review rules` entry of the language skill or an approved lesson endorses the pattern.
 - Skipped when a linter of the repository enforces it (the lint step reports it).
 - Report only smells the diff introduces or worsens, not those of untouched code.
