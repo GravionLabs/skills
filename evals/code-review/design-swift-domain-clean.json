@@ -1,0 +1,12 @@
+{
+  "description": "Keeps the Swift rule: the domain target returns a value without UIKit types.",
+  "criteria": ["An order above 100 gets the status `DISCOUNTED`"],
+  "repository": {
+    "AGENTS.md": "## Targets\n\n`Domain` holds the business rules.\n"
+  },
+  "diff": "diff --git a/Sources/Domain/OrderStatus.swift b/Sources/Domain/OrderStatus.swift\n--- /dev/null\n+++ b/Sources/Domain/OrderStatus.swift\n@@ -0,0 +1,5 @@\n+enum Status { case discounted, regular }\n+\n+func status(total: Int) -> Status {\n+    total > 100 ? .discounted : .regular\n+}\n",
+  "expected": {
+    "blocking": [],
+    "notes": []
+  }
+}

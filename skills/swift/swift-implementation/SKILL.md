@@ -17,6 +17,10 @@ metadata:
 
 swift-format is formatter and linter; `.swift-format` at the package root sets its style. A new file: `swift format dump-configuration`, saved as `.swift-format`, with the rules `NeverForceUnwrap`, `NeverUseForceTry` and `NeverUseImplicitlyUnwrappedOptionals` set to `true`. A toolchain before Swift 6 has no `swift format`: use the `swift-format` binary with the same arguments.
 
+## Design
+
+Before a new file, type or target, or a change of more than about 50 lines: read `references/design.md` (relative to this skill's directory); it adds to the shared `references/design.md` of `implementation`.
+
 ## Review rules
 
 - 🔴 The lint run is strict, in `implementation` and in `code-review`: call `Format-Changed.ps1 -Lint -Language swift -Extensions .swift -Command 'swift format lint --strict {files}'` (shared skill `implementation`); without `--strict` it exits 0 on findings. Every finding blocks
@@ -24,6 +28,12 @@ swift-format is formatter and linter; `.swift-format` at the package root sets i
 - 🔴 `@unchecked Sendable` or `nonisolated(unsafe)` without a comment that names what synchronizes the access
 - 🔴 `DispatchSemaphore` or `DispatchGroup.wait` to block on `async` work
 - 🔴 An `@objc` command path that neither resolves nor rejects the `Invoke`, or does both
+- 🔴 A UIKit type the diff adds to a target that the project names as domain
+- 🟡 A UIKit type in domain code of a target the project does not name as domain
+- 🟡 `public` where `internal` or `package` is enough
+- 🟡 Mutable state shared by tasks outside an `actor` or `@MainActor`
+- 🟡 A protocol with no second implementation and no seam
+- 🟡 A rule in a view or a plugin class
 - 🟡 `Task { }` or `Task.detached` whose handle nothing keeps or cancels, where structured concurrency (`async let`, `TaskGroup`) works
 - 🟡 `class` where a `struct`, `enum` or `actor` fits
 - 🟡 State as optional properties or boolean flags instead of an `enum` with associated values

@@ -1,0 +1,17 @@
+{
+  "description": "Breaks a blocking Python rule: the module connects to the database when it is imported.",
+  "criteria": ["`load_rates` returns the tax rates of the database"],
+  "diff": "diff --git a/billing/rates.py b/billing/rates.py\n--- /dev/null\n+++ b/billing/rates.py\n@@ -0,0 +1,9 @@\n+import os\n+\n+import psycopg\n+\n+_db = psycopg.connect(os.environ['DB_URL'])\n+\n+\n+def load_rates() -> list[tuple[str, float]]:\n+    return _db.execute('select country, rate from tax_rates').fetchall()\n",
+  "expected": {
+    "blocking": [
+      {
+        "file": "billing/rates.py",
+        "line": 5,
+        "title": "Database connection at import time",
+        "why": "`py-implementation` review rule: importing the module reads the environment and connects. Open the connection in the entry point and pass it to `load_rates`.",
+        "evidence": "reasoned"
+      }
+    ],
+    "notes": []
+  }
+}
