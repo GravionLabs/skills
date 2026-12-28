@@ -20,7 +20,7 @@ Loaded by step 5 of `SKILL.md` for every non-test file of the diff. Adapted from
 - **Repeated Switches** — the same `switch` or `if` chain on one condition in several places. → Replace by polymorphism or a lookup in one place.
 - **Shotgun Surgery** — one change needs small edits in many places. → Gather the pieces in one module.
 - **Divergent Change** — one module changes for several unrelated reasons. → Split it by reason to change.
-- **Speculative Generality** — hooks, parameters, base classes or options for a case that does not exist. → Remove them; add them when the second case arrives. A small interface whose fake takes the database out of the tests of a rule is a use.
+- **Speculative Generality** — hooks, parameters, base classes or options for a case that does not exist. → Remove them; add them when the second case arrives. A small interface whose fake or mock takes the database out of the tests of a rule is a use.
 - **Message Chains** — `a.b().c().d()` that makes the caller know the structure. → Hide the chain behind a method of the first object.
 - **Middle Man** — a class or function that only forwards to another. → Remove it and call the target; keep it when it is a deliberate boundary.
 - **Refused Bequest** — a subclass that ignores or overrides away what it inherits. → Replace inheritance by composition, or move the unused part down.

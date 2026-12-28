@@ -25,7 +25,8 @@ Defaults below; override: `implementation`.
 ## Writing Tests
 
 - Where possible assert on `Result` values, not on panics; cover each error variant
-- A trait the flow under test declares: a small hand-written fake; `mockall` only for other trait boundaries you own, never internals; `proptest` for parsers, serializers and invariants over many inputs
+- A trait boundary you own is replaced with `mockall` or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
+- `proptest` for parsers, serializers and invariants over many inputs
 - Only when `detect-techstack` reports `frameworks: ["tauri"]`: keep command logic in pure functions and test those; `tauri::test` (mock runtime) is optional for the command wiring; delegate the frontend to `ts-test`
 
 ## Tests that also run on Windows
@@ -62,6 +63,6 @@ Bar for a new test: `implementation` `references/test-quality.md`; catalog: `cod
 - 🟡 A new `tests/*.rs` file where a module in `tests/it/` would do
 - 🔴 A lone `assert!(r.is_ok())`
 - 🔴 `#[should_panic]` without `expected`
-- 🔴 Only `mockall` `times()` expectations
+- 🔴 Only `mockall` `times()` expectations, unless the call is the result (a sent message)
 - 🔴 A helper behind `#[cfg(unix)]` used by a test without it, when CI tests on Windows
 - 🟡 A test of a private `fn` (reached by `use super::*`) when the `pub` one covers it

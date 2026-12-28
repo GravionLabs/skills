@@ -23,6 +23,7 @@ Defaults below; override: `implementation`.
 
 ## Gotchas
 
+- A service the code injects is replaced through `providers` (`{ provide: OrderApi, useValue: { load: vi.fn() } }`) with `vi.fn` or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
 - TestBed is zoneless by default: `await fixture.whenStable()` after state changes (`fixture.detectChanges()` for a synchronous pass); `TestBed.tick()` runs pending effects; `TestBed.getLastFixture()` returns the fixture the test created last
 - Timers: `vi.useFakeTimers()`, pending work: `await fixture.whenStable()`
 - `fakeAsync`/`tick()` only when the project still uses zone.js and loads the polyfill `zone.js/plugins/vitest-patch`
@@ -33,5 +34,5 @@ Defaults below; override: `implementation`.
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
 - 🔴 `expect(component).toBeTruthy()` as the only assertion (the generated "should create" test)
-- 🔴 Only spy-call assertions (`toHaveBeenCalled…`) on an injected fake
+- 🔴 Only spy-call assertions (`toHaveBeenCalled…`) on an injected fake, unless the call is the result (a sent message)
 - 🟡 Layout or interaction claimed from static markup or class strings (`classList.contains(…)`)

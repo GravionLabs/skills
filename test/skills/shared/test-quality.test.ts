@@ -31,13 +31,13 @@ describe('implementation: good tests', () => {
     expect(bullets('Checks before committing')).toHaveLength(4);
   });
 
-  it('has one table that gives a test to each of the four kinds, and three limits', () => {
+  it('has one table that gives a test to each of the four kinds, and five limits', () => {
     const section = quality.split('\n## Which test for what\n')[1]?.split('\n## ')[0] ?? '';
     const rows = section.split('\n').filter((line) => line.startsWith('| '));
     // header, separator and one row per kind, each with a kind and its test
     expect(rows).toHaveLength(6);
     expect(rows.filter((row) => !/^\| \S.* \| \S.* \|$/.test(row))).toEqual([]);
-    expect(bullets('Which test for what')).toHaveLength(3);
+    expect(bullets('Which test for what')).toHaveLength(5);
   });
 
   it('design.md and the table point to each other', () => {
