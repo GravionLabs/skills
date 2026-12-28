@@ -13,6 +13,10 @@ metadata:
 
 Before a change that adds a package, a type or an interface, or wires a command: read `references/design.md`; the shared rules are in `references/design.md` of `implementation`.
 
+## Database
+
+Code that reads or writes a database: read `references/database.md` (constructor, interface of the consumer, transaction).
+
 ## Review rules
 
 - 🔴 Ignored error (`_ = f()` or unchecked return) on fallible calls; `panic` for expected failures

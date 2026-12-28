@@ -25,7 +25,7 @@ Defaults below; override: `implementation`.
 ## Writing Tests
 
 - Where possible assert on `Result` values, not on panics; cover each error variant
-- `mockall` only for trait boundaries you own, never internals; `proptest` for parsers, serializers and invariants over many inputs
+- A trait the flow under test declares: a small hand-written fake; `mockall` only for other trait boundaries you own, never internals; `proptest` for parsers, serializers and invariants over many inputs
 - Only when `detect-techstack` reports `frameworks: ["tauri"]`: keep command logic in pure functions and test those; `tauri::test` (mock runtime) is optional for the command wiring; delegate the frontend to `ts-test`
 
 ## Tests that also run on Windows

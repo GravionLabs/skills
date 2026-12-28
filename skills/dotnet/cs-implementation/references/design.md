@@ -32,6 +32,7 @@ Loaded by `SKILL.md` `## Design`. They say how the rules of `implementation` `re
   Bad: `IOrderCalculator` with the one `OrderCalculator`. Good: the class alone; `IPaymentGateway` in front of the provider's API.
 - **`DbContext` is already a unit of work** and `DbSet<T>` a repository: a generic repository around them needs a written reason.
   Bad: `IRepository<T>` with `GetById`, `Add`, `SaveChanges`. Good: the handler uses the `DbContext`; a named query that repeats gets its own method.
+  This differs from `implementation` on purpose: LINQ translation, change tracking and the transaction of `SaveChanges` are what such a handler relies on, and an interface in front would hide them. The decision is in the domain type, so its test needs no fake; the flow around it is tested on the real database. A flow with many branches of its own may declare a small interface with only the methods it calls.
 - **Options, not `IConfiguration`, reach a service**; binding stays where the app is composed.
   Bad: `class Mailer(IConfiguration config)` reading `config["Smtp:Host"]`. Good: `class Mailer(IOptions<SmtpOptions> options)`.
 

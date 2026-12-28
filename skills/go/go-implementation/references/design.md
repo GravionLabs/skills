@@ -20,7 +20,7 @@ in `references/design.md` of the shared skill `implementation`; a convention of 
   Bad: `if order.Total > limit { ... }` in `main`. Good: `orders.Approve(order)`.
 - **A struct with many fields that only some methods use is two structs.** Dependencies come in by
   the constructor, not by package variables.
-  Bad: `var db *sql.DB`. Good: `func NewService(db *sql.DB) *Service`.
+  Bad: `var db *sql.DB`. Good: `func NewApprover(orders orderStore) *Approver` (`database.md`).
 
 ## Checks
 

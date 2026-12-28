@@ -31,7 +31,7 @@ npx vitest run --coverage
 
 ## Gotchas
 
-- `vi.mock("module-path")` only when unavoidable; prefer inline mocking
+- `vi.mock("module-path")` only when unavoidable; prefer a small hand-written fake, an object literal passed as the parameter
 - Assert directly in the test, no test logic in helpers
 
 ## Review rules

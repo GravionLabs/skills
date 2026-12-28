@@ -34,6 +34,7 @@ describe('test anti-pattern catalog', () => {
       'reaches into private state',
       'counts work or asserts time',
       'waits on real time or network',
+      'real thing for a plain rule',
       'production code only for tests',
     ],
   };
@@ -73,7 +74,7 @@ describe('test anti-pattern catalog', () => {
     expect(fx.diff).toMatch(/toHaveBeenCalledTimes\(\d+\)/);
   });
 
-  it.each(['test-oracle', 'test-pinned-constant', 'test-sound'])(
+  it.each(['test-oracle', 'test-pinned-constant', 'test-rule-on-database', 'test-sound'])(
     'the eval case %s expects a valid review',
     (name) => {
       expect(validate(fixture(name).expected)).toBe(true);
@@ -89,11 +90,14 @@ describe('test anti-pattern catalog', () => {
     expect(fx.diff).toContain(b.file);
   });
 
-  it('the eval case: a pinned constant is a note', () => {
-    const { expected } = fixture('test-pinned-constant');
+  it.each([
+    ['test-pinned-constant', 'pins constants'],
+    ['test-rule-on-database', 'real thing for a plain rule'],
+  ])('the eval case %s is a note of the entry "%s"', (name, entry) => {
+    const { expected } = fixture(name);
     expect(expected.blocking).toEqual([]);
     expect(expected.notes).toHaveLength(1);
-    expect(expected.notes[0].startsWith('low-value test')).toBe(true);
+    expect(expected.notes[0].startsWith(`low-value test: ${entry} — `)).toBe(true);
   });
 
   it('the eval case: a sound test gives no finding', () => {
