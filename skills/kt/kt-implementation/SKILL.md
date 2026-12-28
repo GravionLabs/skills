@@ -7,10 +7,9 @@ metadata:
 
 ## Framework
 
-- **Language**: Kotlin 2.x
 - **Build**: `./gradlew assembleDebug`, or `./gradlew :<module>:compileDebugKotlin` for one module; always the wrapper of the project
 - **Gradle**: Kotlin DSL (`*.gradle.kts`); versions, libraries and plugins in the version catalog `gradle/libs.versions.toml`, no version literal in a module build file
-- **Conventions** (state types, coroutines, errors, Gradle): read `references/conventions.md` (relative to this skill's directory)
+- **Conventions** (state types, coroutines, errors): read `references/conventions.md`
 - **Tauri Android plugin** (a class annotated `@TauriPlugin`): read `references/tauri-android-plugin.md`
 
 ## ktlint
@@ -24,7 +23,7 @@ ktlint_code_style = android_studio
 
 ## Design
 
-Before a new file, type or module, or a change of more than about 50 lines: read `references/design.md` (relative to this skill's directory); it adds to the shared `references/design.md` of `implementation`.
+Before a new file, type or module, or a change of more than about 50 lines: read `references/design.md`; it adds to the shared `references/design.md` of `implementation`.
 
 ## Review rules
 

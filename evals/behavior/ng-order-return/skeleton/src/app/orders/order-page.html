@@ -1,0 +1,5 @@
+@if (order(); as order) {
+  <h1>Order {{ order.id }}</h1>
+  <p>{{ order.customer.name }}</p>
+  <p>{{ order.totalInCents / 100 | currency: 'EUR' }}</p>
+}

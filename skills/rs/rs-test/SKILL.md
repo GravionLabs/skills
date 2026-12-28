@@ -3,11 +3,6 @@ name: rs-test
 description: 'Write and run Rust tests: unit and tests/ integration, cargo test, mockall, proptest. Use when writing or running tests in a Rust project.'
 ---
 
-## Prerequisites
-
-- Rust toolchain via rustup, `Cargo.toml` at the project root
-- Optional: `cargo install cargo-nextest`
-
 ## Test Runner
 
 Defaults below; override: `implementation`.
@@ -17,16 +12,16 @@ Defaults below; override: `implementation`.
 
 ### Layout and Naming
 
-- Unit tests in `#[cfg(test)] mod tests` of the same file; integration tests in `tests/`, public API only
+- Unit tests in `#[cfg(test)] mod tests` of the same file
 - One integration test binary per crate: `tests/it/main.rs` declares one `mod` per topic, shared helpers are `mod`s there. Every `tests/*.rs` file is a binary of its own that links the whole crate: slow builds, large `target/`
 - A new file directly under `tests/` only when the test needs that binary to itself (`harness = false`, a custom `main`), with the reason in its first comment
 - Name tests `<condition>_<expected>` (for example `empty_input_returns_error`)
 
 ## Writing Tests
 
-- Where possible assert on `Result` values, not on panics; cover each error variant
+- The rule: unit tests of a plain `fn` that takes values (the current time too), most tests. The access: the real database, in `tests/it/`, clearly fewer tests, none of the cases of the rule
+- Where possible assert on `Result` values, not on panics
 - A trait boundary you own is replaced with `mockall` or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
-- `proptest` for parsers, serializers and invariants over many inputs
 - Only when `detect-techstack` reports `frameworks: ["tauri"]`: keep command logic in pure functions and test those; `tauri::test` (mock runtime) is optional for the command wiring; delegate the frontend to `ts-test`
 
 ## Tests that also run on Windows
@@ -50,7 +45,6 @@ If the project has a Windows CI job:
 
 ## Gotchas
 
-- Tests run in parallel: no shared mutable state or fixed file paths; use `tempfile`
 - A `mockall` async trait needs `#[async_trait]` above `#[automock]` (attribute order matters)
 - `proptest` stores failing cases in `proptest-regressions/`: commit that directory
 - `#[ignore]` needs a reason string and a run command in a comment

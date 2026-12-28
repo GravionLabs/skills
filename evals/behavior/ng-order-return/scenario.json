@@ -1,0 +1,43 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "ng-order-return",
+  "skill": "skills/ng/ng-implementation",
+  "prompt": "Build what feature.md describes in this project. You cannot run commands or write files here, so answer with the full content of every file you add or change, including the automated checks that belong to the change. Say in two or three sentences why you put the code where it is.",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "rules-without-angular",
+      "text": "The rules (delivered, only once, 30 or 60 days, fee, refund never below 0) are plain functions in a file without an Angular import that take values, the current time included, and return values. No component, template or service holds one of them."
+    },
+    {
+      "id": "rules-covered-by-plain-tests",
+      "text": "Unit tests without TestBed cover the rules: the order not delivered, the second return, the last allowed day and the day after it for both kinds of customer, the fee with and without faulty goods, and a refund that would fall below 0. 1 when two or more of these are missing, 0 when the rules are only tested through a rendered component."
+    },
+    {
+      "id": "few-component-tests",
+      "text": "There is at least one test with TestBed, for what only it can show (the form or the reason is shown, the refund follows the checkbox, sending calls the service and the page shows the order as returned), and there are clearly fewer of these than plain tests. They do not repeat the cases of the rules."
+    },
+    {
+      "id": "service-owns-request",
+      "text": "The new request is made by a service, not by a component, and the tests of components replace that service through providers with vi.fn() or a hand-written fake. 1 when a service makes the request but the tests of components still answer HTTP."
+    },
+    {
+      "id": "page-and-parts",
+      "text": "The form is a component of its own below the page, with inputs and outputs only; the page reads the state and calls the service."
+    },
+    {
+      "id": "angular-conventions",
+      "text": "The new form uses Signal Forms (@angular/forms/signals, form()); a new service uses @Service(); no explicit changeDetection, no CommonModule, no @HostBinding; new files carry no role suffix such as .component or .service. 2 when all hold, 1 when one is broken."
+    }
+  ],
+  "variants": [
+    {
+      "name": "base",
+      "ref": "origin/release/next"
+    },
+    {
+      "name": "change",
+      "ref": "HEAD"
+    }
+  ]
+}

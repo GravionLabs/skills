@@ -4,19 +4,15 @@ Loaded by `SKILL.md`. Adds to `implementation` `references/design.md`; a convent
 
 ## Crates and modules
 
-- The crate is the hard border, the module the soft one. Cut a crate for a surface of its own, for other dependencies or for build time; not one per type.
-  - Bad: crates `user`, `user-id`, `user-error`. Good: one crate `users` with modules; `users-db` when only that part needs `sqlx`.
-- A module is a subject, not a kind of item. Bad: `models.rs`, `utils.rs`. Good: `invoice.rs` with its types, functions and errors.
-- `pub` only for what another module uses; `pub(crate)` when that module is in the same crate.
+- The crate is the hard border, the module the soft one. Cut a crate for a surface of its own, for other dependencies (`users-db` when only that part needs `sqlx`) or for build time; not one per type.
+- A module is a subject with its types, functions and errors (`invoice.rs`), not a kind of item (`models.rs`, `utils.rs`).
+- `pub(crate)` for what only the same crate uses.
 
 ## Types and traits
 
-- States are enums that cannot hold an invalid combination.
-  - Bad: `struct Job { done: bool, error: Option<String> }`. Good: `enum Job { Running, Done, Failed { error: String } }`.
-- Identifiers are newtypes. Bad: `fn assign(user: u64, task: u64)`. Good: `fn assign(user: UserId, task: TaskId)`.
-- A trait needs two implementations or a real seam (network, clock, storage). Generic parameters do not spread through the whole crate for a test.
-  - Bad: `struct App<S: Store, C: Clock, M: Mailer>` only to fake them. Good: the rule takes values (`fn is_due(invoice: &Invoice, today: Date)`); a flow that needs a fake takes it in that one function (`fn remind(invoices: &impl DueInvoices, today: Date)`).
-- Rules are free of I/O and `async` where they can be, so that a test needs no runtime: read, decide in a plain `fn`, write.
+- Identifiers are newtypes: `fn assign(user: UserId, task: TaskId)`.
+- A rule is a plain `fn` that takes values, the time included, without I/O and `async`: `fn is_due(invoice: &Invoice, today: Date) -> bool`. Its unit tests call it directly and cover its cases, also in a project whose tests all open a database.
+- The flow around it reads, calls the rule and writes. A trait needs two implementations or a real seam (database, network, clock); a flow that needs a fake takes it in that one function (`fn remind(invoices: &impl DueInvoices, today: Date)`), with only the methods it calls. No generic parameters through the whole crate (`struct App<S: Store, C: Clock>`) for a test.
 
 ## Tauri commands
 

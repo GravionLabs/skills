@@ -1,29 +1,34 @@
 # Python design
 
-The border of a unit is the package. These rules add to `implementation` `references/design.md`,
-which holds in every language; a convention of the project wins over both.
+These rules add to `implementation` `references/design.md`, which holds in every language; a
+convention of the project wins over both.
 
 ## Rules
 
 - **A package per subject, a small surface.** `__init__.py` re-exports what a caller uses
-  (`__all__`); other modules of the package are internal (`_name`).
-  - Bad: a `utils.py` for everything; `from billing._tax import _rate` outside `billing`
-  - Good: `billing/__init__.py` with `__all__ = ["Invoice", "total"]`
-- **No import cycles.** Move what both need to a module below them. An import inside a function
-  only hides the cycle; an `if TYPE_CHECKING:` import is no cycle.
-- **No work at import time:** no I/O, connection, environment read or thread at module level.
-  Definitions, constants and `logging.getLogger(__name__)` are no work; the entry point starts things.
-  - Bad: `db = connect(os.environ["DB_URL"])` at module level
-  - Good: `def open_db(url: str) -> Db: return connect(url)`, called by the entry point
-- **`Protocol` at a real seam** (a second implementation, or I/O a test replaces), not a base class
-  that only declares methods. No second implementation and no seam: use the class itself.
-  - Bad: `class Store(ABC)` with one subclass
-  - Good: `class Store(Protocol): def save(self, order: Order) -> None: ...`
-- **I/O at the edge.** The deciding functions take values and return values.
+  (`__all__`); other modules of the package are internal (`_name`). No `utils.py`.
+- **An import inside a function only hides a cycle:** move what both need to a module below them.
+  An `if TYPE_CHECKING:` import is no cycle.
+- **No work at import time:** no I/O, connection, environment read or thread at module level; the
+  entry point starts things.
+- **A rule is a function of values**, the time included: `def is_overdue(invoice: Invoice, now: datetime) -> bool`.
+  Its unit tests call it directly and cover its cases, also in a project whose tests all open a
+  database.
+- **The flow around it** reads, calls the rule and writes. It takes the database as a small
+  `Protocol` with only the methods it calls, not the connection of the driver:
+
+  ```python
+  class Invoices(Protocol):
+      def find(self, invoice_id: int) -> Invoice | None: ...
+      def save_reminder(self, reminder: Reminder) -> None: ...
+
+  def remind(invoices: Invoices, invoice_id: int, now: datetime) -> Reminder: ...
+  ```
+
+- **`Protocol` only at such a seam** or for a second implementation, never a base class that only
+  declares methods; else use the class itself.
 - **Typed data, not dicts passed through:** `dataclass` inside, Pydantic (where the project uses it)
   at the edge, converted once.
-  - Bad: `def total(order: dict) -> float: return order["net"] * order["rate"]`
-  - Good: `def total(order: Order) -> Decimal: return order.net * order.rate`
 
 ## Check
 

@@ -5,19 +5,16 @@ The border of a unit is the SwiftPM target. These rules add to `implementation`
 
 ## Rules
 
-- **The target is the border, `internal` or `package` by default.** `package` (Swift 5.9) for what
-  other targets of the same package use, `public` only for what another package uses.
-  - Bad: `public struct OrderRow`, used only by its own target
-  - Good: `struct OrderRow`
-- **Value types for data, an actor for shared state.**
-  - Bad: `final class Cart` with a `var items` that several tasks change
-  - Good: `struct Item` for the data, `actor Cart` for the shared list
+- **`internal` or `package` by default.** `package` (Swift 5.9) for what other targets of the same
+  package use, `public` only for what another package uses.
+- **Value types for data, an actor for shared state;** a `final class` only for identity or a
+  framework base class.
+- **A rule is a function of values**, the time included. Its unit tests call it directly and cover
+  its cases.
 - **A protocol needs a second implementation or a seam** (I/O a test replaces); else use the type.
-  - Bad: `protocol PriceFormatting` with one pure implementation
-  - Good: `protocol OrderStore`, implemented by the database and by the fake of the tests
-- **No UIKit type in the domain** (`UIView`, `UIImage`, `UIColor`): pass values.
-  - Bad: `func color(for order: Order) -> UIColor` in `Domain`
-  - Good: `func status(of order: Order) -> Status`, and the view maps it to a color
+  The flow takes the storage as a small protocol with only the methods it calls.
+- **No UIKit type in the domain** (`UIView`, `UIImage`, `UIColor`): the domain returns a value
+  (`func status(of order: Order) -> Status`) and the view maps it to a color.
 - **Views and plugin classes hold no rules:** they show state, parse, call and `resolve` or `reject`
   (`tauri-ios-plugin.md`).
 

@@ -5,26 +5,20 @@ The border of a unit is the Gradle module. These rules add to `implementation`
 
 ## Rules
 
-- **The module is the border, `internal` by default.** Kotlin's own default is `public`, so write
-  `internal` for everything another module does not use.
-  - Bad: `class OrderDao` public, used only inside `:data:orders`
-  - Good: `internal class OrderDao`
-- **`api` only for what the surface exposes:** `api(...)` for a dependency whose types appear in the
-  public declarations of the module, `implementation(...)` for every other.
-- **No Android type in the domain** (`android.*`, `androidx.*` UI and framework types): pass values,
-  or an interface the Android side implements.
-  - Bad: `fun label(context: Context, order: Order): String` in `:domain`
-  - Good: `fun status(order: Order): Status`, and the UI maps `Status` to a string resource
-- **A ViewModel holds state and calls, no rules.** A rule it would hold goes to a class without
-  Android types.
-  - Bad: `if (order.total > 100) discount = 0.1` in the ViewModel
-  - Good: `_state.value = priceOrder(order)`
+- **`internal` by default.** Kotlin's own default is `public`, so write `internal` for everything
+  another module does not use.
+- **`api(...)` only** for a dependency whose types appear in the public declarations of the module.
+- **No Android type in the domain** (`android.*`, `androidx.*` UI and framework types): the domain
+  returns a value (`fun status(order: Order): Status`) and the UI maps it to a string resource.
+- **A rule is a function of values**, the time included, in a class without Android types. Its unit
+  tests call it directly in `src/test` and cover its cases.
+- **A ViewModel holds state and calls, no rules:** `_state.value = priceOrder(order)`. It takes the
+  storage as a small interface with only the methods it calls, not the DAO or the database.
 - **A plugin class maps `Invoke` to a call:** parse, call, `resolve` or `reject`
   (`tauri-android-plugin.md`).
 
 ## Check
 
-The check is the dependencies of the module, which the compiler holds: a module sees only what its
-build file declares (and what those expose with `api`). A domain module that applies
-`kotlin("jvm")` and no Android plugin cannot compile an Android type. A repository that wants a
-border checked cuts it as a module; the skill installs and configures nothing by itself.
+The compiler holds the border: a domain module that applies `kotlin("jvm")` and no Android plugin
+cannot compile an Android type. A repository that wants a border checked cuts it as a module; the
+skill installs and configures nothing by itself.

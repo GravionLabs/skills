@@ -14,30 +14,21 @@ description: >
 Defaults below; override: `implementation`.
 
 - **Framework**: pytest + pytest-asyncio (`asyncio_mode = "auto"`)
-- **Config**: `[tool.pytest.ini_options]` in `pyproject.toml`
-- **Run all**: `uv run pytest`
-- **Run single file**: `uv run pytest tests/test_file.py`
 - **Targeted run** (per commit): `uv run pytest <path>` (plain `pytest <path>` without uv) for the test files of the changed code; unknown mapping: `uv run pytest -m unit`
-- **Coverage**: `uv run pytest --cov=src --cov-report=term-missing` (needs `pytest-cov` as a dev dependency)
 - uv flags for CI vs. local runs: `py-implementation`
-
-### File Naming
-
-- Test files: `test_*.py` under `tests/`, mirroring the `src/` layout
-- Fixtures in `tests/conftest.py`
 
 ## Writing Tests
 
-- Unit (no I/O) in `tests/unit/`, integration (DB/HTTP) in `tests/integration/`; name `test_<condition>_<expected>`
+- Unit (no I/O) in `tests/unit/`, integration (DB/HTTP) in `tests/integration/`, both mirroring the `src/` layout; name `test_<condition>_<expected>`
+- The rule: unit tests of a function that takes values (the current time too), most tests. The flow: few unit tests with the replaced boundary. The access: the real database, clearly fewer tests, none of the cases of the rule
 - Exactly one type mark per test function: `@pytest.mark.unit`, `.integration` or `.manual`
-
-Directory structure and marker registration (load when needed): `references/marks-and-naming.md`
+- The markers are registered by the `py-create-project` template (`--strict-markers`, `manual` skipped by default); in another project register them under `[tool.pytest.ini_options] markers` before use
 
 ## Gotchas
 
 - `asyncio_mode = "auto"` is set by `py-create-project`, so `async def test_*` needs no marker; add `@pytest.mark.asyncio` only in projects without auto mode
 - A boundary is replaced with `create_autospec` (`mocker.create_autospec` of `pytest-mock`) or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`. `monkeypatch` only for env vars and attributes
-- Mock HTTP (httpx) with `respx`, time with `freezegun`
+- HTTP (httpx) is replaced with `respx`; the time is a parameter, `freezegun` only where it cannot be
 - `# pragma: no cover` only for platform-specific branches, with a comment
 
 ## Review rules
