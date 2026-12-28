@@ -26,7 +26,7 @@ Defaults below; override: `implementation`.
 
 - `@Suite struct <Type>Tests` groups; `@Test("condition and result")`; data variants of one branch are one `@Test(arguments:)`
 - Tests run in parallel: no shared mutable state; `.serialized` only when a resource cannot be copied
-- Mocking: a protocol you own plus a hand-written fake; no mocking library
+- Mocking: a protocol you own plus a hand-written fake; no mocking library, because Swift cannot build a mock at run time: a library needs generated code or macros, which costs more than the fake of a small protocol
 
 If the test needs a fake or tests `async` code, read `references/fakes-and-async.md` (relative to this skill's directory).
 
@@ -40,7 +40,7 @@ If the test needs a fake or tests `async` code, read `references/fakes-and-async
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
 - 🔴 A lone `#expect(result != nil)` or `XCTAssertNotNil(result)`
-- 🔴 Only call counts of a fake asserted, no assertion on a result or state
+- 🔴 Only call counts of a fake asserted, no assertion on a result or state, unless the call is the result (a sent message)
 - 🔴 `Task.sleep` or `sleep` to wait for work to finish; await it or use `confirmation`
 - 🟡 A new `XCTestCase` where no dependency needs XCTest
 - 🟡 `.serialized` to hide shared mutable state

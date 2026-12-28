@@ -36,7 +36,7 @@ Directory structure and marker registration (load when needed): `references/mark
 ## Gotchas
 
 - `asyncio_mode = "auto"` is set by `py-create-project`, so `async def test_*` needs no marker; add `@pytest.mark.asyncio` only in projects without auto mode
-- A `Protocol` the flow under test declares: a small hand-written fake; other boundaries: `pytest-mock` (`mocker.create_autospec`); `monkeypatch` only for env vars and attributes
+- A boundary is replaced with `create_autospec` (`mocker.create_autospec` of `pytest-mock`) or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`. `monkeypatch` only for env vars and attributes
 - Mock HTTP (httpx) with `respx`, time with `freezegun`
 - `# pragma: no cover` only for platform-specific branches, with a comment
 
@@ -46,5 +46,5 @@ Bar for a new test: `implementation` `references/test-quality.md`; catalog: `cod
 
 - 🔴 A bare `assert result` as the only assertion
 - 🔴 `pytest.raises(Exception)` instead of the specific exception
-- 🔴 Only `mock.assert_called_with(…)` on a mock
+- 🔴 Only `mock.assert_called_with(…)` on a mock, unless the call is the result (a sent message)
 - 🟡 `@pytest.mark.parametrize` rows that do not differ in behavior

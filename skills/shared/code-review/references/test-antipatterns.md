@@ -15,7 +15,7 @@ Loaded by step 5 of `SKILL.md` for every test file of the diff. Adapted from [th
 
 - **production code as oracle** — the expected value is computed by production code or by the same formula. → Hardcode the expected value.
 - **asserts nothing meaningful** — a lone not-null or truthy check, an unpinned `throws`. → Assert an observable result (the value, the error type or message).
-- **asserts only what the test supplied** — only mock calls, values the mock supplied or fixtures the test built. → Assert an observable result of the code under test.
+- **asserts only what the test supplied** — only mock calls (unless the call is the result, such as a sent message), values the mock supplied or fixtures the test built. → Assert an observable result of the code under test.
 - **mock implements the behavior** — a mock does the work the test claims to check. → Run the real code and assert its result; the mock only replaces the boundary.
 
 ## Low value

@@ -27,6 +27,6 @@ The exceptions of `SKILL.md` `## Project deviations` stay in force.
   there, never one that mirrors the whole store. Which test covers what: `test-quality.md`
   `## Which test for what`.
 - **No abstraction without a second use today.** No interface, base class, option or hook for a case
-  that does not exist yet. A fake that takes the database out of the tests of a rule is such a use;
-  a rule that already takes values needs neither fake nor interface.
+  that does not exist yet. A fake or mock that takes the database out of the tests of a rule is such
+  a use; a rule that already takes values needs neither it nor an interface.
 - **Small public surface.** Export only what a caller uses now.
