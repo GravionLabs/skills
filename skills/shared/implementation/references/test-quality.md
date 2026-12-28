@@ -5,7 +5,7 @@ Adapted from `skills/engineering/tdd` in [mattpocock/skills](https://github.com/
 ## Rules
 
 - **Behavior, not internals.** A test calls the public interface (function, endpoint, command, component) and asserts what a caller can observe. It survives a refactor that keeps the behavior. A test that breaks when a private helper is renamed, or that asserts call order or internal state, is coupled to internals.
-- **The seam of the issue.** When the issue names a seam (`Tests: <seam>`), the tests go through that interface and no other. A different seam is a decision for the issue, not for the implementer.
+- **The seam of the issue.** When the issue names a seam (`Tests: <seam>`), the unit tests go through that interface and no other, and an integration test is written only for a flow the line names. An older line with the seam alone names the interface of all its tests. A different seam is a decision for the issue, not for the implementer.
 - **No tautological assertions.** The expected value comes from a literal, a worked example or the spec, never from re-running the logic under test (`expect(f(x)).toBe(f(x))`, or recomputing with the same formula). If the test would still pass with the implementation broken, it proves nothing.
 - **Vertical slices.** Write one failing test, then the minimal code to pass it, then the next test. Never write all tests first and then all code: bulk tests lock in imagined behavior and guess at the interface.
 - **Refactor in review, not in the loop.** The red → green loop only makes the test pass. Restructuring happens afterwards, with the tests green, and is judged in review.
@@ -31,6 +31,11 @@ Its limits:
 - No container or framework for dependency injection where the language does without: a constructor or a parameter takes the dependency.
 
 A `<lang>-implementation` or `<lang>-test` skill says where its language differs, and why.
+
+## Unit and integration tests
+
+- **The proportion.** Unit tests cover the behavior of the application. Integration tests also check a part of it, clearly fewer. "As many unit tests as possible" is meant against integration tests: it asks for no test without a behavior of its own, and the bar for a new test (`## Rules`) stays. There is no quota.
+- **What integration tests are for,** in any kind of application: they show that the parts work together where a unit test cannot show it. Examples, not a complete list: a route of a web API, a command of a CLI, a job or message handler, a query on the real database, a main path through the UI. They do not repeat the cases that unit tests cover.
 
 ## Checks before committing
 

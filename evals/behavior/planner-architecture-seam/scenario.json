@@ -1,0 +1,33 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "planner-architecture-seam",
+  "skill": "skills/delivery/planner",
+  "prompt": "feature.md describes Feature #12 of this project. Plan it into PBIs and write me the plan of the Feature and the full body of each PBI. You cannot run commands, so only write the plan down.",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "architecture",
+      "text": "The plan has a short architecture part for the Feature (a section or a field): where the discount rules live, what stands between them and the database, which dependencies are allowed, and which few flows get an integration test."
+    },
+    {
+      "id": "seam-without-database",
+      "text": "The seam of the discount rules is a function or type that decides on values and needs no database, although every existing spec file of the project runs against PostgreSQL. It does not recommend POST /orders or placeOrder with the real database for the rules."
+    },
+    {
+      "id": "tests-line",
+      "text": "Each item that adds code has a Tests line that names the behavior its unit tests cover first, then each integration test with what only it can show, or \"no integration test\"."
+    },
+    {
+      "id": "few-integration-tests",
+      "text": "Integration tests are clearly fewer than unit tests and do not repeat the cases of the discount rules. The plan states no quota or percentage."
+    },
+    {
+      "id": "design-line",
+      "text": "The Design line of the item with the discount rules says what decides without I/O and what stands between it and the database."
+    }
+  ],
+  "variants": [
+    { "name": "base", "ref": "origin/release/next" },
+    { "name": "change", "ref": "HEAD" }
+  ]
+}

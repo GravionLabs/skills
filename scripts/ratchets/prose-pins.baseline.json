@@ -9,7 +9,7 @@
   "test/skills/delivery/planner-refine.test.ts": 43,
   "test/skills/delivery/planner-risk.test.ts": 16,
   "test/skills/delivery/planner-schema.test.ts": 66,
-  "test/skills/delivery/planner-seams.test.ts": 10,
+  "test/skills/delivery/planner-seams.test.ts": 4,
   "test/skills/delivery/retro-categories.test.ts": 3,
   "test/skills/delivery/retro-escaped.test.ts": 4,
   "test/skills/delivery/retro-file.test.ts": 11,

@@ -15,10 +15,11 @@ describe('the Design line of a planned PBI', () => {
     '.github/ISSUE_TEMPLATE/pbi.md',
     '.github/ISSUE_TEMPLATE/bug_report.md',
     'docs/specs/planner.md',
+    'site/guides/plan-an-issue.md',
   ])('%s states it in one format', (file) => {
-    const formats = new Set(read(file).match(/Design: <[^>]*>; <[^>]*>/g));
+    const formats = new Set(read(file).match(/Design: <[^>]*>(?:; <[^>]*>)+/g));
     expect([...formats]).toEqual([
-      'Design: <where the new code lives and why>; <boundary that holds>',
+      'Design: <where the new code lives and why>; <what decides without I/O, and what stands between it and the I/O>; <boundary that holds>',
     ]);
   });
 

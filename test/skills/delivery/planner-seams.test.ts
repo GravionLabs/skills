@@ -6,19 +6,34 @@ const read = (p: string) => fs.readFileSync(path.join(pk, p), 'utf-8');
 const dir = 'delivery/planner/references';
 
 describe('planner test seams (#956)', () => {
-  it('slicing.md has a Test seams section with the three rules', () => {
-    const sec = read(`${dir}/slicing.md`).split('## Test seams')[1].split('\n## ')[0];
-    expect(sec).toMatch(/Existing seam first/);
-    expect(sec).toMatch(/Highest seam possible/);
-    expect(sec).toMatch(/Few seams/);
+  it('slicing.md decides the architecture before the seams and the design', () => {
+    const heads = read(`${dir}/slicing.md`)
+      .split('\n')
+      .filter((l) => ['## Architecture', '## Test seams', '## Design'].includes(l));
+    expect(heads).toEqual(['## Architecture', '## Test seams', '## Design']);
   });
 
-  it('a new seam yields a question with the existing seam as recommended option', () => {
-    const sec = read(`${dir}/slicing.md`).split('## Test seams')[1].split('\n## ')[0];
-    expect(sec).toMatch(/no existing test at that interface/);
-    expect(sec).toMatch(/`questions\[\]`/);
-    expect(sec).toMatch(/existing one is `recommended`/);
+  it.each([
+    'skills/delivery/planner/references/slicing.md',
+    'skills/delivery/planner/references/plan-schema.md',
+    '.github/ISSUE_TEMPLATE/pbi.md',
+    'site/guides/plan-an-issue.md',
+  ])('%s states the Tests line with unit tests first', (file) => {
+    const text = fs.readFileSync(path.resolve(pk, '..', file), 'utf-8');
+    const formats = new Set(text.match(/Tests: <seam>: <[^>]*>; integration: <[^>]*>, <[^>]*>/g));
+    expect([...formats]).toEqual([
+      'Tests: <seam>: <behavior its unit tests cover>; integration: <flow>, <what only it can show>',
+    ]);
   });
+
+  it.each(['## Which test for what', '## Unit and integration tests'])(
+    'the section %s that slicing.md refers to is in test-quality.md',
+    (heading) => {
+      const quality = read('shared/implementation/references/test-quality.md').split('\n');
+      expect(read(`${dir}/slicing.md`).split(`\`${heading}\``).length).toBeGreaterThan(1);
+      expect(quality.indexOf(heading)).toBeGreaterThan(-1);
+    },
+  );
 
   it('plan-schema.md documents items[].seam and the Tests line', () => {
     const row = read(`${dir}/plan-schema.md`)
