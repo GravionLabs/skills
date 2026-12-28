@@ -2,27 +2,15 @@
 
 Loaded by `ts-implementation`. They add to the shared `references/design.md` of `implementation`, which also says what wins when rules collide.
 
-## Borders
+## Rules
 
-- The module is the border: export only what another module uses. An `index.ts` is the surface of a package, not of every folder.
-  - Bad: `orders/index.ts` with `export * from './total.js'`, imported by a sibling folder of the same package.
-  - Good: the sibling imports `../orders/total.js`; only the entry the package publishes (`exports`) re-exports.
-- No import cycles.
-  - Bad: `order.ts` imports `customer.ts`, which imports `order.ts`.
-  - Good: what both need moves to a module that imports neither, or one side takes it as a parameter.
+- An `index.ts` is the surface of a package (`exports`), not of every folder: inside the package a sibling imports the module itself (`../orders/total.js`).
+- What two modules of a cycle need moves to a module that imports neither.
 - Types stand with the code that owns them, not in one `types.ts`.
-  - Bad: `types.ts` holds `Order`, `Customer` and `MailOptions`. Good: `Order` is exported by `order.ts`.
-
-## Cut
-
 - Functions and plain data first; a class only for state with a life (a connection, a cache, a subscription).
-  - Bad: `new PriceCalculator().total(items)`. Good: `total(items)`.
-- I/O and time come in as parameters.
-  - Bad: `const isOverdue = (i: Invoice) => i.due < new Date();`
-  - Good: `const isOverdue = (i: Invoice, now: Date) => i.due < now;`
-- External data (HTTP, file, environment, message) is checked at the edge (Zod) and typed from there.
-  - Bad: `const order = (await res.json()) as Order;`
-  - Good: `const order = Order.parse(await res.json());` with `type Order = z.infer<typeof Order>`.
+- A rule is a function of its own that takes plain values, the time included, and returns a value: `isOverdue(invoice, now)`. It is not written inside the function that calls the store, and its unit tests call it directly.
+- The flow around it reads, calls the rule and writes. It takes the database as a type with only the methods it calls (`{ findInvoice, saveReminder }`), not the `Pool` or client of the driver; its few unit tests pass an object of `vi.fn()` or a fake.
+- External data (HTTP, file, environment, message) is checked at the edge with Zod and typed from the schema (`z.infer`), never cast with `as`.
 
 ## A check, for a repository that wants one
 

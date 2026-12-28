@@ -34,24 +34,6 @@ describe('go design rules', () => {
     );
   });
 
-  it.each([
-    [skill, ['## The package with the rule', '## The package that owns the access'], 2],
-    [
-      'skills/go/go-test',
-      [
-        '## The decision: a table test',
-        '## The flow: a hand-written fake',
-        '## The access: the real database',
-      ],
-      3,
-    ],
-  ])('%s shows the database example and links it from SKILL.md', (dir, headings, blocks) => {
-    const example = read(`${dir}/references/database.md`);
-    expect(example.match(/^## .+$/gm)).toEqual(headings);
-    expect(example.match(/^```go$/gm)).toHaveLength(blocks);
-    expect(read(`${dir}/SKILL.md`).match(/`references\/database\.md`/g)).toHaveLength(1);
-  });
-
   it('the breaking eval case has one blocking finding on the import its diff adds', () => {
     const fx = fixture('border');
     expect(validate(fx.expected)).toBe(true);

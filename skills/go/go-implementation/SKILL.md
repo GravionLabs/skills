@@ -11,11 +11,7 @@ metadata:
 
 ## Design
 
-Before a change that adds a package, a type or an interface, or wires a command: read `references/design.md`; the shared rules are in `references/design.md` of `implementation`.
-
-## Database
-
-Code that reads or writes a database: read `references/database.md` (constructor, interface of the consumer, transaction).
+Before a change that adds a package, a type or an interface, wires a command or touches a database: read `references/design.md`; the shared rules are in `references/design.md` of `implementation`.
 
 ## Review rules
 

@@ -9,17 +9,10 @@ The official `dotnet` plugin skills (dependency `dotnet/skills`) cover general C
 
 ## Conventions
 
-- `dotnet build` with Central Package Management; nullable enabled
-- Naming: `_camelCase` fields; files `{ClassName}.cs`
-- File-scoped namespaces; global usings for `System.*` in one file
-- DI: constructor injection only, prefer primary constructors
-- `record` types for DTOs, `init` setters for models
-- Solution: code in `src/`, versions in `Directory.Packages.props`
+- Code in `src/`; Central Package Management, versions only in `Directory.Packages.props`; no prerelease unless requested
+- Nullable enabled; global usings for `System.*` in one file; primary constructors for injected dependencies
 - Library code: `ConfigureAwait(false)` on every `await`; app code: optional
-- I/O methods accept `CancellationToken cancellationToken = default` and pass it through
-- Logging: `ILogger<T>` with structured templates, never `Console.WriteLine`
 - XML docs on public API; `<summary>` is one sentence starting with a third-person verb
-- Upgrades: bump versions centrally in `Directory.Build.props` / `Directory.Packages.props`; no prerelease unless requested; build and test after each step
 - **Aspire**: only when `detect-techstack` reports `frameworks: ["aspire"]`, load `dotnet-aspire`
 
 ## Design
@@ -31,18 +24,6 @@ Before a change that adds a project, a type, a dependency or an endpoint, read `
 - Fluent API in `IEntityTypeConfiguration<T>`, not data annotations
 - Always configure string max length
 - Never edit a generated migration; add a new one
-
-## Review rules
-
-- No `.Result`, `.Wait()`, or `async void` (except event handlers)
-- `CancellationToken` propagated through async call chains
-- Nullable reference types respected; no swallowed exceptions
-- `record` for DTOs; dependencies injected through the constructor (when an interface is due: `references/design.md`)
-- Tests follow `cs-test` conventions
-- A reference from the domain to infrastructure (EF Core, ASP.NET Core, a client library): 🔴 where the project states the layers, else 🟡
-- A business rule in an endpoint or controller: 🔴 where the project states the layers, else 🟡
-- 🟡 A generic repository around `DbContext` without a reason
-- 🟡 `DbContext` used directly in a new handler or endpoint (repositories: `references/design.md`)
 
 ## Minimal APIs
 
@@ -57,5 +38,16 @@ public static IEndpointRouteBuilder Map<Feature>Endpoints(this IEndpointRouteBui
 }
 ```
 
-- Typed request/response records; OpenAPI metadata (`.WithSummary()`, `.Produces<T>()`, `.ProducesProblem()`)
-- Return `TypedResults`, not `Results.Ok(...)`; validate input (FluentValidation or Data Annotations)
+- Handlers return `TypedResults`, not `Results.Ok(...)`; OpenAPI metadata (`.WithSummary()`, `.ProducesProblem()`)
+
+## Review rules
+
+- No `.Result`, `.Wait()`, or `async void` (except event handlers)
+- `CancellationToken` propagated through async call chains
+- Nullable reference types respected
+- `record` for DTOs; dependencies injected through the constructor
+- Tests follow `cs-test` conventions
+- A reference from the domain to infrastructure (EF Core, ASP.NET Core, a client library): 🔴 where the project states the layers, else 🟡
+- A business rule in an endpoint or controller: 🔴 where the project states the layers, else 🟡
+- 🟡 A generic repository around `DbContext` without a reason
+- 🟡 `DbContext` used directly in a new handler or endpoint (repositories: `references/design.md`)
