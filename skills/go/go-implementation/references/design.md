@@ -5,22 +5,29 @@ in `references/design.md` of the shared skill `implementation`; a convention of 
 
 ## Rules
 
-- **The package is the border, not the file**: inside a package everything sees everything. Name a
-  package after what it provides and give it one responsibility; cut its files by subject.
-  Bad: `package util` with `helpers.go`. Good: `package invoice` with `total.go`, `numbering.go`.
-- **Split a package** when parts of it change for different reasons, or one part needs only a small
-  surface of the other; not because of its size alone.
-- **No `common` or `types` package to get around an import cycle**: move what is shared below both.
-  Bad: `order` and `customer` both import `types`. Good: both import `money`, which imports neither.
-- **Declare an interface where it is used**, with only the methods used there; functions take
-  interfaces and return concrete types.
-  Bad: `store` exports `type Store interface` and `New() Store`. Good: `New() *Postgres`, and
-  `billing` declares `type invoiceReader interface{ Invoice(id string) (Invoice, error) }`.
-- **`main` and commands** read flags, connect the parts and call; no rules in them.
-  Bad: `if order.Total > limit { ... }` in `main`. Good: `orders.Approve(order)`.
-- **A struct with many fields that only some methods use is two structs.** Dependencies come in by
-  the constructor, not by package variables.
-  Bad: `var db *sql.DB`. Good: `func NewApprover(orders orderStore) *Approver` (`database.md`).
+- **The rule is a function of values**, the time included: `func (o Order) Approve(limit int) (Order, error)`.
+  A table test calls it directly and covers its cases, without a database, also in a project whose
+  tests all open one. The real database is only for the package that owns the SQL, in clearly fewer
+  tests that do not repeat these cases.
+- **An interface stands in the package that uses it**, unexported and with only the methods called
+  there; the package that owns the SQL returns its concrete type and declares none. The flow gets it
+  by a constructor or a parameter, never a `*sql.DB`; its few tests pass a hand-written fake.
+
+  ```go
+  package orders // imports no database/sql
+
+  type orderStore interface {
+  	UpdateOrder(ctx context.Context, id string, change func(Order) (Order, error)) error
+  }
+
+  func NewApprover(orders orderStore, limit int) *Approver // main: orders.NewApprover(postgres.New(db), limit)
+  ```
+
+- **Read, decide and write in one transaction** is one method of the store that takes the decision
+  as a function, as `UpdateOrder` does: it locks the row, calls `change`, saves the result; an error
+  of `change` is returned (wrapped) and saves nothing. No request to another system inside `change`.
+- **No `common` or `types` package to get around an import cycle**: move what is shared below both,
+  into a package named for it.
 
 ## Checks
 

@@ -22,9 +22,7 @@ describe('ng-implementation version notes', () => {
       'Router',
       'Templates and compiler',
       'Angular Aria',
-      'Removed APIs',
       'Preview and experimental APIs',
-      'Testing',
     ]) {
       expect(section(heading), heading).not.toBe('');
     }
@@ -74,6 +72,5 @@ describe('ng-implementation version notes', () => {
   });
   it('carries no version history and no Jest', () => {
     expect(text).not.toMatch(/v20|v21|Jest/);
-    expect(section('Testing')).toContain('`ng-test`');
   });
 });

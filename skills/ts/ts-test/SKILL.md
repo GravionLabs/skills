@@ -10,30 +10,14 @@ description: >
 Defaults below; override: `implementation`.
 
 - **Framework**: Vitest (`globals: true`, `environment: node`)
-- **Config**: `vitest.config.ts` at project root
-- **Run all**: `<pm> test` (package manager from `detect-techstack`)
-- **Run single file**: `npx vitest run <path>`
 - **Targeted run** (per commit): `npx vitest run <path> <path>`; unknown mapping: the project's fast script (e.g. `<pm> run test:unit`)
+- **Coverage**: `@vitest/coverage-v8` (`ts-create-project` adds it and the `test:ci` script); CI publishes `cobertura-coverage.xml`
 
-### File Naming
+## Conventions
 
-- Unit tests: `*.test.ts`, co-located with the source file
-- Integration / E2E: by suffix, `*.int.test.ts` or `*.e2e.test.ts`
-
-### Coverage
-
-```powershell
-npx vitest run --coverage
-```
-
-- Requires `@vitest/coverage-v8` as a devDependency (`ts-create-project` adds it and the `test:ci` script)
-- Output: `coverage/` directory; CI publishes `cobertura-coverage.xml`
-
-## Gotchas
-
+- Unit tests: `*.test.ts`, co-located with the source file; integration and E2E by suffix, `*.int.test.ts` or `*.e2e.test.ts`
 - A boundary comes in as a parameter: pass an object of `vi.fn()` or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
 - `vi.mock("module-path")` stays the exception, for a module that cannot come in as a parameter
-- Assert directly in the test, no test logic in helpers
 
 ## Review rules
 

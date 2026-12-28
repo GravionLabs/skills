@@ -1,0 +1,17 @@
+{
+  "name": "orders",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/router": "^22.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "typescript": "~6.0.0",
+    "vitest": "^4.0.0"
+  }
+}

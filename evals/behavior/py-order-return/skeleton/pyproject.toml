@@ -1,0 +1,18 @@
+[project]
+name = "orders"
+version = "1.0.0"
+requires-python = ">=3.14"
+dependencies = ["fastapi", "psycopg[binary]", "uvicorn"]
+
+[dependency-groups]
+dev = ["httpx", "pytest", "pytest-mock", "ruff"]
+
+[build-system]
+requires = ["uv_build"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+python_files = ["*_spec.py"]
+python_functions = ["it_*"]
+addopts = "--strict-markers"
+markers = ["unit: no input or output", "integration: needs the database"]

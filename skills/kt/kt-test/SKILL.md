@@ -3,19 +3,13 @@ name: kt-test
 description: 'Kotlin test rules: JUnit 5 and MockK unit tests, runTest, JUnit 4 instrumented tests on Android. Use when writing or running tests in a Kotlin or Android project.'
 ---
 
-## Prerequisites
-
-- Gradle wrapper (`./gradlew`) at the project root, and the JDK the project asks for
-- Instrumented tests need an emulator or a device
-
 ## Test Runner
 
 Defaults below; override: `implementation`.
 
 - **Framework**: JUnit 5 (Jupiter) for unit tests in `src/test`; on an Android module through the Gradle plugin `de.mannodermaus.android-junit5`, on a JVM module with `tasks.test { useJUnitPlatform() }`
-- **Run all**: `./gradlew test`
 - **Targeted run** (per commit): `./gradlew :<module>:testDebugUnitTest --tests '<package>.<Class>'` (JVM module: `:<module>:test`); unknown mapping: `./gradlew :<module>:testDebugUnitTest`
-- **Instrumented**: `./gradlew connectedDebugAndroidTest`
+- **Instrumented**: `./gradlew connectedDebugAndroidTest`, needs an emulator or a device
 
 ### Layout and Naming
 
@@ -26,10 +20,10 @@ Defaults below; override: `implementation`.
 ## Writing Tests
 
 - Group by method or state with `@Nested inner class`; data variants of one branch are one `@ParameterizedTest`
-- Assert on the returned value or `sealed` case
+- Unit tests cover the behavior; clearly fewer tests on a device or the real database, none of the cases of a rule
 - A boundary you own is replaced with MockK or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
 
-If the test mocks with MockK or tests coroutines or a `Flow`, read `references/mocking-and-coroutines.md` (relative to this skill's directory).
+If the test mocks with MockK or tests coroutines or a `Flow`, read `references/mocking-and-coroutines.md`.
 
 ## Gotchas
 

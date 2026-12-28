@@ -12,7 +12,6 @@ metadata:
 
 ## Imports
 
-- ES modules only — `import` not `require`
 - Relative imports carry the `.js` extension (`import { foo } from "../foo.js"`) only when `moduleResolution` is `NodeNext`/`Node16`; with `bundler` (Vite, Angular) follow the project
 
 ## Conventions
@@ -22,7 +21,7 @@ metadata:
 
 ## Design
 
-Before a change that adds a file, a type or more than about 50 lines: read `references/design.md` (borders and cut in TypeScript); it adds to the shared `references/design.md` of `implementation`.
+Before a change that adds a file, a type or more than about 50 lines: read `references/design.md`; it adds to the shared `references/design.md` of `implementation`.
 
 ## Review rules
 

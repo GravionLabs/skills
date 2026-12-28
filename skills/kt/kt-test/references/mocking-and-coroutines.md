@@ -2,9 +2,8 @@
 
 ## MockK
 
-- Mock only boundaries you own; never `data` classes
 - Strict mocks by default; `mockk(relaxUnitFun = true)` only for `Unit` functions
-- `mockkStatic` and `mockkObject` need `unmockkAll()` in `@AfterEach`
+- `mockkStatic` and `mockkObject` stay active until `unmockkAll()` in `@AfterEach`
 
 ## Coroutines (`kotlinx-coroutines-test`)
 
