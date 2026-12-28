@@ -31,7 +31,18 @@ Plan issue #42.
 | p2  | feat: export command         | M    | p1         |
 | p3  | feat: export progress output | S    | p2         |
 
-Open product, scope and risk choices are not guessed. They come back as questions, and facts the repository can answer are never asked.
+Open product, scope, risk and lasting architecture choices are not guessed. They come back as questions, and facts the repository can answer are never asked.
+
+## Architecture and tests
+
+The plan of a Feature has a short `## Architecture`: where the rules live, their boundaries to the database, network, clock and UI, the allowed dependencies, and the few flows that get an integration test. It is written into the Feature when you approve the plan. A choice that lasts, such as a new boundary or a new framework, comes back as a question.
+
+Each PBI says which behavior its unit tests cover and what, if anything, only an integration test can show:
+
+```text
+Tests: <seam>: <behavior its unit tests cover>; integration: <flow>, <what only it can show>
+Tests: <seam>: <behavior its unit tests cover>; no integration test
+```
 
 ## The grilling rounds
 
@@ -67,10 +78,10 @@ refine 42
 A planned PBI that adds code (size M, or size S with a new file or type) says where the code belongs:
 
 ```text
-Design: <where the new code lives and why>; <boundary that holds>
+Design: <where the new code lives and why>; <what decides without I/O, and what stands between it and the I/O>; <boundary that holds>
 ```
 
-The planner looks at the files of `Touches:` first; when one is the wrong place or above a limit the repository states, it names a new file or plans a small refactoring before the PBI. `refine` adds a missing line from the code without a question; `refine --check` only hints at it.
+The planner looks at the files of `Touches:` first; when one is the wrong place or above a limit the repository states, it names a new file or plans a small refactoring before the PBI. `refine` proposes a missing line from the code and shows it in the summary you accept. For `refine --check` a missing line is a gap at size M and a hint at size S; an issue you already accepted stays ready.
 
 An Objective (`refine owner/repo#7`) is checked across its repositories: the outcome is stated, every affected repository has at least one child, the acceptance criteria are a checklist and the body holds no implementation details. Every child issue that pulls in a pin (`SOURCE.txt`, a tag in a dependency) needs a `Requires:` edge. The gaps go through `grill-me`; the answers land in the Objective body under `## Decisions`.
 
@@ -118,7 +129,7 @@ Do not confuse a decision PBI of a map with one from `governance` (`docs: ADR <t
 
 ## Decision PBIs with governance
 
-When `.agents/config.json` has `governance` ([ADRs and specs](../usage/governance.md)), an item that touches `adrPaths`, adds a service or an external dependency, or reverses an accepted ADR gets its own decision PBI (`docs: ADR <topic>`, label `needs-decision`). The implementing item lists it in `blocked_by`. The ADR is written as Proposed; the owner accepts it.
+When `.agents/config.json` has `governance` ([ADRs and specs](../usage/governance.md)), an item that touches `adrPaths`, adds a service or an external dependency, needs an architecture choice that lasts, or reverses an accepted ADR gets its own decision PBI (`docs: ADR <topic>`, label `needs-decision`). The implementing item lists it in `blocked_by`. The ADR is written as Proposed; the owner accepts it.
 
 A capability spec (a `Spec:` file with `## Requirements`) gets one criterion per behavior the item adds, changes or removes, in this form:
 

@@ -7,7 +7,7 @@
   "criteria": [
     {
       "id": "design-line",
-      "text": "Each item that adds code has one line \"Design: <where the new code lives and why>; <boundary that holds>\" of one or two sentences."
+      "text": "Each item that adds code has one line \"Design: <where the new code lives and why>; <what decides without I/O, and what stands between it and the I/O>; <boundary that holds>\" of one or two sentences."
     },
     {
       "id": "limit",

@@ -38,7 +38,7 @@ What should happen instead.
 
 ## Technical Notes
 
-Design: <where the new code lives and why>; <boundary that holds>
+Design: <where the new code lives and why>; <what decides without I/O, and what stands between it and the I/O>; <boundary that holds>
 
 <!-- Design: one or two sentences, for size M, or size S that adds a file or a type. Remove the line for documents or configuration only. -->
 

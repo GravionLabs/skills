@@ -30,9 +30,11 @@ Parent Feature: #NNN
 
 - Files: files and symbols to change (no line numbers)
 
-Tests: <seam> (the public interface the tests go through)
+Tests: <seam>: <behavior its unit tests cover>; integration: <flow>, <what only it can show>
 
-Design: <where the new code lives and why>; <boundary that holds>
+<!-- Tests: the seam is the public interface the unit tests go through. Without an integration test end with "; no integration test". -->
+
+Design: <where the new code lives and why>; <what decides without I/O, and what stands between it and the I/O>; <boundary that holds>
 
 <!-- Design: one or two sentences, for size M, or size S that adds a file or a type. Remove the line for documents or configuration only. -->
 

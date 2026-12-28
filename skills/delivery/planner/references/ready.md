@@ -40,13 +40,13 @@ A PBI labeled `flow:research` or `flow:review` is checked against `## Research a
 - Testable acceptance criteria.
 - `## Current behavior` and `## Desired behavior`, stated as behavior (not as steps).
 - Files and symbols named, never line numbers (the body must stay valid while the code moves).
-- Where the tests go: a `Tests: <seam>` line naming the public interface.
+- Where the tests go: a `Tests:` line naming the public interface and the behavior its unit tests cover, then each integration test with what only it can show, or `no integration test` (`slicing.md`, "Test seams"). An older line `Tests: <seam>` meets the point.
 - `## Out of scope`.
 - Size S or M (size L: split, see `refine.md`).
 - A `## Risk` section with `Level: low|medium|high.` and a reason (`risk.md`); without it the item is not ready, and `refine --check` reports it as a question.
 - A `Tier: <tier> — <reason>` line (`refine` adds a missing one).
 - A `Touches: <path>, <dir>/, …` line (`plan-schema.md`), shared registration files included. A missing line is a gap: `refine` proposes it from the code (the files of the change and how the last comparable change was made), asks the owner nothing; `refine --check` reports it.
-- A `Design: <where the new code lives and why>; <boundary that holds>` line when the PBI adds code (`slicing.md`, "Design": size M or L, or size S that adds a file or a type; documents or configuration only need none). A missing line is no gap and the item stays ready: `refine` adds it from the code, asks the owner nothing; `refine --check` reports it as a hint.
+- A `Design: <where the new code lives and why>; <what decides without I/O, and what stands between it and the I/O>; <boundary that holds>` line when the PBI adds code (`slicing.md`, "Design": size M or L, or size S that adds a file or a type; documents or configuration only need none). `refine` proposes a missing line from the code, asks no question for it and shows it in the ready summary. Missing at size M or L it is a gap; at size S, or when the item has a valid ready mark, it is a hint and the item stays ready.
 
 ## Bug
 
@@ -81,7 +81,7 @@ A PBI or Bug that passes its list, has no open decision and was accepted by the 
 `ready` is set by the owner's answer, never by `refine` alone: the answer is the acceptance of scope, decisions and risks ([ADR 0022](https://github.com/GravionLabs/skills/blob/main/docs/adr/0022-ready-is-the-acceptance-and-the-loop-merges-what-stays-within-the-ready-issue.md)).
 
 - Scope: `refine` of a Feature, an Epic or a milestone checks every open leaf (PBI, Bug) as before, then shows **one summary**; `refine <nr>` of a single PBI or Bug shows the same summary for that one leaf.
-- Per leaf that passes: id, title, and `Level:` with the cause sentence of its `## Risk`.
+- Per leaf that passes: id, title, and `Level:` with the cause sentence of its `## Risk`; also the `Design:` line when this refinement added it.
 - Leaves that fail are listed below with their gaps and get no `ready`.
 - One question: **all**, **these** (a list of ids) or **none**. `ready-mark.mts set <nr>` runs for the chosen leaves only; none sets nothing. Run it after the last body edit, since any edit voids the mark.
 - No answer, no mark: the non-interactive mode (a workflow subagent) returns the summary as one `questions[]` entry (options `all`, `these`, `none`; recommended `none`; `blocks` the leaf ids) and writes no label and no marker.
