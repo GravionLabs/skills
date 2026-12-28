@@ -16,11 +16,11 @@ Paths to `references/` are relative to this skill's directory.
 - If upgrading, or working with Signal Forms, Angular Aria, `linkedSignal`/`resource`, the router or removed and deprecated APIs → read `references/version-notes.md`.
 - Style tokens (no raw colors or font sizes) with Stylelint → read `references/style-lint.md`.
 
-The official `angular-developer` skill (dependency `angular/skills`) covers the basics. Only project conventions follow.
+The basics are in the official `angular-developer` skill (dependency `angular/skills`).
 
 ## Design
 
-Before a change that adds a file, a type or more than about 50 lines: read `references/design.md` (features and components); it adds to the shared `references/design.md` of `implementation`.
+Before a change that adds a file, a type or more than about 50 lines: read `references/design.md`; it adds to the shared `references/design.md` of `implementation`.
 
 ## Conventions
 

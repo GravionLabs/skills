@@ -13,7 +13,7 @@ metadata:
 
 ## Design
 
-Before a new file, type or package, or a change of more than about 50 lines: read `references/design.md` (relative to this skill's directory); it adds to the shared `references/design.md` of `implementation`.
+Before a new file, type or package, or a change of more than about 50 lines: read `references/design.md`; it adds to the shared `references/design.md` of `implementation`.
 
 ## Review rules
 

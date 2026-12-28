@@ -9,8 +9,7 @@ metadata:
 
 - **Language**: Swift 6 language mode (strict concurrency) where the package's `swift-tools-version` and dependencies allow it; never lower an existing setting
 - **Build**: `swift build`, or `swift build --target <Target>`; an iOS-only package (imports `UIKit`) builds with `xcodebuild -scheme <Package> -destination 'generic/platform=iOS Simulator' build`
-- **Layout**: SwiftPM: `Package.swift`, `Sources/<Target>/`, `Tests/<Target>Tests/`
-- **Conventions** (types and state, concurrency, errors, package manifest): read `references/conventions.md` (relative to this skill's directory)
+- **Conventions** (types and state, concurrency, errors, package manifest): read `references/conventions.md`
 - **Tauri iOS plugin** (a class that extends `Plugin` with `import Tauri`): read `references/tauri-ios-plugin.md`
 
 ## swift-format
@@ -19,7 +18,7 @@ swift-format is formatter and linter; `.swift-format` at the package root sets i
 
 ## Design
 
-Before a new file, type or target, or a change of more than about 50 lines: read `references/design.md` (relative to this skill's directory); it adds to the shared `references/design.md` of `implementation`.
+Before a new file, type or target, or a change of more than about 50 lines: read `references/design.md`; it adds to the shared `references/design.md` of `implementation`.
 
 ## Review rules
 

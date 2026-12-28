@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "projects": {
+    "orders": { "projectType": "application", "root": "", "sourceRoot": "src", "prefix": "app" }
+  }
+}

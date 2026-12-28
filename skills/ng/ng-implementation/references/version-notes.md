@@ -2,7 +2,7 @@
 
 <!-- Derived from Google's Angular skill. Copyright 2026 Google LLC, MIT License. -->
 
-Valid for Angular 22.3; review this file at each Angular major. What is stable, what changed shape, what was removed and which APIs are still developer preview or experimental (use those only when requested). For anything else, use the Angular MCP server or angular.dev. A project below Angular 22.3: report it and propose `ng update`; there are no version-specific fallback rules.
+Valid for Angular 22.3; review this file at each Angular major.
 
 ## Upgrades
 
@@ -16,15 +16,14 @@ Valid for Angular 22.3; review this file at each Angular major. What is stable, 
 
 ## Signals and resources
 
-- `linkedSignal`: derived default, but the user can `.set()` it; resets when the source changes. Keep a still-valid selection on source change: `linkedSignal({ source, computation: (next, previous) => ... })`. A custom `set` is possible since 22.1
+- `linkedSignal` takes a custom `set` since 22.1
 - `resource({ params: () => ({...}), loader: async ({ params, abortSignal }) => ... })` is stable — the option is `params`, not `request`; always pass `abortSignal` to `fetch`
-- Signals: `value()`, `hasValue()`, `isLoading()`, `error()`, `status()` (`idle|loading|resolved|error|reloading|local`); `.reload()` re-runs; `value.set()` makes status `local`
 - `httpResource` is stable; with `HttpClient` (and interceptors) prefer it
 - `rxResource` and other stream resources resolve synchronously when the source emits synchronously
 
 ## Signal Forms (`@angular/forms/signals`)
 
-- Stable and the default for new forms; Reactive Forms stay in existing code
+- Stable
 - Never import `FormControl`/`FormGroup`/`FormBuilder` alongside it; there is no builder. `[formField]` is the directive
 - Initial values must not be `null`/`undefined` (`''`, `0`)
 - A field is a function: call it for state — `form.field().valid()`, `form().invalid()`. Exception: `form.items.length` (no parentheses)
@@ -71,19 +70,9 @@ Valid for Angular 22.3; review this file at each Angular major. What is stable, 
 - Use the `ng*` directives instead of native `<select>` for these patterns
 - Lazy-render heavy panels with `ngAccordionContent` / `ngTabContent` inside `ng-template`
 
-## Removed APIs
-
-- `provideRoutes()` (router)
-- Passing a function directly to the Signal Forms `disabled`, `hidden` and `readonly` rules is deprecated, not removed: migrate to `{ when: ... }`
-- `withFetch()` and JSONP are deprecated: plan the migration
-
 ## Preview and experimental APIs
 
 Only on request; the API may change.
 
 - Developer preview: `@boundary` blocks, router resources via `withRouterResources`, `withErrorBoundaries`
 - Experimental: `debounced()`, WebMCP
-
-## Testing
-
-Test rules: see `ng-test`.

@@ -10,7 +10,7 @@ metadata:
 - **Lint**: Clippy and rustfmt are mandatory. For the command, the lint set (`templates/workspace-lints.toml`, `templates/clippy.toml`) and suppressions read `references/lints.md`; migrate `allow` to `expect` with `pwsh scripts/Convert-AllowToExpect.ps1 -Path <dir> [-WhatIf]`
 - **Dependency policy**: `templates/deny.toml` for cargo-deny (advisories, licenses, bans, sources; ignores need reason and expiry): read `references/deny.md`
 - **Design**: before adding a crate, module, type, trait or Tauri command, read `references/design.md`; the rules of every language stay in `implementation` `references/design.md`
-- **Modules, errors, unsafe, async**: read `references/conventions.md` (relative to this skill's directory)
+- **Build time, errors, unsafe, async**: read `references/conventions.md`
 - **Tauri** (desktop and mobile: Android, iOS): only when `detect-techstack` reports `frameworks: ["tauri"]`, read `references/tauri.md`
 
 ## Review rules

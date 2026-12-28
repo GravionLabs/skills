@@ -29,7 +29,7 @@ The five skills that sessions load most often each have a scenario:
 
 `code-review-duplicated-code` compares two versions of `code-review`.
 
-`cs-order-return`, `go-order-return` and `ts-order-return` compare two versions of a language skill on the same small feature with several rules, in a project whose tests all use a database. Their criteria are where the rules live, unit against integration tests, and the decisions of the owner. To compare `implementation` on the same task, copy the folder outside the repository and change `skill`. The folder name of a `<lang>-test` skill holds a blinding word, so the runner refuses it: compare it from two commits that hold the folder under a neutral name.
+The `<lang>-order-return` scenarios (`cs`, `go`, `ts`, `py`, `rs`, `ng`) compare two versions of a language skill on the same small feature with several rules, in a project whose tests all use a database (Angular: render the whole page). Their criteria are where the rules live, unit against integration tests, and the decisions of the owner. To compare `implementation` on the same task, copy the folder outside the repository and change `skill`. The folder name of a `<lang>-test` skill holds a blinding word, so the runner refuses it: compare it from two commits that hold the folder under a neutral name.
 
 ## Without the skill
 
