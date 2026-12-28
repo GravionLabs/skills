@@ -15,7 +15,7 @@ Loaded by `SKILL.md`. Adds to `implementation` `references/design.md`; a convent
   - Bad: `struct Job { done: bool, error: Option<String> }`. Good: `enum Job { Running, Done, Failed { error: String } }`.
 - Identifiers are newtypes. Bad: `fn assign(user: u64, task: u64)`. Good: `fn assign(user: UserId, task: TaskId)`.
 - A trait needs two implementations or a real seam (network, clock, storage). Generic parameters do not spread through the whole crate for a test.
-  - Bad: `struct App<S: Store, C: Clock, M: Mailer>` only to fake them. Good: the rule takes values (`fn is_due(invoice: &Invoice, today: Date)`).
+  - Bad: `struct App<S: Store, C: Clock, M: Mailer>` only to fake them. Good: the rule takes values (`fn is_due(invoice: &Invoice, today: Date)`); a flow that needs a fake takes it in that one function (`fn remind(invoices: &impl DueInvoices, today: Date)`).
 - Rules are free of I/O and `async` where they can be, so that a test needs no runtime: read, decide in a plain `fn`, write.
 
 ## Tauri commands

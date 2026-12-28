@@ -1,0 +1,12 @@
+{
+  "description": "A new test starts a database for a rule that values alone decide: a note, not blocking.",
+  "criteria": ["An order over 100 is refused"],
+  "diff": "--- a/src/approve.ts\n+++ b/src/approve.ts\n@@ -1,1 +1,1 @@\n-export const canApprove = (total: number) => true;\n+export const canApprove = (total: number) => total <= 100;\n--- /dev/null\n+++ b/test/approve.test.ts\n@@ -0,0 +1,13 @@\n+import { canApprove } from '../src/approve';\n+import { startPostgres } from './postgres';\n+\n+it('refuses an order over 100', async () => {\n+  const db = await startPostgres();\n+  try {\n+    await db.query('INSERT INTO orders (id, total) VALUES (1, 101)');\n+    const { rows } = await db.query('SELECT total FROM orders WHERE id = 1');\n+    expect(canApprove(rows[0].total)).toBe(false);\n+  } finally {\n+    await db.stop();\n+  }\n+});\n",
+  "expected": {
+    "blocking": [],
+    "notes": [
+      "low-value test: real thing for a plain rule — `refuses an order over 100` (test/approve.test.ts) starts a database for a rule that takes a number; call `canApprove(101)` instead"
+    ],
+    "spec": []
+  }
+}

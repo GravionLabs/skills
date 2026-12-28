@@ -23,6 +23,10 @@ The exceptions of `SKILL.md` `## Project deviations` stay in force.
   the database, the framework or the UI that uses it.
 - **I/O at the edge, rules without I/O.** Read, decide, write: the deciding part takes values and
   returns values, so a test needs no fake.
+- **The database is reached through interfaces declared by their user**, with only the methods used
+  there, never one that mirrors the whole store. Which test covers what: `test-quality.md`
+  `## Which test for what`.
 - **No abstraction without a second use today.** No interface, base class, option or hook for a case
-  that does not exist yet.
+  that does not exist yet. A fake that takes the database out of the tests of a rule is such a use;
+  a rule that already takes values needs neither fake nor interface.
 - **Small public surface.** Export only what a caller uses now.

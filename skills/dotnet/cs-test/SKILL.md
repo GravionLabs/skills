@@ -33,17 +33,18 @@ Defaults below; override: `implementation`.
 ```csharp
 [Test]
 [Category("UnitTest")]
-public async Task GetUserAsyncReturnsUserForValidId()
+public async Task PayAsyncKeepsOrderOpenWhenCardIsDeclined()
 {
-    repo.GetByIdAsync("123", Arg.Any<CancellationToken>()).Returns(new User { Id = "123" });
-    var result = await sut.GetUserAsync("123");
-    result.ShouldNotBeNull();
-    result.Id.ShouldBe("123");
+    gateway.ChargeAsync(order.Total, Arg.Any<CancellationToken>()).Returns(ChargeResult.Declined);
+    await sut.PayAsync(order);
+    order.Status.ShouldBe(OrderStatus.Open);
 }
 ```
 
 ## Gotchas
 
+- An interface the flow under test declares itself: a small hand-written fake; NSubstitute for the other boundaries
+- A handler that uses `DbContext` (`cs-implementation` `references/design.md`): `IntegrationTest` on the database engine of production. The EF Core in-memory provider or a substituted `DbSet` proves no query and no transaction
 - Always set a `[Category(...)]` so test filtering stays consistent
 - Put the test project under `test/<ProjectName>.Tests`, not alongside the source project
 

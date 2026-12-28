@@ -36,7 +36,7 @@ Directory structure and marker registration (load when needed): `references/mark
 ## Gotchas
 
 - `asyncio_mode = "auto"` is set by `py-create-project`, so `async def test_*` needs no marker; add `@pytest.mark.asyncio` only in projects without auto mode
-- Mock with `pytest-mock` (`mocker.create_autospec`); `monkeypatch` only for env vars and attributes
+- A `Protocol` the flow under test declares: a small hand-written fake; other boundaries: `pytest-mock` (`mocker.create_autospec`); `monkeypatch` only for env vars and attributes
 - Mock HTTP (httpx) with `respx`, time with `freezegun`
 - `# pragma: no cover` only for platform-specific branches, with a comment
 
