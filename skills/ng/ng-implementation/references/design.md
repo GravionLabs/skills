@@ -10,7 +10,7 @@ Loaded by `ng-implementation`. They add to the shared `references/design.md` of 
 ## Components
 
 - A page (the routed component) reads state and calls services; the components below it, a form too, have inputs and outputs only: `order-row` takes `order = input.required<Order>()` and emits `removed`.
-- No component calls `HttpClient`: a service owns the request, and the page calls `inject(OrderApi).load(id)`.
+- No component calls `HttpClient`: a service owns the request, and the page calls `inject(OrderApi).load(id)`. Tests of a page replace that service, in clearly fewer tests than the rules have; `HttpTestingController` is only for the service.
 - A rule is a plain function in a file without Angular that takes values, the time included: `discountFor(order, now)` in `discount.ts`, not a method or a `computed` of the component. Its unit tests call it directly and cover its cases, without TestBed.
 - A template with several sections that have state of their own is several components, joined by the page.
 

@@ -21,8 +21,9 @@ Defaults below; override: `implementation`.
 ## Which test for what
 
 - **A rule: a plain function test, most tests.** The rule takes values (the current time too) and returns a value; one inside a component, template or service moves out first. No TestBed.
-- **A component: TestBed with its service replaced, few tests.** What is shown, what an input or a click changes; none of the cases of the rule.
-- **A service that owns a request: `HttpTestingController`**, only there.
+- **A page: TestBed with its service replaced, few tests.** What is shown, what a click changes; none of the cases of the rule.
+- **A component below the page, a form too:** it injects no service, so its test sets inputs and listens to outputs.
+- **The service (`@Service()`) that owns a request: `HttpTestingController`**, only there.
 
 ## Gotchas
 

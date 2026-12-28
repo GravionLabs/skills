@@ -11,7 +11,7 @@ Loaded by `SKILL.md`. Adds to `implementation` `references/design.md`; a convent
 ## Types and traits
 
 - Identifiers are newtypes: `fn assign(user: UserId, task: TaskId)`.
-- A rule is a plain `fn` that takes values, the time included, without I/O and `async`: `fn is_due(invoice: &Invoice, today: Date) -> bool`. Its unit tests call it directly and cover its cases, also in a project whose tests all open a database.
+- A rule is a plain `fn` that takes values, the time included, without I/O and `async`: `fn is_due(invoice: &Invoice, today: Date) -> bool`. Its unit tests call it directly and cover its cases, also in a project whose tests all open a database. The real database is only for the access, in clearly fewer tests that do not repeat these cases.
 - The flow around it reads, calls the rule and writes. A trait needs two implementations or a real seam (database, network, clock); a flow that needs a fake takes it in that one function (`fn remind(invoices: &impl DueInvoices, today: Date)`), with only the methods it calls. No generic parameters through the whole crate (`struct App<S: Store, C: Clock>`) for a test.
 
 ## Tauri commands
