@@ -5,6 +5,17 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.5.0] — 2026-12-28
+
+### Documentation
+- **implementation**: Say which behavior a unit test covers and which needs the real thing (#2030)
+- **cs-implementation**: C# uses repositories, and mock libraries are equal to hand-written fakes (#2034)
+
+
+### Features
+- **planner**: A plan decides the architecture and how it is tested without a database (#2035)
+
+
 ## [7.4.0] — 2026-12-27
 
 ### Documentation
