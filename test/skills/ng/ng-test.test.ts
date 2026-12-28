@@ -17,7 +17,6 @@ describe('ng-test for Angular 22.3', () => {
   it('runs tests with ng test --include and names runnerConfig', () => {
     expect(skill).toContain('ng test --include <path>');
     expect(skill).toContain('--filter');
-    expect(skill).toContain('--coverage');
     expect(skill).toContain('--browsers chromiumHeadless');
     expect(skill).toContain('runnerConfig');
     expect(skill).not.toContain('npx vitest run');

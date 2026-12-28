@@ -20,7 +20,7 @@ Defaults below; override: `implementation`.
 
 - `@Suite struct <Type>Tests` groups; `@Test("condition and result")`; data variants of one branch are one `@Test(arguments:)`
 - Unit tests cover the behavior; clearly fewer tests on the real storage or a simulator, none of the cases of a rule
-- Tests run in parallel, in one process: `.serialized` only when a resource cannot be copied
+- Tests run in parallel: `.serialized` only when a resource cannot be copied
 - Mocking: a protocol you own plus a hand-written fake; no mocking library, because Swift cannot build a mock at run time: a library needs generated code or macros, which costs more than the fake of a small protocol
 
 If the test needs a fake or tests `async` code, read `references/fakes-and-async.md`.

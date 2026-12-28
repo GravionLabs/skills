@@ -15,7 +15,4 @@ build-backend = "uv_build"
 python_files = ["*_spec.py"]
 python_functions = ["it_*"]
 addopts = "--strict-markers"
-markers = [
-  "unit: no input or output",
-  "integration: needs the database",
-]
+markers = ["unit: no input or output", "integration: needs the database"]
