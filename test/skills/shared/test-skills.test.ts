@@ -99,13 +99,6 @@ describe('language skills: triggers and no generic content (#784)', () => {
     expect(testSkill('ng')).not.toMatch(/## (Signal Testing|Service Mocking)/);
     expect(testSkill('py')).not.toContain('## Improving Coverage');
   });
-
-  it('cs-test keeps only the three non-obvious lines in its example', () => {
-    const t = testSkill('cs');
-    expect(t).toContain('Arg.Any<CancellationToken>()');
-    expect(t).toContain('.ShouldBe(');
-    expect(t).not.toContain('[TestFixture]');
-  });
 });
 
 describe('language test skills: review rules (#1387)', () => {

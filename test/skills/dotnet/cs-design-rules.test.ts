@@ -20,9 +20,7 @@ describe('cs-implementation design rules', () => {
     const rules = read(`${skillDir}/references/design.md`);
     expect(rules.trimEnd().split('\n').length).toBeLessThanOrEqual(60);
     expect(rules.match(/^## .+$/gm)).toEqual([
-      '## Border and layers',
-      '## How code is cut',
-      '## Abstractions and configuration',
+      '## Border and cut',
       '## Database',
       '## A check that holds it',
     ]);

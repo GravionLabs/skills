@@ -5,49 +5,19 @@ description: >
   assertions, coverage). Use when writing or running tests in a .NET project.
 ---
 
-## Prerequisites
-
-- .NET SDK
-- Test project with NUnit, NSubstitute, Shouldly NuGet packages
-
 ## Test Runner
 
 Defaults below; override: `implementation`.
 
-- **Framework**: NUnit · **Mocking**: NSubstitute · **Assertions**: Shouldly
-- **Run all**: `dotnet test`
-- **Run single**: `dotnet test --filter "FullyQualifiedName~Namespace.Tests.ClassName"`
+- **Framework**: NUnit · **Mocking**: NSubstitute or a hand-written fake, both equal (which when: `implementation` `references/test-quality.md`) · **Assertions**: Shouldly
 - **Targeted run** (per commit): `dotnet test --filter "FullyQualifiedName~<Name>"` for the test classes of the changed code (`--no-build` after an own build); unknown mapping: the unit group (`--filter "TestCategory=UnitTest"`)
-- **Coverage**: `dotnet test --collect:"XPlat Code Coverage"` writes `coverage.cobertura.xml` to `TestResults/`; convert with `reportgenerator`
 
 ## Conventions
 
-- File naming: `{ClassName}Tests.cs` in the `test/<Project>.Tests` project, mirroring `src/`
-- Namespace matches the source project with `.Tests` suffix
-- Test method naming: follow the test names of the project
-- Categories: `[Category("UnitTest")]` for unit, `[Category("IntegrationTest")]` for integration, `[Category("ManualTest")]` + `[Explicit]` for manual
-- One test class per source class; one test method per scenario; AAA structure
-
-## Test structure
-
-```csharp
-[Test]
-[Category("UnitTest")]
-public async Task PayAsyncKeepsOrderOpenWhenCardIsDeclined()
-{
-    gateway.ChargeAsync(order.Total, Arg.Any<CancellationToken>()).Returns(ChargeResult.Declined);
-    await sut.PayAsync(order);
-    order.Status.ShouldBe(OrderStatus.Open);
-}
-```
-
-## Gotchas
-
-- A boundary is replaced with NSubstitute or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
+- `{ClassName}Tests.cs` in the project `test/<Project>.Tests`, mirroring `src/`; method names follow the tests of the project
+- Every test has a category, the filters depend on it: `[Category("UnitTest")]`, `[Category("IntegrationTest")]`, or `[Category("ManualTest")]` + `[Explicit]`
 - A handler is a `UnitTest` with its repositories and `IUnitOfWork` replaced (`cs-implementation` `references/design.md`)
 - A repository is an `IntegrationTest` on the database engine of production. No EF Core in-memory provider and no substituted `DbSet`: they prove no query and no transaction
-- Always set a `[Category(...)]` so test filtering stays consistent
-- Put the test project under `test/<ProjectName>.Tests`, not alongside the source project
 
 ## Review rules
 

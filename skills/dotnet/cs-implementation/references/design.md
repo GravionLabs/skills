@@ -1,43 +1,28 @@
 # Design rules for C#
 
-Loaded by `SKILL.md` `## Design`. They say how the rules of `implementation` `references/design.md` look in C#; its order when rules collide applies.
+Loaded by `SKILL.md` `## Design`. They add to `implementation` `references/design.md`; its order when rules collide applies.
 
-## Border and layers
+## Border and cut
 
-- **The project (assembly) is the border.** A type is `internal` unless another project needs it; `InternalsVisibleTo` serves tests.
-  Bad: `public class PriceRounder` used only by its own project. Good: `internal sealed class PriceRounder`.
-- **References point to the domain.** It knows no EF Core, ASP.NET Core or client library: no `ProjectReference`, `PackageReference`, `FrameworkReference` or `using` of them.
-  Bad: `Shop.Domain.csproj` references `Microsoft.EntityFrameworkCore`. Good: `Shop.Infrastructure` references `Shop.Domain` and holds the mapping and the repositories.
-
-## How code is cut
-
-- **Code of one use case stands together** (feature folder). A folder per technical kind (`Services/`, `Helpers/`, `Managers/`) is no cut.
-  Bad: `Services/OrderService.cs`, `Helpers/OrderHelper.cs`. Good: `Orders/Cancel/CancelOrderHandler.cs` next to its request and validator.
-- **An endpoint or controller maps** request to call to response; the rule is in a handler or the domain type.
-  Bad: `if (order.Status == OrderStatus.Shipped) return TypedResults.Conflict();` in the endpoint. Good: `order.Cancel()` decides, the endpoint maps its answer.
-- **More than about five constructor parameters** is a sign of a second responsibility: split the class. Bundling them into one parameter object hides the sign, it does not fix it.
-
-## Abstractions and configuration
-
-- **An interface needs a second implementation or a real seam to the outside** (database, network, clock, file system, another process).
-  Bad: `IOrderCalculator` with the one `OrderCalculator`. Good: the class alone; `IPaymentGateway` in front of the provider's API.
-- **Options, not `IConfiguration`, reach a service**; binding stays where the app is composed.
-  Bad: `class Mailer(IConfiguration config)` reading `config["Smtp:Host"]`. Good: `class Mailer(IOptions<SmtpOptions> options)`.
+- A type is `internal` unless another project needs it (`internal sealed class OrderRepository`, registered by an extension method of its own project); `InternalsVisibleTo` serves tests.
+- The domain project has no `PackageReference`, `FrameworkReference` or `using` of EF Core, ASP.NET Core or a client library; `<App>.Infrastructure` references it and holds the mapping and the repositories.
+- Code of one use case stands together (`Orders/Cancel/CancelOrderHandler.cs` next to its request and validator), not in a folder per technical kind (`Services/`, `Helpers/`).
+- An endpoint or controller calls a handler and maps its answer (`TypedResults.Conflict()`); it calls no repository. The rule is a method of the domain type that takes values, the time included, and returns a value (`order.Cancel(now)`).
+- Unit tests call that method directly and cover the cases of the rule, without a database or a host, also in a project whose tests all start one. Integration tests are clearly fewer and do not repeat these cases.
+- More than about five constructor parameters: split the class; a parameter object only hides it.
 
 ## Database
 
 For new and changed code; an existing project is not rebuilt for it, and one whose `AGENTS.md` or ADR says otherwise keeps its way.
 
-- **One repository per aggregate**, declared with the domain or the use case, implemented with EF Core in infrastructure. Its methods are named for what the use case needs and return domain objects or read models. `ShopDbContext` implements `IUnitOfWork`, which saves the changes of all repositories together.
+- **One repository per aggregate** (`IOrderRepository`), declared with the domain or the use case, implemented with EF Core in infrastructure. Its methods are named for what the use case needs and return domain objects or read models. The `DbContext` implements `IUnitOfWork` (`SaveChangesAsync`), which the handler calls once to save the changes of all repositories together.
 
   ```csharp
-  public interface IOrderRepository { Task<Order?> FindAsync(int id, CancellationToken cancellationToken = default); }
-  public interface IUnitOfWork { Task<int> SaveChangesAsync(CancellationToken cancellationToken = default); }
-  internal sealed class CancelOrderHandler(IOrderRepository orders, IUnitOfWork unitOfWork)
+  internal sealed class CancelOrderHandler(IOrderRepository orders, IUnitOfWork unitOfWork, TimeProvider time)
   {
       public async Task<bool> HandleAsync(int id, CancellationToken cancellationToken = default)
       {
-          if (await orders.FindAsync(id, cancellationToken) is not { } order || !order.Cancel()) return false;
+          if (await orders.FindAsync(id, cancellationToken) is not { } order || !order.Cancel(time.GetUtcNow())) return false;
           await unitOfWork.SaveChangesAsync(cancellationToken);
           return true;
       }

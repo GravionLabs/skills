@@ -22,11 +22,13 @@ The exceptions of `SKILL.md` `## Project deviations` stay in force.
 - **Dependencies point from detail to rule**, never in a circle: the business rule does not import
   the database, the framework or the UI that uses it.
 - **I/O at the edge, rules without I/O.** Read, decide, write: the deciding part takes values and
-  returns values, so a test needs no fake.
+  returns values, the current time included, so a test needs no fake.
+- **An entry point only maps.** An endpoint, a controller, a command or `main` turns input into a call
+  and the result into an answer; it holds no rule.
 - **The database is reached through interfaces declared by their user**, with only the methods used
   there, never one that mirrors the whole store. Which test covers what: `test-quality.md`
   `## Which test for what`.
 - **No abstraction without a second use today.** No interface, base class, option or hook for a case
-  that does not exist yet. A fake or mock that takes the database out of the tests of a rule is such
-  a use; a rule that already takes values needs neither it nor an interface.
+  that does not exist yet. A fake or mock that takes the database or another system out of the tests
+  of a flow is such a use; a rule that already takes values needs neither it nor an interface.
 - **Small public surface.** Export only what a caller uses now.
