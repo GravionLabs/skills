@@ -27,7 +27,7 @@ Defaults below; override: `implementation`.
 
 - Group by method or state with `@Nested inner class`; data variants of one branch are one `@ParameterizedTest`
 - Assert on the returned value or `sealed` case
-- Prefer a hand-written fake for an interface you own; MockK for the rest of the boundaries
+- A boundary you own is replaced with MockK or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
 
 If the test mocks with MockK or tests coroutines or a `Flow`, read `references/mocking-and-coroutines.md` (relative to this skill's directory).
 
@@ -42,7 +42,7 @@ If the test mocks with MockK or tests coroutines or a `Flow`, read `references/m
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
 - 🔴 A lone `assertNotNull(result)` or `assertTrue(result.isSuccess)`
-- 🔴 Only `verify` or `coVerify` calls, no assertion on a result or state
+- 🔴 Only `verify` or `coVerify` calls, no assertion on a result or state, unless the call is the result (a sent message)
 - 🔴 `Thread.sleep` or `runBlocking` with `delay` to wait for a coroutine; use `runTest`
 - 🟡 `mockk(relaxed = true)` that hides which calls the test depends on
 - 🟡 An instrumented test in `src/androidTest` for logic a `src/test` unit test covers

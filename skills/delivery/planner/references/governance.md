@@ -8,7 +8,8 @@ An item (planned, or a PBI being refined) needs a decision when it:
 
 - touches a path matching a `governance.adrPaths` glob,
 - adds a service (a new top-level folder that no `specMap` glob matches, see `skills/shared/implementation/references/specs.md`),
-- adds an external dependency, or
+- adds an external dependency,
+- needs an architecture choice that lasts (`slicing.md`, "Architecture") and that no ADR or `AGENTS.md` has decided, or
 - reverses an accepted ADR.
 
 Such an item gets a separate decision PBI:

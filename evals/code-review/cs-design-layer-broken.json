@@ -11,7 +11,7 @@
         "file": "src/Shop.Domain/Orders/OrderCancellation.cs",
         "line": 1,
         "title": "The domain references EF Core",
-        "why": "Stated layers of AGENTS.md (\"`Shop.Infrastructure` and `Shop.Api` reference it, never the other way round\") and the Review rules of cs-implementation: move the loading and saving out of `Shop.Domain`.",
+        "why": "Stated layers of AGENTS.md (\"`Shop.Infrastructure` and `Shop.Api` reference it, never the other way round\") and the Review rules of cs-implementation: load and save through `IOrderRepository` and `IUnitOfWork`, implemented in `Shop.Infrastructure`.",
         "evidence": "cited"
       }
     ],

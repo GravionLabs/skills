@@ -1,8 +1,8 @@
 ---
 name: go-test
 description: >
-  Go test rules using go test (testify, t.Parallel, race detector, build-tag
-  integration tests). Use when writing or running tests in a Go project.
+  Go test rules using go test (testify, t.Parallel, race detector, database
+  and integration tests). Use when writing or running tests in a Go project.
 ---
 
 ## Test Runner
@@ -18,7 +18,11 @@ Defaults below; override: `implementation`.
 ## Writing Tests
 
 - `t.Parallel()` in tests and subtests without shared mutable state
-- Integration tests (DB, HTTP, containers) behind a build tag: first line `//go:build integration`, run with `go test -tags=integration ./...`
+- Integration tests (DB, HTTP, containers) do not run by default; follow the way the project has:
+  - a build tag: first line `//go:build integration`, run with `go test -tags=integration ./...`
+  - an environment variable: `t.Skip` with the name of the variable when it is not set. CI sets it, else the tests are skipped there without anyone noticing
+- A boundary is replaced with a hand-written fake by default, as Go interfaces are small; a mock library only if already in `go.mod`
+- Code around a database: read `references/database.md` (table test of the decision, fake for the flow, real database for the SQL)
 
 ## Gotchas
 

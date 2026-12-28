@@ -31,7 +31,8 @@ npx vitest run --coverage
 
 ## Gotchas
 
-- `vi.mock("module-path")` only when unavoidable; prefer inline mocking
+- A boundary comes in as a parameter: pass an object of `vi.fn()` or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
+- `vi.mock("module-path")` stays the exception, for a module that cannot come in as a parameter
 - Assert directly in the test, no test logic in helpers
 
 ## Review rules
@@ -40,5 +41,5 @@ Bar for a new test: `implementation` `references/test-quality.md`; catalog: `cod
 
 - 🔴 Production code as the oracle: `expect(out).toBe(build(input))`
 - 🔴 A lone `expect(x).toBeDefined()` or `expect(x).toBeTruthy()`, or an unpinned `expect(fn).toThrow()`
-- 🔴 Only `toHaveBeenCalledWith` on a `vi.fn()` the test wired itself
+- 🔴 Only `toHaveBeenCalledWith` on a `vi.fn()` the test wired itself, unless the call is the result (a sent message)
 - 🟡 A Cartesian `it.each`: rows that multiply inputs without a difference in behavior

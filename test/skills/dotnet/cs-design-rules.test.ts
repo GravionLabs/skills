@@ -23,6 +23,7 @@ describe('cs-implementation design rules', () => {
       '## Border and layers',
       '## How code is cut',
       '## Abstractions and configuration',
+      '## Database',
       '## A check that holds it',
     ]);
   });
@@ -36,13 +37,14 @@ describe('cs-implementation design rules', () => {
     ]);
   });
 
-  it('the Review rules carry the severity of the three design findings', () => {
+  it('the Review rules carry the severity of the four design findings', () => {
     const marked = section('Review rules')
       .split('\n')
       .filter((line) => /🔴|🟡/u.test(line));
     expect(marked.map((line) => line.match(/🔴|🟡/gu))).toEqual([
       ['🔴', '🟡'],
       ['🔴', '🟡'],
+      ['🟡'],
       ['🟡'],
     ]);
   });

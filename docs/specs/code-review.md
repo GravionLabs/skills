@@ -26,6 +26,12 @@ A finding is blocking only when it breaks a criterion, is a defect, breaks a ðŸ”
 - THEN the finding is a note that starts with `possible`
 - AND it is not blocking
 
+#### Scenario: Real thing for a plain rule
+
+- WHEN a new test needs a database, server or browser for a rule that values alone decide
+- THEN the finding is a note that starts with `low-value test`
+- AND it is not blocking
+
 #### Scenario: Stated limit or boundary broken
 
 - WHEN a diff breaks a limit or boundary that `AGENTS.md`, an ADR or the config of a check states at the base

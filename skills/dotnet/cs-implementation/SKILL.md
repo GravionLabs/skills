@@ -42,6 +42,7 @@ Before a change that adds a project, a type, a dependency or an endpoint, read `
 - A reference from the domain to infrastructure (EF Core, ASP.NET Core, a client library): 🔴 where the project states the layers, else 🟡
 - A business rule in an endpoint or controller: 🔴 where the project states the layers, else 🟡
 - 🟡 A generic repository around `DbContext` without a reason
+- 🟡 `DbContext` used directly in a new handler or endpoint (repositories: `references/design.md`)
 
 ## Minimal APIs
 

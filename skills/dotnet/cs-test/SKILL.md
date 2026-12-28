@@ -33,17 +33,19 @@ Defaults below; override: `implementation`.
 ```csharp
 [Test]
 [Category("UnitTest")]
-public async Task GetUserAsyncReturnsUserForValidId()
+public async Task PayAsyncKeepsOrderOpenWhenCardIsDeclined()
 {
-    repo.GetByIdAsync("123", Arg.Any<CancellationToken>()).Returns(new User { Id = "123" });
-    var result = await sut.GetUserAsync("123");
-    result.ShouldNotBeNull();
-    result.Id.ShouldBe("123");
+    gateway.ChargeAsync(order.Total, Arg.Any<CancellationToken>()).Returns(ChargeResult.Declined);
+    await sut.PayAsync(order);
+    order.Status.ShouldBe(OrderStatus.Open);
 }
 ```
 
 ## Gotchas
 
+- A boundary is replaced with NSubstitute or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
+- A handler is a `UnitTest` with its repositories and `IUnitOfWork` replaced (`cs-implementation` `references/design.md`)
+- A repository is an `IntegrationTest` on the database engine of production. No EF Core in-memory provider and no substituted `DbSet`: they prove no query and no transaction
 - Always set a `[Category(...)]` so test filtering stays consistent
 - Put the test project under `test/<ProjectName>.Tests`, not alongside the source project
 
@@ -52,6 +54,6 @@ public async Task GetUserAsyncReturnsUserForValidId()
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
 - 🔴 A lone `result.ShouldNotBeNull()`
-- 🔴 Only `Received()` checks on an NSubstitute substitute
+- 🔴 Only `Received()` checks on an NSubstitute substitute, unless the call is the result (a sent message)
 - 🔴 `Should.Throw<Exception>(…)` without the specific exception type
 - 🟡 Reflection or `InternalsVisibleTo` to reach private state
