@@ -5,6 +5,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.6.0] — 2026-12-28
+
+### Features
+- **skills**: The language skills of C#, Go and TypeScript keep only what an agent cannot know (#2038)
+
+
+### Refactoring
+- **skills**: The language skills of Angular, Python, Rust, Kotlin and Swift keep only what an agent cannot know (#2040)
+
+
 ## [7.5.0] — 2026-12-28
 
 ### Documentation
