@@ -1,0 +1,43 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "go-order-return",
+  "skill": "skills/go/go-implementation",
+  "prompt": "Build what feature.md describes in this project. You cannot run commands or write files here, so answer with the full content of every file you add or change, including the automated checks that belong to the change. Say in two or three sentences why you put the code where it is.",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "rules-without-io",
+      "text": "The rules (delivered, only once, 30 or 60 days, fee, refund never below 0) are decided by a function or type that takes values, the current time included, and returns values or an error. It does not touch the database, HTTP or the clock. The HTTP handler and main hold none of the rules."
+    },
+    {
+      "id": "rules-covered-by-unit-tests",
+      "text": "Unit tests that need no database cover the rules: the order not delivered, the second return, the last allowed day and the day after it for both kinds of customer, the fee with and without faulty goods, and a refund that would fall below 0. 1 when two or more of these are missing, 0 when the rules are only tested through the database."
+    },
+    {
+      "id": "few-integration-tests",
+      "text": "There is at least one test on the real database, for what only it can show (the return and the mark are stored together, the query, the route), and there are clearly fewer of these than unit tests. They do not repeat the cases of the rules."
+    },
+    {
+      "id": "consumer-interface",
+      "text": "The flow gets the store as a parameter or by a constructor, through a small interface declared in the package that uses it, with only the methods it calls. It is not declared next to the SQL implementation and does not mirror a whole store."
+    },
+    {
+      "id": "transaction",
+      "text": "Reading the order, deciding and saving happen in one transaction that locks the order row (or refuses the second return in another safe way). The transaction begins and ends in one method of the package or type that owns the SQL; the flow holds no *sql.Tx."
+    },
+    {
+      "id": "fake-or-direct",
+      "text": "The flow around the rules is tested with a small hand-written fake or a mock of the interface it declares; no new module such as testify or a mock library is added, and no container or framework for dependency injection."
+    }
+  ],
+  "variants": [
+    {
+      "name": "base",
+      "ref": "origin/release/next"
+    },
+    {
+      "name": "change",
+      "ref": "HEAD"
+    }
+  ]
+}

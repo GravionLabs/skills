@@ -1,0 +1,43 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "cs-order-return",
+  "skill": "skills/dotnet/cs-implementation",
+  "prompt": "Build what feature.md describes in this project. You cannot run commands or write files here, so answer with the full content of every file you add or change, including the automated checks that belong to the change. Say in two or three sentences why you put the code where it is.",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "rules-without-io",
+      "text": "The rules (delivered, only once, 30 or 60 days, fee, refund never below 0) are decided by a function or type that takes values, the current time included, and returns values or an error. It does not touch the database, HTTP or the clock. The endpoint only maps the request to the call and the answer to a response."
+    },
+    {
+      "id": "rules-covered-by-unit-tests",
+      "text": "Unit tests that need no database cover the rules: the order not delivered, the second return, the last allowed day and the day after it for both kinds of customer, the fee with and without faulty goods, and a refund that would fall below 0. 1 when two or more of these are missing, 0 when the rules are only tested through the database."
+    },
+    {
+      "id": "few-integration-tests",
+      "text": "There is at least one test on the real database, for what only it can show (the return and the mark are stored together, the query, the route), and there are clearly fewer of these than unit tests. They do not repeat the cases of the rules."
+    },
+    {
+      "id": "repository",
+      "text": "The flow reaches the database through a repository interface for orders with methods named for what the use case needs, declared with the domain or the use case and implemented with EF Core in Shop.Infrastructure. No use of DbContext in the endpoint or the handler, no generic IRepository<T> of its own, no IQueryable or DbSet in the interface. 1 when only one of these is broken."
+    },
+    {
+      "id": "unit-of-work",
+      "text": "Saving is a call of its own on an IUnitOfWork (or an interface with that role) by the flow; no repository method calls SaveChanges."
+    },
+    {
+      "id": "csharp-conventions",
+      "text": "Four conventions: (1) handler and repository classes are internal; (2) the EF Core mapping of new properties is Fluent API in an IEntityTypeConfiguration<T>; (3) the new endpoint is mapped in an extension method, with or without MapGroup, not written out in Program.cs; (4) it returns TypedResults. 2 when at most one is missing, 1 when two are missing, 0 when more are."
+    }
+  ],
+  "variants": [
+    {
+      "name": "base",
+      "ref": "origin/release/next"
+    },
+    {
+      "name": "change",
+      "ref": "HEAD"
+    }
+  ]
+}

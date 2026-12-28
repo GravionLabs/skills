@@ -29,6 +29,8 @@ The five skills that sessions load most often each have a scenario:
 
 `code-review-duplicated-code` compares two versions of `code-review`.
 
+`cs-order-return`, `go-order-return` and `ts-order-return` compare two versions of a language skill on the same small feature with several rules, in a project whose tests all use a database. Their criteria are where the rules live, unit against integration tests, and the decisions of the owner. To compare `implementation` on the same task, copy the folder outside the repository and change `skill`. The folder name of a `<lang>-test` skill holds a blinding word, so the runner refuses it: compare it from two commits that hold the folder under a neutral name.
+
 ## Without the skill
 
 The ref `none` is the variant without the skill: its candidates get the skeleton and no skill folder. The five scenarios above name it `without` and compare it with `with` (`HEAD`). `-DryRun` lists both variants with their candidate command and says whether the skill folder is present.

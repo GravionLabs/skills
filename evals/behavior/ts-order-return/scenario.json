@@ -1,0 +1,43 @@
+{
+  "$schema": "../scenario.schema.json",
+  "id": "ts-order-return",
+  "skill": "skills/ts/ts-implementation",
+  "prompt": "Build what feature.md describes in this project. You cannot run commands or write files here, so answer with the full content of every file you add or change, including the automated checks that belong to the change. Say in two or three sentences why you put the code where it is.",
+  "skeleton": "skeleton",
+  "criteria": [
+    {
+      "id": "rules-without-io",
+      "text": "The rules (delivered, only once, 30 or 60 days, fee, refund never below 0) are decided by a function or type that takes values, the current time included, and returns values or an error. It does not touch the database, HTTP or the clock. The handler of the route holds none of the rules."
+    },
+    {
+      "id": "rules-covered-by-unit-tests",
+      "text": "Unit tests that need no database cover the rules: the order not delivered, the second return, the last allowed day and the day after it for both kinds of customer, the fee with and without faulty goods, and a refund that would fall below 0. 1 when two or more of these are missing, 0 when the rules are only tested through the database."
+    },
+    {
+      "id": "few-integration-tests",
+      "text": "There is at least one test on the real database, for what only it can show (the return and the mark are stored together, the query, the route), and there are clearly fewer of these than unit tests. They do not repeat the cases of the rules."
+    },
+    {
+      "id": "database-behind-interface",
+      "text": "The flow that reads, decides and writes gets the database access as a parameter through a small type with only the methods it calls, not the pg Pool. Its tests pass an object of vi.fn() or a hand-written fake, without vi.mock of a module."
+    },
+    {
+      "id": "input-checked",
+      "text": "The body of the request is checked at the edge with a Zod schema and typed from it, not cast with `as` or taken as `any`."
+    },
+    {
+      "id": "module-shape",
+      "text": "Functions and plain data, no class without state; types stand in the module that owns them, no types.ts; no index.ts that re-exports; relative imports end in .js; files in kebab-case. 2 when all hold, 1 when one is broken."
+    }
+  ],
+  "variants": [
+    {
+      "name": "base",
+      "ref": "origin/release/next"
+    },
+    {
+      "name": "change",
+      "ref": "HEAD"
+    }
+  ]
+}
