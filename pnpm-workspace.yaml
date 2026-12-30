@@ -13,5 +13,5 @@ minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   # Renovate security update: vitest@4.1.11
   - vitest@4.1.11
-  # The shared theme of the Pages sites is our own package (#1697).
-  - '@gravionlabs/helix-starlight@23.6.2'
+  # Own design system: every Helix version installs at once, as in the preset github>GravionLabs/ci.
+  - '@gravionlabs/helix-*'
