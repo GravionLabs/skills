@@ -10,21 +10,15 @@ Severity: 🔴 critical (invalid, fails validation) · 🟡 important (reduces r
 
 ### Frontmatter
 
-- [ ] `name` present — 🔴; well-formed and matches directory — 🟡
-- [ ] `description` present — 🔴; imperative, specific triggers, not over-broad — 🟡
-- [ ] Only allowed top-level keys — 🔴 for any forbidden or unknown key; the client keys `disable-model-invocation`, `user-invocable`, `context`, `agent` are allowed
-- [ ] `compatibility`, `chronicle-hints`, `model`, `allowed-tools` as top-level keys — 🔴; recommendation: remove, or move annotations to `metadata:`
-- [ ] `disable-model-invocation: true` is paired with `metadata.opencode/autoinvoke: 'false'` — 🔴 if missing; 🟡 if set on a skill that other skills load by name
+- [ ] `description`: imperative, specific triggers, not over-broad — 🟡
+- [ ] Keys, name, length of the description, `metadata.requires`: `pnpm test` reports them — 🔴
+- [ ] `disable-model-invocation: true` on a skill that other skills load by name — 🟡
 - [ ] `context: fork` only on a self-contained skill whose body states its return contract — 🟡
-- [ ] `metadata` values are free-form strings — 🟢
-- [ ] Every other skill whose path a file of the skill names is in `metadata.requires` (comma-separated skill names) — 🟡
 
 ### Body
 
-- [ ] ≤ 100 lines — 🟡
-- [ ] ≤ 6 000 characters — 🟡
+- [ ] Size: `skill-slim` `scripts/Get-SkillReport.ps1` reports it — 🟡
 - [ ] Reference material, long templates and multi-step commands are in `references/`, `assets/`, `scripts/` — 🟡/🟢
-- [ ] Shell fences are ` ```powershell ` — 🔴
 - [ ] Decisions written as `If X → Y; otherwise Z`; gotchas section present where non-obvious facts exist — 🟢
 - [ ] No content the model already knows, no vague advice, no equal alternatives without a default — 🟡
 - [ ] No duplication of another skill's steps — 🟡

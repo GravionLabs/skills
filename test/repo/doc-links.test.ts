@@ -117,7 +117,6 @@ describe('links to the documentation site (#1083)', () => {
   it('the overview page is linked from the skills and references that own the delivery', () => {
     for (const file of [
       'skills/delivery/deliver/SKILL.md',
-      'skills/delivery/retro/SKILL.md',
       'skills/github/github-issue/references/milestones.md',
       'skills/github/github-issue/references/objectives.md',
     ])

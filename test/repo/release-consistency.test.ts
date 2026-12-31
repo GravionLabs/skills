@@ -39,12 +39,9 @@ describe('skill descriptions', () => {
     expect(read('skills/ng/ng-implementation/SKILL.md')).toMatch(/^description: 'Angular 22\.3\+/m);
   });
 
-  it('diagnose and retro name no removed role', () => {
+  it('diagnose names no removed role', () => {
     expect(read('skills/shared/diagnose/SKILL.md')).not.toContain('As implementer');
     expect(read('skills/shared/diagnose/SKILL.md')).toContain('As a subagent');
-    const retro = read('skills/delivery/retro/SKILL.md');
-    expect(/^description: (.*)$/m.exec(retro)![1]).not.toContain('orchestrator run');
-    expect(retro).toContain('run or session');
   });
 
   it('implementation leaves the full run to CI in every session', () => {

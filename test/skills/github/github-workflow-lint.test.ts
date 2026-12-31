@@ -62,7 +62,6 @@ describe('github-workflow-lint skill', () => {
     expect(text.split('\n').length).toBeLessThanOrEqual(101);
     expect(text).toContain('actionlint');
     expect(text).toContain('zizmor');
-    expect(fs.existsSync(path.join(skillDir, 'references/workflow-lint.md'))).toBe(true);
   });
 
   it('template pins our reusable workflows to a ref and all other actions to a SHA', () => {
@@ -138,7 +137,7 @@ describe('CI job template', () => {
     const text = steps.map((s) => s.run ?? '').join('\n');
     expect(text).toContain('sha256sum -c');
     expect(text).toContain('Invoke-WorkflowLint.ps1');
-    const ref = fs.readFileSync(path.join(skillDir, 'references/workflow-lint.md'), 'utf8');
+    const ref = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
     expect(ref).toContain(job.env.ACTIONLINT_VERSION);
     expect(ref).toContain(job.env.ZIZMOR_VERSION);
   });

@@ -50,7 +50,7 @@ The same pattern works with `ts`, `py` and `ng`: `<lang>-create-project` or `ng-
 | New Angular workspace                              | "Create an Angular app named shop with Vitest."        | `ng-create-project` |
 | Standalone component                               | "Add a product-list component under features/catalog." | `ng-implementation` |
 | NgRx Signal Store                                  | "Create a signal store for the cart."                  | `ng-implementation` |
-| AG Grid Enterprise                                 | "Add a grid with row grouping and Excel export."       | `ng-ag-grid`        |
+| AG Grid                                            | "Add a grid with sorting, filters and row selection."  | `ng-ag-grid`        |
 | Helix forms and dialogs                            | "Add a Helix settings dialog with a name field."       | `ng-helix`          |
 
 ## Verify a change

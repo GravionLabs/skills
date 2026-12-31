@@ -17,7 +17,7 @@ vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 const SHA = 'b18a36c0f1e2d3c4b5a69788796a5b4c3d2e1f00';
 const review = {
   blocking: [
-    { file: 'a.ts', line: 3, title: 'null deref', why: 'crashes', rule: 'spec-drift' },
+    { file: 'a.ts', line: 3, title: 'null deref', why: 'crashes' },
     { file: 'b.ts', line: 9, title: 'leak', why: 'handle not closed' },
   ],
   notes: ['rename x'],
@@ -47,7 +47,6 @@ describe.skipIf(!hasPwsh)('ConvertTo-Findings.ps1', () => {
         severity: 'blocking',
         title: 'null deref',
         why: 'crashes',
-        rule: 'spec-drift',
       },
       { file: 'b.ts', line: 9, severity: 'blocking', title: 'leak', why: 'handle not closed' },
       expect.objectContaining({

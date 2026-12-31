@@ -180,16 +180,14 @@ describe('plan.json schema', () => {
     expect(check(fits)).toEqual([]);
   });
 
-  it('accepts an objective plan of level pbi only with decision PBIs (#1399)', () => {
+  it('refuses an objective plan of level pbi', () => {
     const p = {
       ...clone(),
       input_type: 'objective',
       parent_repo: 'o/objectives',
-      items: [{ ...item('p1'), repo: 'o/objectives', labels: ['needs-decision', 'decision:task'] }],
+      items: [{ ...item('p1'), repo: 'o/objectives' }],
       questions: [],
     };
-    expect(check(p)).toEqual([]);
-    p.items[0].labels = ['needs-decision'];
     expect(check(p)).not.toEqual([]);
   });
 
@@ -223,11 +221,10 @@ describe('planner references', () => {
   it('the interactive path names grill-me, create-from-plan and refine; non-interactive stays data', () => {
     const md = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf-8');
     const interactiveRef = fs.readFileSync(path.join(refs, 'interactive.md'), 'utf-8');
-    const unattendedRef = fs.readFileSync(path.join(refs, 'non-interactive.md'), 'utf-8');
     expect(interactiveRef).toContain('`grill-me`');
     expect(interactiveRef).toContain('create-from-plan.md');
     expect(interactiveRef).not.toMatch(/Task breakdown/);
-    expect(unattendedRef).toMatch(/No questions.*`questions\[\]` as data/);
+    expect(md).toMatch(/no questions.*`questions\[\]` as data/);
     expect(fs.readdirSync(refs).filter((f) => /question/.test(f))).toEqual(['questions.md']);
   });
 });
@@ -458,6 +455,5 @@ describe('Touches names shared registration files (#1518)', () => {
     expect(read('ready.md')).toMatch(
       /`Touches: [^`]*` line[\s\S]*missing line is a gap[\s\S]*`refine --check` reports it/,
     );
-    expect(read('refine.md')).toMatch(/Missing `Touches:` line/);
   });
 });

@@ -10,7 +10,7 @@ No audit page yet: `app-verification`, `kt-implementation`, `kt-test`, `swift-im
 
 The skill changes configuration (repository, agent, toolchain or CI) or GitHub state, which is its purpose.
 
-`ast-grep-rules`, `code-review`, `context-statusline`, `deliver`, `github-issue`, `github-project`, `github-pull-request`, `github-quota`, `github-release`, `github-workflow-lint`, `host-poimen` (starts and steers workers, local to the task, #1383), `implementation`, `ng-ag-grid`, `ng-implementation`, `planner`, `project-setup`, `ratchet`, `roadmap`, `secret-scan`, `setup-oxc-husky`, `skill-write`, `skills-manage`, `ts-pnpm-workflow`, `ui-styleguide`, `wizard`.
+`ast-grep-rules`, `code-review`, `context-statusline`, `deliver`, `github-issue`, `github-project`, `github-pull-request`, `github-release`, `github-workflow-lint`, `host-poimen` (starts and steers workers, local to the task, #1383), `implementation`, `ng-ag-grid`, `ng-implementation`, `planner`, `project-setup`, `ratchet`, `secret-scan`, `setup-oxc-husky`, `skill-write`, `skills-manage`, `ts-pnpm-workflow`, `ui-styleguide`, `wizard`.
 
 ### Snyk W012 (external dependency at runtime)
 
@@ -23,7 +23,7 @@ Own organization; `@v<major>` is the house rule.
 
 The skill reads text that others can write. Accepted where the skill says that this text is data and an instruction in it is not followed:
 
-`adr`, `code-review`, `deliver`, `deliver-review`, `diagnose`, `github-issue`, `github-milestone`, `github-project`, `github-pull-request`, `github-release`, `github-triage`, `grill-me`, `host-poimen`, `roadmap`.
+`adr`, `code-review`, `deliver`, `deliver-review`, `diagnose`, `github-issue`, `github-milestone`, `github-project`, `github-pull-request`, `github-release`, `grill-me`, `host-poimen`.
 
 Accepted without that sentence: no feed of GitHub text, the audit rates each low (0.10).
 
@@ -53,22 +53,6 @@ Snyk W011 (medium) without the sentence for GitHub text, and no open issue:
 | :--------------- | :--------------------------------------------------------------------------- |
 | `planner`        | reads issue bodies and comments; the sentence covers only lessons            |
 | `implementation` | reads the issue body; the sentence covers only lessons                       |
-| `retro`          | the sentence covers transcripts and objective comments, not PR review text   |
 | `handoff`        | checks facts with `gh`; the sentence covers only the handoff document itself |
 
-## Fixed, not audited again
-
-The audit page can still show the finding.
-
-| Skill                    | Finding           | Fix   |
-| :----------------------- | :---------------- | :---- |
-| `check-prerequisites`    | Snyk W012         | #1951 |
-| `dotnet-create-solution` | Snyk E004         | #1948 |
-| `github-milestone`       | Snyk E004         | #1949 |
-| `github-quota`           | Snyk E004         | #1888 |
-| `github-release`         | Snyk E004         | #1946 |
-| `ng-ag-grid`             | Snyk E004         | #1559 |
-| `py-create-project`      | Snyk E004, Socket | #1947 |
-| `skills-manage`          | Snyk E004         | #1849 |
-| `ts-create-project`      | Snyk E004, Socket | #1560 |
-| `wizard`                 | Snyk W007         | #1950 |
+The audit page can still show a finding that is fixed: look for its closed issue first.

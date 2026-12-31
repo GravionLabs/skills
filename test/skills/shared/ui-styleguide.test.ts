@@ -167,8 +167,6 @@ describe('ui-styleguide', () => {
 
     it('resolves the input without driving a browser', () => {
       expect(audit).toContain('screenshot folder');
-      expect(audit).toContain('pnpm screenshots');
-      expect(audit).toContain('package.json');
       expect(audit).toContain('No browser is driven');
     });
 

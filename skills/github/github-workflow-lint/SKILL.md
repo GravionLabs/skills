@@ -44,4 +44,4 @@ Only repositories with workflows need it.
 
 ## A finding
 
-Fix it. Only when it is a false positive or accepted, record it with a reason: inline `# zizmor: ignore[<rule>] <reason>` (zizmor) or `.github/actionlint.yaml` (actionlint); the reason is required. Details: `references/workflow-lint.md`.
+Fix it. Only when it is a false positive or accepted, record it with a reason: inline `# zizmor: ignore[<rule>] <reason>` (zizmor) or `.github/actionlint.yaml` (actionlint); the reason is required.

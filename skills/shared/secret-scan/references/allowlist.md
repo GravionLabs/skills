@@ -21,7 +21,3 @@ A secret that is not a secret (a fake token in a test, an example key in a doc) 
 - Inline `gitleaks:allow` is not used: it hides the exception from the review of the allowlist.
 
 `node scripts/check-allowlist.mts [repo-dir]` fails (exit 1) for a fingerprint without a reason comment and for an allowlist entry without a description. Wire it as a `checks` entry.
-
-## Betterleaks
-
-Betterleaks reads the same `.gitleaks.toml`; the template uses only keys both tools read. Switch when Betterleaks 2.0 is final and the team wants it; the CLI name in `Invoke-SecretScan.ps1` and the install hint change, the configuration does not.

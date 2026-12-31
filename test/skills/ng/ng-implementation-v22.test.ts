@@ -25,27 +25,10 @@ describe('ng-implementation for Angular 22.3', () => {
     );
   });
 
-  it('replaces the OnPush rule by Eager/Default without a reason', () => {
-    const rules = section('Review rules');
-    expect(rules).toContain('🟡 `ChangeDetectionStrategy.Eager` or `Default` without a reason');
-    expect(rules).not.toMatch(/^- `OnPush`/m);
-    expect(section('Conventions')).toMatch(/No explicit `changeDetection`/);
-  });
-
   it('prefers @Service() and keeps existing providedIn root services', () => {
     const conventions = section('Conventions');
     expect(conventions).toContain('`@Service()`');
     expect(conventions).toContain("`@Injectable({ providedIn: 'root' })` stay");
-  });
-
-  it('bans withFetch(), HostBinding, ngClass and removed APIs in review', () => {
-    const rules = section('Review rules');
-    expect(section('Conventions')).toMatch(/`provideHttpClient\(\)` without `withFetch\(\)`/);
-    expect(section('Conventions')).toContain('`host` object');
-    expect(rules).toMatch(
-      /🟡 `withFetch\(\)`, `@HostBinding`\/`@HostListener`, `ngClass`\/`ngStyle`/,
-    );
-    expect(rules).toMatch(/`ComponentFactoryResolver`, `createNgModuleRef`, `provideRoutes`/);
   });
 
   it('makes Signal Forms the default for new forms', () => {

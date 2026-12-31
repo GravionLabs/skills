@@ -34,15 +34,14 @@ describe('design rules', () => {
     expect(links(read(`${review}/references/${file}`))).not.toBeNull();
   });
 
-  it.each([
-    'docs/specs/code-review.md',
-    `${review}/SKILL.md`,
-    `${review}/references/reviewer-contract.md`,
-  ])('%s names a red review rule as blocking', (file) => {
-    expect(read(file)).toMatch(
-      /breaks a (🔴 rule of a `## Review rules` section|rule that a `## Review rules` section marks red)/,
-    );
-  });
+  it.each(['docs/specs/code-review.md', `${review}/SKILL.md`])(
+    '%s names a red review rule as blocking',
+    (file) => {
+      expect(read(file)).toMatch(
+        /breaks a (🔴 rule of a `## Review rules` section|rule that a `## Review rules` section marks red)/,
+      );
+    },
+  );
 
   it.each(['stated-limit', 'second-responsibility'])(
     'the eval case %s has one blocking finding on a line of its diff',

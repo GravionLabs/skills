@@ -23,10 +23,7 @@ Usage: `/github-pages init [--package-manager npm|pnpm]` (default: `pnpm` when a
 pwsh scripts/Initialize-GithubPages.ps1 -DryRun [-PackageManager pnpm]
 ```
 
-2. After approval run it without `-DryRun`. The script:
-   - copies `templates/site/` to `site/`, an Astro Starlight site: `package.json` (astro, `@astrojs/starlight`, `@gravionlabs/helix-starlight` pinned on its own, apart from app helix packages; scripts `dev`, `build`, `preview`, `test`), `astro.config.mjs` (`base` from `SITE_BASE`, default `/`; brand color and logo are placeholders), `src/` (pages in `src/content/docs/`), `public/favicon.svg`, `tests/` (config test), `.gitignore`, and with pnpm `pnpm-workspace.yaml`;
-   - copies `templates/workflows/pages.yml` to `.github/workflows/pages.yml` (calls `GravionLabs/ci/.github/workflows/pages.yml@v1`, inputs `site-path`, `package-manager`, `pre-build`, `deploy`);
-   - sets the Pages source to "GitHub Actions" (`POST repos/{owner}/{repo}/pages -f build_type=workflow`, `PUT` when Pages exists) and prints `pages source: workflow (set|unchanged)`.
+2. After approval run it without `-DryRun`.
 3. Existing files are never overwritten (each is reported `skipped`); a present `site/` is reported and skipped as a whole. Re-running is safe.
 4. Tell the user: install the site dependencies (`cd site && npm install` or `pnpm install`), run `npm test` and `npm run build` (or `pnpm …`) in `site/`, replace the placeholders (title, brand color, logo, favicon), then commit with the lockfile. The workflow reads `.nvmrc` at the repository root (Node 22.12 or newer) and, with pnpm, `packageManager` in `site/package.json`.
 

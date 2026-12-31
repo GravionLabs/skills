@@ -15,8 +15,7 @@ From a milestone to a release on `main`: plan Features into it, cut `release/nex
 flowchart LR
   C[cut release/next] --> M[Features in milestone M003]
   M --> D["deliver-loop M003"]
-  D --> T[retro]
-  T --> F[release PR]
+  D --> F[release PR]
   F --> P[a person merges into main]
   P --> G[publish gate]
   G --> X[milestone closed]
@@ -31,8 +30,6 @@ Cut a release.
 `github-release cut` creates the rolling `release/next` from `main`. A branch that holds unreleased work is never reset; a released one is moved to `main` by a fast-forward; a fresh one is left as it is. When no `M<nnn>` milestone is open, `cut` creates the next one, so every merge has a milestone to land in. PBI pull requests target this branch. Rules for the branch types and merge methods: `references/release-branches.md` of `github-issue`.
 
 ## 2. Create and inspect the milestone
-
-To spread many open issues over several releases first, plan them with [`/roadmap`](roadmap.md); it sets the `M<nnn>` milestones and keeps `ROADMAP.md`.
 
 Milestones are the releases: the planned ones hold Features as a roadmap, and every merge records what shipped ([milestones](../delivery/model.md#issue-levels-and-milestones)). Name them `M<nnn>` or `M<nnn> <Topic>` (`nnn` a three-digit number, `M001` to `M999`; optional topic, no version; `M003 Market data`; the lookup accepts `M11` for `M011`, and `create -Name M15` creates `M015`); on close the version is added at the end (`M003 Market data (x.y.z)`). The number sets the order, the topic is ignored for it and `M003` finds `M003 Market data`. Existing `x.y.z` titles stay valid.
 
@@ -53,9 +50,9 @@ deliver-loop M003
 
 The open PBIs and Bugs below the Features of the milestone are delivered into `release/next` ([deliver guide](deliver.md#the-loop)): a fresh session per issue, a review session per pull request, and a merge once the review approved and the checks are green ([gates](../delivery/model.md#gates)). `deliver-loop <nr>` with the number of a Feature delivers that Feature.
 
-## 4. Retro and release pull request
+## 4. Release pull request
 
-When nothing is left, run the [retro](learn-from-runs.md#after-a-milestone) of the milestone if you want one. The release pull request from `release/next` into `main` comes from the workflow or `github-release finish`; a person merges it. From a retro comment, tick the drafts and lessons you want and run `retro file <comment url>`. Review the whole diff `origin/main...origin/release/next` there (`code-review` can do it). Details: [delivery reference](../delivery.md#release-pull-request).
+The release pull request from `release/next` into `main` comes from the workflow or `github-release finish`; a person merges it. Review the whole diff `origin/main...origin/release/next` there (`code-review` can do it). Details: [delivery reference](../delivery.md#release-pull-request).
 
 ## 5. Finish: release PR and changelog
 

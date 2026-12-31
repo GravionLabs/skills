@@ -59,19 +59,18 @@ Reviewed at commit `abeeaf9` (2026-11-19), MIT licensed. Since our first adaptat
   contract stays in the body.
 - No stack skills and no deterministic gates; everything is prose.
 - Installing it next to ours collides in the flat `npx skills` install (`code-review`,
-  `grill-me`, `retro`) and loads a second set of descriptions.
+  `grill-me`) and loads a second set of descriptions.
 - It accepts no new skills and stays harness-neutral on purpose (it rejects `AskUserQuestion`);
   changes for our model have no path upstream.
 
 **What we borrowed** (at `49dd158`, each file names its source):
 
-| From              | Into                                              |
-| :---------------- | :------------------------------------------------ |
-| `grilling`        | `grill-me`                                        |
-| `diagnosing-bugs` | `diagnose` and `diagnose/references/loops.md`     |
-| `tdd`             | `implementation/references/test-quality.md`       |
-| `to-tickets`      | `planner/references/slicing.md`                   |
-| `retro`           | `retro/references/categories.md` (categories 1–6) |
+| From              | Into                                        |
+| :---------------- | :------------------------------------------ |
+| `grilling`        | `grill-me`                                  |
+| `diagnosing-bugs` | `diagnose`                                  |
+| `tdd`             | `implementation/references/test-quality.md` |
+| `to-tickets`      | `planner/references/slicing.md`             |
 
 **Planned** (Epic #945):
 
@@ -79,10 +78,8 @@ Reviewed at commit `abeeaf9` (2026-11-19), MIT licensed. Since our first adaptat
   a Fowler smell baseline as notes, the PR summary as the smallest visual, the `gh` 2.94
   shortcuts, current and desired behavior plus out of scope in the PBI and Bug contract, test seams
   as a planning decision.
-- New skills (#947): `github-triage` for issues filed by others, `glossary` with
+- New skills (#947): `glossary` with
   `grill-me --docs`, `handoff`, `prototype`, `wizard`, `architecture-survey`.
-- `planner chart`, a decision map for foggy Objectives and Epics
-  (#949, from `wayfinder`; [guide](guides/plan-an-issue.md#chart-a-decision-map-first)).
 
 Not taken: `ask-matt` (router), `to-questionnaire`, `wait-what`, `teach`, the `writing-*` skills,
 the three-way split `grilling` / `grill-me` / `grill-with-docs`.

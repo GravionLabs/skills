@@ -2,7 +2,7 @@
 .SYNOPSIS
   Plans (default, dry run) or writes the editor files of a project: for -Editor vscode .vscode/settings.json, extensions.json, tasks.json and launch.json; for -Editor zed .zed/settings.json, tasks.json and debug.json; for -Editor jetbrains .run/*.run.xml (shared run configurations).
 .DESCRIPTION
-  Prints the plan as JSON. Without -Apply nothing is written. Content comes from templates/vscode/targets.json (commands, shared by all editors), templates/zed/targets.json (Zed formatters) and the mapping in references/launch-targets.md.
+  Prints the plan as JSON. Without -Apply nothing is written. Content comes from templates/vscode/targets.json (commands, shared by all editors), templates/zed/targets.json (Zed formatters).
   A missing file is created. An existing file is never changed: the plan lists what it lacks (`missing`), the user merges by hand.
   Languages or frameworks without a mapping are skipped with an entry in `notes`.
 .PARAMETER ProjectRoot

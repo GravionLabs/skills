@@ -72,17 +72,10 @@ describe('release workflow and template call the same reusable workflow (#489)',
 describe('closing docs (#382)', () => {
   const read = (p: string) => fs.readFileSync(path.join(root, 'skills', 'github', p), 'utf-8');
 
-  it('closing.md covers the close at merge, the safety net, a reverted PR and the one-time dispatch', () => {
+  it('closing.md covers the close at merge and a reverted PR', () => {
     const doc = read('github-release/references/closing.md');
     expect(doc).toContain('ships with <milestone>');
-    expect(doc).toContain('close-release-issues');
     expect(doc).toMatch(/reverted[\s\S]*reopen its issues by hand/);
-    expect(doc).toMatch(/`merged`[\s\S]*`workflow_dispatch`/);
-    expect(doc).toMatch(/GravionLabs\/ci#55/);
-    expect(doc).toMatch(/gh issue view 55 -R GravionLabs\/ci/);
-    expect(
-      fs.existsSync(path.join(root, 'skills/github/github-release/references/merged-label.md')),
-    ).toBe(false);
   });
 
   it('github-release links closing.md and no skill or doc names the merged label', () => {
@@ -172,7 +165,6 @@ describe('github-release skill refuses a released branch (#252)', () => {
     expect(resolve).toContain('Get-ReleaseState.ps1 -Mode base');
     expect(resolve).not.toContain('git ls-remote');
     expect(reference).not.toMatch(/never targets `main`|is a mistake/);
-    expect(reference).toContain('already released');
     const issueSkill = fs.readFileSync(
       path.join(root, 'skills/github/github-issue/SKILL.md'),
       'utf-8',

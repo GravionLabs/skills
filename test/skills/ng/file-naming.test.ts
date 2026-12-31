@@ -11,24 +11,5 @@ describe('ng-implementation file naming', () => {
   it('takes the convention from the angular.json schematics settings', () => {
     const naming = section(read('SKILL.md'), 'File naming');
     expect(naming).toContain('`schematics`');
-    expect(naming).toContain('`"type"`');
-    expect(naming).toContain('`"typeSeparator": "."`');
-    for (const kind of [
-      'component',
-      'directive',
-      'service',
-      'guard',
-      'interceptor',
-      'module',
-      'pipe',
-      'resolver',
-    ]) {
-      expect(naming).toMatch(new RegExp(`\`(@schematics/angular)?:${kind}\``));
-    }
-  });
-  it('reviews naming that differs from angular.json or shadows a global', () => {
-    expect(section(read('SKILL.md'), 'Review rules')).toMatch(
-      /🟡 .*differently from what `angular\.json`.*declares.*shadows a DOM\/JS global/,
-    );
   });
 });

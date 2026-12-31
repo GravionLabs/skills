@@ -4,8 +4,7 @@
     "shouldTrigger": [
       "Plan issue #42 into PBIs with blockers and sizes",
       "Break Feature #120 down into PBIs and write the plan.json",
-      "Refine PBI #57, it has no acceptance criteria yet: check it is ready and ask me only what is missing",
-      "Chart Epic #88 as a decision map, we do not know the way to it yet"
+      "Refine PBI #57, it has no acceptance criteria yet: check it is ready and ask me only what is missing"
     ],
     "shouldNotTrigger": [
       "Implement issue #42 and open a pull request",
@@ -324,8 +323,8 @@
     "shouldTrigger": [
       "Create a PR for the current branch",
       "Open a pull request linked to issue #266",
-      "Create a PR for the button color change in the settings page with before and after screenshots",
-      "Create a PR for the refactor of the parser and state its risk and that there is no visual proof"
+      "Create a PR for the button color change in the settings page",
+      "Create a PR for the refactor of the parser and state its risk"
     ],
     "shouldNotTrigger": [
       "Finish the release with the release PR and changelog",

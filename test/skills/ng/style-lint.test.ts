@@ -8,10 +8,8 @@ const root = path.resolve(__dirname, '../../../skills/ng/ng-implementation');
 const templateRoot = path.resolve(__dirname, '../../../skills/ts/setup-oxc-husky');
 const templatePath = path.join(templateRoot, 'templates/stylelint.config.mjs');
 const template = readFileSync(templatePath, 'utf8');
-const skill = readFileSync(path.join(root, 'SKILL.md'), 'utf8');
-const reference = readFileSync(path.join(root, 'references/style-lint.md'), 'utf8');
 
-describe('ng-implementation stylelint template', () => {
+describe('stylelint template', () => {
   it('is parseable', () => {
     expect(() => execFileSync(process.execPath, ['--check', templatePath])).not.toThrow();
   });
@@ -35,7 +33,6 @@ describe('ng-implementation stylelint template', () => {
   });
   it('has no second copy in ng-implementation', () => {
     expect(existsSync(path.join(root, 'templates/stylelint.config.mjs'))).toBe(false);
-    expect(reference).toContain('setup-oxc-husky');
   });
   it('allows the token file', () => {
     expect(template).toMatch(/overrides/);
@@ -67,17 +64,5 @@ describe('ng-implementation stylelint template', () => {
       await lint('a { color: var(--color-text); font-size: var(--font-size-m); }\n', 'a.scss'),
     ).toEqual([]);
     expect(await lint(':root { --c: #fff; }\n', 'src/styles/tokens.css')).toEqual([]);
-  });
-});
-
-describe('ng-implementation links the style-lint reference', () => {
-  it('links it from SKILL.md and stays within 100 lines', () => {
-    expect(skill).toContain('references/style-lint.md');
-    expect(skill.split('\n').length).toBeLessThanOrEqual(101);
-  });
-  it('reference covers install, checks entry and token file', () => {
-    expect(reference).toContain('stylelint-config-standard-scss');
-    expect(reference).toContain('"checks"');
-    expect(reference).toMatch(/Token file/);
   });
 });

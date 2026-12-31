@@ -229,7 +229,7 @@ function sessionOf(ctx: Context, ledger: Ledger): RunSession {
       });
       const line = resultLine(step, result);
       ctx.log(line.text, line.tone);
-      // with the commit the verdict is for: `retro` checks a merged head against it
+      // with the commit the verdict is for
       const review =
         result.ok && step.kind === 'review'
           ? (result.value as { verdict: unknown; head: unknown })

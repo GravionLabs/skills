@@ -24,7 +24,7 @@ Paths to `references/` are relative to this skill's directory.
 ## Gotchas
 
 - A zero-finding report is valid; do not invent fixes.
-- `bash`/`sh` fences and forbidden frontmatter keys (`compatibility`, `chronicle-hints`, `model`, `allowed-tools`) are always 🔴 and must be fixed; everything else is the user's call.
+- A failing test of the repository is always 🔴 and must be fixed; everything else is the user's call.
 - Do not apply fixes without the user's go.
 - Confirm before renaming or moving a skill.
 - Do not widen the scope beyond the findings; ask before large restructures.

@@ -20,9 +20,4 @@ describe('ng skills content', () => {
   it('has no project-specific Sakai or gv- content in skills/', () => {
     expect(grep('sakai|gv-', 'skills/')).toEqual([]);
   });
-  it('keeps the per-client MCP config table once, in ng-implementation', () => {
-    expect(grep('\\.cursor/mcp\\.json', 'skills/')).toEqual([
-      'skills/ng/ng-implementation/references/mcp.md',
-    ]);
-  });
 });

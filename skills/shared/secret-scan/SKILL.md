@@ -43,11 +43,3 @@ Scans the uncommitted changes, the staged changes and the commits of `<base>..HE
 1. Real secret: rotate it first (revoke, issue a new one, remove it from the code), only then allowlist what stays in history.
 2. Fake value: allowlist it with the reason.
 3. Allowlist form and `check-allowlist.mts`: `references/allowlist.md`. Inline `gitleaks:allow` is not used.
-
-## Not used
-
-`gitleaks-action` (needs a `GITLEAKS_LICENSE` for organizations), TruffleHog, GitHub secret-scanning settings.
-
-## Betterleaks
-
-Switch to Betterleaks when 2.0 is final: the `.gitleaks.toml` stays unchanged, only the binary in the script and CI changes.

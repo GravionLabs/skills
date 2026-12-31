@@ -11,7 +11,6 @@ Defaults below; override: `implementation`.
 
 - **Framework**: Vitest (`globals: true`, `environment: node`)
 - **Targeted run** (per commit): `npx vitest run <path> <path>`; unknown mapping: the project's fast script (e.g. `<pm> run test:unit`)
-- **Coverage**: `@vitest/coverage-v8` (`ts-create-project` adds it and the `test:ci` script); CI publishes `cobertura-coverage.xml`
 
 ## Conventions
 
@@ -23,7 +22,5 @@ Defaults below; override: `implementation`.
 
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
-- 🔴 Production code as the oracle: `expect(out).toBe(build(input))`
-- 🔴 A lone `expect(x).toBeDefined()` or `expect(x).toBeTruthy()`, or an unpinned `expect(fn).toThrow()`
-- 🔴 Only `toHaveBeenCalledWith` on a `vi.fn()` the test wired itself, unless the call is the result (a sent message)
+- 🔴 A lone `expect(x).toBeDefined()` or `toBeTruthy()`, an unpinned `toThrow()`, or only `toHaveBeenCalledWith` on a `vi.fn()` the test wired itself
 - 🟡 A Cartesian `it.each`: rows that multiply inputs without a difference in behavior

@@ -37,11 +37,4 @@ A `<lang>-implementation` or `<lang>-test` skill says where its language differs
 - **The proportion.** Unit tests cover the behavior of the application. Integration tests also check a part of it, clearly fewer. "As many unit tests as possible" is meant against integration tests: it asks for no test without a behavior of its own, and the bar for a new test (`## Rules`) stays. There is no quota.
 - **What integration tests are for,** in any kind of application: they show that the parts work together where a unit test cannot show it. Examples, not a complete list: a route of a web API, a command of a CLI, a job or message handler, a query on the real database, a main path through the UI. They do not repeat the cases that unit tests cover.
 
-## Checks before committing
-
-- Each new test names a behavior and fails with the change reverted.
-- Each behavior is tested at one layer, the cheapest that owns it; no other layer asserts the same contract.
-- Each expected value can be traced to a literal, an example or the spec.
-- No test reaches into private members or asserts on how the result is produced.
-
 The test counts work or guards a performance fix: read [performance-contracts.md](performance-contracts.md) first.

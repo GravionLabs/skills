@@ -97,11 +97,9 @@ describe('oxc setup (ADR 0006, #770)', () => {
     },
   );
 
-  it('the old setup skills are gone and the create-project skills point to setup-oxc-husky', () => {
+  it('the old setup skills are gone and the create-project script uses setup-oxc-husky', () => {
     expect(fs.existsSync(path.join(packages, 'ts/setup-biome-husky'))).toBe(false);
     expect(fs.existsSync(path.join(packages, 'ts/setup-prettier-eslint-husky'))).toBe(false);
-    expect(read('ts/ts-create-project/SKILL.md')).toContain('`setup-oxc-husky`');
-    expect(read('ng/ng-create-project/SKILL.md')).toContain('`setup-oxc-husky`');
     expect(read('ng/ng-create-project/scripts/New-AngularProject.ps1')).toContain(
       'setup-oxc-husky/scripts/Setup-Oxc.ps1',
     );
@@ -171,9 +169,8 @@ describe('oxc setup: Stylelint for CSS and SCSS (ADR 0008, #922)', () => {
     },
   );
 
-  it('SKILL.md lists Stylelint and the Biome migration note', () => {
+  it('SKILL.md has the Biome migration note', () => {
     const md = read(`${skill}/SKILL.md`);
-    expect(md).toContain('**Stylelint**');
     expect(md).toContain('From Biome: CSS rules move to Stylelint');
     expect(md.split('\n').length).toBeLessThanOrEqual(100);
   });

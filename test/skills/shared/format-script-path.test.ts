@@ -32,13 +32,4 @@ describe('references to Format-Changed.ps1', () => {
       expect(line).toMatch(/`\.\.\/implementation`|-ImplementationDir/);
     },
   );
-  it('code-review resolves to the script from its own folder', () => {
-    const review = path.join(skills, 'shared/code-review');
-    expect(readFileSync(path.join(review, 'SKILL.md'), 'utf8')).toContain(
-      "`../implementation` from this skill's folder",
-    );
-    expect(existsSync(path.join(review, '../implementation/scripts/Format-Changed.ps1'))).toBe(
-      true,
-    );
-  });
 });

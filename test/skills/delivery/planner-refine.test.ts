@@ -33,20 +33,6 @@ describe('planner refine definition of ready (#891)', () => {
     expect(refine).toMatch(/size L[\s\S]*split[\s\S]*after approval/);
   });
 
-  it('Refine adds a missing Tier line with a reason and reports the changes (#325)', () => {
-    expect(refine).toMatch(
-      /[Mm]issing `Tier:` line[\s\S]*Tier: <tier> — <reason>[\s\S]*size S fast/,
-    );
-    expect(refine).toMatch(/listed in the report[\s\S]*never changed/);
-  });
-
-  it('Refine of a milestone adds missing Tier lines and reports the changed items (#325)', () => {
-    expect(refine).toMatch(
-      /`refine M<nnn>`[\s\S]*every open PBI and Bug[\s\S]*reports the items it changed/,
-    );
-    expect(section('Milestone')).toMatch(/Tier: <tier> — <reason>[\s\S]*report/);
-  });
-
   it('Refine sets the labels and creates a missing one', () => {
     expect(refine).toMatch(/remove `needs-refinement`/);
     expect(refine).toMatch(/`needs-decision`[\s\S]*comment/);
@@ -142,17 +128,5 @@ describe('planner refine shows one summary and sets ready on the answer (#1420)'
     expect(section('Ready mark')).toContain("only after the owner's answer");
     expect(help).toMatch(/`ready` is set only by your answer/);
     expect(questions).toContain('## Ready answer');
-  });
-});
-
-describe('planner refine of a decision PBI (#1400)', () => {
-  it('Refine changes nothing and names planner work', () => {
-    const rule = reading.split('\n').filter((line) => line.includes('`decision:<type>`'));
-    expect(rule).toHaveLength(1);
-    expect(
-      ['change nothing', 'reply one line', '`planner work <map> <nr>`'].filter(
-        (part) => !rule[0].includes(part),
-      ),
-    ).toEqual([]);
   });
 });
