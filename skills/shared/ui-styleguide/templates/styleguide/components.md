@@ -19,7 +19,7 @@ Read when you add, change or compose a component. Paths and names are the projec
 - Props describe roles (`variant="danger"`), not looks (`color="red"`).
 - Every component lists its states: default, hover, focus, active, disabled, loading, error.
 - Spacing between siblings comes from the spacing scale in `<token file>`, set by the parent, not the child.
-- Icons: one set (`<icon set>`), one size per context (`<sizes>`); an icon-only button has an accessible name.
+- Icons: one set (`<icon set>`), one size per context (`<sizes>`).
 
 ## Button hierarchy
 
@@ -32,4 +32,4 @@ One variant per role; a view or dialog footer has at most one primary button.
 | quiet / toolbar | frequent actions in toolbars and rows |
 | icon-only | a quiet action with a familiar icon; it has an accessible name |
 | link | navigation, not an action that changes data |
-| danger | an action that destroys data; never Cancel |
+| danger | an action that destroys data |

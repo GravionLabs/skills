@@ -8,13 +8,6 @@ metadata:
 
 Scaffold a TypeScript/Node.js project with a production-ready baseline. Paths to `scripts/` and `templates/` are relative to this skill's directory.
 
-## Stack
-
-- **TypeScript** — NodeNext modules, strict mode, `tsc` for builds
-- **`tsx`** — run TypeScript directly during development
-- **Vitest** — unit tests with globals, v8 coverage
-- **Node.js 26 LTS** (`.nvmrc`, `engines.node`); package manager npm or pnpm 12 (a pnpm project pins it in `packageManager`)
-
 ## Steps
 
 1. **Ask first:** project name; project type **app** / **library** / **cli**; package manager npm or pnpm
@@ -24,39 +17,19 @@ Scaffold a TypeScript/Node.js project with a production-ready baseline. Paths to
    pwsh scripts/New-NodeProject.ps1 -ProjectName <Name> -ProjectType <app|library|cli> [-PackageManager npm]
    ```
 
-   It creates the directory, copies the templates, patches `package.json`, installs dependencies and initializes git.
-
-3. **CI:** copy `templates/.github/workflows/ci.yml` into the project. Pull requests run the `check` job (action `GravionLabs/ci/node/ci`: `build` and `test` scripts, read access, no secret); pushes to `main` run `build`, the reusable Node workflow that also publishes and releases with `NPM_TOKEN`, so a pull request never gets the token or write access. `run-lint: false` until a `lint` script exists; for a pnpm project set `package-manager: pnpm` in both jobs; if the project publishes, confirm the `NPM_TOKEN` secret is configured.
+3. **CI:** copy `templates/.github/workflows/ci.yml` into the project. For a pnpm project set `package-manager: pnpm` in both jobs; if the project publishes, confirm the `NPM_TOKEN` secret is configured.
 4. **Verify:**
 
    ```powershell
-   npm run build   # tsc — no errors
-   npm test        # vitest run — all tests pass
+   npm run build
+   npm test
    ```
 
-5. **Next steps:** set up linting and formatting with `setup-oxc-husky`; migrate to pnpm with `ts-pnpm-workflow`
-
-Parameters: `-ProjectName` (required), `-ProjectType` (app/library/cli), `-PackageManager` (npm/pnpm), `-OutputDirectory`
-
-## Templates
-
-| File                       | Purpose                                                                                 |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| `package.json`             | ESM baseline: `build`, `dev` (tsx watch), `start`, `test`, `test:ci` (coverage) scripts |
-| `tsconfig.json`            | NodeNext module resolution, strict mode, sourceMap, declaration                         |
-| `src/index.ts`             | Minimal entry point placeholder                                                         |
-| `vitest.config.ts`         | Vitest with `globals: true`, v8 coverage with text + cobertura reporters                |
-| `.github/workflows/ci.yml` | GitHub Actions CI via `GravionLabs/ci/.github/workflows/node-package.yml`               |
-| `.nvmrc`                   | Node.js version of the project                                                          |
-| `.gitignore`               | Node.js standard ignores (dist/, node_modules/, .env)                                   |
+5. **Lint:** set up linting and formatting with `setup-oxc-husky` before the first pull request: the workflow runs the `lint` script, and the scaffold has none.
+6. **Next steps:** migrate to pnpm with `ts-pnpm-workflow`
 
 ## Constraints
 
-- `"type": "module"` (ESM) — no CJS `require()`
-- Library projects: `exports`, `types`, `files` fields in `package.json`
-- CLI projects: `bin` field and `#!/usr/bin/env node` shebang
-- CI: `package.json` must define `test` and `build` scripts; the reusable Node workflow does not read `.nvmrc`, so keep its `node-version` in step with it
-- Build and tests must pass before the task is complete
-- Workflows reference `GravionLabs/ci` at the major tag `@v<major>` (today `@v1`), never `@main` or a commit SHA; third-party actions stay SHA-pinned where the repository requires it
+- The reusable Node workflow does not read `.nvmrc`: keep its `node-version` in step with it
 
 Report: summary, files created, verify commands.

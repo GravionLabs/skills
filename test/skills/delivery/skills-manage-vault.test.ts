@@ -88,9 +88,10 @@ describe.skipIf(!hasPwsh)('Install-Skills.ps1 notes vaults', () => {
     expect(dry(project('plain', ['Profile.md'])).groups).toEqual([]);
   });
 
-  it('keeps vault and school out of core and all', () => {
+  it('has shared in core and all, and keeps vault and school out of them', () => {
     for (const preset of ['core', 'all']) {
       const r = dry(project(`p-${preset}`, []), ['-Groups', preset]);
+      expect(r.groups).toContain('shared');
       expect(r.groups).not.toContain('vault');
       expect(r.groups).not.toContain('school');
       expect(r.wouldInstall.some((s) => /^(vault|school)-/.test(s))).toBe(false);

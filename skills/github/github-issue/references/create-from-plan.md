@@ -10,21 +10,15 @@ blocked-by links. Link calls and their gotchas: `sub-issues.md`.
   user and wait for the answers. Fold the answers into the affected item bodies; create nothing
   before that.
 - Show the `architecture` of the plan, when it has one, and the items (id, title, size, `blocked_by`, `repo`) for approval.
-- Protected paths: run the check of the `planner` skill (its `references/ready.md`, "Protected paths") on the plan; exit 1 → create nothing until the errors are fixed.
 - Repositories: an item without `repo` goes to the current repository. Every `repo`, `parent_repo` and repository of `blocked_by` and `requires[]` has the owner of the plan; another owner → stop, create nothing.
 
 ## 2. Create each item, in plan order
 
-| `level`   | Title               | Label     |
-| :-------- | :------------------ | :-------- |
-| `feature` | `[Feature] <title>` | `feature` |
-| `pbi`     | `[PBI] <title>`     | `pbi`     |
+An item gets the label of its `level` (`feature`, `pbi`) and the title `[<Level>] <title>`.
 
-There is no `task` level: no `[Task]` issue is created.
+Each entry of `items[].labels` except `checked` is added with one more `--label` (`interactive`, `needs-decision`: create the label with `gh label create` when the repository lacks it). `checked` is a marker of the plan (the item passed the ready check of `planner`), never a label. A `pbi` gets `needs-refinement` too, unless its `items[].labels` hold `checked`.
 
-Each entry of `items[].labels` except `checked` is added with one more `--label` (`interactive`, `needs-decision`, `decision:<type>`: create the label with `gh label create` when the repository lacks it). `checked` is a marker of the plan (the item passed the ready check of `planner`), never a label. A `pbi` gets `needs-refinement` too, unless its `items[].labels` hold `checked` or a `decision:<type>` label; never `ready` (`SKILL.md`, "Issue Types").
-
-An item with a `decision:<type>` label is a decision PBI (`decision-map.md`): it gets the label `needs-decision` too, its body needs `## Question` only, and the four sections below are not required. Any other `pbi` body (and a `bug` split) carries `## Current behavior`, `## Desired behavior`, `## Risk` and `## Out of scope` (templates `pbi.md`, `bug_report.md`); symbols and interfaces are named, never line numbers. A body without them is not created: add them first. `## Risk` is `Level: low|medium|high.` and a reason (`planner` `references/risk.md`); it is the floor of the pull request's `## Risk` (ADR 0020) and sets its review tier. A `pbi` body (and a `bug` split) that adds code keeps its `Design:` line (templates `pbi.md`, `bug_report.md`; rule: `planner` `references/slicing.md`, "Design"); documents or configuration only have none.
+A `pbi` body (and a `bug` split) has the sections and lines `planner` `references/ready.md` lists for a PBI (templates `pbi.md`, `bug_report.md`). A body without them is not created: add them first.
 
 The body is used as given; its first line is already `Parent …: #N` (none for a split of an issue without parent).
 
@@ -45,7 +39,7 @@ description creates no issues.
 
 Architecture: a plan with `architecture` (`input_type` `feature`) writes it into the body of `parent_issue` as the section `## Architecture`, with the answers folded in. Read the body again right before; replace the section it has, else append it, and change nothing else (`gh issue edit <parent_issue> --body-file -`). A plan without the field changes no body.
 
-Milestone ([ADR 0010](https://github.com/GravionLabs/skills/blob/main/docs/adr/0010-milestones-hold-features-as-a-roadmap-and-record-what-a-release-shipped.md)): a created Feature gets the milestone of the plan, when it has one, with `github-milestone assign M<nnn> #<nr> …` (`milestones.md`, "Setting a milestone"), never `gh issue edit --milestone`; created PBIs and Bugs get none (set at merge; one without a parent issue gets a planned milestone only when the owner names it, then with `github-milestone assign`). A Feature of an `objective` plan gets one only when the user names a milestone of its target repository: `github-milestone assign` there (`Get-Milestones.ps1 -Mode assign -Repo <repo> -Name M<nnn> -Issues <nr>`); never the Objective.
+Milestone ([ADR 0010](https://github.com/GravionLabs/skills/blob/main/docs/adr/0010-milestones-hold-features-as-a-roadmap-and-record-what-a-release-shipped.md)): a created Feature gets the milestone of the plan, when it has one, with `github-milestone assign M<nnn> #<nr> …`. A Feature of an `objective` plan gets one only when the user names a milestone of its target repository: `github-milestone assign` there (`Get-Milestones.ps1 -Mode assign -Repo <repo> -Name M<nnn> -Issues <nr>`).
 
 ## 4. Blocked-by links
 

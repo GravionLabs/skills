@@ -17,7 +17,7 @@ vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
 const SHA = 'b18a36c0f1e2d3c4b5a69788796a5b4c3d2e1f00';
 const review = {
   blocking: [
-    { file: 'a.ts', line: 3, title: 'null deref', why: 'crashes', rule: 'spec-drift' },
+    { file: 'a.ts', line: 3, title: 'null deref', why: 'crashes' },
     { file: 'b.ts', line: 9, title: 'leak', why: 'handle not closed' },
   ],
   notes: ['rename x'],
@@ -47,7 +47,6 @@ describe.skipIf(!hasPwsh)('ConvertTo-Findings.ps1', () => {
         severity: 'blocking',
         title: 'null deref',
         why: 'crashes',
-        rule: 'spec-drift',
       },
       { file: 'b.ts', line: 9, severity: 'blocking', title: 'leak', why: 'handle not closed' },
       expect.objectContaining({
@@ -103,12 +102,5 @@ describe.skipIf(!hasPwsh)('ConvertTo-Findings.ps1', () => {
     run(['-Review', path.join(tmp, 'review.json'), '-Sha', SHA, '-Worktree', repo]);
     const ex = path.join(repo, '.git/info/exclude');
     expect(fs.readFileSync(ex, 'utf8')).not.toContain('.agents/state/');
-  });
-});
-
-describe('findings docs', () => {
-  it('the reviewer contract names the mapping', () => {
-    const rd = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
-    expect(rd('skills/shared/code-review/references/reviewer-contract.md')).toContain('findings');
   });
 });

@@ -1,7 +1,5 @@
 # Native baselines
 
-Where a linter or architecture tool has its own baseline, use it. Write a ratchet script (`scripts/baseline.mts`) only for what no tool covers.
-
 ## ESLint bulk suppressions
 
 - File `eslint-suppressions.json`, created with `eslint --suppress-all` (or `--suppress-rule <rule>`).
@@ -31,8 +29,4 @@ depcruise --baseline .dependency-cruiser-baseline.json --baseline-mode shrink-on
 git diff --exit-code .dependency-cruiser-baseline.json
 ```
 
-Exit 1 means the baseline shrank or changed: commit the regenerated file in the same change. A diff that adds an entry still needs reviewer sign-off.
-
-## Rejected: Betterer
-
-Not used. Last stable release 5.4.0 (2022-08-09), npm `latest` is 6.0.0-alpha.1, and it is broken on TypeScript 7 (phenomnomnominal/betterer#1255).
+Exit 1 means the baseline shrank or changed: commit the regenerated file in the same change. A diff that adds an entry is a blocking finding; only the owner merges an intended growth.

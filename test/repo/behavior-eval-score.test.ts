@@ -223,19 +223,13 @@ describe('scenario files', () => {
     read('scenario.schema.json'),
   );
 
-  it('the five most loaded skills have a scenario that compares with and without', () => {
+  it('the four most loaded skills have a scenario that compares with and without', () => {
     const compared = folders
       .map((f) => read(`${f}/scenario.json`))
       .filter((s) => s.variants.some((v: { ref: string }) => v.ref === 'none'))
       .map((s) => path.basename(s.skill))
       .sort();
-    expect(compared).toEqual([
-      'code-review',
-      'deliver',
-      'deliver-review',
-      'github-issue',
-      'github-pull-request',
-    ]);
+    expect(compared).toEqual(['code-review', 'deliver', 'github-issue', 'github-pull-request']);
   });
 
   it.each(folders)('%s passes the schema and its skeleton and prompt are blind', (folder) => {

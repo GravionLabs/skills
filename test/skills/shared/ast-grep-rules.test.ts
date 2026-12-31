@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { parse } from 'yaml';
 
 const root = path.resolve(__dirname, '../../..');
 const skill = path.join(root, 'skills/shared/ast-grep-rules');
@@ -103,16 +104,13 @@ describe('ast-grep-rules skill files', () => {
   });
 
   it('sgconfig template sets the rule and test dirs', () => {
-    const c = read('templates/sgconfig.yml');
-    expect(c).toContain('ruleDirs:');
-    expect(c).toContain('- ast-grep/rules');
-    expect(c).toContain('testDir: ast-grep/rule-tests');
+    const c = parse(read('templates/sgconfig.yml'));
+    expect(c.ruleDirs).toEqual(['ast-grep/rules']);
+    expect(c.testConfigs).toEqual([{ testDir: 'ast-grep/rule-tests' }]);
   });
 
-  it('SKILL.md is at most 100 lines, documents the message rule and never calls sg', () => {
-    const s = read('SKILL.md');
-    expect(s.split('\n').length).toBeLessThanOrEqual(100);
-    expect(s).toContain('Why: <the reason>. Instead: <the replacement>. See #123.');
+  it('SKILL.md is at most 100 lines and no file of the skill calls sg', () => {
+    expect(read('SKILL.md').split('\n').length).toBeLessThanOrEqual(100);
     for (const f of [
       'SKILL.md',
       'references/rules.md',
@@ -122,15 +120,14 @@ describe('ast-grep-rules skill files', () => {
       expect(read(f)).not.toMatch(/^\s*sg\s/m);
   });
 
-  it('is registered in the shared group, marketplace, groups.json, README and AGENTS', () => {
+  it('is registered in the shared group, marketplace, groups.json and README', () => {
     const market = fs.readFileSync(path.join(root, '.claude-plugin/marketplace.json'), 'utf8');
     expect(market).toContain('./skills/shared/ast-grep-rules');
     const groups = JSON.parse(
       fs.readFileSync(path.join(root, 'skills/delivery/skills-manage/scripts/groups.json'), 'utf8'),
     );
     expect(JSON.stringify(groups)).toContain('ast-grep-rules');
-    for (const f of ['README.md', 'docs/agents-md-refs/shared.md'])
-      expect(fs.readFileSync(path.join(root, f), 'utf8')).toContain('`ast-grep-rules`');
+    expect(fs.readFileSync(path.join(root, 'README.md'), 'utf8')).toContain('`ast-grep-rules`');
   });
 });
 
@@ -146,13 +143,12 @@ describe('ast-grep-rules starter rules for TypeScript tests', () => {
   const hasAstGrep = spawnSync('ast-grep', ['--version'], { encoding: 'utf8' }).status === 0;
 
   it.each(ids)('%s has a rule and a rule test with a valid and an invalid case', (id) => {
-    const rule = fs.readFileSync(path.join(tpl, 'rules', `${id}.yml`), 'utf8');
-    expect(rule).toContain(`id: ${id}`);
-    expect(rule).toContain('language: Tsx');
-    const t = fs.readFileSync(path.join(tpl, 'rule-tests', `${id}-test.yml`), 'utf8');
-    expect(t).toContain(`id: ${id}`);
-    expect(t).toMatch(/^valid:/m);
-    expect(t).toMatch(/^invalid:/m);
+    const rule = parse(fs.readFileSync(path.join(tpl, 'rules', `${id}.yml`), 'utf8'));
+    expect(rule).toMatchObject({ id, language: 'Tsx' });
+    const t = parse(fs.readFileSync(path.join(tpl, 'rule-tests', `${id}-test.yml`), 'utf8'));
+    expect(t.id).toBe(id);
+    expect(t.valid.length).toBeGreaterThan(0);
+    expect(t.invalid.length).toBeGreaterThan(0);
   });
 
   it('check-rules accepts the #<nr> placeholder only with --allow-placeholder', () => {
@@ -180,14 +176,12 @@ describe('ast-grep-rules opt-in anti-slop rules', () => {
   ];
   const hasAstGrep = spawnSync('ast-grep', ['--version'], { encoding: 'utf8' }).status === 0;
 
-  it.each(ids)('%s has a rule, a rule test and is listed in SKILL.md and rules.md', (id) => {
-    const rule = fs.readFileSync(path.join(opt, 'rules', `${id}.yml`), 'utf8');
-    expect(rule).toContain(`id: ${id}`);
-    const t = fs.readFileSync(path.join(opt, 'rule-tests', `${id}-test.yml`), 'utf8');
-    expect(t).toMatch(/^valid:/m);
-    expect(t).toMatch(/^invalid:/m);
-    expect(fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf8')).toContain(`\`${id}\``);
-    expect(fs.readFileSync(path.join(skill, 'references/rules.md'), 'utf8')).toContain(id);
+  it.each(ids)('%s has a rule and a rule test with a valid and an invalid case', (id) => {
+    const rule = parse(fs.readFileSync(path.join(opt, 'rules', `${id}.yml`), 'utf8'));
+    expect(rule.id).toBe(id);
+    const t = parse(fs.readFileSync(path.join(opt, 'rule-tests', `${id}-test.yml`), 'utf8'));
+    expect(t.valid.length).toBeGreaterThan(0);
+    expect(t.invalid.length).toBeGreaterThan(0);
   });
 
   it('none is part of the starter set', () => {

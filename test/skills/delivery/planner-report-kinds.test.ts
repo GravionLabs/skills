@@ -28,11 +28,4 @@ describe('planner readiness of research and review issues', () => {
     }
     expect(list.some((p) => p.includes('Cost limit:'))).toBe(true);
   });
-
-  it.each(['check.md', 'refine.md'])('%s sends both labels to that list', (file) => {
-    const text = read(`delivery/planner/references/${file}`);
-    for (const term of ['flow:research', 'flow:review', '## Research and review']) {
-      expect(text.indexOf(term)).toBeGreaterThan(-1);
-    }
-  });
 });

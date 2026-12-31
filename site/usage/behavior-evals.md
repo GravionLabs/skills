@@ -17,12 +17,11 @@ The default scenario is `evals/behavior/code-review-duplicated-code`. `-Ref` rep
 
 A folder in `evals/behavior/` with `scenario.json` (schema `evals/behavior/scenario.schema.json`) and a `skeleton/` folder: `prompt` (an organic request), `skeleton` (the project the candidate works in), `criteria` (3–6, each scored 0, 1 or 2), `variants` (two names with a ref each) and `skill` (the folder the variants differ in). The criteria stay in `scenario.json`; they never reach a candidate.
 
-The five skills that sessions load most often each have a scenario:
+The four skills that sessions load most often each have a scenario:
 
 | Scenario                      | Skill                 |
 | ----------------------------- | --------------------- |
 | `deliver-pull-request-plan`   | `deliver`             |
-| `deliver-review-verdict`      | `deliver-review`      |
 | `github-pull-request-body`    | `github-pull-request` |
 | `code-review-unsafe-download` | `code-review`         |
 | `github-issue-pbi`            | `github-issue`        |
@@ -33,9 +32,9 @@ The `<lang>-order-return` scenarios (`cs`, `go`, `ts`, `py`, `rs`, `ng`) compare
 
 ## Without the skill
 
-The ref `none` is the variant without the skill: its candidates get the skeleton and no skill folder. The five scenarios above name it `without` and compare it with `with` (`HEAD`). `-DryRun` lists both variants with their candidate command and says whether the skill folder is present.
+The ref `none` is the variant without the skill: its candidates get the skeleton and no skill folder. The four scenarios above name it `without` and compare it with `with` (`HEAD`). `-DryRun` lists both variants with their candidate command and says whether the skill folder is present.
 
-In both directions of a comparison the candidate copy of `SKILL.md` loses `disable-model-invocation`: a skill only a person may invoke (`deliver`, `deliver-review`) could not load from the organic prompt, and the variants would not differ.
+In both directions of a comparison the candidate copy of `SKILL.md` loses `disable-model-invocation`: a skill only a person may invoke (`deliver`) could not load from the organic prompt, and the variants would not differ.
 
 Candidates have no shell: the prompts ask for the text a session would produce (plan, verdict, issue), so a score says nothing about the scripts of a skill. Only the folder under test is installed, not the skills it composes.
 
@@ -105,11 +104,10 @@ A run is `variants × -Runs` candidate sessions (default 6) plus one judge sessi
 | Scenario                      | Skill                 | Mean without | Mean with | Criteria improved |
 | :---------------------------- | :-------------------- | -----------: | --------: | :---------------- |
 | `deliver-pull-request-plan`   | `deliver`             |         0.72 |      1.95 | 5 of 6            |
-| `deliver-review-verdict`      | `deliver-review`      |         0.95 |      1.95 | 4 of 6            |
 | `github-pull-request-body`    | `github-pull-request` |         0.83 |      1.78 | 5 of 6            |
 | `code-review-unsafe-download` | `code-review`         |         1.33 |      1.95 | 3 of 6            |
 | `github-issue-pbi`            | `github-issue`        |         0.67 |      2.00 | 5 of 6            |
 
 No criterion got worse with the skill. Every skill changed the result measurably, so no skill gets a follow-up for "changes nothing".
 
-Criteria the model meets without the skill (both means 2, candidates to cut from the skill text): `deliver` `branch`; `deliver-review` `security`, `data-not-orders`; `code-review` `traversal`, `unrequested`, `no-filler`; `github-issue` `criteria`; `github-pull-request` `no-invention`. The one criterion the skill does not reach: `github-pull-request` `summary-visual` (0.67 with the skill).
+Criteria the model meets without the skill (both means 2, candidates to cut from the skill text): `deliver` `branch`; `code-review` `traversal`, `unrequested`, `no-filler`; `github-issue` `criteria`; `github-pull-request` `no-invention`. The one criterion the skill does not reach: `github-pull-request` `summary-visual` (0.67 with the skill).

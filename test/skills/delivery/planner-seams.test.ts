@@ -15,7 +15,6 @@ describe('planner test seams (#956)', () => {
 
   it.each([
     'skills/delivery/planner/references/slicing.md',
-    'skills/delivery/planner/references/plan-schema.md',
     '.github/ISSUE_TEMPLATE/pbi.md',
     'site/guides/plan-an-issue.md',
   ])('%s states the Tests line with unit tests first', (file) => {
@@ -34,24 +33,6 @@ describe('planner test seams (#956)', () => {
       expect(quality.indexOf(heading)).toBeGreaterThan(-1);
     },
   );
-
-  it('plan-schema.md documents items[].seam and the Tests line', () => {
-    const row = read(`${dir}/plan-schema.md`)
-      .split('\n')
-      .find((l) => l.startsWith('| `items[].seam`'))!;
-    expect(row).toContain('Tests: <seam>');
-    expect(row).toMatch(/String/);
-  });
-
-  it('SKILL.md step 5 points to the seams section', () => {
-    expect(read('delivery/planner/SKILL.md')).toContain('`## Test seams`');
-  });
-
-  it('test-quality.md names the seam of the issue', () => {
-    expect(read('shared/implementation/references/test-quality.md')).toMatch(
-      /seam of the issue[\s\S]*Tests: <seam>/,
-    );
-  });
 });
 
 describe('planner ADR first slicing (#934)', () => {

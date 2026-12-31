@@ -20,40 +20,7 @@ describe('dotnet-aspire skill', () => {
     },
   );
 
-  it('names both AppHost forms and the case where Aspire does not fit', () => {
-    expect(skill).toContain('apphost.cs');
-    expect(skill).toContain('Aspire.AppHost.Sdk');
-    expect(skill).toContain('Tauri');
-  });
-
-  it('covers the resource, telemetry and coexistence topics', () => {
-    const resources = read('references/resources.md');
-    for (const term of [
-      'Postgres 18',
-      'AddValkey',
-      'WithRealmImport',
-      'AddContainer',
-      'AddProject',
-      'AddViteApp',
-      'AddExecutable',
-      'WaitFor',
-      'AddParameter',
-    ]) {
-      expect(resources).toContain(term);
-    }
-    const telemetry = read('references/telemetry.md');
-    for (const term of [
-      'ServiceDefaults',
-      '@opentelemetry/sdk-node',
-      'opentelemetry-otlp',
-      'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT',
-    ]) {
-      expect(telemetry).toContain(term);
-    }
-    expect(read('references/coexistence.md')).toContain('ADR');
-  });
-
-  it('is loaded by cs-implementation only on the aspire framework line', () => {
+  it('is named by cs-implementation on one line only', () => {
     const impl = fs
       .readFileSync(
         path.resolve(__dirname, '../../../skills/dotnet/cs-implementation/SKILL.md'),
@@ -62,6 +29,5 @@ describe('dotnet-aspire skill', () => {
       .split('\n');
     const lines = impl.filter((l) => l.includes('dotnet-aspire'));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('frameworks: ["aspire"]');
   });
 });

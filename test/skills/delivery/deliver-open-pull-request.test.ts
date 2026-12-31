@@ -9,7 +9,7 @@ import {
 
 const issueText = '# [PBI] feat(deliver): a script opens it\n\n## Risk\n\nLevel: medium. Why.\n';
 const body = (risk: string) =>
-  `## Summary\n\nx\n\n## Changes\n\n- y\n\n## Verification\n\nok\n\n## Risk\n\n${risk}\n\n## Visual proof\n\nNone: no UI.\n`;
+  `## Summary\n\nx\n\n## Changes\n\n- y\n\n## Verification\n\nok\n\n## Risk\n\n${risk}\n`;
 const input = (risk: string, run?: string) => ({
   issue: 7,
   base: 'release/next',
@@ -54,6 +54,10 @@ describe('open-pull-request', () => {
   it('takes a body without a risk level, or below the level of the issue', () => {
     expect(refusal(body('Fine.'))).toBeUndefined();
     expect(refusal(body('Level: low.'))).toBeUndefined();
+  });
+
+  it('takes a body of an older session with a section it no longer asks for', () => {
+    expect(refusal(`${body('Level: low.')}\n## Visual proof\n\nN/A: no UI\n`)).toBeUndefined();
   });
 
   it('refuses a body without a required section, before any call', () => {

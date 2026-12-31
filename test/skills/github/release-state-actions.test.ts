@@ -229,20 +229,3 @@ describe('Get-ReleaseState.ps1', () => {
     expect(r.stdout).toBe('');
   });
 });
-
-describe('github-release references/finish.md step 4', () => {
-  const read = (file: string) =>
-    fs.readFileSync(path.join(root, 'skills/github/github-release', file), 'utf8');
-  const skill = read('SKILL.md') + read('references/finish.md');
-  const step4 = skill.split('\n').find((l) => l.startsWith('4. Report the PR URL')) ?? '';
-
-  it('names the merge command and the fast-forward path', () => {
-    expect(step4).toContain('gh pr merge <nr> --merge');
-    expect(step4).toContain('fast-forward');
-  });
-
-  it('never waits for the user in the fork', () => {
-    expect(skill).not.toMatch(/when the user confirms/i);
-    expect(skill).not.toContain('gh pr view <nr> --json merged');
-  });
-});

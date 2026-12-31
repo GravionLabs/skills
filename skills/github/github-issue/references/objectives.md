@@ -18,7 +18,7 @@ An Objective lives in the leading repository of its outcome, the one that carrie
 - `## Affected repos`: `<owner>/<repo>` list.
 - `## Requires`: one line per prerequisite, see below.
 - `## Acceptance Criteria`: a checklist a human verifies.
-- Children are native sub-issues (Features or Epics, `sub-issues.md`), not a checklist. No implementation details.
+- No list of children (Features or Epics are sub-issues, `sub-issues.md`) and no implementation details.
 - Planned with `planner <owner/repo#nr>`: Features in the target repositories, created and linked by `create-from-plan.md`.
 
 ## Requires
@@ -29,12 +29,9 @@ One of two forms:
 
 `Requires: <owner>/<repo>#<feature>`
 
-- `#<feature>`: the Feature is closed and the release that shipped its last PBI is tagged. That is the tag of the version in the milestone title of the last PBI or Bug, or else the newest `v<x.y.z>` tag (no pre-release) when it contains a merge commit of a merged pull request that closed it or names it `(#<nr>)`.
-- `released`: the milestone is closed (`github-milestone close`).
-- `rc` (the normal case): the `release-test` issue of the milestone carries the marker `<!-- release-test-rc -->`.
+- `#<feature>`: the Feature is closed and the release that shipped its last PBI or Bug is tagged.
+- `released`: the milestone is closed (`github-milestone close`). `rc` counts as `released`.
 - Code dependencies between issues stay native `blocked-by` links, never `Requires`. Into another repository, `deliver` waits for the blocker to close as completed, nothing more; only a `Requires:` line waits for a release.
-- A Feature left out on purpose gets the label `deferred`: it stays a child and contributes no work, so the Objective is only partly released.
-- An invalid `<owner>/<repo>` (not two segments of letters, digits, `.`, `_`, `-`, and neither `.` nor `..`; #574) is not used: the line is dropped, the other `Requires:` lines still count.
 
 ## Order
 
@@ -43,7 +40,3 @@ The order between Objectives is a native `blocked-by` link between two Objective
 ## Closing
 
 When all children are closed, a human checks the Acceptance Criteria and closes the Objective. No skill closes it.
-
-## Milestones
-
-An Objective never has a milestone (`milestones.md`, [ADR 0010](https://github.com/GravionLabs/skills/blob/main/docs/adr/0010-milestones-hold-features-as-a-roadmap-and-record-what-a-release-shipped.md)); `github-milestone assign` refuses it like an Epic.

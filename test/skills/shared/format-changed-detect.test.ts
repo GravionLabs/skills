@@ -153,10 +153,10 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 de
     expect(calls()).toEqual(['ktlint --format A.kt', 'swift format --in-place B.swift']);
     fs.rmSync(log(), { force: true });
     await go(dir, ['-Check']);
-    expect(calls()).toEqual(['ktlint A.kt', 'swift format lint B.swift']);
+    expect(calls()).toEqual(['ktlint A.kt', 'swift format lint --strict B.swift']);
     fs.rmSync(log(), { force: true });
     await go(dir, ['-Lint']);
-    expect(calls()).toEqual(['ktlint A.kt', 'swift format lint B.swift']);
+    expect(calls()).toEqual(['ktlint A.kt', 'swift format lint --strict B.swift']);
   });
 
   it('files under src-tauri/gen/ run nothing, also with an explicit -Command', async () => {

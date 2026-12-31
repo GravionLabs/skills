@@ -5,14 +5,9 @@ const skillDir = path.resolve(__dirname, '../../../skills/github/github-release'
 const read = (p: string) => fs.readFileSync(p, 'utf8');
 
 const skill = read(path.join(skillDir, 'references/finish.md'));
-const help = read(path.join(skillDir, 'references/help.md'));
 const guide = read(path.resolve(__dirname, '../../../site/guides/release.md'));
 
-const docs: [string, string][] = [
-  ['references/finish.md', skill],
-  ['references/help.md', help],
-  ['site/guides/release.md', guide],
-];
+const docs: [string, string][] = [['site/guides/release.md', guide]];
 
 describe('github-release milestone hint after the release tag', () => {
   it.each(docs)('%s points to close M<n> and create of the next M', (_name, text) => {
@@ -27,13 +22,6 @@ describe('github-release milestone hint after the release tag', () => {
     expect(text).toMatch(/[Ll]egacy/);
     expect(text).toMatch(/\/github-milestone close (<x\.y\.z>|\d+\.\d+\.\d+) \[--move-to <next>\]/);
     expect(text).toMatch(/create.{0,10} the next `x\.y\.z`/);
-  });
-
-  it('references/finish.md takes the version from the tag and picks the branch from a read-only milestone list', () => {
-    expect(skill).toContain('pwsh ../github-milestone/scripts/Get-Milestones.ps1 -Mode list');
-    expect(skill).toMatch(/version comes from the tag/);
-    expect(skill).toMatch(/open `x\.y\.z` milestone with `tagged: true`/);
-    expect(skill).toMatch(/Neither, or `github-milestone` not installed: no hint/);
   });
 
   it('the referenced milestone script exists', () => {
@@ -55,7 +43,7 @@ describe('release routine creates the next milestone before close --move-to', ()
 
   const segments = (text: string) => text.split('\n').flatMap((line) => line.split(/(?<=[.;])\s+/));
 
-  it.each(texts)('%s says why: --move-to needs an existing open target', (_name, text) => {
+  it.each(docs)('%s says why: --move-to needs an existing open target', (_name, text) => {
     expect(text).not.toMatch(/tag, `close`, then `create`/);
     expect(text).toMatch(/--move-to.{0,80}(exist|open)|(exist|open).{0,80}--move-to/);
   });
@@ -77,14 +65,14 @@ describe('release routine creates the next milestone before close --move-to', ()
     if (close >= 0 && create >= 0) expect(create).toBeLessThan(close);
   });
 
-  it.each([
-    ['site/guides/release.md', guide],
-    ['github-release finish.md', skill],
-  ])('%s legacy hint creates before close', (_name, text) => {
-    expect(text).toMatch(
-      /`create` the next `x\.y\.z` milestone first, then `\/github-milestone close/,
-    );
-  });
+  it.each([['site/guides/release.md', guide]])(
+    '%s legacy hint creates before close',
+    (_name, text) => {
+      expect(text).toMatch(
+        /`create` the next `x\.y\.z` milestone first, then `\/github-milestone close/,
+      );
+    },
+  );
 });
 
 describe('migrating legacy milestones (#243)', () => {

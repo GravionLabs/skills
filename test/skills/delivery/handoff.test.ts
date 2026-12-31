@@ -2,6 +2,7 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { groupSkills } from '../../helpers/marketplace';
 import { expectSkillHelp } from '../../helpers/skill-help';
 
 const root = path.resolve(__dirname, '../../..');
@@ -15,15 +16,10 @@ describe('handoff skill', () => {
   });
 
   it('is user-invoked and within 100 lines', () => {
-    expect(skill).toContain('disable-model-invocation: true');
-    expect(skill).toContain("opencode/autoinvoke: 'false'");
+    const frontmatter = /^---\n([\s\S]*?)\n---/.exec(skill)?.[1] ?? '';
+    expect(/^disable-model-invocation: true$/m.test(frontmatter)).toBe(true);
+    expect(/^ {2}opencode\/autoinvoke: 'false'$/m.test(frontmatter)).toBe(true);
     expect(skill.trimEnd().split('\n').length).toBeLessThanOrEqual(100);
-  });
-
-  it('names the file pattern, temp dir and absolute path report', () => {
-    expect(skill).toContain('handoff-<yyyy-mm-dd>-<slug>.md');
-    expect(skill).toContain('OS temp dir');
-    expect(skill).toContain('absolute path');
   });
 
   it('template has the six sections in order', () => {
@@ -56,22 +52,15 @@ describe('handoff skill', () => {
     },
   );
 
-  it('links instead of copying and redacts', () => {
-    expect(skill).toContain('Link, do not copy');
-    expect(skill).toContain('<REDACTED>');
-    expect(fs.readFileSync(path.join(dir, 'references/redaction.md'), 'utf-8')).toContain(
-      '<REDACTED>',
-    );
-  });
-
   it('is listed in the marketplace, groups.json and README', () => {
-    const mp = fs.readFileSync(path.join(root, '.claude-plugin/marketplace.json'), 'utf-8');
-    const groups = fs.readFileSync(
-      path.join(root, 'skills/delivery/skills-manage/scripts/groups.json'),
-      'utf-8',
-    );
-    expect(mp).toContain('./skills/delivery/handoff');
-    expect(groups).toContain('"handoff"');
+    const groups = JSON.parse(
+      fs.readFileSync(
+        path.join(root, 'skills/delivery/skills-manage/scripts/groups.json'),
+        'utf-8',
+      ),
+    ) as Record<string, string[]>;
+    expect(groupSkills('delivery').includes('handoff')).toBe(true);
+    expect(groups.delivery.includes('handoff')).toBe(true);
     expect(fs.readFileSync(path.join(root, 'README.md'), 'utf-8')).toContain('`handoff`');
   });
 });

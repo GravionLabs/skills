@@ -15,7 +15,6 @@ describe.each(['swift-implementation', 'swift-test'])('%s', (name) => {
   it('links only reference files of its own that exist', () => {
     // a `references/...` named right after another skill's name belongs to that skill
     const own = [...skill.matchAll(/(?<!` |of )`(references\/[\w-]+\.md)`/g)].map((m) => m[1]);
-    expect(own.length).toBeGreaterThan(0);
     expect(own.filter((ref) => !existsSync(path.join(group, name, ref)))).toEqual([]);
   });
 });

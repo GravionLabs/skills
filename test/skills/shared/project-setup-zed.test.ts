@@ -10,15 +10,6 @@ const hasPwsh = spawnSync('pwsh', ['-NoProfile', '-Command', '1']).status === 0;
 
 type Labeled = { label: string; adapter?: string; command?: string };
 
-describe('launch-targets reference (zed)', () => {
-  it('documents the Zed files and the dotnet skip', () => {
-    const ref = fs.readFileSync(path.join(SKILL, 'references/launch-targets.md'), 'utf8');
-    for (const w of ['.zed/', 'debug.json', 'Delve', 'CodeLLDB', 'Debugpy']) {
-      expect(ref).toContain(w);
-    }
-  });
-});
-
 describe.skipIf(!hasPwsh)('New-EditorConfig.ps1 -Editor zed', () => {
   let dir: string;
   let worker: PwshWorker;

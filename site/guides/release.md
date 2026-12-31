@@ -15,8 +15,7 @@ From a milestone to a release on `main`: plan Features into it, cut `release/nex
 flowchart LR
   C[cut release/next] --> M[Features in milestone M003]
   M --> D["deliver-loop M003"]
-  D --> T[retro]
-  T --> F[release PR]
+  D --> F[release PR]
   F --> P[a person merges into main]
   P --> G[publish gate]
   G --> X[milestone closed]
@@ -31,8 +30,6 @@ Cut a release.
 `github-release cut` creates the rolling `release/next` from `main`. A branch that holds unreleased work is never reset; a released one is moved to `main` by a fast-forward; a fresh one is left as it is. When no `M<nnn>` milestone is open, `cut` creates the next one, so every merge has a milestone to land in. PBI pull requests target this branch. Rules for the branch types and merge methods: `references/release-branches.md` of `github-issue`.
 
 ## 2. Create and inspect the milestone
-
-To spread many open issues over several releases first, plan them with [`/roadmap`](roadmap.md); it sets the `M<nnn>` milestones and keeps `ROADMAP.md`.
 
 Milestones are the releases: the planned ones hold Features as a roadmap, and every merge records what shipped ([milestones](../delivery/model.md#issue-levels-and-milestones)). Name them `M<nnn>` or `M<nnn> <Topic>` (`nnn` a three-digit number, `M001` to `M999`; optional topic, no version; `M003 Market data`; the lookup accepts `M11` for `M011`, and `create -Name M15` creates `M015`); on close the version is added at the end (`M003 Market data (x.y.z)`). The number sets the order, the topic is ignored for it and `M003` finds `M003 Market data`. Existing `x.y.z` titles stay valid.
 
@@ -53,9 +50,9 @@ deliver-loop M003
 
 The open PBIs and Bugs below the Features of the milestone are delivered into `release/next` ([deliver guide](deliver.md#the-loop)): a fresh session per issue, a review session per pull request, and a merge once the review approved and the checks are green ([gates](../delivery/model.md#gates)). `deliver-loop <nr>` with the number of a Feature delivers that Feature.
 
-## 4. Retro and release pull request
+## 4. Release pull request
 
-When nothing is left, run the [retro](learn-from-runs.md#after-a-milestone) of the milestone if you want one. The release pull request from `release/next` into `main` comes from the workflow or `github-release finish`; a person merges it. From a retro comment, tick the drafts and lessons you want and run `retro file <comment url>`. Review the whole diff `origin/main...origin/release/next` there (`code-review` can do it). Details: [delivery reference](../delivery.md#release-pull-request).
+The release pull request from `release/next` into `main` comes from the workflow or `github-release finish`; a person merges it. Review the whole diff `origin/main...origin/release/next` there (`code-review` can do it). Details: [delivery reference](../delivery.md#release-pull-request).
 
 ## 5. Finish: release PR and changelog
 
@@ -69,7 +66,7 @@ Finish the release with an updated changelog.
 
 ### Changelog
 
-On first use `finish` installs git-cliff, creates `cliff.toml` from its template and adds a `changelog` script (`references/cliff-setup.md` of `github-release`). It does not edit `CHANGELOG.md`: the release job on `main` regenerates it with git-cliff, tags the version, publishes it and closes the issues of the release's PRs. Commit titles produced by `github-issue` and `github-pull-request` already follow the conventional-commit format git-cliff expects. `/github-release help` prints the usage.
+`finish` does not edit `CHANGELOG.md`: the release job on `main` regenerates it with git-cliff, tags the version, publishes it and closes the issues of the release's PRs. Commit titles produced by `github-issue` and `github-pull-request` already follow the conventional-commit format git-cliff expects. `/github-release help` prints the usage.
 
 ## 6. A person merges into `main`
 
@@ -113,11 +110,11 @@ A hotfix goes straight into `main` and must come back into `release/next`, other
 
 1. Branch from `release/next`, merge `origin/main`. `CHANGELOG.md` takes the side of `main`, which holds the released entries. Every other conflict is resolved by content, so that the hotfix keeps its effect; when that is not clear, the skill stops and shows you the conflicting files and the commits of `main`.
 2. Open a PR into `release/next` with `Closes #<issue>` in the body. The body lists each conflict and how it was resolved.
-3. Allow the `merge` method in the ruleset for this one PR, merge with `gh pr merge <nr> --merge`, set the ruleset back to `squash` only.
+3. Merge with `gh pr merge <nr> --merge`. The ruleset must allow `merge` beside `squash`, as the one of GravionLabs/ci does (`Set-RepoRulesets.ps1`).
 
 With a [merge queue](#merge-queue) on the branch, merge the back-merge past it with `gh pr merge <nr> --merge --admin` (you need to be in the bypass list of the ruleset); the ruleset stays as it is.
 
-The skill never changes the ruleset; the decision is per back-merge, not a permanent `merge` method. Details: back-merge section of `github-release`.
+The skill never changes the ruleset. Details: `references/back-merge.md` of `github-release`.
 
 ## Ruleset on `release/next`
 
@@ -134,7 +131,7 @@ Settings, in the UI under **Settings > Rules > Rulesets > New ruleset > New bran
 - Name `release/next`, enforcement **Active**.
 - **Bypass list**: the repository admin role only, mode always. `github-release` pushes the fast-forward of `release/next` as the owner; no bypass for apps or other roles.
 - **Target branches**: add target, include exactly `refs/heads/release/next` (a `release/**` pattern would also cover `release/<x.y>` maintenance branches).
-- **Require a pull request before merging**, allowed merge methods **Squash** only (PBI branches squash into the release branch).
+- **Require a pull request before merging**, allowed merge methods **Squash** and **Merge** (PBI branches squash into the release branch; the back-merge after a hotfix is a merge commit).
 - **Require status checks to pass**: add your CI checks by name; leave "Require branches to be up to date" off unless you want a rebase per PBI.
 - **Block force pushes** on. Turn **Restrict deletions** on: `github-release` moves `release/next` by a fast-forward and never deletes it. The rule alone does not keep the branch, see below.
 
@@ -158,7 +155,7 @@ gh api repos/{owner}/{repo}/rulesets --method POST --input - <<'JSON'
         "require_code_owner_review": false,
         "require_last_push_approval": false,
         "required_review_thread_resolution": false,
-        "allowed_merge_methods": ["squash"] } },
+        "allowed_merge_methods": ["merge", "squash"] } },
     { "type": "required_status_checks",
       "parameters": {
         "strict_required_status_checks_policy": false,

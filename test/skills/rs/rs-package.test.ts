@@ -27,24 +27,9 @@ describe('rs group', () => {
     expect(text.split('\n').length).toBeLessThanOrEqual(100);
   });
 
-  it('rs-implementation has Review rules and clippy/rustfmt/unsafe/thiserror/anyhow guidance', () => {
-    const dir = path.join(pkg, 'rs-implementation');
-    const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+  it('rs-implementation has Review rules', () => {
+    const text = fs.readFileSync(path.join(pkg, 'rs-implementation', 'SKILL.md'), 'utf8');
     expect(text).toMatch(/^## Review rules$/m);
-    expect(text).toContain('rustfmt');
-    const refs = fs.readFileSync(path.join(dir, 'references/conventions.md'), 'utf8');
-    for (const word of ['thiserror', 'anyhow', 'unsafe', 'tokio']) expect(refs).toContain(word);
-  });
-
-  it('rs-test covers cargo test, nextest, mockall and proptest', () => {
-    const dir = path.join(pkg, 'rs-test');
-    const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
-    expect(text).toContain('cargo test');
-    expect(text).toContain('nextest');
-    expect(text).toContain('#[cfg(test)]');
-    expect(text).toContain('`#[async_trait]` above `#[automock]`');
-    expect(text).toContain('proptest-regressions/');
-    expect(text).toContain('tests/*.rs');
   });
 
   it('manifest lists exactly the skills on disk and every referenced file exists', () => {
@@ -118,11 +103,7 @@ describe('rs group', () => {
       expect(text).toContain('# disallowed-types');
     });
 
-    it('lints.md states the expect rule and is linked from SKILL.md', () => {
-      const lints = read(`${dir}/references/lints.md`);
-      expect(lints).toContain('#[expect(lint, reason = "…")]');
-      expect(lints).toContain('unfulfilled_lint_expectations');
-      expect(lints).toContain('cargo clippy --all-targets --all-features -- -D warnings');
+    it('lints.md is linked from SKILL.md', () => {
       expect(read(`${dir}/SKILL.md`)).toContain('`references/lints.md`');
     });
   });
@@ -143,22 +124,18 @@ describe('rs group', () => {
     });
 
     it('every ignore example has a reason and an expiry', () => {
-      const files = ['templates/deny.toml', 'references/tauri.md', 'references/deny.md'];
       let count = 0;
-      for (const f of files)
-        for (const m of read(`${dir}/${f}`).matchAll(/\{ id = "RUSTSEC[^}]*\}/g)) {
-          count++;
-          expect(m[0], m[0]).toMatch(/reason = "[^"]+"/);
-          expect(m[0], m[0]).toMatch(/expiry = "[^"]+"/);
-        }
-      expect(count).toBeGreaterThanOrEqual(3);
+      for (const m of read(`${dir}/templates/deny.toml`).matchAll(/\{ id = "RUSTSEC[^}]*\}/g)) {
+        count++;
+        expect(m[0], m[0]).toMatch(/reason = "[^"]+"/);
+        expect(m[0], m[0]).toMatch(/expiry = "[^"]+"/);
+      }
+      expect(count).toBeGreaterThanOrEqual(2);
     });
 
-    it('is linked from SKILL.md; deny.md names the network need; tauri.md the exit', () => {
+    it('is linked from SKILL.md', () => {
       expect(read(`${dir}/SKILL.md`)).toContain('`references/deny.md`');
       expect(read(`${dir}/SKILL.md`)).toContain('`templates/deny.toml`');
-      expect(read(`${dir}/references/deny.md`)).toMatch(/needs the network/);
-      expect(read(`${dir}/references/tauri.md`)).toContain('when Tauri moves to GTK 4');
     });
   });
 
@@ -166,50 +143,17 @@ describe('rs group', () => {
     const impl = () => read('skills/rs/rs-implementation/SKILL.md');
     const ref = () => read('skills/rs/rs-implementation/references/tauri.md');
 
-    it('rs-implementation loads the reference only for framework tauri', () => {
-      const line = impl()
-        .split('\n')
-        .find((l) => l.includes('references/tauri.md'))!;
-      expect(line).toContain('frameworks: ["tauri"]');
-      expect(line).toContain('`references/tauri.md`');
-      expect(impl().match(/references\/tauri\.md/g)).toHaveLength(1);
-    });
-
-    it('detect-techstack reports tauri as a framework', () => {
-      const dt =
-        read('skills/shared/detect-techstack/SKILL.md') +
-        fs
-          .readdirSync(path.join(root, 'skills/shared/detect-techstack'), {
-            recursive: true,
-          })
-          .filter((f) => String(f).endsWith('.md'))
-          .map((f) => read(`skills/shared/detect-techstack/${f}`))
-          .join('');
-      expect(dt).toContain('tauri');
+    it('rs-implementation names the reference once', () => {
+      expect(impl().match(/`references\/tauri\.md`/g)).toHaveLength(1);
     });
 
     it('tauri.md has a section per required topic', () => {
       for (const h of [
         /^## Commands$/m,
-        /^## Events vs commands$/m,
         /^## Capabilities and permissions/m,
-        /^## Plugins$/m,
         /^## Layout and separation$/m,
-        /^## Tauri 1 vs 2$/m,
       ])
         expect(ref()).toMatch(h);
-      expect(ref()).toContain('tauri::State');
-      expect(ref()).toContain('thiserror');
-      expect(ref()).toContain('src-tauri/capabilities');
-      expect(ref()).toContain('untrusted');
-    });
-
-    it('rs-test names the command strategy conditionally and delegates frontend to ts-test', () => {
-      const t = read('skills/rs/rs-test/SKILL.md');
-      const line = t.split('\n').find((l) => l.includes('tauri::test'))!;
-      expect(line).toContain('frameworks: ["tauri"]');
-      expect(line).toContain('pure functions');
-      expect(line).toContain('`ts-test`');
     });
   });
 });

@@ -12,16 +12,42 @@
         "required": ["file", "line", "title", "why"],
         "additionalProperties": false,
         "properties": {
-          "file": { "type": "string", "minLength": 1 },
-          "line": { "type": "integer", "minimum": 1 },
-          "title": { "type": "string", "minLength": 1 },
-          "why": { "type": "string", "minLength": 1 },
-          "rule": { "enum": ["adr-missing", "spec-drift"] },
-          "evidence": { "enum": ["stated", "cited", "reasoned", "ran", "reproduced"] }
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Path relative to the repository root."
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1-based line in the new version of the file."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The defect in one line."
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Which criterion or defect class it breaks, and the fix direction."
+          },
+          "evidence": {
+            "enum": ["stated", "cited", "reasoned", "ran", "reproduced"],
+            "description": "How strong the proof of the defect is (references/reviewer-contract.md, Evidence)."
+          }
         }
-      }
+      },
+      "description": "Findings that must be fixed before merge; empty when none."
     },
-    "notes": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Non-blocking observations, one string each."
+    },
     "spec": {
       "type": "array",
       "items": {
@@ -29,12 +55,28 @@
         "required": ["kind", "criterion", "file", "detail"],
         "additionalProperties": false,
         "properties": {
-          "kind": { "enum": ["missing", "unrequested", "wrong"] },
-          "criterion": { "type": "string", "minLength": 1 },
-          "file": { "type": "string", "minLength": 1 },
-          "detail": { "type": "string", "minLength": 1 }
+          "kind": {
+            "enum": ["missing", "unrequested", "wrong"],
+            "description": "missing: not or partly implemented; unrequested: behavior no criterion asks for; wrong: looks implemented, behaves differently."
+          },
+          "criterion": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The criterion quoted; for unrequested the nearest one, or none."
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Path relative to the repository root."
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What is missing, extra or wrong."
+          }
         }
-      }
+      },
+      "description": "The findings against the acceptance criteria, by axis; they repeat blocking items and notes."
     }
   }
 }

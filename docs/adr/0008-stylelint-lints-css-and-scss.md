@@ -13,7 +13,7 @@ ADR 0006 makes oxlint and oxfmt the standard. oxlint lints only JS and TS (and t
 
 - Stylelint with `stylelint-config-standard-scss` is the standard for CSS and SCSS lint. oxfmt stays the formatter for those files.
 - `setup-oxc-husky` sets Stylelint up in every Angular project; for a plain TypeScript project it is optional (`-Stylelint`).
-- The rules are the former Biome CSS rules (`declaration-block-no-duplicate-properties`, `selector-pseudo-element-no-unknown` allowing `ng-deep`) plus the token rules of `ng-implementation` `references/style-lint.md`. The config has one source: `setup-oxc-husky/templates/stylelint.config.mjs`.
+- The rules are the former Biome CSS rules (`declaration-block-no-duplicate-properties`, `selector-pseudo-element-no-unknown` allowing `ng-deep`) plus the token rules (no raw colors or font sizes). The config has one source: `setup-oxc-husky/templates/stylelint.config.mjs`.
 - `implementation` lints changed `.css` and `.scss` files with Stylelint once `stylelint.config.*` exists.
 
 ## Consequences

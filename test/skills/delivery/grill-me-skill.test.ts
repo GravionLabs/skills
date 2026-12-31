@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { groupSkills } from '../../helpers/marketplace';
 
-// Structure only (docs/agents-md-refs/tests.md): sections and links, no wording.
+// Structure only: sections and links, no wording.
 const root = path.resolve(__dirname, '../../../skills');
 const dir = path.join(root, 'delivery/grill-me');
 const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
@@ -25,11 +25,6 @@ describe('grill-me SKILL.md', () => {
       '## Deferred decisions',
       '## Result',
     ]);
-  });
-
-  it('links the attribution to its source repository', () => {
-    const links = [...text.matchAll(/\]\((https?:\/\/[^)]+)\)/g)].map((m) => m[1]);
-    expect(links.includes('https://github.com/mattpocock/skills')).toBe(true);
   });
 
   it('drops the ledger, publish and runner gate artefacts', () => {

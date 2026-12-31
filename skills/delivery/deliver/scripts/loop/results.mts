@@ -1,4 +1,4 @@
-// The results of `/deliver` and `/deliver-review`: one parser per result, equal to its schema in
+// The results of `/deliver` and of a review of the loop: one parser per result, equal to its schema in
 // `schema/` (the same examples run against both). No npm dependency: the installed skill has none.
 
 export type WorkerResult = { result: 'pr' | 'question' | 'blocked'; text: string };
@@ -36,7 +36,7 @@ export function parseWorkerResult(content: string): WorkerResult | undefined {
 
 const SOURCES = ['PBI', 'Feature', 'rubric'];
 
-/** The verdict of the last message of `/deliver-review`, `undefined` for anything the schema refuses. */
+/** The verdict of the last message of a review session, `undefined` for anything the schema refuses. */
 export function parseReviewVerdict(content: string): ReviewVerdict | undefined {
   const value = json(content);
   if (!object(value) || !only(value, ['verdict', 'findings', 'unmet', 'head', 'comment']))

@@ -26,21 +26,11 @@ describe('ng-create-project script', () => {
 });
 
 describe('ng-create-project skill', () => {
-  it('names Angular 22.3+, ng test and agents-md as next step', () => {
-    expect(skill).toContain('Angular 22.3+');
-    expect(skill).toContain('`@angular/cli`** ≥ 22.3');
-    expect(skill).toContain('`ng test`');
-    expect(skill).toContain('`agents-md`');
-    expect(skill).toContain('references/mcp.md');
-    expect(skill).not.toMatch(/21|jsdom|Karma/);
-  });
-  it('lists exactly the files of templates/ in the table', () => {
+  it('has no template the CLI writes itself', () => {
     const files = readdirSync(path.join(dir, 'templates')).sort();
     expect(files).toEqual(['.nvmrc', 'package.json']);
-    for (const f of files) expect(skill).toContain(`templates/${f}`);
     for (const gone of ['tsconfig.json', 'vitest.config.ts', 'vitest.setup.ts']) {
       expect(existsSync(path.join(dir, 'templates', gone))).toBe(false);
-      expect(skill).not.toContain(`templates/${gone}`);
     }
   });
   it('stays within 100 lines', () => {

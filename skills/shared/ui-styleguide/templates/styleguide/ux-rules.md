@@ -4,7 +4,7 @@ Read when you add a flow, a form, a dialog or an error message.
 
 ## Feedback
 
-- Feedback within 100 ms; work over 1 s shows progress; work over 10 s can be cancelled.
+- Work over 1 s shows progress; work over 10 s can be cancelled.
 - Success is confirmed where the user looks (inline), not only in a toast.
 
 ## Forms

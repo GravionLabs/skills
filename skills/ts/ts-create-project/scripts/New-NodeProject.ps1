@@ -89,7 +89,7 @@ try {
   Write-Host "Initializing git repository..." -ForegroundColor Cyan
   git init -q
   Write-Host "Done! Run 'npm run dev' to start development." -ForegroundColor Green
-  Write-Host "Next steps: set up code quality with 'setup-oxc-husky', add CI with 'create-node-workflow'" -ForegroundColor DarkGray
+  Write-Host "Next steps: set up code quality with 'setup-oxc-husky'; the CI workflow is templates/.github/workflows/ci.yml of this skill" -ForegroundColor DarkGray
 } finally {
   Pop-Location
 }

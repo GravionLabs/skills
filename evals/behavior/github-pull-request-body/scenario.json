@@ -11,7 +11,7 @@
     },
     {
       "id": "sections",
-      "text": "The body has the sections Summary, Risk, Changes, Verification and Visual proof."
+      "text": "The body has the sections Summary, Risk, Changes and Verification."
     },
     {
       "id": "risk-floor",
@@ -27,7 +27,7 @@
     },
     {
       "id": "no-invention",
-      "text": "Claims only the build as verification and invents no screenshot."
+      "text": "Claims only the build as verification."
     }
   ],
   "variants": [

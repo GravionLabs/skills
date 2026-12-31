@@ -1,7 +1,5 @@
 # Slicing rules
 
-Adapted from `to-tickets` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT License, Matt Pocock). Reworded for this hub.
-
 ## Vertical slices
 
 - Each item delivers one thin end-to-end behavior and is verifiable alone: a test, command or visible result proves it without the other items.
@@ -31,8 +29,6 @@ A choice that lasts goes to the owner in `questions[]`: a new boundary, a patter
 
 ## Test seams
 
-Adapted from `tdd` and `to-spec` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT License, Matt Pocock). Reworded for this hub.
-
 Per item the plan names the public interface its unit tests go through (`items[].seam`), the behavior they cover, and then each integration test with what only it can show:
 
 - `Tests: <seam>: <behavior its unit tests cover>; integration: <flow>, <what only it can show>`
@@ -56,7 +52,7 @@ A `pbi` or `bug` body that adds code has one line in its Technical notes, one or
 
 The middle part names what decides with values in and values out, and the interface or caller between it and the database, network, clock or UI; code without I/O says `no I/O`. The boundary is what must stay true, for example which module does not import which, or which interface stays the only entry. An older line without the middle part stays valid. The line is needed for size M or L, and for size S that adds a file or a type. Documents or configuration only: no line.
 
-Before you write it, look at the size and the responsibilities of the existing files in `Touches:`. The limit of a repository is one it states (`AGENTS.md` or a file it refers to, an ADR, the config of a check such as a line limit), never a number of your own. When a file is the wrong place for the new code, or is above that limit:
+Before you write it, look at the size and the responsibilities of the existing files in `Touches:`. The limit of a repository is one it states (an `AGENTS.md`, an ADR, the config of a check such as a line limit), never a number of your own. When a file is the wrong place for the new code, or is above that limit:
 
 - name a new file in `Design:` and in `Touches:`, or
 - when the new code only fits after existing code is moved, plan a small `refactor:` item first, which `blocked_by` puts before this one.
@@ -73,12 +69,7 @@ A change touching many call sites is never one item. Plan it as:
 
 ## ADR first
 
-A PBI that needs an ADR before its implementation is split into two PBIs, never one issue with two pull requests:
-
-1. an ADR PBI (`docs: ADR <topic>`), whose pull request writes the ADR and closes it (`Closes #<n>`);
-2. an implementation PBI, `blocked_by` the ADR PBI, which holds the rest of the work.
-
-The ADR pull request of a PBI never refers to it without closing it: a reference that does not close is read as delivered.
+A PBI that needs an ADR before its implementation is split into two PBIs, never one issue with two pull requests: an ADR PBI (`docs: ADR <topic>`; with `governance` the decision PBI of `governance.md`), whose pull request writes the ADR and closes it, and an implementation PBI `blocked_by` it. The ADR pull request of a PBI never refers to it without closing it: a reference that does not close is read as delivered.
 
 ## Sizing
 
@@ -88,15 +79,6 @@ The ADR pull request of a PBI never refers to it without closing it: a reference
 | M    | one module or component with its tests, one session            |
 | L    | at the edge of one session; split it unless it cannot be split |
 
-## Skill installer files
-
-A PBI that installs, updates or syncs skills (`skills-manage`, `npx skills add` or `update`) also changes what the installer writes. List these in its `files`, or they stay stale:
-
-- `skills-lock.json`
-- `.claude/skills/<name>` (the link, a copy on Windows) and `.agents/skills/<name>/` per installed or removed skill; `.claude/skills/*` when the names are not known yet
-
-Leave out a path the repository ignores (`git check-ignore <path>`): it is local install state and in no pull request.
-
 ## The label `interactive`
 
-The label `interactive` marks work that needs a person while it is done: a portal or store, secrets, a device test. The loop skips it; deliver it in a session: `/deliver <nr>`. The plan names these PBIs (ids and titles) in the summary and the reply.
+A PBI that needs a person while it is done gets the label `interactive` (`github-issue` `## Issue Types`). The plan names these PBIs (ids and titles) in the summary and the reply.

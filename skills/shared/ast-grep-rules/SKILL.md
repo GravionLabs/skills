@@ -5,7 +5,7 @@ description: 'Keep structural bans as ast-grep rules with a reason, a replacemen
 
 A repository keeps its structural bans as ast-grep rules. A rule says why the pattern is banned, what to write instead and which issue caused the rule, and a rule test proves it. Paths are relative to this skill's directory. Node >= 22.18 runs the check script (`.mts`, no build).
 
-The binary is `ast-grep`. Never call `sg`: on Linux it is the shadow-utils command. No template or script of this skill uses it.
+The binary is `ast-grep`. Never call `sg`: on Linux it is the shadow-utils command.
 
 ## When to add a rule
 
@@ -13,32 +13,24 @@ Only after a real incident or a review finding that a pattern should not return.
 
 ## Layout in the target repository
 
-- `sgconfig.yml` at the root (`templates/sgconfig.yml`): `ruleDirs: [ast-grep/rules]`, `testConfigs: [{testDir: ast-grep/rule-tests}]`.
+- `sgconfig.yml` at the root: copy `templates/sgconfig.yml`.
 - One rule per file in `ast-grep/rules/<id>.yml` (`templates/rule.yml`); `id` is kebab-case and unique.
-- One rule test per rule in `ast-grep/rule-tests/<id>-test.yml` (`templates/rule-test.yml`) with `valid` and `invalid` snippets; its `id` is the rule's id.
+- One rule test per rule in `ast-grep/rule-tests/<id>-test.yml` (`templates/rule-test.yml`) with `valid` and `invalid` snippets.
 
 ## Message rule
 
-Every `message` has three parts, in this form:
-
-`Why: <the reason>. Instead: <the replacement>. See #123.`
-
-The number is the issue or PR that caused the rule. A message the reader cannot act on is a blocking finding in review.
+Every `message` has the form `Why: <the reason>. Instead: <the replacement>. See #123.`; the number is the issue or PR that caused the rule. A message the reader cannot act on is a blocking finding in review.
 
 ## Add a rule
 
 1. Write the failing case as an `invalid` snippet in the rule test first.
 2. Write the rule and the message; `ast-grep test` passes, `ast-grep scan` lists the violations in the code.
 3. Fix the violations in the same change (or baseline them with the `ratchet` skill when there are many).
-4. Run `node scripts/check-rules.mts [--config sgconfig.yml]`: exit 1 names every rule whose message lacks the reason, the replacement or the issue, or that has no rule test of its id; exit 2 on a usage error or a missing `sgconfig.yml`.
+4. Run `node scripts/check-rules.mts [--config sgconfig.yml]`; its output names what a rule lacks.
 
 ## Gate
 
-Wire the three commands as `checks` entries of `.agents/config.json` with `fast: true` so `implementation` and the gate run them:
-
-- `ast-grep scan`
-- `ast-grep test`
-- `node scripts/ast-grep-rules/check-rules.mts` (copy of this skill's script)
+Copy `scripts/check-rules.mts` to `scripts/ast-grep-rules/` of the repository and wire three `checks` entries of `.agents/config.json` with `fast: true`: `ast-grep scan`, `ast-grep test`, `node scripts/ast-grep-rules/check-rules.mts`.
 
 ## Starter set
 
@@ -46,6 +38,4 @@ Wire the three commands as `checks` entries of `.agents/config.json` with `fast:
 
 ## Opt-in rules
 
-`templates/optional/` holds three rules that no default setup copies: `no-module-mock-outside-tests`, `no-widen-then-assert`, `no-reduce-copy-accumulator`.
-
-`references/rules.md`: the gate wiring example, rule syntax, the opt-in rules and how to enable one, pitfalls.
+`templates/optional/` holds three rules that no default setup copies. To copy starter rules or to enable an opt-in rule, read `references/rules.md`.

@@ -178,6 +178,14 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
     const r = await detect();
     expect(r.frameworks).toEqual(['react', 'angular']);
     expect(r.tools).toEqual(['vitest', 'pytest']);
+    // Angular is a framework of ts: its skills follow those of ts
+    expect(r.languages).toEqual(['ts', 'js', 'py']);
+    expect(r.test).toEqual(['ts-test', 'ng-test', 'py-test']);
+    expect(r.implementation).toEqual([
+      'ts-implementation',
+      'ng-implementation',
+      'py-implementation',
+    ]);
   });
 
   // vendored, build-output and too deep manifests do not make the project Go or Rust
@@ -194,6 +202,9 @@ describe.skipIf(!hasPwsh)('Detect-TechStack.ps1', () => {
     const r = await detect();
     expect(r.tools).toEqual([]);
     expect(r.languages).toEqual(['js']);
+    // plain JavaScript has no skills of its own: it takes those of ts
+    expect(r.test).toEqual(['ts-test']);
+    expect(r.implementation).toEqual(['ts-implementation']);
     expect(r.frameworks).toEqual([]);
   });
 

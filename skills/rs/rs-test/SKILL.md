@@ -12,51 +12,26 @@ Defaults below; override: `implementation`.
 
 ### Layout and Naming
 
-- Unit tests in `#[cfg(test)] mod tests` of the same file
 - One integration test binary per crate: `tests/it/main.rs` declares one `mod` per topic, shared helpers are `mod`s there. Every `tests/*.rs` file is a binary of its own that links the whole crate: slow builds, large `target/`
 - A new file directly under `tests/` only when the test needs that binary to itself (`harness = false`, a custom `main`), with the reason in its first comment
 - Name tests `<condition>_<expected>` (for example `empty_input_returns_error`)
 
 ## Writing Tests
 
-- The rule: unit tests of a plain `fn` that takes values (the current time too), most tests. The access: the real database, in `tests/it/`, clearly fewer tests, none of the cases of the rule
 - Where possible assert on `Result` values, not on panics
-- A trait boundary you own is replaced with `mockall` or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
-- Only when `detect-techstack` reports `frameworks: ["tauri"]`: keep command logic in pure functions and test those; `tauri::test` (mock runtime) is optional for the command wiring; delegate the frontend to `ts-test`
+- A trait boundary you own is replaced with `mockall` or a hand-written fake
+- Only when `detect-techstack` reports `frameworks: ["tauri"]`: `tauri::test` (mock runtime) is optional for the command wiring; the frontend goes to `ts-test`
 
-## Tests that also run on Windows
-
-If the project has a Windows CI job:
-
-- A test that needs Unix (paths such as `/run/x`, symlinks, signals, a Unix-only feature) gets `#[cfg(unix)]` on the whole test, not on single lines
-- A helper behind `#[cfg(unix)]` is called only from tests behind `#[cfg(unix)]`: otherwise no test of the crate compiles on Windows. A helper that only gated tests use gets the gate too (`dead_code`)
-- Compare `Path` values, not strings with `/`: `join` inserts `\`, `canonicalize` returns `\\?\…`
-- Give `sh` a script as a file, not with `-c`: Git Bash changes backslashes and quotes in its arguments. `bash` may be the WSL launcher without a distribution, so probe it first (`echo ok`)
-- The CI job runs `cargo test --no-fail-fast`: without it each run shows the failures of one test binary only
-
-## Stable test processes
-
-- A process a test starts inherits no variable of the tool under test (`env_remove` each, in one shared helper): a test run from inside the running tool must not reach the live instance. Point `HOME` and config paths at a temp directory
-- Wait for a condition with a deadline, never a fixed `sleep`
-- Bind port 0; keep Unix socket paths short (`sun_path` holds about 100 bytes)
-- Every process, terminal and server a test starts ends with the test, also when it fails (`Drop` guard)
-- A test that re-runs its own binary passes the full test path with the module prefix to `--exact`
-- Tests that start servers or terminals: a nextest test group with a small `max-threads`, and a `slow-timeout` that terminates a hanging test. A retry reports flaky, it does not hide it
+If the project has a Windows CI job → read `references/windows.md`. If a test starts a process, a server or a terminal → read `references/processes.md`.
 
 ## Gotchas
 
 - A `mockall` async trait needs `#[async_trait]` above `#[automock]` (attribute order matters)
 - `proptest` stores failing cases in `proptest-regressions/`: commit that directory
-- `#[ignore]` needs a reason string and a run command in a comment
+- `#[ignore]` needs a run command in a comment
 
 ## Review rules
 
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
-- 🔴 A spawned process that keeps the environment variables of the tool under test
-- 🟡 A new `tests/*.rs` file where a module in `tests/it/` would do
 - 🔴 A lone `assert!(r.is_ok())`
-- 🔴 `#[should_panic]` without `expected`
-- 🔴 Only `mockall` `times()` expectations, unless the call is the result (a sent message)
-- 🔴 A helper behind `#[cfg(unix)]` used by a test without it, when CI tests on Windows
-- 🟡 A test of a private `fn` (reached by `use super::*`) when the `pub` one covers it

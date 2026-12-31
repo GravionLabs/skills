@@ -9,21 +9,13 @@ const skill = fs.readFileSync(
 const doc = fs.readFileSync(path.join(root, 'site/usage/statusline.md'), 'utf-8');
 
 describe('context-statusline SKILL.md (#773)', () => {
-  it('stays within 45 lines and keeps install commands, "What you get" and Rules', () => {
-    expect(skill.trimEnd().split('\n').length).toBeLessThanOrEqual(45);
-    for (const k of [
-      'Install-Statusline.ps1 -WhatIf',
-      '## What you get',
-      '## Context warning hook',
-      '## Rules',
-    ]) {
-      expect(skill).toContain(k);
-    }
+  it('stays within 45 lines and has the sections Install and Rules', () => {
+    const lines = skill.trimEnd().split('\n');
+    expect(lines.length).toBeLessThanOrEqual(45);
+    for (const heading of ['## Install', '## Rules']) expect(lines).toContain(heading);
   });
 
-  it('has no installer bullet list; the details live in site/usage/statusline.md', () => {
-    expect(skill).not.toContain('The installer:');
-    expect(skill).toContain('site/usage/statusline.md');
+  it('the details live in site/usage/statusline.md', () => {
     expect(doc).toContain('### Installer details');
     expect(doc).toContain('settings.json.bak-<timestamp>');
   });

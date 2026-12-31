@@ -14,24 +14,9 @@ describe('skills-manage help', () => {
     expectSkillHelp(skillDir);
   });
 
-  it('covers dry-run, presets, -g, packs and update', () => {
-    for (const term of [
-      'dry-run',
-      '`core`',
-      '`all`',
-      '-g',
-      'angular/skills',
-      'dotnet/skills',
-      'npx skills update',
-    ]) {
-      expect(help).toContain(term);
-    }
-  });
-
   it('names every installable group of groups.json except skill-tooling', () => {
-    for (const g of Object.keys(groups).filter((g) => !['skill-tooling'].includes(g))) {
-      expect(help).toContain(`\`${g}\``);
-    }
+    const installable = Object.keys(groups).filter((g) => g !== 'skill-tooling');
+    expect(installable.filter((g) => !help.includes(`\`${g}\``))).toEqual([]);
   });
 
   it('keeps SKILL.md within 100 lines', () => {

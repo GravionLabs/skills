@@ -25,24 +25,14 @@ describe('rs design rules', () => {
   });
 
   it('SKILL.md says in one line when to read it and names the shared rules', () => {
-    const lines = read(`${skill}/SKILL.md`)
-      .split('\n')
-      .filter((l) => l.includes('references/design.md'));
+    const [before, rules] = read(`${skill}/SKILL.md`).split(/^## Review rules$/m);
+    // the Review rules name it once more, so that a review reads it
+    expect(rules.match(/`references\/design\.md`/g)).toHaveLength(1);
+    const lines = before.split('\n').filter((l) => l.includes('references/design.md'));
     expect(lines).toHaveLength(1);
     expect(lines[0].match(/(`implementation` )?`references\/design\.md`/g)).toEqual([
       '`references/design.md`',
       '`implementation` `references/design.md`',
-    ]);
-  });
-
-  it('both Tauri border rules are 🟡, and 🔴 for a stated border', () => {
-    const rules = read(`${skill}/SKILL.md`)
-      .split(/^## Review rules$/m)[1]
-      .split('\n')
-      .filter((l) => /^- .*tauri/.test(l));
-    expect(rules.map((l) => l.match(/🔴|🟡|🟢/gu))).toEqual([
-      ['🟡', '🔴'],
-      ['🟡', '🔴'],
     ]);
   });
 

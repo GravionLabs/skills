@@ -4,17 +4,7 @@ import * as path from 'path';
 const root = path.resolve(__dirname, '../../..');
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
 
-describe('rust gate mapping and review rules', () => {
-  it('gate.md lists the Rust gate commands', () => {
-    const rust = read('skills/shared/implementation/references/gate.md')
-      .split('\n')
-      .find((l) => l.startsWith('| Rust '))!;
-    expect(rust).toContain('cargo fmt --check');
-    expect(rust).toContain('cargo clippy --all-targets --all-features -- -D warnings');
-    expect(rust).toContain('cargo deny check');
-    expect(rust).toContain('cargo test');
-  });
-
+describe('rust lint set', () => {
   it('the lint set, not the review rules, covers allow, missing reason and panics', () => {
     const lints = read('skills/rs/rs-implementation/templates/workspace-lints.toml');
     for (const lint of [
@@ -27,8 +17,6 @@ describe('rust gate mapping and review rules', () => {
       expect(lints).toMatch(new RegExp(`^${lint} = "warn"$`, 'm'));
     }
     const text = read('skills/rs/rs-implementation/SKILL.md');
-    const rules = text.slice(text.indexOf('## Review rules'));
-    expect(rules).toContain('cargo deny check');
     expect(text.split('\n').length).toBeLessThanOrEqual(100);
   });
 });

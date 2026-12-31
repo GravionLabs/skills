@@ -13,7 +13,6 @@ Sets the repository up for a public GitHub Pages site in `site/` (Astro Starligh
 
 - `init`: copies the templates (`site/`, `.github/workflows/pages.yml`) without overwriting, sets the Pages source to "GitHub Actions". `pwsh scripts/Initialize-GithubPages.ps1 -DryRun` only reports.
 - `--package-manager npm|pnpm`: the manager of the workflow and of `site/`; default `pnpm` with a `pnpm-lock.yaml`, else `npm`.
-- Rule: `site/` is the only Pages source. `docs/` (ADRs, internal planning specs) is never published, at most linked. Include repository files at build time with an import in an `.mdx` page (`references/starlight.md`), do not copy them.
 - Output: one line per file (`created`, `skipped`), then `pages source: workflow (set|unchanged)`.
 
 ## Examples

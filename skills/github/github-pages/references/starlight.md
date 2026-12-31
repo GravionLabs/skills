@@ -2,7 +2,7 @@
 
 ## Including repository files
 
-Starlight has no include directive (the old VitePress setup used `<!--@include-->`). Import the Markdown file in an `.mdx` page; the path is relative to the page. `site/src/content/docs/spec.mdx`:
+Starlight has no include directive. Import the Markdown file in an `.mdx` page; the path is relative to the page. `site/src/content/docs/spec.mdx`:
 
 ```mdx
 ---
@@ -14,7 +14,7 @@ import { Content as Spec } from '../../../../SPEC.md';
 <Spec />
 ```
 
-- The file stays where it is and is read at build time. Never import from `docs/adr` or internal specs.
+- The file stays where it is and is read at build time.
 - Its headings are missing from the page outline, its first `# ` heading repeats the title, and its relative links are not rewritten.
 - When that is not enough, generate the page: a script that writes it into `src/content/docs/` before the build, listed in `.gitignore`.
 

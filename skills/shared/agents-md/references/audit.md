@@ -7,10 +7,10 @@ Read the file statement by statement; a line or bullet can hold several. The aud
 | (a)   | restates code, configuration or a script | Removed                                                                    |
 | (b)   | is enforced by a check                   | Removed, once the failure message of the check names the limit and the fix |
 | (c)   | is enforceable but unchecked             | Stays, and goes into the pull request description as a suggested check     |
-| (d)   | is judgment that no check can make       | Stays                                                                      |
+| (d)   | is judgment that no check can make       | Stays when the three conditions of `SKILL.md` hold, else removed           |
 | (e)   | tells the state of work                  | Removed, not moved to another file                                         |
 
-Class (e) is what is built so far, what is missing and what is planned (`SKILL.md` `## No state of work`). It wins over (a) to (d); a rule in the same line stays.
+Class (e) wins over (a) to (d); a rule in the same line stays. A statement that stays and holds for one folder moves into the `AGENTS.md` of that folder.
 
 ## Before removing a statement of class (b)
 
@@ -25,9 +25,7 @@ Such a rule (never push to a branch, never commit a secret, who approves a relea
 
 ## Fix at the highest level that works
 
-For a recurring mistake, in this order: architecture, types, a lint whose error names the fix, a test, documentation last. No duplicate prose stays beside the check.
-
-Adopted, not verbatim, from `correct` and `no-prose` of pstack (`cursor/plugins`, MIT).
+For a recurring mistake, in this order: architecture, types, a lint whose error names the fix, a test, documentation last.
 
 ## Result
 

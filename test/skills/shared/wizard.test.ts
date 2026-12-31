@@ -18,22 +18,6 @@ describe('wizard skill', () => {
     expect(skill.trimEnd().split('\n').length).toBeLessThanOrEqual(100);
     expect(skill).not.toContain('disable-model-invocation');
   });
-
-  it('scopes from the repository, confirms stages and never invents UI steps', () => {
-    expect(skill).toContain('`secrets.*` and `vars.*`');
-    expect(skill).toMatch(/Confirm; the user may add, drop or reorder/);
-    expect(skill).toMatch(/Never invent UI steps/);
-  });
-
-  it('says in the description that it is not for steps the agent can do itself', () => {
-    const description = /^description: (.*)$/m.exec(skill)?.[1] ?? '';
-    expect(description).toMatch(/Not for steps the agent can do itself/);
-  });
-
-  it('keeps secrets hidden, never echoed or logged', () => {
-    expect(skill).toMatch(/read hidden/);
-    expect(skill).toMatch(/never echoed, never logged/);
-  });
 });
 
 describe('wizard name scripts', () => {

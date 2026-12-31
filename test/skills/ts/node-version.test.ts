@@ -16,9 +16,7 @@ describe('Node version of the ts templates (#72)', () => {
     );
   });
 
-  it('ts-create-project names Node.js 26 and no other Node version', () => {
-    const skill = read('ts-create-project/SKILL.md');
-    expect(skill).toContain('Node.js 26 LTS');
-    expect(skill.match(/Node(?:\.js)? \d+/g)).toEqual(['Node.js 26']);
+  it('ts-create-project pins Node 26 in .nvmrc', () => {
+    expect(read('ts-create-project/templates/.nvmrc')).toMatch(/^v?26/);
   });
 });

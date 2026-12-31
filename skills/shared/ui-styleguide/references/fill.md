@@ -1,6 +1,6 @@
 # Fill the guide from an existing UI repository
 
-Derive the first guide from what the code does. Nothing is invented: every rule comes from a file you read. A point the code does not settle is written as a question for the owner (`Open: <question>`), never as a guess.
+Derive the first guide from what the code does. An `Open: <question>` line is a question for the owner.
 
 ## Steps
 
@@ -18,5 +18,5 @@ Derive the first guide from what the code does. Nothing is invented: every rule 
 ## Check
 
 - Every `<placeholder>` of `templates/STYLEGUIDE.md` is filled or its line removed.
-- The core file has the eight sections and at most 100 lines.
+- The core file has the eight sections.
 - No hex value, pixel size or font name is repeated that the token file already holds, except a measurable minimum.

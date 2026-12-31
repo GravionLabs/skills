@@ -208,7 +208,7 @@ function Set-IssueMilestone([string]$repo, [int]$number, [string]$title) {
   $LASTEXITCODE -eq 0
 }
 
-# milestone rule of assign and close (ADR 0010, github-issue references/milestones.md): exits 1 before any write when the
+# milestone rule of assign and close (ADR 0010): exits 1 before any write when the
 # issue may not get a milestone; $true when only -Force lets it through (a PBI or Bug with a parent issue)
 function Test-MilestoneRule([int]$n, [string[]]$labels) {
   if ($labels -contains 'objective') { Fail "issue #$n is an Objective: an Objective never has a milestone, nothing was changed" }
@@ -669,7 +669,7 @@ function Get-Detail($m) {
   $groups = [ordered]@{ ready = @(); blocked = @(); needsDecision = @(); needsRefinement = @(); claimed = @() }
   $all = @(Get-Paged "repos/$Repo/issues?milestone=$($m.number)&state=all&per_page=100" | Where-Object { $null -eq $_.pull_request } | Sort-Object number)
   $issues = @($all | Where-Object { $_.state -ne 'closed' })
-  # milestone rule (github-issue references/milestones.md): an Epic never has one
+  # milestone rule (ADR 0010): an Epic never has one
   $warnings = @($issues | Where-Object { @($_.labels | ForEach-Object { $_.name }) -contains 'epic' } |
       ForEach-Object { [ordered]@{ type = 'epic-in-milestone'; number = $_.number; title = $_.title } })
   # the open work of a release is planned as Features (ADR 0010): add their open PBIs and Bugs of the same repository

@@ -5,7 +5,7 @@
 .DESCRIPTION
   Scans the project root recursively for indicator files and returns a JSON object
   listing detected languages, frameworks, packageManager, and the matching <lang>-test
-  and <lang>-implementation skills.
+  and <lang>-implementation skills (js: those of ts; Angular: also the ng skills).
 
 .PARAMETER ProjectRoot
   Path to the project root directory.
@@ -257,8 +257,16 @@ for ($i = 0; $i -lt $languages.Count; $i++) {
   }
 }
 
-$test = $languages | ForEach-Object { "${_}-test" }
-$implementation = $languages | ForEach-Object { "${_}-implementation" }
+# The skills of a language: plain JavaScript has none of its own and takes those of TypeScript;
+# an Angular project adds the ng skills after them.
+$skillPrefixes = [System.Collections.Generic.List[string]]::new()
+foreach ($lang in $languages) {
+  $prefix = if ($lang -eq 'js') { 'ts' } else { $lang }
+  if (-not $skillPrefixes.Contains($prefix)) { $skillPrefixes.Add($prefix) }
+  if ($prefix -eq 'ts' -and $frameworks.Contains('angular') -and -not $skillPrefixes.Contains('ng')) { $skillPrefixes.Add('ng') }
+}
+$test = $skillPrefixes | ForEach-Object { "${_}-test" }
+$implementation = $skillPrefixes | ForEach-Object { "${_}-implementation" }
 
 # --- governance (#68): ADR and spec folders; opt-in key of .agents/config.json (#65) ---
 $govConfigured = $false

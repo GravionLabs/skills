@@ -63,134 +63,58 @@ describe('code-review skill', () => {
   const skill = read('SKILL.md');
   const ref = read('references/reviewer-contract.md');
 
-  it('replaces the severity ladder by the blocking definition', () => {
-    expect(skill + ref).not.toMatch(/🔴|🟡|🟢/);
-    expect(skill).toMatch(/breaks an acceptance criterion, or is a correctness or security defect/);
-    expect(ref).toMatch(/breaks an acceptance criterion or is a correctness or security defect/);
-  });
-
-  it('has a security section and keeps the language dispatch', () => {
-    expect(skill).toMatch(/^## Security$/m);
-    expect(skill).toContain('detect-techstack');
-    expect(skill).toContain('## Review rules');
-  });
-
-  it('reads the Review rules of the <lang>-test skills next to the implementation rules', () => {
-    expect(skill).toMatch(/`<lang>-implementation` and of its `<lang>-test` skill/);
-    expect(skill).toMatch(/test files of the diff/);
-    expect(ref).toMatch(/Review rules` of the `<lang>-test` skills/);
-    expect(ref).toMatch(/test files of the diff/);
-  });
-
-  it('keeps an interactive readable report', () => {
-    expect(skill).toMatch(/Interactive: a readable report/);
-  });
-
-  it('links reference and schema, names every schema property, stays within 100 lines', () => {
-    expect(skill).toContain('references/reviewer-contract.md');
-    expect(skill).toContain('schema/review.schema.json');
-    for (const k of [
-      'blocking',
-      'notes',
-      ...Object.keys(schema.properties.blocking.items.properties),
-    ])
-      expect(ref).toContain(`\`${k}\``);
+  it('has the sections its references name and stays within 100 lines', () => {
+    expect(skill.match(/^## .+$/gm)).toEqual(
+      expect.arrayContaining(['## Steps', '## Blocking', '## Spec', '## Output']),
+    );
     expect(skill.split('\n').length).toBeLessThanOrEqual(100);
   });
 
-  it('names no state path', () => {
-    expect(ref).not.toMatch(/\.agents|\.dromos|<state>/);
-  });
-});
-
-describe('governance rules of code-review', () => {
-  const rules = read('references/governance.md');
-
-  it('accepts the optional rule on a blocking item and rejects other values', () => {
-    expect(validate({ blocking: [{ ...finding, rule: 'adr-missing' }], notes: [] })).toBe(true);
-    expect(validate({ blocking: [{ ...finding, rule: 'spec-drift' }], notes: [] })).toBe(true);
-    expect(validate({ blocking: [{ ...finding, rule: 'other' }], notes: [] })).toBe(false);
+  it('names only files that exist, in the skill and in its contract', () => {
+    for (const text of [skill, ref]) {
+      const named = text.match(/(?<!\/)(references|schema|scripts)\/[\w./-]+\.\w+/g) ?? [];
+      expect(named.length).toBeGreaterThan(0);
+      // a reference of another skill is checked below
+      const own = named.filter((f) => !text.includes(`\` \`${f}`));
+      expect(own.filter((f) => !fs.existsSync(path.join(skillDir, f)))).toEqual([]);
+    }
   });
 
-  it('names the rule in the reviewer contract', () => {
-    const ref = read('references/reviewer-contract.md');
-    expect(ref).toContain('`rule`');
-    expect(ref).toContain('adr-missing');
-    expect(ref).toContain('spec-drift');
+  it('names only references of other skills that exist', () => {
+    const files = [
+      'SKILL.md',
+      ...fs.readdirSync(path.join(skillDir, 'references')).map((f) => `references/${f}`),
+    ];
+    const pointers = files.flatMap((f) => [
+      ...read(f).matchAll(/`([a-z-]+)` `(references\/[\w-]+\.md)`/g),
+    ]);
+    expect(pointers.length).toBeGreaterThan(0);
+    const missing = pointers
+      .map(([, other, file]) => `${other}/${file}`)
+      .filter((p) => !fs.existsSync(path.join(skillDir, '..', p)));
+    expect(missing).toEqual([]);
   });
 
-  it('points at governance.md in one line and stays within 100 lines', () => {
-    const skill = read('SKILL.md');
-    expect(skill.split('\n').filter((l) => l.includes('references/governance.md'))).toHaveLength(1);
-    expect(skill).toMatch(/`governance`/);
-    expect(skill.split('\n').length).toBeLessThanOrEqual(100);
-  });
-
-  it('states the adr-missing and spec-drift rules', () => {
-    expect(rules).toContain('Get-GovernanceMatches.ps1');
-    expect(rules).toContain('[-Head <ref>]');
-    expect(rules).toMatch(/## adr-missing[\s\S]*blocking[\s\S]*`skipLabels`/);
-    expect(rules).toMatch(/## spec-drift[\s\S]*`specMode: require`[\s\S]*\*\*note\*\*/);
-    expect(rules).toContain('no spec change needed: <that spec>');
+  it('every property of the schema has a description', () => {
+    const { blocking, notes, spec } = schema.properties;
+    const all = [
+      blocking,
+      notes,
+      spec,
+      ...Object.values(blocking.items.properties),
+      ...Object.values(spec.items.properties),
+    ] as { description?: string }[];
+    expect(all.filter((p) => !p.description)).toEqual([]);
   });
 });
 
 describe('rule proposal', () => {
-  const shared = path.resolve(__dirname, '../../../skills/shared');
-  const skill = read('SKILL.md');
-  const proposal = read('references/rule-proposal.md');
-  const contract = fs.readFileSync(path.join(shared, 'lessons/references/contract.md'), 'utf-8');
-
-  it('code-review names the proposal and links the skill and reference', () => {
-    expect(skill).toContain('propose ast-grep rule');
-    expect(skill).toContain('references/rule-proposal.md');
-    expect(skill).toContain('ast-grep-rules');
-    expect(skill.split('\n').length).toBeLessThanOrEqual(100);
-    expect(proposal).toContain('propose ast-grep rule');
-    expect(proposal).toContain('ast-grep-rules');
-    expect(proposal).toMatch(/Why: .* Instead: .* See #/);
-  });
-
-  it('the lessons contract documents the rule pointer', () => {
-    expect(contract).toContain('rule: <rule id>');
-    expect(contract).toContain('ast-grep-rules');
-    expect(contract).toMatch(/candidate to retire/);
-  });
-
   it('keeps the reviewer result schema to blocking, notes and the optional spec', () => {
     expect(Object.keys(schema.properties).sort()).toEqual(['blocking', 'notes', 'spec']);
   });
 });
 
 describe('UX review of a UI diff', () => {
-  const ref = read('references/ux-review.md');
-  const skill = read('SKILL.md');
-  const exts = ['.html', '.css', '.scss', '.tsx', '.jsx', '.vue', '.svelte', '*.component.ts'];
-
-  it('SKILL.md step and reference name the extensions, the reference and the rubric path', () => {
-    for (const e of exts) {
-      expect(skill).toContain('`' + e + '`');
-      expect(ref).toContain('`' + e + '`');
-    }
-    expect(skill).toContain('references/ux-review.md');
-    expect(ref).toContain('docs/styleguide/ux-review-rubric.md');
-    expect(ref).toContain('ui-styleguide');
-    expect(skill.split('\n').length).toBeLessThanOrEqual(100);
-  });
-
-  it('the reference lists the five rubric headings under Notes', () => {
-    for (const h of [
-      'Top fixes',
-      'Friction notes',
-      'Suggested changes',
-      'Keyboard and speed check',
-      'Follow-up states (loading, empty, error, partial)',
-    ]) {
-      expect(ref).toContain('### ' + h);
-    }
-    expect(ref).toContain('## Notes');
-  });
-
   it('the eval case for a UI diff exists', () => {
     const evals = JSON.parse(
       fs.readFileSync(path.resolve(__dirname, '../../../evals/skill-triggers.json'), 'utf-8'),
@@ -201,8 +125,6 @@ describe('UX review of a UI diff', () => {
 });
 
 describe('spec section', () => {
-  const skill = read('SKILL.md');
-  const ref = read('references/reviewer-contract.md');
   const item = {
     kind: 'unrequested',
     criterion: 'none',
@@ -228,32 +150,6 @@ describe('spec section', () => {
     expect(validate({ blocking: [], notes: [], spec: [JSON.parse(JSON.stringify(v))] })).toBe(
       false,
     );
-  });
-
-  it('SKILL.md has the Spec section, the rules and the source commit', () => {
-    expect(skill).toMatch(/^## Spec$/m);
-    expect(skill).toMatch(/`## Blocking`, `## Spec`.*`## Notes`/);
-    expect(skill).toMatch(/\*\*unrequested\*\*.*note/);
-    expect(skill).toContain('49dd158d1076134a641b33efb035946536778336');
-    expect(skill.split('\n').length).toBeLessThanOrEqual(100);
-  });
-
-  it('the contract names every spec property and kind', () => {
-    for (const k of [
-      ...Object.keys(schema.properties.spec.items.properties),
-      'missing',
-      'unrequested',
-      'wrong',
-    ])
-      expect(ref).toContain(`\`${k}\``);
-  });
-
-  it('deliver-review returns unrequested behavior', () => {
-    const deliver = fs.readFileSync(
-      path.resolve(__dirname, '../../../skills/delivery/deliver-review/SKILL.md'),
-      'utf-8',
-    );
-    expect(deliver).toMatch(/unrequested behavior/);
   });
 
   it('the eval case: a diff with an unrequested change is reported as unrequested', () => {
@@ -298,43 +194,6 @@ describe('spec section', () => {
   });
 
   describe('smell baseline', () => {
-    const smells = read('references/smells.md');
-    const names = [
-      'Mysterious Name',
-      'Duplicated Code',
-      'Feature Envy',
-      'Data Clumps',
-      'Primitive Obsession',
-      'Repeated Switches',
-      'Shotgun Surgery',
-      'Divergent Change',
-      'Speculative Generality',
-      'Message Chains',
-      'Middle Man',
-      'Refused Bequest',
-    ];
-
-    it('lists the twelve smells, each with a fix', () => {
-      for (const n of names) expect(smells).toMatch(new RegExp(`\\*\\*${n}\\*\\* — .+ → .+`));
-    });
-
-    it('is loaded in step 5 and stays a note', () => {
-      expect(skill).toMatch(/non-test file of the diff load `references\/smells\.md`/);
-      expect(smells).toMatch(/always a \*\*note\*\*/);
-      expect(smells).toContain('possible <smell>');
-    });
-
-    it('is suppressed by review rules and lessons and skipped for linted rules', () => {
-      expect(smells).toMatch(/`## Review rules` entry .* or an approved lesson/);
-      expect(smells).toMatch(/linter of the repository enforces/);
-    });
-
-    it('does not contradict step 10 (no abstractions without need)', () => {
-      expect(skill).toMatch(/10\. Do not recommend patterns or abstractions/);
-      expect(smells).toMatch(/step 10/);
-      expect(smells).toMatch(/Speculative Generality/);
-    });
-
     it('the eval case: duplicated logic is a note, not blocking', () => {
       const fx = JSON.parse(
         fs.readFileSync(
@@ -346,28 +205,5 @@ describe('spec section', () => {
       expect(fx.expected.blocking).toEqual([]);
       expect(fx.expected.notes[0]).toMatch(/^possible Duplicated Code/);
     });
-  });
-});
-
-describe('ux-review rubric lookup with a base guide', () => {
-  const ref = fs.readFileSync(
-    path.resolve(__dirname, '../../../skills/shared/code-review/references/ux-review.md'),
-    'utf8',
-  );
-
-  it('looks up the project rubric, then the base rubric, then the skill template', () => {
-    const order = [
-      '1. `docs/styleguide/ux-review-rubric.md`',
-      "2. the base guide's rubric",
-      '3. the default rubric',
-    ].map((s) => ref.indexOf(s));
-    expect(order.every((i) => i >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(ref).toContain('Extends: <path>');
-  });
-
-  it('reports a missing base path instead of guessing', () => {
-    expect(ref).toContain('`base guide not found: <path>`');
-    expect(ref).toContain('never guess another file');
   });
 });

@@ -4,17 +4,17 @@
 
 ## Deviations from a convention
 
-A language skill states house conventions, for example plain CSS. A project that does it differently says so in its `AGENTS.md` (or a file it refers to), not in `.agents/config.json`, one line per deviation:
+A language skill states house conventions, for example plain CSS. A project that does it differently says so in its `AGENTS.md`, not in `.agents/config.json`, one line per deviation:
 
 ```markdown
 Styles: SCSS
 ```
 
-That line wins over the convention of a `<lang>-implementation` or `<lang>-test` skill, for the implementer and for `code-review`. Security, correctness, the bar for tests, the gate and the runner contract cannot be switched off this way. `code-review` reads the deviation from the base of the diff: a pull request that adds or changes one gets a note naming the rule, and the deviation applies after the merge.
+That line wins over the convention of a `<lang>-implementation` or `<lang>-test` skill, for the implementer and for `code-review`. Security, correctness, the bar for tests and the gate cannot be switched off this way. `code-review` reads the deviation from the base of the diff: a pull request that adds or changes one gets a note naming the rule, and the deviation applies after the merge.
 
 ## Format override
 
-By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implementation` skill) runs the built-in commands of `ts`, `ng`, `py`, `cs`, `rs`, `go`, `kt` and `swift` (listed by `-WhatIf`). The `format` key replaces these commands per language, for example to use JetBrains tools.
+By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implementation` skill) runs the built-in commands of `ts`, `ng`, `py`, `cs`, `rs`, `go`, `kt` and `swift` (listed by `-WhatIf`). The `format` key replaces these commands per language, for example to use another tool.
 
 ## Deliver
 
@@ -36,7 +36,7 @@ By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implemen
 {
   "models": {
     "tiers": { "claude": { "strong": "claude-opus-5-5" } },
-    "roles": { "retro": "fast" }
+    "roles": { "planner": "standard" }
   }
 }
 ```
@@ -57,11 +57,11 @@ node <deliver-skill-dir>/scripts/resolve-model.mts review --harness copilot --js
 
 `release.test.platforms` (for example `["macOS","Linux","Windows"]`) and `release.test.template` (path of the body template, for example `docs/manual-acceptance.md` or `.github/release-test.md`) make `/github-milestone create M<nnn>` and `insert M<nnn>` also create the `release-test` issue `[PBI] test: release candidate test of M<nnn> on <platforms>` (labels `pbi`, `release-test`, `interactive`; the template with `{milestone}` and `{platforms}` replaced plus a `Tier: interactive` line). `-NoReleaseTest` skips it; a milestone that already has a `release-test` issue gets no second one; without the key nothing is created.
 
-For a desktop app (Tauri) the template says to install the RC next to the stable app: RC and beta builds have their own identifier `<identifier>.rc`, product name `<Name> RC`, own paths and no auto-update (`github-issue` `references/milestones.md`, "Release test").
+For a desktop app (Tauri) the template says to install the RC next to the stable app: RC and beta builds have their own identifier `<identifier>.rc`, product name `<Name> RC`, own paths and no auto-update.
 
 ## Governance
 
-`governance` names where ADRs and specs live and which changes need them. It is read by `adr`, `github-issue`, `planner`, `implementation`, `code-review`, `deliver` and `detect-techstack`, and the CI checks `adr` and `spec` of GravionLabs/ci read the same names. How they work together: [ADRs and specs](governance.md). Without the key, `adr` works on request with `docs/adr` and no change is held to an ADR or spec rule.
+`governance` names where ADRs and specs live and which changes need them. It is read by `adr`, `github-issue`, `planner`, `implementation`, `deliver` and `detect-techstack`, and the CI checks `adr` and `spec` of GravionLabs/ci read the same names. How they work together: [ADRs and specs](governance.md). Without the key, `adr` works on request with `docs/adr` and no change is held to an ADR or spec rule.
 
 - `adrDir`: ADR directory (default `docs/adr`).
 - `adrPaths`: globs whose change needs an ADR (default `[]`).
@@ -108,10 +108,10 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 {
   "$schema": "https://raw.githubusercontent.com/GravionLabs/skills/main/skills/shared/implementation/schema/config.schema.json",
   "format": {
-    "cs": {
-      "extensions": [".cs"],
-      "format": "jb cleanupcode --include={files} MySolution.sln",
-      "check": ["jb inspectcode MySolution.sln --include={files} --output=.agents/inspect.xml"]
+    "py": {
+      "extensions": [".py"],
+      "format": "uv run black {files}",
+      "check": ["uv run black --check {files}"]
     }
   }
 }
@@ -122,14 +122,14 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 - `extensions`: files to keep (optional; absent needs `-Extensions` on the call).
 - `format` (entry): command for the format step; `check`: command for the read-only check (what CI or the caller runs). Each is a string or an array run in order; the first non-zero exit stops. `{files}` is replaced by the changed files, repo-relative, one argument each; inside a token (`--include={files}`) the files are joined by `;`.
 
-- `lint`: `false` skips every lint call (`skipped: disabled`), or a map keyed by language. An entry has `command` (string or array, run in order, `{files}` as for `format`; a command without `{files}` runs as it is) and optional `extensions` (absent: those of the built-in default). No `lint` key keeps the per-language default (`references/lint.md` of the `implementation` skill): eslint or biome lint (ts, ng), `ruff check` (py), `dotnet format analyzers` (cs), `cargo clippy` (rs), `golangci-lint` (go), `ktlint` (kt), `swift format lint` (swift). `Format-Changed.ps1 -Lint` runs it on the changed files; `code-review` reports the findings.
+- `lint`: `false` skips every lint call (`skipped: disabled`), or a map keyed by language. An entry has `command` (string or array, run in order, `{files}` as for `format`; a command without `{files}` runs as it is) and optional `extensions` (absent: those of the built-in default). No `lint` key keeps the per-language default (`Format-Changed.ps1 -Lint -WhatIf` prints it): eslint or biome lint (ts, ng), `ruff check` (py), `dotnet format analyzers` (cs), `cargo clippy` (rs), `golangci-lint` (go), `ktlint` (kt), `swift format lint` (swift). `Format-Changed.ps1 -Lint` runs it on the changed files.
 
 ```json
 {
   "lint": {
-    "cs": {
-      "extensions": [".cs"],
-      "command": "jb inspectcode MySolution.sln --no-build --include={files} -o=obj/inspect.sarif"
+    "py": {
+      "extensions": [".py"],
+      "command": "uv run pylint {files}"
     }
   }
 }
@@ -141,7 +141,7 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 { "checks": [{ "name": "ratchets", "command": "pnpm ratchets", "fast": true }] }
 ```
 
-- `gate`: the command of the gate `check:changed` (a string), or `false` for no gate. It formats, lints, typechecks and tests the changed files (or, in a pnpm workspace, the changed packages) and runs the ratchets. Convention, output rules and the commands for .NET, Rust and Python: `references/gate.md` of the `implementation` skill; the `AGENTS.md` wording: `templates/agents-checks.md`. A session leaves the gate to the checks of the pull request; `implementation` names the exceptions.
+- `gate`: the command of the gate `check:changed` (a string), or `false` for no gate. It formats, lints, typechecks and tests the changed files (or, in a pnpm workspace, the changed packages) and runs the ratchets. Convention and output rules: `references/gate.md` of the `implementation` skill. A session leaves the gate to the checks of the pull request; `implementation` names the exceptions.
 
 ```json
 { "gate": "pnpm check:changed" }
@@ -182,27 +182,8 @@ Earlier versions read the map directly from `.agents/format.json`. That file sti
 !.agents/config.json
 ```
 
-## JetBrains example (.NET)
+## C# (.NET)
 
-Install the tools once:
+C# is formatted and linted with `dotnet format` of the .NET SDK and needs no entry. The default finds the solution (`*.slnx`, `*.sln`) or else the project (`*.csproj`) at or above each changed file, so it also works when the solution is in a subfolder. It runs once per solution or project; a `.cs` file with neither above it is skipped with a message.
 
-```powershell
-dotnet tool install -g JetBrains.ReSharper.GlobalTools
-```
-
-- Format: `jb cleanupcode --include={files} MySolution.sln`
-- Check: `jb inspectcode MySolution.sln --include={files} --output=.agents/inspect.xml`. `cleanupcode` has no read-only mode: the variant below rewrites the working tree before `git diff --exit-code` fails, so use it only on a tree where that is acceptable (commit or stash first):
-
-```json
-{
-  "format": {
-    "cs": {
-      "extensions": [".cs"],
-      "format": "jb cleanupcode --include={files} MySolution.sln",
-      "check": ["jb cleanupcode --include={files} MySolution.sln", "git diff --exit-code"]
-    }
-  }
-}
-```
-
-See `references/format.md` of the `implementation` skill for the script parameters.
+The script parameters are in the help of `Format-Changed.ps1` (skill `implementation`).

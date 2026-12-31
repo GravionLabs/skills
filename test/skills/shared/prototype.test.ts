@@ -12,30 +12,13 @@ describe('prototype skill', () => {
     expect(skill).not.toContain('disable-model-invocation');
   });
 
-  it('picks the branch from the question and points at both references', () => {
-    expect(skill).toContain('references/logic.md');
-    expect(skill).toContain('references/ui.md');
+  it('ships both references', () => {
     expect(fs.existsSync(path.join(dir, 'references/logic.md'))).toBe(true);
     expect(fs.existsSync(path.join(dir, 'references/ui.md'))).toBe(true);
   });
 
-  it('states the prototype rules', () => {
-    expect(skill).toMatch(/Mark it as a prototype/);
-    expect(skill).toMatch(/One command runs it/);
-    expect(skill).toMatch(/No persistence by default/);
-    expect(skill).toMatch(/No polish/);
-    expect(skill).toMatch(/full state after every action/);
-  });
-
-  it('ends with the verdict in the issue and a pushed, never merged branch', () => {
-    expect(skill).toContain('## Decisions');
-    expect(skill).toContain('`prototype/<name>`');
-    expect(skill).toMatch(/Never merge it/);
-    expect(skill).toMatch(/Link the branch from the issue/);
-  });
-
-  it('ui reference switches variants by URL parameter', () => {
-    expect(read('references/ui.md')).toContain('?variant=');
+  it.each(['Steps', 'Rules', 'When done'])('has the section %s', (heading) => {
+    expect(skill).toMatch(new RegExp(`^## ${heading}$`, 'm'));
   });
 
   it('is registered in marketplace.json, groups.json and the README', () => {

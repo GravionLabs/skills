@@ -18,4 +18,4 @@ Severity:
 - Medium: the task can be done, with a detour or missing information.
 - Low: a departure from a guideline that hinders nobody's task.
 
-Needs a running application: keyboard, focus, screen reader, rendered contrast and zoom. Names, alternatives and fixed colors can be read in the source.
+Needs a running application: keyboard, focus, screen reader, rendered contrast and zoom.

@@ -10,4 +10,4 @@ Aspire is the local development topology. It does not replace the others.
 
 ## ADR
 
-Write an ADR (the repository's ADR folder, else a new ADR folder) when the AppHost becomes the documented way to start the stack, when it adds a .NET 10 requirement to a repository that had none, or when it deliberately deviates from compose (ports, images, volumes). Keep it short: context, decision (Aspire for local, compose for demo and CI), consequences.
+Write an ADR with the skill `adr` when the AppHost becomes the documented way to start the stack, when it adds a .NET 10 requirement to a repository that had none, or when it deliberately deviates from compose (ports, images, volumes).

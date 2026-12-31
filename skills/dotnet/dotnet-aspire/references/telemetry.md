@@ -8,18 +8,7 @@ Add a `*.ServiceDefaults` project (`dotnet new aspire-servicedefaults`) and call
 
 ## Node (NestJS, Express)
 
-```powershell
-pnpm add @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node
-```
-
-```ts
-// instrumentation.ts, loaded first (node --import ./instrumentation.js)
-import { NodeSDK } from '@opentelemetry/sdk-node';
-import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
-new NodeSDK({ instrumentations: [getNodeAutoInstrumentations()] }).start();
-```
-
-`NodeSDK` reads `OTEL_EXPORTER_OTLP_*` from the environment: no endpoint in code.
+`NodeSDK` of `@opentelemetry/sdk-node`, loaded first (`node --import ./instrumentation.js`), reads `OTEL_EXPORTER_OTLP_*` from the environment: no endpoint in code.
 
 ## Rust
 

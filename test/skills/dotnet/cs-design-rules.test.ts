@@ -35,16 +35,8 @@ describe('cs-implementation design rules', () => {
     ]);
   });
 
-  it('the Review rules carry the severity of the four design findings', () => {
-    const marked = section('Review rules')
-      .split('\n')
-      .filter((line) => /🔴|🟡/u.test(line));
-    expect(marked.map((line) => line.match(/🔴|🟡/gu))).toEqual([
-      ['🔴', '🟡'],
-      ['🔴', '🟡'],
-      ['🟡'],
-      ['🟡'],
-    ]);
+  it('the Review rules name design.md once, so that a review reads it', () => {
+    expect(section('Review rules').match(/`references\/design\.md`/g)).toHaveLength(1);
   });
 
   it('the broken eval case blocks one line of its diff', () => {

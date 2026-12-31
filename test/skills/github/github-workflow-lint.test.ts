@@ -57,12 +57,9 @@ function lint(dir: string, env?: NodeJS.ProcessEnv) {
 }
 
 describe('github-workflow-lint skill', () => {
-  it('stays within 100 lines and names both tools', () => {
+  it('stays within 100 lines', () => {
     const text = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
     expect(text.split('\n').length).toBeLessThanOrEqual(101);
-    expect(text).toContain('actionlint');
-    expect(text).toContain('zizmor');
-    expect(fs.existsSync(path.join(skillDir, 'references/workflow-lint.md'))).toBe(true);
   });
 
   it('template pins our reusable workflows to a ref and all other actions to a SHA', () => {
@@ -138,14 +135,9 @@ describe('CI job template', () => {
     const text = steps.map((s) => s.run ?? '').join('\n');
     expect(text).toContain('sha256sum -c');
     expect(text).toContain('Invoke-WorkflowLint.ps1');
-    const ref = fs.readFileSync(path.join(skillDir, 'references/workflow-lint.md'), 'utf8');
-    expect(ref).toContain(job.env.ACTIONLINT_VERSION);
-    expect(ref).toContain(job.env.ZIZMOR_VERSION);
-  });
-
-  it('is named in SKILL.md', () => {
-    expect(fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8')).toContain(
-      'templates/workflow-lint.yml',
-    );
+    // the install hint of the script names the versions the job installs
+    const hints = fs.readFileSync(script, 'utf8');
+    expect(hints).toContain(job.env.ACTIONLINT_VERSION);
+    expect(hints).toContain(job.env.ZIZMOR_VERSION);
   });
 });

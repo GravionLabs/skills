@@ -1,9 +1,7 @@
 # create, insert
 
-`create [M<nnn> [<Topic>]]` → without a name the next free number. `created: true` reports `created milestone <title>`; `created: false` reports `milestone <title> exists (<state>)` and changes nothing. `releaseTest` set (only with `release.test` in `.agents/config.json`, `site/usage/project-config.md`; `-NoReleaseTest` skips it) → add `release-test issue #<n> created|exists`; `New-ReleaseTestIssue.ps1` makes `[PBI] test: release candidate test of M<nnn> on <platforms>` (labels `pbi`, `release-test`, `interactive`, body from `release.test.template` plus `Tier: interactive`), never a second one per milestone. `insert` does the same after creating `M<nnn>`.
+`create [M<nnn> [<Topic>]]` → without a name the next free number. `created: true` reports `created milestone <title>`; `created: false` reports `milestone <title> exists (<state>)`.
 
-`insert M<nnn> [--dry-run]` puts a new milestone before `M<nnn>`: every open `M<kkk>` with kkk ≥ nnn (and its sub-numbered ones, topic and version kept) is renamed to `M<kkk+1>`, from the highest down so no title collides, then `M<nnn>` is created. Run `--dry-run` (`-DryRun`) first: it prints `renames[]` and writes nothing. Closed milestones are never touched; a closed or unmoved milestone at a target number is exit 1 before the first write. Everyday alternative without renaming: `create M1.1`. Report the renames and every entry of `references[]` (old names in issue bodies of the shifted milestones, `ROADMAP.md`, `release-review-M<n>.json` state files): nothing is rewritten, the user decides.
+`releaseTest` set (only with `release.test` in `.agents/config.json`, `site/usage/project-config.md`; `--no-release-test` skips it) → add `release-test issue #<n> created|exists`. That issue (label `release-test`) is the RC test of the milestone, one per milestone and its last item; the loop never takes it as work. `insert` does the same after creating `M<nnn>`.
 
-## Gotchas
-
-- `create` never renames, edits or closes a milestone, and drops a leading `v` from the name.
+`insert M<nnn> [--dry-run]` puts a new milestone before `M<nnn>` and renames the open ones from there on. Run `--dry-run` first: it prints `renames[]` and writes nothing. Everyday alternative without renaming: `create M1.1`. Report the renames and every entry of `references[]` (old names that are not rewritten): the user decides.

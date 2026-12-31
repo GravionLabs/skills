@@ -2,7 +2,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-  Measures how many defects deliver-review finds per model tier, and how often it blocks a clean diff.
+  Measures how many defects the review of deliver-loop finds per model tier, and how often it blocks a clean diff.
 .DESCRIPTION
   Per case of evals/deliver-review/ and tier it builds a local git repository (base/ committed on main, change.diff
   committed on a branch, checked out detached, with a bare origin), installs the reviewer skills of this checkout
@@ -71,7 +71,7 @@ foreach ($t in $Tier) {
 # The reviewer skills of this checkout with everything they require; ts-* are the language skills of the cases.
 $skillDirs = @{}
 Get-ChildItem (Join-Path $root 'skills/*/*') -Directory | ForEach-Object { $skillDirs[$_.Name] = $_.FullName }
-$skills = [Collections.Generic.List[string]]@('deliver-review', 'code-review', 'detect-techstack', 'ts-implementation', 'ts-test')
+$skills = [Collections.Generic.List[string]]@('code-review', 'detect-techstack', 'ts-implementation', 'ts-test')
 for ($i = 0; $i -lt $skills.Count; $i++) {
   $text = Get-Content (Join-Path $skillDirs[$skills[$i]] 'SKILL.md') -Raw
   if ($text -match '(?m)^\s+requires:\s*(.+?)\s*$') {

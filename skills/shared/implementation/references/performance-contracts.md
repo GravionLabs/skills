@@ -2,8 +2,6 @@
 
 A performance contract guards the fix of a performance incident. It is the only kind of test that may count work (operations, calls, messages); no test outside a performance-contract file counts work.
 
-Adapted from the `## Perf contracts` section of [`docs/agents-md-refs/test-antipatterns.md`](https://github.com/stablyai/orca/blob/0d12fe625ba83e56e99d3cc59598a6e71f9385a9/docs/agents-md-refs/test-antipatterns.md) of stablyai/orca (commit `0d12fe625ba83e56e99d3cc59598a6e71f9385a9`, MIT), reworded for this hub.
-
 ## Conditions
 
 1. The file name carries `performance`, so a reviewer sees it from the path of the diff (table below).

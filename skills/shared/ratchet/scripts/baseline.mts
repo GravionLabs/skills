@@ -168,7 +168,7 @@ export function report(r: Result, file: string): string {
   if (r.added.length) {
     out.push(`New violations (not in ${file}):`, ...r.added.map((a) => `  + ${a}`));
     out.push(
-      'Fix the violation. A new baseline entry or a higher count needs reviewer sign-off: never add one just to get green. The check compares the baseline file with the base branch; the owner merges a pull request that grows a baseline by hand.',
+      'Fix the violation. Never add a baseline entry or raise a count just to get green: the check compares the baseline file with the base branch, and only the owner merges a pull request that grows a baseline, by hand.',
     );
   }
   if (r.stale.length) {

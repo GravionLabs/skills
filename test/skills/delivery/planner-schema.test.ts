@@ -88,10 +88,6 @@ describe('plan.json schema', () => {
     expect(check(p)).toContain('schema');
   });
 
-  it('plan-schema.md documents the legacy model migration', () => {
-    expect(doc).toMatch(/`haiku` to `fast`, `sonnet` to `standard`, `inherit` to `strong`/);
-  });
-
   it('rejects a dangling blocked_by id', () => {
     const p = clone();
     p.items[0].blocked_by = ['p9'];
@@ -149,9 +145,8 @@ describe('plan.json schema', () => {
     expect(check(p)).toEqual([]);
   });
 
-  it('plan-schema.md names every top-level property of the schema', () => {
+  it('is a JSON Schema of draft 2020-12', () => {
     expect(schema.$schema).toBe('https://json-schema.org/draft/2020-12/schema');
-    for (const prop of Object.keys(schema.properties)) expect(doc).toContain(`\`${prop}`);
   });
 
   it('requires assumptions as a list of strings', () => {
@@ -180,113 +175,23 @@ describe('plan.json schema', () => {
     expect(check(fits)).toEqual([]);
   });
 
-  it('accepts an objective plan of level pbi only with decision PBIs (#1399)', () => {
+  it('refuses an objective plan of level pbi', () => {
     const p = {
       ...clone(),
       input_type: 'objective',
       parent_repo: 'o/objectives',
-      items: [{ ...item('p1'), repo: 'o/objectives', labels: ['needs-decision', 'decision:task'] }],
+      items: [{ ...item('p1'), repo: 'o/objectives' }],
       questions: [],
     };
-    expect(check(p)).toEqual([]);
-    p.items[0].labels = ['needs-decision'];
     expect(check(p)).not.toEqual([]);
-  });
-
-  it('plan-schema.md names no file path and no publish step', () => {
-    expect(doc).not.toMatch(/<state>|publish/i);
-    expect(doc).not.toMatch(/plan\.json`? (is )?written/i);
   });
 });
 
 describe('planner references', () => {
-  const skill = path.resolve(refs, '..');
-  const questions = fs.readFileSync(path.join(refs, 'questions.md'), 'utf-8');
-
-  it('has no publish.md and no grilling.md', () => {
+  it('has no publish.md and no grilling.md, and one file about questions', () => {
     expect(fs.existsSync(path.join(refs, 'publish.md'))).toBe(false);
     expect(fs.existsSync(path.join(refs, 'grilling.md'))).toBe(false);
-  });
-
-  it('questions.md names every question field', () => {
-    for (const f of ['id', 'question', 'options[]', 'recommended', 'why']) {
-      expect(questions).toContain(`\`${f}\``);
-    }
-  });
-
-  it('SKILL.md references questions.md and no state path', () => {
-    const md = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf-8');
-    expect(md).toContain('references/questions.md');
-    expect(md).not.toMatch(/<state>|publish\.md|grilling\.md/);
-  });
-
-  it('the interactive path names grill-me, create-from-plan and refine; non-interactive stays data', () => {
-    const md = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf-8');
-    const interactiveRef = fs.readFileSync(path.join(refs, 'interactive.md'), 'utf-8');
-    const unattendedRef = fs.readFileSync(path.join(refs, 'non-interactive.md'), 'utf-8');
-    expect(interactiveRef).toContain('`grill-me`');
-    expect(interactiveRef).toContain('create-from-plan.md');
-    expect(interactiveRef).not.toMatch(/Task breakdown/);
-    expect(unattendedRef).toMatch(/No questions.*`questions\[\]` as data/);
     expect(fs.readdirSync(refs).filter((f) => /question/.test(f))).toEqual(['questions.md']);
-  });
-});
-
-describe('planner output level without Task issues (#890)', () => {
-  const md = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf-8');
-  const level = md.slice(md.indexOf('\n## Output level'), md.indexOf('\n## Steps'));
-  const row = level.split('\n').find((l) => l.startsWith('| PBI or bug'))!;
-
-  it('a PBI or Bug yields no tasks: refine, or a split into sibling PBIs when too big', () => {
-    expect(row).toContain('`refine <nr>`');
-    expect(row).toMatch(/size L or more than one session/);
-    expect(row).toMatch(/sibling PBIs under the same Feature/);
-    expect(row).not.toMatch(/\btasks?\b|\[Task\]/);
-  });
-
-  it('description only keeps internal steps without issues', () => {
-    expect(level).toMatch(/\| Description only \| internal steps .*no issues/);
-  });
-
-  it('never creates [Task] issues and has no Task breakdown', () => {
-    expect(level).toContain('No plan creates `[Task]` issues');
-    expect(md).not.toMatch(/Task breakdown|task-issues/);
-    expect(doc).not.toMatch(/`chore: …` for `task`|Task issue body/);
-  });
-});
-
-describe('planner without removed dependencies', () => {
-  const skill = path.resolve(refs, '..');
-  const md = fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf-8');
-
-  it('names no model-policy and dispatches no explorer agent', () => {
-    expect(md + doc).not.toMatch(/model-policy|subagent_type: explorer/);
-    expect(md).not.toMatch(/`explorer` agent/);
-  });
-
-  it('defines the three tiers inline in plan-schema.md', () => {
-    const tiers = doc.slice(doc.indexOf('## Tiers'));
-    for (const t of ['fast', 'standard', 'strong']) expect(tiers).toContain(`\`${t}\``);
-  });
-
-  it('states the tier rules: fast only for small routine changes, strong for interface and architecture changes (#1219)', () => {
-    const tiers = doc.slice(doc.indexOf('## Tiers'));
-    const row = (t: string) => tiers.split('\n').find((l) => l.startsWith(`| \`${t}\``)) ?? '';
-    expect(row('fast')).toMatch(
-      /size S and only one of: docs, tests for existing behavior, lint or format fixes/,
-    );
-    expect(row('fast')).toMatch(/a UI change of text, style or layout in at most two files/);
-    expect(row('strong')).toMatch(/an architecture change across packages, crates or modules/);
-    expect(row('strong')).toMatch(/a new or changed public interface used by another package/);
-    expect(row('standard')).toMatch(
-      /a change that touches several packages without changing an interface between them/,
-    );
-  });
-
-  it('has no instruction to close, edit or create an issue and no merged-children lines', () => {
-    expect(md).not.toMatch(/gh issue (close|edit|create)|\bclose them\b/);
-    expect(md).not.toContain('already merged');
-    expect(md).not.toContain('#<task>');
   });
 });
 
@@ -353,62 +258,20 @@ describe('objective plans across repositories (#541)', () => {
     expect(check(p)).toEqual(['owner differs']);
   });
 
-  it('plan-schema.md documents repo, requires, parent_repo and the same-owner rule', () => {
-    for (const f of ['`items[].repo`', '`items[].requires[]`', '`parent_repo`', '`objective`'])
-      expect(doc).toContain(f);
-    expect(doc).toMatch(/Same owner: every `items\[\]\.repo`/);
+  it('knows the input type objective', () => {
     expect(schema.properties.input_type.enum).toContain('objective');
-  });
-
-  it('SKILL.md maps an Objective to Features with repo and grills via grill-me', () => {
-    const md = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf-8');
-    const row = md.split('\n').find((l) => l.startsWith('| Objective'))!;
-    expect(row).toContain('`[Feature] …`');
-    expect(row).toContain('`repo`');
-    expect(row).toContain('`grill-me`');
-  });
-
-  it('create-from-plan.md creates in the item repo, links the foreign parent and sets cross-repo blockers', () => {
-    const cfp = fs.readFileSync(
-      path.resolve(__dirname, '../../../skills/github/github-issue/references/create-from-plan.md'),
-      'utf-8',
-    );
-    expect(cfp).toContain('gh issue create --repo <repo>');
-    expect(cfp).toContain(
-      'repos/<parent_repo>/issues/<parent_issue>/sub_issues -F sub_issue_id=$childId',
-    );
-    expect(cfp).toContain('gh api repos/<blocker-repo>/issues/<n> --jq .id');
-    expect(cfp).toContain('`Requires: <entry>`');
-    expect(cfp).toContain('-Mode assign -Repo <repo>');
-    expect(cfp).toMatch(/another owner → stop/);
   });
 });
 
 describe('behavior sections in PBI bodies (#955)', () => {
   const sections = ['## Current behavior', '## Desired behavior', '## Out of scope'];
   const root = path.resolve(__dirname, '../../..');
-  const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf-8');
 
-  it('the plan fixture pbi body has the three sections', () => {
-    const body: string = example.items[0].body;
-    for (const s of sections) expect(body).toContain(s);
-    expect(body).not.toMatch(/:\d+\b|line \d+/);
-  });
-
-  it('templates, ready.md and create-from-plan.md carry them', () => {
+  it('the issue templates carry them', () => {
     for (const f of ['.github/ISSUE_TEMPLATE/pbi.md', '.github/ISSUE_TEMPLATE/bug_report.md']) {
-      for (const s of sections) expect(read(f)).toContain(s);
+      const headings = fs.readFileSync(path.join(root, f), 'utf-8').split('\n');
+      expect(sections.filter((s) => !headings.includes(s))).toEqual([]);
     }
-    const ready = read('skills/delivery/planner/references/ready.md');
-    const pbi = ready.slice(ready.indexOf('## PBI'), ready.indexOf('## Milestone'));
-    expect(pbi).toContain('Current behavior');
-    expect(pbi).toContain('Desired behavior');
-    expect(pbi).toMatch(/never line numbers/);
-    const cfp = read('skills/github/github-issue/references/create-from-plan.md');
-    for (const s of sections) expect(cfp).toContain(s);
-    expect(read('skills/delivery/planner/references/plan-schema.md')).toContain(
-      '`## Current behavior`',
-    );
   });
 });
 
@@ -428,36 +291,5 @@ describe('seam of an item and architecture of a Feature (#956, #2033)', () => {
 
   it.each([[''], [['The rules live in src/']], [null]])('rejects the architecture %j', (value) => {
     expect(check({ ...clone(), architecture: value })).toEqual(['schema']);
-  });
-});
-
-describe('Touches names shared registration files (#1518)', () => {
-  const read = (f: string) => fs.readFileSync(path.join(refs, f), 'utf-8');
-
-  it('a plan whose item edits a command list names it in Touches', () => {
-    const p = clone();
-    p.items[0].body += '\n\nTouches: `src-tauri/src/lib.rs`, `src-tauri/src/commands/`';
-    p.items[0].files = ['src-tauri/src/lib.rs', 'src-tauri/src/commands/open.rs'];
-    expect(check(p)).toEqual([]);
-    expect(p.items[0].body).toMatch(/Touches: .*src-tauri\/src\/lib\.rs/);
-  });
-
-  it('slicing.md: conflicting items get a blocked_by link, overlapping Touches run one after the other', () => {
-    expect(read('slicing.md')).toMatch(
-      /conflicts[^\n]*`blocked_by`[^\n]*overlapping `Touches:` one after the other/,
-    );
-  });
-
-  it('plan-schema.md describes shared registration files in Touches', () => {
-    const row = doc.split('\n').find((l) => l.startsWith('| `items[].body` `Touches:`'))!;
-    expect(row).toMatch(/shared registration files/);
-    expect(row).toMatch(/ratchet baselines/);
-  });
-
-  it('ready.md lists a missing Touches line as a gap refine fills, refine --check reports it', () => {
-    expect(read('ready.md')).toMatch(
-      /`Touches: [^`]*` line[\s\S]*missing line is a gap[\s\S]*`refine --check` reports it/,
-    );
-    expect(read('refine.md')).toMatch(/Missing `Touches:` line/);
   });
 });

@@ -22,20 +22,10 @@ Before a new file, type or target, or a change of more than about 50 lines: read
 
 ## Review rules
 
-- 🔴 The lint run is strict, in `implementation` and in `code-review`: call `Format-Changed.ps1 -Lint -Language swift -Extensions .swift -Command 'swift format lint --strict {files}'` (shared skill `implementation`); without `--strict` it exits 0 on findings. Every finding blocks
 - 🔴 `!`, `try!` or `as!` outside tests
 - 🔴 `@unchecked Sendable` or `nonisolated(unsafe)` without a comment that names what synchronizes the access
 - 🔴 `DispatchSemaphore` or `DispatchGroup.wait` to block on `async` work
-- 🔴 An `@objc` command path that neither resolves nor rejects the `Invoke`, or does both
-- 🔴 A UIKit type the diff adds to a target that the project names as domain
-- 🟡 A UIKit type in domain code of a target the project does not name as domain
-- 🟡 `public` where `internal` or `package` is enough
 - 🟡 Mutable state shared by tasks outside an `actor` or `@MainActor`
-- 🟡 A protocol with no second implementation and no seam
-- 🟡 A rule in a view or a plugin class
 - 🟡 `Task { }` or `Task.detached` whose handle nothing keeps or cancels, where structured concurrency (`async let`, `TaskGroup`) works
-- 🟡 `class` where a `struct`, `enum` or `actor` fits
-- 🟡 State as optional properties or boolean flags instead of an `enum` with associated values
-- 🟡 A boundary that throws an untyped `Error` the caller cannot act on
 - 🟡 `@preconcurrency` or a `swift-format-ignore` comment without a justifying comment
-- 🟢 Tests follow `swift-test`
+- The rules of `references/design.md` and `references/conventions.md`, for a Tauri plugin also `references/tauri-ios-plugin.md` (read them): a break the diff adds is 🟡; 🔴 for a UIKit type in a target the project names as domain, and for a command path that does not resolve or reject exactly once

@@ -11,7 +11,7 @@ A group is a set of skills for one domain, listed in `.claude-plugin/marketplace
 | Group           | What it covers                                                                                                                                                                                                                                                                                                                                                                 |
 | :-------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `shared`        | `implementation` (tests per change), `detect-techstack`, `code-review` (blocking findings and notes), `diagnose` (bug diagnosis), `check-prerequisites`, `lessons` (approved project lessons per role), `adr` (ADR with the next free number, see [governance](usage/governance.md))                                                                                           |
-| `delivery`      | `deliver`, `deliver-review`, `planner`, `grill-me`, `retro`, `skills-manage`                                                                                                                                                                                                                                                                                                   |
+| `delivery`      | `deliver`, `planner`, `grill-me`, `skills-manage`                                                                                                                                                                                                                                                                                                                              |
 | `github`        | `github-issue` ([Objective] → Epic → Feature → PBI hierarchy with native sub-issues), `github-pull-request`, `github-release`, `github-milestone` (milestones `M<nnn>`, renamed `M<nnn> (x.y.z)` on close: current and all with their progress, create, close after the release tag), `prepare-issue` (writes an issue for a kind of work: docs, bug, risky, research, review) |
 | `dotnet`        | `cs-implementation`, `cs-test`, `dotnet-create-solution`, `dotnet-aspire` (AppHost for local orchestration)                                                                                                                                                                                                                                                                    |
 | `ts`            | `ts-implementation`, `ts-test`, `ts-create-project`, `ts-pnpm-workflow`, `setup-oxc-husky`                                                                                                                                                                                                                                                                                     |
@@ -41,14 +41,14 @@ Skills delegate by name instead of repeating each other. One skill owns a workfl
 - [Skill composition](concepts/composition.md) and [issue model](concepts/issue-model.md): how the skills call each other, and the Objective, Epic, Feature, PBI and Bug hierarchy with its labels
 - [Skill frontmatter convention](concepts/skill-frontmatter.md): the restricted frontmatter that keeps skills portable
 - [Stack setups](guides/stack-setups.md), [work an issue by hand](guides/work-an-issue-by-hand.md) and [fix a bug](guides/fix-a-bug.md): end-to-end examples with the installed skills
-- [Learn from runs](guides/learn-from-runs.md): `retro`, lessons and the flow diagram
+- [Lessons](guides/learn-from-runs.md): approved project lessons and which roles read them
 - [ADRs and specs](usage/governance.md): how the `governance` key ties `adr`, `planner`, `implementation`, `code-review`, `deliver` and CI together
 - [Skill companion directories](usage/skill-companion-dirs.md): `scripts/`, `references/`, `templates/`, `assets/`
 - [Plan an issue](guides/plan-an-issue.md), [work an issue by hand](guides/work-an-issue-by-hand.md) and [delivery](delivery.md): one issue per session, and delivery through `/deliver`
 - [herdr with the skills](guides/herdr.md): pane tokens, sidebar layout and the herdr plugins for `/deliver`
 - [Prerequisites](prerequisites.md): tools the skill scripts depend on
 - [LSP configuration](lsp-configuration.md): language servers for Copilot CLI
-- [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md): adding or changing skills ([the steps](../docs/agents-md-refs/skill-changes.md))
+- [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md): adding or changing skills
 
 ## Guiding principles
 

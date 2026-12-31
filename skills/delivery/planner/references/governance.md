@@ -1,13 +1,13 @@
 # Governance: ADR and spec rules
 
-Loaded only when `.agents/config.json` has `governance` (names: `adrDir`, `adrPaths`, `specDir`, `specMap`, see `site/usage/project-config.md`). Without it planning and refinement are unchanged and this file is not read.
+Loaded only when `.agents/config.json` has `governance` (names: `adrDir`, `adrPaths`, `specDir`, `specMap`, see https://gravionlabs.github.io/skills/usage/project-config). Without it planning and refinement are unchanged and this file is not read.
 
 ## Decision PBI
 
 An item (planned, or a PBI being refined) needs a decision when it:
 
 - touches a path matching a `governance.adrPaths` glob,
-- adds a service (a new top-level folder that no `specMap` glob matches, see `skills/shared/implementation/references/specs.md`),
+- adds a service (a new top-level folder that no `specMap` glob matches, see `implementation` `references/specs.md`),
 - adds an external dependency,
 - needs an architecture choice that lasts (`slicing.md`, "Architecture") and that no ADR or `AGENTS.md` has decided, or
 - reverses an accepted ADR.
@@ -28,11 +28,11 @@ An item whose files match a `governance.specMap` glob names the spec file in its
 - [ ] spec updated or `no spec change needed: <spec>` noted
 ```
 
-The wording is exact; CI and `code-review` look for `no spec change needed:`.
+The wording is exact; CI looks for `no spec change needed:`.
 
 ## Scenario criteria
 
-Applies when the `Spec:` file of an item is a capability spec: it has `## Requirements`, or it does not exist yet and the item creates it (`skills/shared/implementation/references/spec-scenarios.md`). A service spec (no `## Requirements`) is unaffected.
+Applies when the `Spec:` file of an item is a capability spec: it has `## Requirements`, or it does not exist yet and the item creates it (`implementation` `references/spec-scenarios.md`). A service spec (no `## Requirements`) is unaffected.
 
 Every behavior the item adds, changes or removes is one acceptance criterion:
 

@@ -6,7 +6,7 @@ import * as path from 'path';
 const hasPwsh = spawnSync('pwsh', ['-NoProfile', '-Command', '1']).status === 0;
 const SRC = path.resolve(__dirname, '../../../skills/delivery/skills-manage/scripts');
 
-// Fake npx on PATH records its calls; "skills update" adds `roadmap` to groups.json like a release would.
+// Fake npx on PATH records its calls; "skills update" adds `handoff` to groups.json like a release would.
 describe.skipIf(!hasPwsh || process.platform === 'win32')('Install-Skills.ps1 -Update', () => {
   let tmp: string;
   let script: string;
@@ -19,11 +19,11 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Install-Skills.ps1 -U
     fs.copyFileSync(path.join(SRC, 'Install-Skills.ps1'), path.join(scripts, 'Install-Skills.ps1'));
     script = path.join(scripts, 'Install-Skills.ps1');
     const groups = JSON.parse(fs.readFileSync(path.join(SRC, 'groups.json'), 'utf8'));
-    const withRoadmap = JSON.stringify(groups);
-    groups.delivery = groups.delivery.filter((s: string) => s !== 'roadmap');
+    const withAll = JSON.stringify(groups);
+    groups.delivery = groups.delivery.filter((s: string) => s !== 'handoff');
     fs.writeFileSync(path.join(scripts, 'groups.json'), JSON.stringify(groups));
-    fs.writeFileSync(path.join(tmp, 'new-groups.json'), withRoadmap);
-    const { delivery: _removed, ...withoutDelivery } = JSON.parse(withRoadmap);
+    fs.writeFileSync(path.join(tmp, 'new-groups.json'), withAll);
+    const { delivery: _removed, ...withoutDelivery } = JSON.parse(withAll);
     fs.writeFileSync(path.join(tmp, 'no-delivery-groups.json'), JSON.stringify(withoutDelivery));
     const home = path.join(tmp, 'home');
     for (const s of ['deliver', 'github-issue']) {
@@ -109,8 +109,8 @@ exit \${FAKE_UPDATE_EXIT:-0}
     const j = JSON.parse(r.stdout);
     expect(j.updated).toBe(true);
     expect(fs.readFileSync(log, 'utf8')).toContain('-y skills update -g');
-    expect(j.newMembers).toContain('roadmap');
-    expect(j.newMemberCommands[0]).toContain('--skill roadmap');
+    expect(j.newMembers).toContain('handoff');
+    expect(j.newMemberCommands[0]).toContain('--skill handoff');
   });
 
   it('fails with a note (exit code, stderr) and no null entries when the new-member child fails', () => {
