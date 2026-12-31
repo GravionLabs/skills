@@ -6,7 +6,26 @@ The preset is the package `@gravionlabs/helix-lint` ([docs](https://github.com/G
 pnpm add -D @gravionlabs/helix-lint stylelint stylelint-config-standard-scss eslint @angular-eslint/template-parser
 ```
 
-Versions up to 22.9.1 are empty placeholders that report nothing: install a newer one, and see a hex color and a raw `<select>` fail before you trust the run.
+Versions up to 22.9.1 are empty placeholders that report nothing: install a newer one, and see a hex color and a raw `<select>` fail before you trust the run. Check the rules below in the release you install: `property-disallowed-list` (colors of a control) comes with GravionLabs/helix#1824 (closes #1822), and an update that brings it can report new findings in an app's styles; take it with an allowlist entry, as the update phase in [docs/LINT.md](https://github.com/GravionLabs/helix/blob/main/docs/LINT.md#adopting-the-preset-in-an-app) says.
+
+## Rules of the preset
+
+Details, messages and the allowlist phase: [docs/LINT.md](https://github.com/GravionLabs/helix/blob/main/docs/LINT.md).
+
+| Rule                                                    | Config              | Result                                                 |
+| ------------------------------------------------------- | ------------------- | ------------------------------------------------------ |
+| `color-no-hex`                                          | Stylelint           | no hex colors                                          |
+| `function-disallowed-list`                              | Stylelint           | no `rgb()`, `rgba()`, `hsl()`, `hsla()`                |
+| `declaration-property-value-allowed-list`               | Stylelint           | `font-size` only from the type scale                   |
+| `selector-disallowed-list`                              | Stylelint           | no raw control type in a selector                      |
+| `property-disallowed-list`                              | Stylelint           | no background, border or text color token of a control |
+| `helix/no-raw-control`                                  | ESLint, `**/*.html` | raw controls and input types with a Helix element      |
+| `helix/form-directive`                                  | ESLint, `**/*.html` | a form with `hx-field`s has `hxForm`                   |
+| `helix/button-look`                                     | ESLint, `**/*.html` | the look of an `hx-button` matches its job             |
+| `helix/one-primary-button`                              | ESLint, `**/*.html` | one filled primary `hx-button` per view or dialog      |
+| `tauri/csp`, `tauri/style-src`, `tauri/window-min-size` | `helix-lint tauri`  | the Tauri settings of a Helix app                      |
+
+`helixAllow({ files, rules, reason })` names the exceptions, one entry per reason; it throws without one of the three.
 
 | Config                               | Import                              | Checks                                                                                      |
 | ------------------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------- |

@@ -6,6 +6,7 @@ For projects whose `package.json` depends on `@gravionlabs/helix-ui`. Selectors 
 
 - No raw `<button>`, `<input>`, `<select>`, `<textarea>` or `<progress>` without a Helix directive; take the Helix element of the table.
 - No component CSS that styles controls: choose the inputs of the control, and change the look in the theme tokens.
+- An app does not set the background, border or text color of a control, nor a component token of one (`--h-button-*`, `--h-checkbox-*`, `--h-form-field-*` and the like). Helix sets them and keeps their contrast in every theme. The way out is a role of the theme (for example `--h-border-control`, `--h-primary-color`, see [theming.md](theming.md)), or a `helixAllow({ files, rules, reason })` entry for `property-disallowed-list` that names the files and the reason ([lint.md](lint.md)).
 
 ## Mapping
 

@@ -173,6 +173,31 @@ describe('ng-helix skill', () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const [, need, use] of rows) expect(use, need).toMatch(selector);
   });
+  it('names every rule of the lint preset and the color rule of controls', () => {
+    const lint = read(path.join(root, 'references/lint.md'));
+    const rules = [
+      'color-no-hex',
+      'function-disallowed-list',
+      'declaration-property-value-allowed-list',
+      'selector-disallowed-list',
+      'property-disallowed-list',
+      'helix/no-raw-control',
+      'helix/form-directive',
+      'helix/button-look',
+      'helix/one-primary-button',
+      'tauri/csp',
+      'tauri/style-src',
+      'tauri/window-min-size',
+    ];
+    for (const rule of rules) expect(lint, rule).toContain(`\`${rule}\``);
+    expect(lint).toContain('docs/LINT.md');
+  });
+  it('says that an app does not set the color of a control, with the way out', () => {
+    const controls = read(path.join(root, 'references/controls.md'));
+    expect(controls).toMatch(/does not set the background, border or text color of a control/);
+    expect(controls).toContain('helixAllow({ files, rules, reason })');
+    expect(skill).toMatch(/sets the background, border or text color of a control/);
+  });
   it('has fast checks that parse as JSON', () => {
     const lint = read(path.join(root, 'references/lint.md'));
     const config = JSON.parse(lint.split('```json\n')[1].split('```')[0]) as {

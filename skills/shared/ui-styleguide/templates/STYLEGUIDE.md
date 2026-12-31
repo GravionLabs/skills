@@ -12,6 +12,7 @@ Binding for every UI change. Read the whole file first; read a deep-dive file on
 
 - Roles: background, surface, border, text, muted text, primary action, danger, focus.
 - Text on a surface has a contrast ratio of at least 4.5:1 (3:1 for large text and icons).
+- A control is recognizable at 3:1 to the surface behind it (its border, icon or focus ring), in every theme; lines around panels and dividers are not meant.
 - Color is never the only signal; pair it with an icon or text.
 - Read [styleguide/color.md](styleguide/color.md) when you add a role, a theme, or a status color.
 
