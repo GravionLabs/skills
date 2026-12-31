@@ -35,7 +35,7 @@ The rules and the element for each need: `references/controls.md`.
 
 - 🔴 A raw `<button>`, `<input>`, `<select>`, `<textarea>` or `<progress>` without a Helix directive
 - 🟡 Component CSS that styles controls, instead of the inputs of the control or the theme tokens
-- 🔴 An app that sets the background, border or text color of a control, or a `--h-*` component token of one: use a theme role, or `helixAllow` with a reason (`references/controls.md`)
+- 🔴 An app that sets the background, border or text color of a control, or a component color token (`--h-button-*`, `--h-checkbox-*`, `--h-form-field-*`) of one: use a theme role, or `helixAllow` with a reason (`references/controls.md`)
 
 ## Gotchas
 

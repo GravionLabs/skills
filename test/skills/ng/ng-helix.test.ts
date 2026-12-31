@@ -173,9 +173,15 @@ describe('ng-helix skill', () => {
     expect(rows.length).toBeGreaterThan(0);
     for (const [, need, use] of rows) expect(use, need).toMatch(selector);
   });
-  it('names every rule of the lint preset and the color rule of controls', () => {
+  it('lists the rules of the lint preset in its table, one name per rule', () => {
     const lint = read(path.join(root, 'references/lint.md'));
-    const rules = [
+    const rows = lint
+      .split('\n')
+      .filter((line) => line.startsWith('|'))
+      .slice(2, 12)
+      .map((line) => line.split('|').map((cell) => cell.trim()));
+    const names = rows.flatMap(([, rule]) => [...rule.matchAll(/`([^`]+)`/g)].map(([, n]) => n));
+    expect(names).toEqual([
       'color-no-hex',
       'function-disallowed-list',
       'declaration-property-value-allowed-list',
@@ -188,15 +194,33 @@ describe('ng-helix skill', () => {
       'tauri/csp',
       'tauri/style-src',
       'tauri/window-min-size',
-    ];
-    for (const rule of rules) expect(lint, rule).toContain(`\`${rule}\``);
-    expect(lint).toContain('docs/LINT.md');
+    ]);
+    const links = [...lint.matchAll(/\]\(([^)]+)\)/g)].map(([, target]) => target);
+    expect(
+      links.some((target) =>
+        target.startsWith('https://github.com/GravionLabs/helix/blob/main/docs/LINT.md'),
+      ),
+    ).toBe(true);
   });
-  it('says that an app does not set the color of a control, with the way out', () => {
+  it('limits the color rule of controls to a Stylelint rule with a way out', () => {
+    const lint = read(path.join(root, 'references/lint.md'));
+    const rows = lint
+      .split('\n')
+      .filter((line) => line.startsWith('|'))
+      .map((line) => line.split('|').map((cell) => cell.trim()));
+    const colorRow = rows.find(([, rule]) => rule === '`property-disallowed-list`');
+    expect(colorRow?.[2]).toBe('Stylelint');
+    expect(lint.includes('helixAllow({ files, rules, reason })')).toBe(true);
+  });
+  it('links only reference files that exist, from the controls and the review rules', () => {
     const controls = read(path.join(root, 'references/controls.md'));
-    expect(controls).toMatch(/does not set the background, border or text color of a control/);
-    expect(controls).toContain('helixAllow({ files, rules, reason })');
-    expect(skill).toMatch(/sets the background, border or text color of a control/);
+    const targets = [...controls.matchAll(/\]\(([^)#]+)\)/g)]
+      .map(([, target]) => target)
+      .filter((target) => !target.startsWith('http'));
+    for (const target of targets)
+      expect(existsSync(path.join(root, 'references', target)), target).toBe(true);
+    const redColor = skill.split('\n').filter((line) => line.startsWith('- 🔴'));
+    expect(redColor.some((line) => line.includes('references/controls.md'))).toBe(true);
   });
   it('has fast checks that parse as JSON', () => {
     const lint = read(path.join(root, 'references/lint.md'));
