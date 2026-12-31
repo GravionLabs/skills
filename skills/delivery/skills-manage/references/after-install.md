@@ -39,4 +39,3 @@ A skill installed both globally (`-g`) and in the project may resolve to the glo
 After a no, tell the user that the old function still hides the launcher until they remove the block themselves. When `pathHint` is set, `.local/bin` is not in `PATH`: relay it (the script never changes `PATH`).
 
 Delivery runs through the `deliver` skill (`/deliver <nr>`, or `node scripts/deliver-loop.mts M<nnn>` for a set), harness-neutral. Settings live under `deliver` in `.agents/config.json`; the session needs `git`, `gh` and the verify commands of the repository's `AGENTS.md` (build, test, format, lint), read from its `## Commands` section.
-
