@@ -13,15 +13,9 @@ How `code-review` behaves as the reviewer role when a runner (such as `deliver`)
 
 ## Blocking
 
-A finding is **blocking** when it breaks an acceptance criterion or is a correctness or security defect or breaks a rule that a `## Review rules` section marks red, and in the two design cases of `references/design-findings.md`. Everything else is a note: style, naming, performance without a measured problem, API taste, refactors.
+The rules are those of `SKILL.md` (`## Blocking`, `## Security`); a doubt goes into `notes`. A missing test for changed behavior is blocking only when a criterion requires that behavior to be tested or the untested path is itself a correctness defect.
 
 In a later round the input also holds the findings and the reviewed head of the round before (`design-findings.md` `## Scope`).
-
-Security is part of every review: injection, unvalidated input, secrets in code or logs, broken authorization, unsafe deserialization, path traversal. A confirmed defect is blocking; a doubt goes into `notes`.
-
-A missing test for changed behavior is blocking only when a criterion requires that behavior to be tested or the untested path is itself a correctness defect.
-
-A test the diff adds or changes is judged by `references/test-antipatterns.md`: an entry of **Cannot fail on revert** is a broken test and blocking, an entry of **Low value** is a note.
 
 ## Result
 
@@ -34,7 +28,6 @@ Print one JSON object that validates against `schema/review.schema.json`, nothin
 | `line`     | 1-based line in the new version of the file                                                      |
 | `title`    | the defect in one line                                                                           |
 | `why`      | which criterion or defect class it breaks, and the fix direction                                 |
-| `rule`     | optional on a blocking item: `adr-missing` or `spec-drift`, from `references/governance.md`      |
 | `evidence` | optional on a blocking item: the evidence level, see below; an old result without it stays valid |
 | `notes`    | non-blocking observations, one string each                                                       |
 | `spec`     | optional; the spec findings, see below; an old result without it stays valid                     |
@@ -82,4 +75,4 @@ A `missing` or `wrong` item is also a `blocking` item (or, without a location, `
 
 ## Output form `findings`
 
-On request (`form: findings`) print the result in the findings format of poimen instead (`{ version, sha, source, findings[] }`, schema `findings.schema.json` in the docs of GravionLabs/poimen), to stdout only: `code-review` stays read-only and the caller saves the file. The mapping lives in `pwsh scripts/ConvertTo-Findings.ps1 -Review <result.json> -Sha <reviewed commit>`: `blocking[]` keeps `file`, `line`, `title`, `why`, `rule` with severity `blocking`; `unmet[]` is `blocking` without location; `notes[]` is `note` without location.
+On request (`form: findings`) print the result in the findings format of poimen instead (`{ version, sha, source, findings[] }`, schema `findings.schema.json` in the docs of GravionLabs/poimen), to stdout only: `code-review` stays read-only and the caller saves the file. The mapping lives in `pwsh scripts/ConvertTo-Findings.ps1 -Review <result.json> -Sha <reviewed commit>`: `blocking[]` keeps `file`, `line`, `title`, `why` with severity `blocking`; `unmet[]` is `blocking` without location; `notes[]` is `note` without location.

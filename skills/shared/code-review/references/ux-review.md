@@ -1,6 +1,6 @@
 # UX review of a UI diff
 
-Loaded by step 8 of `SKILL.md` only when the diff has a UI file: `.html`, `.css`, `.scss`, `.tsx`, `.jsx`, `.vue`, `.svelte` or `*.component.ts`. Without one, do not load it.
+Loaded by step 6 of `SKILL.md` only when the diff has a UI file: `.html`, `.css`, `.scss`, `.tsx`, `.jsx`, `.vue`, `.svelte` or `*.component.ts`. Without one, do not load it.
 
 ## Rubric
 

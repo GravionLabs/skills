@@ -1,6 +1,6 @@
 # Test anti-patterns
 
-Loaded by step 5 of `SKILL.md` for every test file of the diff. Adapted from [the test anti-patterns of stablyai/orca](https://github.com/stablyai/orca/blob/0d12fe625ba83e56e99d3cc59598a6e71f9385a9/docs/agents-md-refs/test-antipatterns.md) (commit `0d12fe625ba83e56e99d3cc59598a6e71f9385a9`, MIT), reworded for this hub. It applies to every language.
+Loaded by step 4 of `SKILL.md` for every test file of the diff. Adapted from [the test anti-patterns of stablyai/orca](https://github.com/stablyai/orca/blob/0d12fe625ba83e56e99d3cc59598a6e71f9385a9/docs/agents-md-refs/test-antipatterns.md) (commit `0d12fe625ba83e56e99d3cc59598a6e71f9385a9`, MIT), reworded for this hub. It applies to every language.
 
 ## Rules
 

@@ -19,7 +19,7 @@ Paths to `scripts/` are relative to this skill's directory.
 ```powershell
 pwsh scripts/Get-SkillReport.ps1 -Root .
 pwsh scripts/Get-SkillReport.ps1 -Root . -FailOnDangling   # CI: exit 1 on a dangling reference
-pwsh scripts/Get-SkillReport.ps1 -Root . -FailOnOverLimit  # exit 1 on a SKILL.md over -LineLimit
+pwsh scripts/Get-SkillReport.ps1 -Root . -FailOnOverLimit  # CI: exit 1 on a SKILL.md over -LineLimit
 ```
 
 JSON on stdout: sizes (`chars` per skill), skills over the 100-line limit, `overBudget` (a `SKILL.md` over 6 000 characters, `-CharLimit`), `danglingCandidates` across `SKILL.md` and `references/*.md`, also references into other skills (known false positives: `scripts/skill-report-allowlist.txt`, `skill: ref` per line with a comment why), `duplicatedLines` (lines of 50 characters or more in several skills, `-MinDuplicateLength`; the 25 with the most `extraBytes`) and their total `duplicatedExtraBytes`.
@@ -35,7 +35,7 @@ Read each large skill and its references. For every block ask: **could the model
 | Move        | Specs, long tables, examples > ~20 lines                                       | `references/` or `assets/`, loaded conditionally                              |
 | Deduplicate | Same steps in several skills, repeated boilerplate                             | One skill owns it; others delegate                                            |
 
-Also flag: contradictions between skills (tools, folders, naming), forbidden frontmatter keys (`compatibility`, `chronicle-hints`, `model`, `allowed-tools`: 🔴, remove or move to `metadata:`), `bash` fences, links that leave the package.
+Also flag: contradictions between skills (tools, folders, naming), links that leave the package.
 
 ### 3. Report and wait
 

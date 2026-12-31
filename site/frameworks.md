@@ -65,12 +65,12 @@ Reviewed at commit `abeeaf9` (2026-11-19), MIT licensed. Since our first adaptat
 
 **What we borrowed** (at `49dd158`, each file names its source):
 
-| From              | Into                                          |
-| :---------------- | :-------------------------------------------- |
-| `grilling`        | `grill-me`                                    |
-| `diagnosing-bugs` | `diagnose` and `diagnose/references/loops.md` |
-| `tdd`             | `implementation/references/test-quality.md`   |
-| `to-tickets`      | `planner/references/slicing.md`               |
+| From              | Into                                        |
+| :---------------- | :------------------------------------------ |
+| `grilling`        | `grill-me`                                  |
+| `diagnosing-bugs` | `diagnose`                                  |
+| `tdd`             | `implementation/references/test-quality.md` |
+| `to-tickets`      | `planner/references/slicing.md`             |
 
 **Planned** (Epic #945):
 

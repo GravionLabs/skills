@@ -11,7 +11,7 @@ Format of the file and of an entry: `references/format.md`.
 
 - A term is resolved while grilling (`grill-me --docs`) or planning.
 - The user asks to add, rename or define a term, or asks "what do we call X".
-- Read-only use by other skills: see `## Readers`.
+- Other skills only read it.
 
 ## Rules while grilling
 
@@ -27,10 +27,6 @@ Format of the file and of an entry: `references/format.md`.
 3. Write the entry per `references/format.md`. The file is created lazily with the first resolved term: no term, no file. Never create an empty glossary or a placeholder.
 4. Keep the entries sorted as the format says; update an existing entry instead of adding a duplicate.
 5. A term that cannot be resolved yet goes under `## Flagged ambiguities` of the file, with the candidates.
-
-## Readers
-
-`planner`, `code-review` and `github-pull-request` read `GLOSSARY.md` when it exists and use its terms in what they write (titles, bodies, findings). File absent: no note and no suggestion to create it. They never edit it.
 
 ## Rules
 

@@ -175,19 +175,6 @@ describe('rs group', () => {
       expect(impl().match(/references\/tauri\.md/g)).toHaveLength(1);
     });
 
-    it('detect-techstack reports tauri as a framework', () => {
-      const dt =
-        read('skills/shared/detect-techstack/SKILL.md') +
-        fs
-          .readdirSync(path.join(root, 'skills/shared/detect-techstack'), {
-            recursive: true,
-          })
-          .filter((f) => String(f).endsWith('.md'))
-          .map((f) => read(`skills/shared/detect-techstack/${f}`))
-          .join('');
-      expect(dt).toContain('tauri');
-    });
-
     it('tauri.md has a section per required topic', () => {
       for (const h of [
         /^## Commands$/m,

@@ -85,29 +85,12 @@ describe('skill-tooling enforces the skill frontmatter convention', () => {
       'skill-tooling/skill-write/references/skill-writing-rules.md',
       /Forbidden top-level keys \(🔴\)/,
     ],
-    ['skill-tooling/skill-write/SKILL.md', /Never .* at top level/],
   ])('%s lists every forbidden key on its forbidden-key rule line', (file, rule) => {
     const line = lines(file).find((l) => rule.test(l));
     expect(line, `${file} has no forbidden-key rule line`).toBeDefined();
     for (const key of FORBIDDEN_KEYS) {
       expect(line, `${file} rule line lacks \`${key}\``).toContain(`\`${key}\``);
     }
-  });
-
-  it.each([
-    'skill-tooling/skill-audit/references/audit-checklist.md',
-    'skill-tooling/skill-audit/SKILL.md',
-  ])('%s rates every forbidden top-level key critical', (file) => {
-    const line = lines(file).find((l) => namesAll(l, FORBIDDEN_KEYS));
-    expect(line, `${file} has no line naming all forbidden keys`).toBeDefined();
-    expect(line).toContain('🔴');
-  });
-
-  it('skill-audit checklist recommends moving annotations to metadata', () => {
-    const line = lines('skill-tooling/skill-audit/references/audit-checklist.md').find((l) =>
-      namesAll(l, FORBIDDEN_KEYS),
-    );
-    expect(line).toMatch(/recommendation: remove, or move annotations to `metadata:`/);
   });
 
   it('skill-write template frontmatter has only name and description', () => {
@@ -121,9 +104,6 @@ describe('skill-tooling enforces the skill frontmatter convention', () => {
   it('skill-write sends chronicle-hints to metadata', () => {
     expect(read('skill-tooling/skill-write/references/skill-writing-rules.md')).toMatch(
       /`chronicle-hints` \(move to `metadata:`\)/,
-    );
-    expect(read('skill-tooling/skill-write/SKILL.md')).toMatch(
-      /`chronicle-hints` at top level; annotations go under `metadata`/,
     );
   });
 

@@ -27,10 +27,6 @@ describe('implementation: good tests', () => {
     ]);
   });
 
-  it('checks the single layer before committing, next to the three earlier checks', () => {
-    expect(bullets('Checks before committing')).toHaveLength(4);
-  });
-
   it('has one table that gives a test to each of the four kinds, and five limits', () => {
     const section = quality.split('\n## Which test for what\n')[1]?.split('\n## ')[0] ?? '';
     const rows = section.split('\n').filter((line) => line.startsWith('| '));

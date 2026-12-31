@@ -28,15 +28,13 @@ The installer points `statusLine` at the skill's own script (it removes our own 
 
 ## What you get
 
-| Script           | Output                                                                                                                                                                                                                                                                                                                                  |
-| :--------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `statusline.mjs` | `user@host:dir`, model, `ctx:<pct>% (<used>k/<size>k)` (no size part without a window size), `(git branch)`, `5h:<pct>% 7d:<pct>%` (each limit green below 50 %, yellow below 80 %, red above; `ctx` yellow from min(50 %, 250k tokens), red from min(80 %, 500k), 50/80 % without a size). Fields that are null or missing are skipped |
+| Script           | Output                                                                                                                                     |
+| :--------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| `statusline.mjs` | `user@host:dir`, model, `ctx:<pct>% (<used>k/<size>k)`, `(git branch)`, `5h:<pct>% 7d:<pct>%`; fields that are null or missing are skipped |
 
 ## Context warning hook
 
-`scripts/context-warning.sh` (bash) warns once the session context reaches `CONTEXT_WARN_TOKENS` (default 150000 for every window size; an explicit value wins): the user sees a `systemMessage`, the model gets the same text as `additionalContext`: finish the step, then hand off and `/clear`. With the `handoff` skill installed it names `/handoff`. `CONTEXT_WARN_STEP` (default 100000) is the growth before the next warning. `CONTEXT_WARN_DEBUG=1` prints notes on stderr. Never blocks, no network.
-
-`scripts/handoff-offer.sh` runs at session start: the newest hand-off of the current directory, younger than `CONTEXT_HANDOFF_MAX_AGE_HOURS` (default 24) and not offered before, adds one line with its path; the model asks whether to continue from it. The content is never loaded. Experimental on Copilot CLI (`sessionStart` not verified live).
+`scripts/context-warning.sh` (bash) warns once the session context reaches `CONTEXT_WARN_TOKENS`: finish the step, then hand off and `/clear`. `scripts/handoff-offer.sh` offers the newest hand-off of the directory at session start, path only. Neither blocks or uses the network. Variables and defaults: `references/help.md`.
 
 ## Rules
 

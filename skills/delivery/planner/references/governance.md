@@ -28,7 +28,7 @@ An item whose files match a `governance.specMap` glob names the spec file in its
 - [ ] spec updated or `no spec change needed: <spec>` noted
 ```
 
-The wording is exact; CI and `code-review` look for `no spec change needed:`.
+The wording is exact; CI looks for `no spec change needed:`.
 
 ## Scenario criteria
 
