@@ -6,7 +6,7 @@ Read before adding, changing, renaming or removing a skill or a group. The rules
 
 1. Use the `skill-write` skill (or copy its `assets/skill-template-optimized.md`) under `skills/<group>/<name>/`.
 2. Update the group `description` in `.claude-plugin/marketplace.json` if the scope changed.
-3. Update the file of the group or topic in `docs/agents-md-refs/` and the table in README.md.
+3. Update the table in README.md, and the file of the group in `docs/agents-md-refs/` when what binds several skills changed.
 
 ## Rules of this repository
 

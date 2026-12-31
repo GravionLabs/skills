@@ -56,19 +56,4 @@ Snyk W011 (medium) without the sentence for GitHub text, and no open issue:
 | `retro`          | the sentence covers transcripts and objective comments, not PR review text   |
 | `handoff`        | checks facts with `gh`; the sentence covers only the handoff document itself |
 
-## Fixed, not audited again
-
-The audit page can still show the finding.
-
-| Skill                    | Finding           | Fix   |
-| :----------------------- | :---------------- | :---- |
-| `check-prerequisites`    | Snyk W012         | #1951 |
-| `dotnet-create-solution` | Snyk E004         | #1948 |
-| `github-milestone`       | Snyk E004         | #1949 |
-| `github-quota`           | Snyk E004         | #1888 |
-| `github-release`         | Snyk E004         | #1946 |
-| `ng-ag-grid`             | Snyk E004         | #1559 |
-| `py-create-project`      | Snyk E004, Socket | #1947 |
-| `skills-manage`          | Snyk E004         | #1849 |
-| `ts-create-project`      | Snyk E004, Socket | #1560 |
-| `wizard`                 | Snyk W007         | #1950 |
+The audit page can still show a finding that is fixed: look for its closed issue first.

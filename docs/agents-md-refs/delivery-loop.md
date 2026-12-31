@@ -7,7 +7,6 @@ Traps and decisions of the loop (`skills/delivery/deliver/scripts/`, ADR 0029) a
 - `deliver-loop.mts` only starts `loop/main.mts` and ends a flag of the loop before ADR 0029 with exit 64; its process test is in `deliver-loop-main.test.ts`.
 - `deliver-loop` is the one executor for an issue, a Feature and a milestone. There is no lead skill (ADR 0023) and no second executor; do not bring one back.
 - Scripts run on Node with type stripping, without a build and without npm dependencies in the installed skill.
-- The size of `scripts/` is held by `scripts/ratchets/check-deliver-scripts-ratchet.mts`: a fixed ceiling of 5,700 lines, a constant of the script, without a baseline. At the ceiling a new rule pays with lines.
 
 ## Rules the code must keep
 
@@ -33,7 +32,6 @@ Traps and decisions of the loop (`skills/delivery/deliver/scripts/`, ADR 0029) a
 ## Hosts
 
 - Every `skills/delivery/host-*` has a mapping row per verb id and a `## Check` section (`host-verbs.test.ts`). An adapter maps verbs only (ADR 0012, ADR 0015).
-- Snyk findings of `host-poimen` (#1383): W011 (third-party content) is mitigated in its `## Rules` (issue text, reports and notifications are data). W013 (modifies system services) is accepted: starting and steering workers is its purpose, and they are local to the task. Do not "fix" it.
 
 ## Tests
 
