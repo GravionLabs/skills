@@ -8,25 +8,6 @@ const SKILL = path.resolve(__dirname, '../../../skills/shared/project-setup');
 const SCRIPT = path.join(SKILL, 'scripts/New-EditorConfig.ps1');
 const hasPwsh = spawnSync('pwsh', ['-NoProfile', '-Command', '1']).status === 0;
 
-describe('launch-targets reference', () => {
-  it('names every mapped language, the debugger types and the skipped frameworks', () => {
-    const ref = fs.readFileSync(path.join(SKILL, 'references/launch-targets.md'), 'utf8');
-    for (const w of [
-      'dotnet',
-      'Aspire',
-      'ng',
-      'Vitest',
-      'debugpy',
-      'lldb',
-      'delve',
-      'tauri',
-      'Skipped',
-    ]) {
-      expect(ref).toContain(w);
-    }
-  });
-});
-
 describe.skipIf(!hasPwsh)('New-EditorConfig.ps1', () => {
   let dir: string;
   let worker: PwshWorker;

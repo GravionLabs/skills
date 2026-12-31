@@ -30,20 +30,9 @@ describe('agents-md', () => {
     expect(skill).toMatch(new RegExp(`^## ${heading}$`, 'm'));
   });
 
-  it.each([
-    'references/audit.md',
-    'references/budget.md',
-    'references/ref-files.md',
-    'templates/AGENTS.md',
-  ])('ships and links %s', (f) => {
+  it.each(['references/audit.md', 'templates/AGENTS.md'])('ships and links %s', (f) => {
     expect(fs.existsSync(path.join(dir, f)), f).toBe(true);
     expect(skill).toContain(f);
-  });
-
-  it('budget.md states the limit and ref-files.md the one-topic rule', () => {
-    expect(read('references/budget.md')).toContain('8 000');
-    expect(read('references/ref-files.md')).toMatch(/One topic per file/);
-    expect(read('references/ref-files.md')).toMatch(/No file is read unconditionally/);
   });
 
   describe('templates/AGENTS.md', () => {

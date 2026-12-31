@@ -23,23 +23,18 @@ User-invoked: `/project-setup [dry-run]`. Detects the stack, lets the user pick 
 5. Tool in `warnings` (e.g. the first word of a `custom` command): report it, never install it. Ask whether to continue.
 6. `dry-run` argument: stop here. Otherwise ask for confirmation, then repeat the same call with `-Apply`.
 7. Report what was written: `format`, `lint` and `governance` (`written`, `unchanged`, `skipped: ...`) and `editorconfig.result`.
-8. Base files (`.gitattributes`, `.gitignore`, pre-commit hook): dry run `pwsh scripts/Add-BaseFiles.ps1 -ProjectRoot .`, show `gitattributes`, `gitignore` and `hook` (incl. `hook.warnings`), ask for confirmation, then repeat with `-Apply`. `hook.action: delegate` means: run the skill `hook.skill`. Details: `references/base-files.md`.
+8. Base files (`.gitattributes`, `.gitignore`, pre-commit hook): dry run `pwsh scripts/Add-BaseFiles.ps1 -ProjectRoot .`, show `gitattributes`, `gitignore` and `hook` (incl. `hook.warnings`), ask for confirmation, then repeat with `-Apply`. `hook.action: delegate` means: run the skill `hook.skill`. Installed under `.agents/skills`: pass `-ImplementationDir .agents/skills/implementation`. With `lefthook.yml` the user runs `lefthook install` once.
 
-9. Editor files, opt-in: ask whether to write them and for which editor (`vscode`, `zed` or `jetbrains`). Dry run `pwsh scripts/New-EditorConfig.ps1 -ProjectRoot . -Editor <editor>`, show `files` (`action`, `missing` of an existing file) and `notes` (skipped languages or frameworks), confirm, then repeat with `-Apply`. Mapping: `references/launch-targets.md`.
+9. Editor files, opt-in: ask whether to write them and for which editor (`vscode`, `zed` or `jetbrains`). Dry run `pwsh scripts/New-EditorConfig.ps1 -ProjectRoot . -Editor <editor>`, show `files` (`action`, `missing` of an existing file) and `notes` (skipped languages or frameworks), confirm, then repeat with `-Apply`.
 
 ## What is written
 
-- `.agents/config.json`, key `format`: only entries of non-default choices. Other keys stay, an entry of another language stays, `"format": false` is respected (skipped). A new file gets `$schema`. Schema: `schema/config.schema.json` of `implementation`, docs `site/usage/project-config.md`.
-- `.agents/config.json`, key `lint`: the same for linters (`{ "command": ..., "extensions": [...] }`); `"lint": false` is respected. Runner and defaults: the lint reference of `implementation`.
-- `.agents/config.json`, key `test`: the same for the test command (`{ "command": ..., "targeted": ... }`; options per language in `languages[].test`, ts/ng: `vitest`, `jest`, `npm-test`, `custom`; `-TestChoice 'ts=jest'`, for `custom` add `-TestCommand 'py=<cmd>'` and optionally `-TestTargeted 'py=<cmd with {files}>'`); `"test": false` is respected. Runner: `Invoke-Tests.ps1` of `implementation`.
-- `.agents/config.json`, key `governance` (only with `-Governance`): `adrDir`, `adrPaths` (`docker-compose.yml` and compose files, `infra/**`, `.github/workflows/**` where they exist), `specDir`, `specMap` (`apps/<name>/**` to `<specDir>/<name>.md` per folder of `apps/`), `specMode: warn`, `skipLabels: ["skip-adr"]`. Docs: `site/usage/project-config.md`.
-- `.editorconfig`: the dotnet template (`templates/dotnet.editorconfig`, also used by `dotnet-create-solution`) or `templates/base.editorconfig`, plus `templates/sections/<lang>.editorconfig` for ts/ng, py, rs and go. An existing file is never overwritten: `editorconfig.diff` shows the difference, the user merges by hand.
-
-- `.vscode/settings.json`, `extensions.json`, `tasks.json`, `launch.json` resp. `.zed/settings.json`, `tasks.json`, `debug.json` resp. `.run/*.run.xml` (step 9): created when missing; an existing file is never changed.
+- `.agents/config.json`: only non-default choices, under `format`, `lint` and `test`, and `governance` with `-Governance`. Other keys and entries stay; `false` is respected. Fields: `site/usage/project-config.md`, `schema/config.schema.json` of `implementation`.
+- `.editorconfig` and the editor files of step 9: created when missing. An existing file is never changed: the plan shows the difference, the user merges by hand.
 
 ## Gotchas
 
-- C# has one formatter, `dotnet format`: the default needs no entry and finds the solution or project of the changed files (format reference of `implementation`).
+- C# has one formatter, `dotnet format`: the default needs no entry and finds the solution or project of the changed files.
 - A choice for a language that is not detected, an unknown option or `custom` without both commands is an error (exit 1). Invalid JSON in `.agents/config.json` stops the run.
 - ts/ng entries of `prettier-eslint`, `biome` and `oxc` run on one extension list (the eslint extensions resp. plus json, css, html, md, yaml for biome and oxc). `oxc` is the default once `.oxfmtrc.json[c]` exists, `oxlint` the lint default once `.oxlintrc.json` exists.
 - Parts follow the same pattern in the script: one `Get-*Plan` and one `Write-*` function per part (format, lint, governance, editorconfig).

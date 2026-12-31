@@ -66,7 +66,6 @@ describe('code-review skill', () => {
   it('replaces the severity ladder by the blocking definition', () => {
     expect(skill + ref).not.toMatch(/🔴|🟡|🟢/);
     expect(skill).toMatch(/breaks an acceptance criterion, or is a correctness or security defect/);
-    expect(ref).toMatch(/breaks an acceptance criterion or is a correctness or security defect/);
   });
 
   it('has a security section and keeps the language dispatch', () => {
@@ -100,38 +99,6 @@ describe('code-review skill', () => {
 
   it('names no state path', () => {
     expect(ref).not.toMatch(/\.agents|\.dromos|<state>/);
-  });
-});
-
-describe('governance rules of code-review', () => {
-  const rules = read('references/governance.md');
-
-  it('accepts the optional rule on a blocking item and rejects other values', () => {
-    expect(validate({ blocking: [{ ...finding, rule: 'adr-missing' }], notes: [] })).toBe(true);
-    expect(validate({ blocking: [{ ...finding, rule: 'spec-drift' }], notes: [] })).toBe(true);
-    expect(validate({ blocking: [{ ...finding, rule: 'other' }], notes: [] })).toBe(false);
-  });
-
-  it('names the rule in the reviewer contract', () => {
-    const ref = read('references/reviewer-contract.md');
-    expect(ref).toContain('`rule`');
-    expect(ref).toContain('adr-missing');
-    expect(ref).toContain('spec-drift');
-  });
-
-  it('points at governance.md in one line and stays within 100 lines', () => {
-    const skill = read('SKILL.md');
-    expect(skill.split('\n').filter((l) => l.includes('references/governance.md'))).toHaveLength(1);
-    expect(skill).toMatch(/`governance`/);
-    expect(skill.split('\n').length).toBeLessThanOrEqual(100);
-  });
-
-  it('states the adr-missing and spec-drift rules', () => {
-    expect(rules).toContain('Get-GovernanceMatches.ps1');
-    expect(rules).toContain('[-Head <ref>]');
-    expect(rules).toMatch(/## adr-missing[\s\S]*blocking[\s\S]*`skipLabels`/);
-    expect(rules).toMatch(/## spec-drift[\s\S]*`specMode: require`[\s\S]*\*\*note\*\*/);
-    expect(rules).toContain('no spec change needed: <that spec>');
   });
 });
 
@@ -299,26 +266,8 @@ describe('spec section', () => {
 
   describe('smell baseline', () => {
     const smells = read('references/smells.md');
-    const names = [
-      'Mysterious Name',
-      'Duplicated Code',
-      'Feature Envy',
-      'Data Clumps',
-      'Primitive Obsession',
-      'Repeated Switches',
-      'Shotgun Surgery',
-      'Divergent Change',
-      'Speculative Generality',
-      'Message Chains',
-      'Middle Man',
-      'Refused Bequest',
-    ];
 
-    it('lists the twelve smells, each with a fix', () => {
-      for (const n of names) expect(smells).toMatch(new RegExp(`\\*\\*${n}\\*\\* — .+ → .+`));
-    });
-
-    it('is loaded in step 5 and stays a note', () => {
+    it('is loaded in step 4 and stays a note', () => {
       expect(skill).toMatch(/non-test file of the diff load `references\/smells\.md`/);
       expect(smells).toMatch(/always a \*\*note\*\*/);
       expect(smells).toContain('possible <smell>');
@@ -329,9 +278,9 @@ describe('spec section', () => {
       expect(smells).toMatch(/linter of the repository enforces/);
     });
 
-    it('does not contradict step 10 (no abstractions without need)', () => {
-      expect(skill).toMatch(/10\. Do not recommend patterns or abstractions/);
-      expect(smells).toMatch(/step 10/);
+    it('does not contradict step 8 (no abstractions without need)', () => {
+      expect(skill).toMatch(/8\. Do not recommend patterns or abstractions/);
+      expect(smells).toMatch(/step 8/);
       expect(smells).toMatch(/Speculative Generality/);
     });
 

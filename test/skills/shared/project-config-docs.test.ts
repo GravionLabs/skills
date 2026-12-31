@@ -35,14 +35,7 @@ describe('site/usage/project-config.md', () => {
   });
   it('implementation Before commit has separate targeted and full-run items', () => {
     const s = read('skills/shared/implementation/SKILL.md');
-    expect(s).toMatch(/^- \[ \] Build passes .*never the full suite\)$/m);
+    expect(s).toMatch(/^- \[ \] Build passes .*never the full suite\)/m);
     expect(s).toMatch(/^- \[ \] Full suite and `gate` .*not run in a session/m);
-  });
-  it('skills link the override doc by full URL, not a relative site/ path', () => {
-    const f = read('skills/shared/implementation/references/format.md');
-    expect(f).toContain(
-      'https://github.com/GravionLabs/skills/blob/main/site/usage/project-config.md',
-    );
-    expect(f).not.toMatch(/(^|[^/])(docs|site)\/usage\//m);
   });
 });

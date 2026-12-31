@@ -40,13 +40,9 @@ describe('spec rules of implementation', () => {
   const headings = (md: string) => [...md.matchAll(/^#{1,4} .+$/gm)].map((m) => m[0]);
   const keywords = (md: string) => [...md.matchAll(/^- (GIVEN|WHEN|THEN|AND) /gm)].map((m) => m[1]);
   const scenarios = read('references/spec-scenarios.md');
-  const example = scenarios.split('```markdown\n')[1].split('```')[0];
   const template = read('templates/capability-spec.md');
 
-  it.each([
-    ['the example of the reference', example],
-    ['the template', template],
-  ])('%s is one requirement with one scenario', (_name, md) => {
+  it.each([['the template', template]])('%s is one requirement with one scenario', (_name, md) => {
     const shape = headings(md).map((h) => h.replace(/^# .*/, '#').replace(/: .*/, ''));
     expect(shape).toEqual([
       '#',

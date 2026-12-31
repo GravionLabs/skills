@@ -5,6 +5,8 @@ metadata:
   requires: lessons
 ---
 
+How to work on a change. The repository's `AGENTS.md` may say otherwise and then holds; the limits are in `## Project deviations`.
+
 ## Golden rule
 
 Every implementation change MUST include tests. No test = no commit. Cover three categories: **happy path**, **edge cases** (empty, null, boundaries), **error cases** (invalid input, not found, conflicts, auth failures).
@@ -19,22 +21,16 @@ Before a change that adds a file, a type or more than about 50 lines: read `refe
 
 ## Before commit
 
-- [ ] Tests for every new or modified function
-- [ ] Tests follow the good-tests rules above
-- [ ] Build passes when the stack compiles and compiled sources changed; targeted tests pass (test files of the changed paths and direct neighbours, `<lang>-test` "Targeted run"; unknown mapping: the fast/unit group, never the full suite)
-- [ ] Test command: `scripts/Invoke-Tests.ps1` runs the configured one (`references/test-runner.md`); read the `test` key in `.agents/config.json` or run `detect-techstack`, never guess the tool (vitest or jest)
-- [ ] Fast checks: every `checks` entry of `.agents/config.json` (cheap static checks, `fast: true`, e.g. ratchets) runs before the targeted tests and after every fix; red: fix and rerun only the checks, no tests yet
-- [ ] Full suite and `gate` (`.agents/config.json`, e.g. `check:changed`): not run in a session, also when `AGENTS.md` asks for them: CI is the full run. A red check: run that test here, fix, push
-- [ ] Exceptions: no CI on pull requests, a change of the gate itself, `deliver.localFullSuite: true`, or a person asks. Then once at the end, never two at a time, never `--no-verify`: `scripts/Invoke-Gate.ps1` (without `gate`: the full suite; `references/gate.md`, for `AGENTS.md` `templates/agents-checks.md`)
+- [ ] Build passes when the stack compiles and compiled sources changed; targeted tests pass (test files of the changed paths and direct neighbours, `<lang>-test` "Targeted run"; unknown mapping: the fast/unit group, never the full suite). `scripts/Invoke-Tests.ps1` runs the configured command (`test` in `.agents/config.json`); never guess the tool (vitest or jest)
+- [ ] Fast checks: every `checks` entry of `.agents/config.json` with `fast: true` runs before the targeted tests and after every fix
+- [ ] Full suite and `gate` (`.agents/config.json`), end-to-end tests and release builds: not run in a session, CI is the full run. Exceptions: no checks on pull requests, a change of the gate itself, `deliver.localFullSuite: true`, or a person asks. Then once at the end: `scripts/Invoke-Gate.ps1` (without `gate`: the full suite; `references/gate.md`). Never `--no-verify`
+- [ ] Never commit red. A red check: run the failed test here before the push. Repeat a failed test only to tell flaky from broken. No sleep loops to wait for something
 - [ ] Every item of an Invariants section in the PBI or Bug body has a test that exercises it
-- [ ] Changed files formatted: `scripts/Format-Changed.ps1` formats them (`references/format.md`); a `format.<lang>` entry in `.agents/config.json` overrides it (`"format": false` disables)
-- [ ] Changed files linted: `scripts/Format-Changed.ps1 -Lint` runs the linter of the language on them (`references/lint.md`); a `lint.<lang>` entry in `.agents/config.json` overrides it (`"lint": false` disables); findings are fixed before the commit
+- [ ] Changed files formatted and linted: `scripts/Format-Changed.ps1`, then the same with `-Lint` (`-WhatIf` prints the commands, `format` and `lint` in `.agents/config.json` override them); a skipped tool is named in the report
 - [ ] `governance.specMap` in `.agents/config.json`: spec and its WHEN/THEN scenarios updated with the code, new service gets a spec (`references/specs.md`)
 - [ ] Workflows reference `GravionLabs/ci` at the major tag `@v<major>` (today `@v1`), never `@main` or a commit SHA; third-party actions stay SHA-pinned where the repository requires it
 - [ ] Result carries `risk` and `visual_proof`; a visible change gets before and after screenshots under `.agents/proof/<branch>/`, never committed (`references/runner-contract.md`)
-- [ ] Never commit red
-- [ ] No debug output left in code
-- [ ] Do not record progress in `AGENTS.md`; change it only when a statement in it became wrong
+- [ ] `AGENTS.md`: correct only a statement this change made wrong. No progress and no new rule in it: a suggested rule goes into the pull request under "Suggested AGENTS.md additions"
 
 ## Scratch files
 
@@ -46,7 +42,7 @@ Apps install no background persistence and installers spawn no script hosts. Rep
 
 ## Project deviations
 
-A convention stated in the project's `AGENTS.md`, or in a file it refers to, wins over the one of a `<lang>-implementation` or `<lang>-test` skill. Never switched off this way: security, correctness, the bar for tests, the gate and the runner contract.
+A convention stated in the project's `AGENTS.md`, or in a file it refers to, wins over the one of a `<lang>-implementation` or `<lang>-test` skill. Never switched off this way: security, correctness, the bar for tests and the runner contract.
 
 ## Language dispatch
 

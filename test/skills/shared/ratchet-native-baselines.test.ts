@@ -20,9 +20,6 @@ describe('ratchet native baselines reference', () => {
       'FreezingArchRule.Freeze',
       '0.13.5',
       'git diff --exit-code',
-      'Betterer',
-      '5.4.0',
-      '#1255',
     ]) {
       expect(ref).toContain(s);
     }

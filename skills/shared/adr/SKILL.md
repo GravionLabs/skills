@@ -3,15 +3,14 @@ name: adr
 description: 'Write an architecture decision record (ADR) with the next free number, Status Proposed, and supersede older ADRs. Use for "write an ADR", "record this decision", architecture decision.'
 ---
 
-An ADR records one decision: `docs/adr/NNNN-<slug>`, format in `references/format.md`. The skill writes it; only the owner accepts it.
+An ADR records one decision: `docs/adr/NNNN-<slug>`, format in `templates/adr.md`. The skill writes it; only the owner accepts it.
 
 ## When an ADR is needed
 
 - Explicit request ("write an ADR", "record this decision"): always, with or without config.
 - Automatic rules apply only when `.agents/config.json` has the `governance` key: the change touches a path of `governance.adrPaths`, adds a service or an external dependency, reverses an accepted ADR, or the issue has `needs-decision`. A label of `governance.skipLabels` (default `skip-adr`) skips the rule.
 - Without the key, do not demand an ADR on your own.
-
-Details: `references/when.md`.
+- No ADR for refactorings inside one module, bug fixes, dependency bumps or renames.
 
 ## Steps
 
@@ -23,7 +22,7 @@ Details: `references/when.md`.
 
 ## Superseding
 
-`-Supersedes <nnnn>` writes `- Supersedes: [ADR nnnn](<old file>)` into the new ADR only and prints the old path. Then edit the old ADR's Status by hand: what was superseded (whole or in part, which part) and by which ADR. The old file stays. Procedure: `references/superseding.md`.
+`-Supersedes <nnnn>` writes the link into the new ADR only and prints the old path. Then edit the Status line of the old ADR by hand, nothing else in it: `Superseded by [ADR mmmm](<new file>)`, or in part `Accepted; <what> superseded in part by [ADR mmmm](<new file>)`. Several superseded ADRs: run once, add further `Supersedes:` lines to the new file by hand.
 
 ## Pull request of a PBI
 

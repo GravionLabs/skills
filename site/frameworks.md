@@ -68,7 +68,7 @@ Reviewed at commit `abeeaf9` (2026-11-19), MIT licensed. Since our first adaptat
 | From              | Into                                              |
 | :---------------- | :------------------------------------------------ |
 | `grilling`        | `grill-me`                                        |
-| `diagnosing-bugs` | `diagnose` and `diagnose/references/loops.md`     |
+| `diagnosing-bugs` | `diagnose`                                        |
 | `tdd`             | `implementation/references/test-quality.md`       |
 | `to-tickets`      | `planner/references/slicing.md`                   |
 | `retro`           | `retro/references/categories.md` (categories 1–6) |

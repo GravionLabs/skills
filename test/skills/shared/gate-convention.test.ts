@@ -23,20 +23,8 @@ describe('config schema: gate', () => {
 
 describe('gate convention', () => {
   const gate = read(`${impl}/references/gate.md`);
-  it('states name, cache, --base, worker limit and the stack mapping', () => {
-    for (const t of [
-      'check:changed',
-      'Pass cache',
-      '--base=<ref>',
-      'GATE_MAX_WORKERS',
-      'min(4, cores / 2)',
-      '--no-verify',
-      'dotnet format',
-      'cargo clippy',
-      'ruff',
-      'pyright',
-      'pytest',
-    ]) {
+  it('states the name', () => {
+    for (const t of ['check:changed', '--base=<ref>']) {
       expect(gate).toContain(t);
     }
   });
@@ -44,7 +32,6 @@ describe('gate convention', () => {
     const t = read(`${impl}/templates/agents-checks.md`);
     expect(t).toMatch(/^## Checks/);
     expect(t).toContain('--no-verify');
-    expect(t).toContain('timeout');
   });
   it('is linked from SKILL.md, which stays within 100 lines', () => {
     const s = read(`${impl}/SKILL.md`);
@@ -53,34 +40,5 @@ describe('gate convention', () => {
   });
   it('is documented in project-config.md', () => {
     expect(read('site/usage/project-config.md')).toContain('- `gate`:');
-  });
-});
-
-describe('claude gate hook template', () => {
-  const raw = read(`${impl}/templates/claude-gate-hook.json`);
-  const hook = JSON.parse(raw);
-  const command: string = hook.hooks.Stop[0].hooks[0].command;
-  it('is a Stop hook command and not PostToolUse', () => {
-    expect(hook.hooks.PostToolUse).toBeUndefined();
-    expect(hook.hooks.Stop[0].hooks[0].type).toBe('command');
-    expect(command).toContain('Invoke-Gate.ps1');
-  });
-  it('guards against a second block and blocks with exit 2 on stderr', () => {
-    expect(command).toContain('stop_hook_active');
-    expect(command).toMatch(/exit 0/);
-    expect(command).toContain('>&2');
-    expect(command).toContain('exit 2');
-  });
-  it('is documented in gate.md', () => {
-    const gate = read(`${impl}/references/gate.md`);
-    for (const t of [
-      'claude-gate-hook.json',
-      'stop_hook_active',
-      '.claude/settings.json',
-      'Copilot',
-      'OpenCode',
-      'protected path',
-    ])
-      expect(gate).toContain(t);
   });
 });

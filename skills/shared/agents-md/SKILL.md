@@ -25,7 +25,7 @@ Copy `templates/AGENTS.md` and fill it from the repository:
 
 ## Budget
 
-A root `AGENTS.md` has at most **8 000 characters**; a nested `AGENTS.md` follows the same limit, and so does a reference file under `docs/agents-md-refs/`. Count characters, not lines: a long table row hides the size. How to count and why: `references/budget.md`.
+A root `AGENTS.md` has at most **8 000 characters**; a nested `AGENTS.md` follows the same limit, and so does a reference file under `docs/agents-md-refs/`. Count characters, not lines: a long table row hides the size. Do not raise the limit: remove what the admission rule would not admit today, move the rest out.
 
 ## Admission rule
 
@@ -54,7 +54,7 @@ Good: | `packages/format` | file format: model, validation, export |
 When the file is over budget or a section is only needed for some tasks:
 
 1. Pick the section that is not needed by every task.
-2. Move it to `docs/agents-md-refs/<topic>.md`, one topic per file (`references/ref-files.md`).
+2. Move it to `docs/agents-md-refs/<topic>.md`, one topic per file, no file read unconditionally, no reference file that requires another.
 3. Replace it in `AGENTS.md` with one line under `## Read before`: `before <changing X>, read <file>`.
 4. Count again until the file is within the budget.
 

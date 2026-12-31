@@ -61,7 +61,7 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 
 ## Governance
 
-`governance` names where ADRs and specs live and which changes need them. It is read by `adr`, `github-issue`, `planner`, `implementation`, `code-review`, `deliver` and `detect-techstack`, and the CI checks `adr` and `spec` of GravionLabs/ci read the same names. How they work together: [ADRs and specs](governance.md). Without the key, `adr` works on request with `docs/adr` and no change is held to an ADR or spec rule.
+`governance` names where ADRs and specs live and which changes need them. It is read by `adr`, `github-issue`, `planner`, `implementation`, `deliver` and `detect-techstack`, and the CI checks `adr` and `spec` of GravionLabs/ci read the same names. How they work together: [ADRs and specs](governance.md). Without the key, `adr` works on request with `docs/adr` and no change is held to an ADR or spec rule.
 
 - `adrDir`: ADR directory (default `docs/adr`).
 - `adrPaths`: globs whose change needs an ADR (default `[]`).
@@ -122,7 +122,7 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 - `extensions`: files to keep (optional; absent needs `-Extensions` on the call).
 - `format` (entry): command for the format step; `check`: command for the read-only check (what CI or the caller runs). Each is a string or an array run in order; the first non-zero exit stops. `{files}` is replaced by the changed files, repo-relative, one argument each; inside a token (`--include={files}`) the files are joined by `;`.
 
-- `lint`: `false` skips every lint call (`skipped: disabled`), or a map keyed by language. An entry has `command` (string or array, run in order, `{files}` as for `format`; a command without `{files}` runs as it is) and optional `extensions` (absent: those of the built-in default). No `lint` key keeps the per-language default (`references/lint.md` of the `implementation` skill): eslint or biome lint (ts, ng), `ruff check` (py), `dotnet format analyzers` (cs), `cargo clippy` (rs), `golangci-lint` (go), `ktlint` (kt), `swift format lint` (swift). `Format-Changed.ps1 -Lint` runs it on the changed files; `code-review` reports the findings.
+- `lint`: `false` skips every lint call (`skipped: disabled`), or a map keyed by language. An entry has `command` (string or array, run in order, `{files}` as for `format`; a command without `{files}` runs as it is) and optional `extensions` (absent: those of the built-in default). No `lint` key keeps the per-language default (`Format-Changed.ps1 -Lint -WhatIf` prints it): eslint or biome lint (ts, ng), `ruff check` (py), `dotnet format analyzers` (cs), `cargo clippy` (rs), `golangci-lint` (go), `ktlint` (kt), `swift format lint` (swift). `Format-Changed.ps1 -Lint` runs it on the changed files.
 
 ```json
 {
@@ -141,7 +141,7 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 { "checks": [{ "name": "ratchets", "command": "pnpm ratchets", "fast": true }] }
 ```
 
-- `gate`: the command of the gate `check:changed` (a string), or `false` for no gate. It formats, lints, typechecks and tests the changed files (or, in a pnpm workspace, the changed packages) and runs the ratchets. Convention, output rules and the commands for .NET, Rust and Python: `references/gate.md` of the `implementation` skill; the `AGENTS.md` wording: `templates/agents-checks.md`. A session leaves the gate to the checks of the pull request; `implementation` names the exceptions.
+- `gate`: the command of the gate `check:changed` (a string), or `false` for no gate. It formats, lints, typechecks and tests the changed files (or, in a pnpm workspace, the changed packages) and runs the ratchets. Convention and output rules: `references/gate.md` of the `implementation` skill; the `AGENTS.md` wording: `templates/agents-checks.md`. A session leaves the gate to the checks of the pull request; `implementation` names the exceptions.
 
 ```json
 { "gate": "pnpm check:changed" }
@@ -186,4 +186,4 @@ Earlier versions read the map directly from `.agents/format.json`. That file sti
 
 C# is formatted and linted with `dotnet format` of the .NET SDK and needs no entry. The default finds the solution (`*.slnx`, `*.sln`) or else the project (`*.csproj`) at or above each changed file, so it also works when the solution is in a subfolder. It runs once per solution or project; a `.cs` file with neither above it is skipped with a message.
 
-See `references/format.md` of the `implementation` skill for the script parameters.
+The script parameters are in the help of `Format-Changed.ps1` (skill `implementation`).
