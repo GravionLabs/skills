@@ -74,7 +74,7 @@ describe('ui-styleguide', () => {
       'Follow-up states (loading, empty, error, partial)',
     ];
     const positions = headings.map((h) =>
-      rubric.search(new RegExp(`^### ${h.replace(/[()]/g, '\\$&')}$`, 'm')),
+      rubric.search(new RegExp(`^### ${h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm')),
     );
     expect(positions.every((i) => i >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
