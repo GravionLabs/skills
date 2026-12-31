@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -7,11 +7,16 @@ const read = (p: string): string => readFileSync(path.join(root, p), 'utf8');
 const doc = read('site/usage/project-config.md');
 
 describe('site/usage/project-config.md', () => {
-  it('contains the JetBrains example', () => {
-    expect(doc).toContain('dotnet tool install -g JetBrains.ReSharper.GlobalTools');
-    expect(doc).toContain('jb cleanupcode');
-    expect(doc).toContain('jb inspectcode');
-    expect(doc).toContain('git diff --exit-code');
+  it('names no JetBrains command as formatter or linter, here or in the skills', () => {
+    const refs = 'skills/shared/implementation/references';
+    const texts = [
+      'site/usage/project-config.md',
+      'skills/shared/project-setup/SKILL.md',
+      'skills/shared/project-setup/scripts/Set-ProjectSetup.ps1',
+      ...readdirSync(path.join(root, refs)).map((f) => `${refs}/${f}`),
+    ];
+    for (const p of texts)
+      expect(read(p), p).not.toMatch(/\bjb\b|resharper|cleanupcode|inspectcode/i);
   });
   it('documents precedence, errors and the gitignore note', () => {
     expect(doc).toMatch(/replaces all default commands/i);

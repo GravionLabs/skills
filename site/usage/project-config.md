@@ -14,7 +14,7 @@ That line wins over the convention of a `<lang>-implementation` or `<lang>-test`
 
 ## Format override
 
-By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implementation` skill) runs the built-in commands of `ts`, `ng`, `py`, `cs`, `rs`, `go`, `kt` and `swift` (listed by `-WhatIf`). The `format` key replaces these commands per language, for example to use JetBrains tools.
+By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implementation` skill) runs the built-in commands of `ts`, `ng`, `py`, `cs`, `rs`, `go`, `kt` and `swift` (listed by `-WhatIf`). The `format` key replaces these commands per language, for example to use another tool.
 
 ## Deliver
 
@@ -108,10 +108,10 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 {
   "$schema": "https://raw.githubusercontent.com/GravionLabs/skills/main/skills/shared/implementation/schema/config.schema.json",
   "format": {
-    "cs": {
-      "extensions": [".cs"],
-      "format": "jb cleanupcode --include={files} MySolution.sln",
-      "check": ["jb inspectcode MySolution.sln --include={files} --output=.agents/inspect.xml"]
+    "py": {
+      "extensions": [".py"],
+      "format": "uv run black {files}",
+      "check": ["uv run black --check {files}"]
     }
   }
 }
@@ -127,9 +127,9 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 ```json
 {
   "lint": {
-    "cs": {
-      "extensions": [".cs"],
-      "command": "jb inspectcode MySolution.sln --no-build --include={files} -o=obj/inspect.sarif"
+    "py": {
+      "extensions": [".py"],
+      "command": "uv run pylint {files}"
     }
   }
 }
@@ -182,27 +182,8 @@ Earlier versions read the map directly from `.agents/format.json`. That file sti
 !.agents/config.json
 ```
 
-## JetBrains example (.NET)
+## C# (.NET)
 
-Install the tools once:
-
-```powershell
-dotnet tool install -g JetBrains.ReSharper.GlobalTools
-```
-
-- Format: `jb cleanupcode --include={files} MySolution.sln`
-- Check: `jb inspectcode MySolution.sln --include={files} --output=.agents/inspect.xml`. `cleanupcode` has no read-only mode: the variant below rewrites the working tree before `git diff --exit-code` fails, so use it only on a tree where that is acceptable (commit or stash first):
-
-```json
-{
-  "format": {
-    "cs": {
-      "extensions": [".cs"],
-      "format": "jb cleanupcode --include={files} MySolution.sln",
-      "check": ["jb cleanupcode --include={files} MySolution.sln", "git diff --exit-code"]
-    }
-  }
-}
-```
+C# is formatted and linted with `dotnet format` of the .NET SDK and needs no entry. The default finds the solution (`*.slnx`, `*.sln`) or else the project (`*.csproj`) at or above each changed file, so it also works when the solution is in a subfolder. It runs once per solution or project; a `.cs` file with neither above it is skipped with a message.
 
 See `references/format.md` of the `implementation` skill for the script parameters.

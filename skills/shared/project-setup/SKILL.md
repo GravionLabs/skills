@@ -17,10 +17,10 @@ User-invoked: `/project-setup [dry-run]`. Detects the stack, lets the user pick 
    pwsh scripts/Set-ProjectSetup.ps1 -ProjectRoot .
    ```
 
-2. Show the user, per entry of `languages`: the default (`default`), the detected tool (`detected`), and the `options`; the same per language for the linter under `languages[].lint` and the test command under `languages[].test`. Ask which to use per language (one question for all). Options: the default, the other tools (`biome` or `prettier-eslint` for ts/ng), JetBrains `jb cleanupcode` (cs), or `custom` (a format and a read-only check command). Linters: the default (eslint or biome, ruff, dotnet analyzers, clippy, golangci-lint), `oxlint` (ts/ng), `pyright` or `mypy` (py), JetBrains `jb inspectcode` (cs), or `custom` (one lint command).
+2. Show the user, per entry of `languages`: the default (`default`), the detected tool (`detected`), and the `options`; the same per language for the linter under `languages[].lint` and the test command under `languages[].test`. Ask which to use per language (one question for all). Options: the default, the other tools (`biome` or `prettier-eslint` for ts/ng), or `custom` (a format and a read-only check command). Linters: the default (eslint or biome, ruff, dotnet analyzers, clippy, golangci-lint), `oxlint` (ts/ng), `pyright` or `mypy` (py), or `custom` (one lint command).
 3. Governance, only when `governance.ask` is true (the `hint` of `detect-techstack`: ADR or spec folders exist without a `governance` key). Ask whether to enable it and show `governance.proposal` (`adrPaths`, `specMap`, `specMode: warn`). An existing `governance` key is shown (`governance.current`, `changedKeys`) and never replaced without the user's choice: `merge` keeps its values and adds the proposal, `replace` takes the proposal.
-4. Run the dry run again with the answers, `-Choice 'cs=jb','ts=biome'` and `-LintChoice 'cs=jb','py=pyright'`; for `custom` add `-FormatCommand 'py=<cmd>' -CheckCommand 'py=<cmd>'` resp. `-LintCommand 'py=<cmd>'`; governance with `-Governance enable|merge|replace`. `languages[].lint.entry` is what is written under `lint`. Show `languages[].entry` (what is written), `governance.entry`, `editorconfig.action` and `warnings`.
-5. Tool in `warnings` (e.g. `jb`): report it with its install hint (`dotnet tool install -g JetBrains.ReSharper.GlobalTools`); never install it. Ask whether to continue.
+4. Run the dry run again with the answers, `-Choice 'ts=biome','py=custom'` and `-LintChoice 'ts=biome','py=pyright'`; for `custom` add `-FormatCommand 'py=<cmd>' -CheckCommand 'py=<cmd>'` resp. `-LintCommand 'py=<cmd>'`; governance with `-Governance enable|merge|replace`. `languages[].lint.entry` is what is written under `lint`. Show `languages[].entry` (what is written), `governance.entry`, `editorconfig.action` and `warnings`.
+5. Tool in `warnings` (e.g. the first word of a `custom` command): report it, never install it. Ask whether to continue.
 6. `dry-run` argument: stop here. Otherwise ask for confirmation, then repeat the same call with `-Apply`.
 7. Report what was written: `format`, `lint` and `governance` (`written`, `unchanged`, `skipped: ...`) and `editorconfig.result`.
 8. Base files (`.gitattributes`, `.gitignore`, pre-commit hook): dry run `pwsh scripts/Add-BaseFiles.ps1 -ProjectRoot .`, show `gitattributes`, `gitignore` and `hook` (incl. `hook.warnings`), ask for confirmation, then repeat with `-Apply`. `hook.action: delegate` means: run the skill `hook.skill`. Details: `references/base-files.md`.
@@ -39,8 +39,7 @@ User-invoked: `/project-setup [dry-run]`. Detects the stack, lets the user pick 
 
 ## Gotchas
 
-- `jb cleanupcode` has no read-only mode: its entry keeps `dotnet format --verify-no-changes` as `check`. It needs a `*.slnx` or `*.sln` in the root.
+- C# has one formatter, `dotnet format`: the default needs no entry and finds the solution or project of the changed files (format reference of `implementation`).
 - A choice for a language that is not detected, an unknown option or `custom` without both commands is an error (exit 1). Invalid JSON in `.agents/config.json` stops the run.
 - ts/ng entries of `prettier-eslint`, `biome` and `oxc` run on one extension list (the eslint extensions resp. plus json, css, html, md, yaml for biome and oxc). `oxc` is the default once `.oxfmtrc.json[c]` exists, `oxlint` the lint default once `.oxlintrc.json` exists.
-- `jb inspectcode` writes SARIF (`obj/inspect.sarif`) and needs a `*.slnx` or `*.sln` in the root; whether it exits non-zero on findings is not verified.
 - Parts follow the same pattern in the script: one `Get-*Plan` and one `Write-*` function per part (format, lint, governance, editorconfig).
