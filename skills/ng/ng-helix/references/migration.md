@@ -72,7 +72,7 @@ export default defineConfig(
 );
 ```
 
-For Stylelint, import `helixAllow` from `@gravionlabs/helix-lint/stylelint` and name its rules: `color-no-hex`, `function-disallowed-list`, `declaration-property-value-allowed-list`.
+For Stylelint, import `helixAllow` from `@gravionlabs/helix-lint/stylelint` and name its rules: `color-no-hex`, `function-disallowed-list`, `declaration-property-value-allowed-list`, `selector-disallowed-list`, `property-disallowed-list`.
 
 Then repeat steps 3 and 4 for the listed files, and remove each file from the list in the change that migrates it. Add no new file to the list.
 

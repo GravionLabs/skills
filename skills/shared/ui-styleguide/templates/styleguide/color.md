@@ -18,4 +18,5 @@ Read when you add a color role, a theme, or a status color. Roles only: values l
 - Every role is defined for each theme (`<light, dark>`); a missing pair is a bug.
 - Status colors (success, warning, danger) always come with an icon or label.
 - Contrast: text 4.5:1, large text and icons 3:1, checked for each theme.
+- A control is recognizable: what makes it recognizable (its border, its icon, its focus ring, its text) has at least 3:1 to the surface behind it, in every theme. Lines around panels and dividers are not meant.
 - A new role is added only when no existing role fits; name it by purpose, not by hue.

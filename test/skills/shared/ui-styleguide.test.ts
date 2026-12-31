@@ -265,4 +265,14 @@ describe('ui-styleguide extends mode', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(rubric).toContain('never guessed');
   });
+  it('sets 3:1 for a recognizable control in every theme, not for lines', () => {
+    const guide = read('templates/STYLEGUIDE.md');
+    const color = read('templates/styleguide/color.md');
+    for (const text of [guide, color]) {
+      expect(text).toMatch(/control is recognizable/);
+      expect(text).toMatch(/3:1/);
+      expect(text).toMatch(/every theme/);
+      expect(text).toMatch(/lines around panels and dividers are not meant/i);
+    }
+  });
 });
