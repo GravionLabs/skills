@@ -629,6 +629,85 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1', 
     },
   );
 
+  // #2050: the cs defaults run once per workspace; the stand-in for dotnet records its folder and arguments
+  describe('the cs defaults per workspace', () => {
+    const ws = { root: '', many: '', none: '' };
+    let bin: string;
+    beforeAll(() => {
+      bin = mkdir('bin-dotnet');
+      fs.writeFileSync(
+        path.join(bin, 'dotnet'),
+        '#!/bin/sh\ncase "$*" in *--version*) exit 0;; esac\n' +
+          `{ printf '%s' "$(pwd -P)"; for a in "$@"; do printf '\\t%s' "$a"; done; echo; } >> "$FAKE_LOG"\n` +
+          'case "$*" in *"$FAKE_FAIL"*) [ -n "$FAKE_FAIL" ] && exit 5;; esac\nexit 0\n',
+        { mode: 0o755 },
+      );
+      // a solution in the root: .slnx before .sln, then by name, and before a nearer project
+      ws.root = mkRepo(
+        'ws-root',
+        [],
+        ['A.sln', 'C.slnx', 'B.slnx', 'src/App/App.csproj', 'src/App/P.cs'],
+      );
+      ws.many = mkRepo(
+        'ws-many',
+        ['apps/be/Be.slnx', 'apps/be/src/Api/Api.csproj', 'tools/gen/gen.csproj'],
+        ['apps/be/src/Api/A.cs', 'apps/be/B.cs', 'tools/gen/sub/G.cs', 'testdata/D.cs'],
+      );
+      ws.none = mkRepo('ws-none', [], ['testdata/D.cs']);
+    });
+    const cs = (cwd: string, args: string[], fail = '') =>
+      go(cwd, ['-Language', 'cs', ...args], bin, { FAKE_FAIL: fail });
+    const run = (cwd: string, ...args: string[]) => [cwd, 'format', ...args];
+
+    it.each([
+      ['format', [], 'formatted', [], []],
+      ['-Check', ['-Check'], 'checked', [], ['--verify-no-changes']],
+      ['-Lint', ['-Lint'], 'linted', ['analyzers'], ['--verify-no-changes']],
+    ])('%s names the solution in the root', async (_n, args, done, sub, flags) => {
+      const r = await cs(ws.root, args);
+      expect(r).toMatchObject({ status: 0, stdout: `${done}: 1 files\n` });
+      expect(calls()).toEqual([
+        run(ws.root, ...sub, 'B.slnx', ...flags, '--include', 'src/App/P.cs'),
+      ]);
+    });
+
+    it('runs each workspace with its files: a solution in a subfolder, a project without one', async () => {
+      const r = await cs(ws.many, []);
+      expect(r).toMatchObject({
+        status: 0,
+        stdout: 'skipped: no solution or project for testdata/D.cs\nformatted: 3 files\n',
+      });
+      expect(calls()).toEqual([
+        run(ws.many, 'apps/be/Be.slnx', '--include', 'apps/be/B.cs', 'apps/be/src/Api/A.cs'),
+        run(ws.many, 'tools/gen/gen.csproj', '--include', 'tools/gen/sub/G.cs'),
+      ]);
+    });
+
+    it('skips a file without a solution or project and does not fail', async () => {
+      const r = await cs(ws.none, ['-Check']);
+      expect(r).toMatchObject({
+        status: 0,
+        stdout: 'skipped: no solution or project for testdata/D.cs\n',
+      });
+      expect(calls()).toEqual([]);
+    });
+
+    it('a failure of one workspace is the exit code and stops the run', async () => {
+      const r = await cs(ws.many, [], 'apps/be/Be.slnx');
+      expect(r.status).toBe(5);
+      expect(r.stdout).not.toContain('formatted');
+      expect(calls()).toHaveLength(1);
+    });
+
+    it('-WhatIf starts nothing', async () => {
+      const r = await cs(ws.many, ['-WhatIf']);
+      expect(JSON.parse(r.stdout)[0].commands).toEqual([
+        'dotnet format {workspace} --include {files}',
+      ]);
+      expect(calls()).toEqual([]);
+    });
+  });
+
   it('-WhatIf prints the resolved steps as JSON and runs nothing', async () => {
     const d = await go(repo.langs, ['-Language', 'ts', '-Check', '-WhatIf']);
     expect(d.status).toBe(0);

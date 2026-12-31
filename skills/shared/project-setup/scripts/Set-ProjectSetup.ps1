@@ -12,14 +12,14 @@
 .PARAMETER ProjectRoot
   Project root (default: current directory).
 .PARAMETER Choice
-  `lang=option` entries, e.g. 'cs=jb','ts=biome','py=custom'. `default` (or no entry) keeps the default.
+  `lang=option` entries, e.g. 'ts=biome','py=custom'. `default` (or no entry) keeps the default.
   Options per language are listed in the plan (`options`).
 .PARAMETER FormatCommand
   `lang=command` for a `custom` choice (the format command, {files} placeholder).
 .PARAMETER CheckCommand
   `lang=command` for a `custom` choice (the read-only check command). Required for `custom`.
 .PARAMETER LintChoice
-  `lang=option` entries for the linter, e.g. 'cs=jb','py=pyright'. `default` (or no entry) keeps the default. Options are listed in the plan (`languages[].lint.options`).
+  `lang=option` entries for the linter, e.g. 'ts=biome','py=pyright'. `default` (or no entry) keeps the default. Options are listed in the plan (`languages[].lint.options`).
 .PARAMETER LintCommand
   `lang=command` for a `custom` lint choice (the lint command, {files} placeholder).
 .PARAMETER TestChoice
@@ -112,7 +112,6 @@ function Test-Tool([string]$Name) {
 function Get-ToolStatus([string]$Name, [string]$Hint, [bool]$Needed) {
   [ordered]@{ name = $Name; found = (Test-Tool $Name); installHint = $Hint; needed = $Needed }
 }
-$jbHint = 'dotnet tool install -g JetBrains.ReSharper.GlobalTools'
 
 # ---- format plan ------------------------------------------------------------------------------------------------------
 $webExt = @('.ts', '.tsx', '.js', '.mjs', '.cjs')
@@ -126,14 +125,6 @@ $defaultExt = @{
   ts = $webExt + '.jsx'; ng = $webExt; py = @('.py', '.pyi'); cs = @('.cs'); rs = @('.rs'); go = @('.go')
 }
 
-function Find-Solution {
-  foreach ($pat in '*.slnx', '*.sln') {
-    $f = Get-ChildItem -LiteralPath $root -Filter $pat -File -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($f) { return $f.Name }
-  }
-  $null
-}
-
 function Get-DetectedTool([string]$Lang, [string[]]$Tools) {
   switch ($Lang) {
     { $_ -in 'ts', 'ng' } {
@@ -145,7 +136,6 @@ function Get-DetectedTool([string]$Lang, [string[]]$Tools) {
       ((Test-Path -LiteralPath (Join-Path $root 'pyproject.toml')) -and ((Get-Content -LiteralPath (Join-Path $root 'pyproject.toml') -Raw) -match '(?m)^\[tool\.ruff'))
       if ($ruff) { return 'ruff' } else { return $null }
     }
-    'cs' { if (Test-Tool 'jb') { return 'jb' } else { return $null } }
     default { return $null }
   }
 }
@@ -170,18 +160,7 @@ function Get-FormatOptions([string]$Lang, [string[]]$Tools) {
       $opts['oxc'] = if ($defaultId -eq 'oxc') { $null } else { $oxc }
     }
     'py' { $opts['ruff'] = $null; $defaultId = 'ruff' }
-    'cs' {
-      $opts['dotnet-format'] = $null
-      $sln = Find-Solution
-      # cleanupcode has no read-only mode (jb cleanupcode --help): the check stays dotnet format --verify-no-changes
-      $opts['jb'] = [ordered]@{
-        extensions = @('.cs')
-        format     = "jb cleanupcode --include={files} $(if ($sln) { $sln } else { '<solution>' })"
-        check      = 'dotnet format --verify-no-changes --include {files}'
-        needsSolution = (-not $sln)
-      }
-      $defaultId = 'dotnet-format'
-    }
+    'cs' { $opts['dotnet-format'] = $null; $defaultId = 'dotnet-format' }
     'rs' { $opts['cargo-fmt'] = $null; $defaultId = 'cargo-fmt' }
     'go' { $opts['gofmt'] = $null; $defaultId = 'gofmt' }
   }
@@ -203,13 +182,8 @@ function Get-FormatPlan($Stack, $Choices, $Formats, $Checks) {
     }
     elseif ($null -ne $o.Options[$want]) {
       $entry = [ordered]@{} + $o.Options[$want]
-      if ($entry.Contains('needsSolution')) {
-        if ($entry['needsSolution']) { Fail 'jb needs a solution file (*.slnx or *.sln) in the project root' }
-        $entry.Remove('needsSolution')
-      }
     }
     $tools = @()
-    if ($lang -eq 'cs') { $tools += , (Get-ToolStatus 'jb' $jbHint ($want -eq 'jb')) }
     if ($want -eq 'custom') {
       $first = ($Formats[$lang] -split '\s+')[0]
       $tools += , (Get-ToolStatus $first $null $true)
@@ -245,17 +219,7 @@ function Get-LintOptions([string]$Lang, [string[]]$Tools) {
       $opts['mypy'] = [ordered]@{ extensions = @('.py', '.pyi'); command = 'uv run mypy {files}' }
       $defaultId = 'ruff'
     }
-    'cs' {
-      $opts['dotnet-analyzers'] = $null
-      $sln = Find-Solution
-      # inspectcode writes SARIF; whether it exits non-zero on findings is not verified (references/lint.md of implementation)
-      $opts['jb'] = [ordered]@{
-        extensions    = @('.cs')
-        command       = "jb inspectcode $(if ($sln) { $sln } else { '<solution>' }) --no-build --include={files} -o=obj/inspect.sarif"
-        needsSolution = (-not $sln)
-      }
-      $defaultId = 'dotnet-analyzers'
-    }
+    'cs' { $opts['dotnet-analyzers'] = $null; $defaultId = 'dotnet-analyzers' }
     'rs' { $opts['clippy'] = $null; $defaultId = 'clippy' }
     'go' { $opts['golangci-lint'] = $null; $defaultId = 'golangci-lint' }
   }
@@ -275,13 +239,8 @@ function Get-LintPlan([string]$Lang, $Stack, $Choices, $Commands) {
   }
   elseif ($null -ne $o.Options[$want]) {
     $entry = [ordered]@{} + $o.Options[$want]
-    if ($entry.Contains('needsSolution')) {
-      if ($entry['needsSolution']) { Fail 'jb needs a solution file (*.slnx or *.sln) in the project root' }
-      $entry.Remove('needsSolution')
-    }
   }
   $tools = @()
-  if ($want -eq 'jb') { $tools += , (Get-ToolStatus 'jb' $jbHint $true) }
   if ($want -eq 'custom') { $tools += , (Get-ToolStatus (($Commands[$Lang] -split '\s+')[0]) $null $true) }
   [ordered]@{
     default = $o.DefaultId

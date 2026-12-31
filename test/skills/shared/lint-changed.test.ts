@@ -54,7 +54,15 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
     bins.gitOnly = fs.mkdtempSync(path.join(tmp, 'bin-git-'));
     const gitPath = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
     fs.symlinkSync(gitPath, path.join(bins.gitOnly, 'git'));
-    repo.langs = mkRepo('langs', ['a.ts', 'e.py', 'F.cs', 'src/lib.rs', 'cmd/main.go', 'n.md']);
+    repo.langs = mkRepo('langs', [
+      'a.ts',
+      'e.py',
+      'F.cs',
+      'App.slnx',
+      'src/lib.rs',
+      'cmd/main.go',
+      'n.md',
+    ]);
     repo.cfg = mkRepo('cfg', ['a.ts', 'A.cs', 'B.cs']);
     repo.oxc = mkRepo('oxc', ['.oxlintrc.json', 'biome.json', 'a.ts', 'c.html']);
     repo.style = mkRepo('style', [
@@ -92,7 +100,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
   it.each([
     ['ts', 'npx --no-install eslint a.ts'],
     ['py', 'uv run ruff check e.py'],
-    ['cs', 'dotnet format analyzers --verify-no-changes --include F.cs'],
+    ['cs', 'dotnet format analyzers App.slnx --verify-no-changes --include F.cs'],
     // clippy lints the whole crate: no file is appended
     ['rs', 'cargo clippy --all-targets -- -D warnings'],
     ['go', 'golangci-lint run cmd/main.go'],
@@ -173,7 +181,7 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Format-Changed.ps1 -L
     expect(callLines()).toEqual([
       'npx --no-install eslint a.ts',
       'uv run ruff check e.py',
-      'dotnet format analyzers --verify-no-changes --include F.cs',
+      'dotnet format analyzers App.slnx --verify-no-changes --include F.cs',
       'cargo clippy --all-targets -- -D warnings',
       'golangci-lint run cmd/main.go',
     ]);

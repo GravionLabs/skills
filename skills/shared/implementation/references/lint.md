@@ -8,16 +8,16 @@ pwsh scripts/Format-Changed.ps1 -Lint -Language py
 pwsh scripts/Format-Changed.ps1 -Lint -Language ts -Base origin/main
 ```
 
-Defaults (no `lint` key; `js`, plain JavaScript, uses the `ts` defaults; its config entry is `lint.js`, without one `lint.ts` applies): ts eslint (`npx biome lint --no-errors-on-unmatched {files}` in a Biome project), ng eslint; with `.oxlintrc.json` at the git toplevel ts `npx --no-install oxlint --no-error-on-unmatched-pattern {files}`, ng the same plus `npx --no-install eslint {files}` on `.html` and `.ts` (inline templates); py `uv run ruff check {files}`, cs `dotnet format analyzers --verify-no-changes --include {files}`, rs `cargo clippy --all-targets -- -D warnings` (whole crate, no `{files}`), go `golangci-lint run {files}`, kt `ktlint {files}`, swift `swift format lint {files}` (without `--strict` it exits 0 on findings: read its output, or set `lint.swift` with `--strict`; files under `src-tauri/gen/` are skipped for both). Once `stylelint.config.*` (or `.stylelintrc*`) is at the git toplevel, ts and ng also lint changed `.css`/`.scss` with `npx --no-install stylelint {files}` (ADR 0008). A tool that is missing or whose probe fails is `skipped: <tool> not configured`.
+Defaults (no `lint` key; `js`, plain JavaScript, uses the `ts` defaults; its config entry is `lint.js`, without one `lint.ts` applies): ts eslint (`npx biome lint --no-errors-on-unmatched {files}` in a Biome project), ng eslint; with `.oxlintrc.json` at the git toplevel ts `npx --no-install oxlint --no-error-on-unmatched-pattern {files}`, ng the same plus `npx --no-install eslint {files}` on `.html` and `.ts` (inline templates); py `uv run ruff check {files}`, cs `dotnet format analyzers <workspace> --verify-no-changes --include {files}` (once per workspace, `format.md`), rs `cargo clippy --all-targets -- -D warnings` (whole crate, no `{files}`), go `golangci-lint run {files}`, kt `ktlint {files}`, swift `swift format lint {files}` (without `--strict` it exits 0 on findings: read its output, or set `lint.swift` with `--strict`; files under `src-tauri/gen/` are skipped for both). Once `stylelint.config.*` (or `.stylelintrc*`) is at the git toplevel, ts and ng also lint changed `.css`/`.scss` with `npx --no-install stylelint {files}` (ADR 0008). A tool that is missing or whose probe fails is `skipped: <tool> not configured`.
 
 Override (`.agents/config.json`, key `lint`, schema `schema/config.schema.json`):
 
 ```json
 {
   "lint": {
-    "cs": {
-      "extensions": [".cs"],
-      "command": ["jb inspectcode MySolution.sln --no-build --include={files} -o=obj/inspect.sarif"]
+    "py": {
+      "extensions": [".py"],
+      "command": ["uv run pylint {files}"]
     }
   }
 }
@@ -28,5 +28,3 @@ Override (`.agents/config.json`, key `lint`, schema `schema/config.schema.json`)
 - In lint mode a command without `{files}` runs as it is; no files are appended.
 - A configured tool that is missing is an error. A missing `command` key is an error.
 - Success prints `linted: <n> files`.
-
-`jb inspectcode` writes SARIF (`-o`, `--no-build`); whether it exits non-zero on findings is not verified here: when it does not, a second command in the array must fail on the report, or `code-review` reads the SARIF.

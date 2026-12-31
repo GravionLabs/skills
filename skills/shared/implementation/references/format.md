@@ -12,9 +12,13 @@ pwsh scripts/Format-Changed.ps1 -Language ts -Check -Staged   # only the staged 
 pwsh scripts/Format-Changed.ps1 -Extensions .ts,.tsx -Command 'npx prettier --write {files}'   # any other tool
 ```
 
-Defaults, in order: ts/ng prettier then eslint (ts prettier on `.ts .tsx .js .mjs .cjs .jsx .json .css .html`, eslint on `.ts .tsx .js .mjs .cjs .jsx`; ng prettier on `.ts .tsx .js .mjs .cjs .json .html .scss .css`, eslint on `.ts .tsx .js .mjs .cjs`), or in a Biome project (`biome.json`/`biome.jsonc` at the git toplevel) `npx biome check --write --no-errors-on-unmatched {files}` alone on the prettier extensions of the language plus `.md .yml .yaml` (the flag keeps a file outside `files.includes` from failing; probe `npx --no-install biome --version`), or in an oxc project (ADR 0006; it wins over a leftover `biome.json`) `npx --no-install oxfmt --no-error-on-unmatched-pattern {files}` instead of prettier when `.oxfmtrc.json[c]` is at the git toplevel (plus `.md .yml .yaml`; ignored files are skipped, not errors) and `npx --no-install oxlint --fix --no-error-on-unmatched-pattern {files}` instead of eslint when `.oxlintrc.json` is there, ng then `npx --no-install eslint --fix {files}` on `.html` and `.ts` (inline templates), py `uv run ruff format` then `uv run ruff check --fix`, cs `dotnet format --include`, rs `cargo fmt -- {files}`, go `gofmt -w {files}` (check `gofmt -l {files}`, no probe: a missing `gofmt` is `skipped: gofmt not found`), kt `ktlint --format {files}` (check `ktlint {files}`, no probe), swift `swift format --in-place {files}` (check `swift format lint {files}`, which without `--strict` exits 0 on findings; probe `swift format --version`). `-Check` runs the read-only variants. Precedence: `.agents/config.json` entry `format.<lang>`, then explicit `-Extensions`/`-Command`, then these defaults.
+Defaults, in order: ts/ng prettier then eslint (ts prettier on `.ts .tsx .js .mjs .cjs .jsx .json .css .html`, eslint on `.ts .tsx .js .mjs .cjs .jsx`; ng prettier on `.ts .tsx .js .mjs .cjs .json .html .scss .css`, eslint on `.ts .tsx .js .mjs .cjs`), or in a Biome project (`biome.json`/`biome.jsonc` at the git toplevel) `npx biome check --write --no-errors-on-unmatched {files}` alone on the prettier extensions of the language plus `.md .yml .yaml` (the flag keeps a file outside `files.includes` from failing; probe `npx --no-install biome --version`), or in an oxc project (ADR 0006; it wins over a leftover `biome.json`) `npx --no-install oxfmt --no-error-on-unmatched-pattern {files}` instead of prettier when `.oxfmtrc.json[c]` is at the git toplevel (plus `.md .yml .yaml`; ignored files are skipped, not errors) and `npx --no-install oxlint --fix --no-error-on-unmatched-pattern {files}` instead of eslint when `.oxlintrc.json` is there, ng then `npx --no-install eslint --fix {files}` on `.html` and `.ts` (inline templates), py `uv run ruff format` then `uv run ruff check --fix`, cs `dotnet format <workspace> --include` (once per workspace, below), rs `cargo fmt -- {files}`, go `gofmt -w {files}` (check `gofmt -l {files}`, no probe: a missing `gofmt` is `skipped: gofmt not found`), kt `ktlint --format {files}` (check `ktlint {files}`, no probe), swift `swift format --in-place {files}` (check `swift format lint {files}`, which without `--strict` exits 0 on findings; probe `swift format --version`). `-Check` runs the read-only variants. Precedence: `.agents/config.json` entry `format.<lang>`, then explicit `-Extensions`/`-Command`, then these defaults.
 
-Not configured: a tool that is missing or whose `-Requires` probe fails is skipped with `skipped: <tool> not configured` (`ruff`, `prettier`, `eslint`, `biome`, `oxfmt`, `oxlint`, `dotnet`, `cargo`, `swift-format`); note it in the report. A tool configured in `.agents/config.json` that is missing is an error. The config and a JetBrains example (`jb cleanupcode`): https://github.com/GravionLabs/skills/blob/main/site/usage/project-config.md.
+Not configured: a tool that is missing or whose `-Requires` probe fails is skipped with `skipped: <tool> not configured` (`ruff`, `prettier`, `eslint`, `biome`, `oxfmt`, `oxlint`, `dotnet`, `cargo`, `swift-format`); note it in the report. A tool configured in `.agents/config.json` that is missing is an error. The config: https://github.com/GravionLabs/skills/blob/main/site/usage/project-config.md.
+
+## C# workspaces
+
+The `cs` defaults (format, `-Check`, `-Lint`) run once per workspace of the changed files: the nearest folder at or above a file, up to the git toplevel, that holds a solution (`*.slnx` before `*.sln`, then the first by name), else the nearest that holds a `*.csproj` (the first by name). The command names that file (`{workspace}` in `-WhatIf`) and runs in the git toplevel. A changed `.cs` file without one, such as test data, is `skipped: no solution or project for <files>` and no failure. The first workspace that fails stops the run with its exit code. An entry of `.agents/config.json` replaces all of this.
 
 ## Parameters
 
@@ -34,6 +38,7 @@ Not configured: a tool that is missing or whose `-Requires` probe fails is skipp
 | :--------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------- | :------------ |
 | No changed file with a listed extension (or only other extensions)                                                                       | `skipped: no changed files`                                                                   | 0             |
 | `-Requires` probe fails                                                                                                                  | `skipped: <tool> not configured`                                                              | 0             |
+| C# file without a solution or project above it (`cs` defaults)                                                                           | `skipped: no solution or project for <files>`                                                 | 0             |
 | First token of `-Command` not found                                                                                                      | `skipped: <tool> not found` (note it in the report)                                           | 0             |
 | `-Base` ref invalid or git fails                                                                                                         | git's error on stderr                                                                         | non-zero      |
 | Override tool not found                                                                                                                  | stderr `error: <tool> not found (configured in .agents/config.json for <lang>)`, nothing runs | 1             |
@@ -50,10 +55,10 @@ With `-Language <lang>` the script reads `<git toplevel>/.agents/config.json`, k
 ```json
 {
   "format": {
-    "cs": {
-      "extensions": [".cs"],
-      "format": "jb cleanupcode {files}",
-      "check": ["jb inspectcode {files}", "jb chk"]
+    "py": {
+      "extensions": [".py"],
+      "format": "uv run black {files}",
+      "check": ["uv run black --check {files}", "uv run isort --check-only {files}"]
     }
   }
 }
