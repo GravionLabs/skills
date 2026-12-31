@@ -5,6 +5,23 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.7.0] — 2026-12-31
+
+### Bug Fixes
+- **deps**: Pnpm accepts every Helix version as Renovate does (#2041)
+- **deps**: Update all non-major dependencies (#1907)
+
+
+### Features
+- **ng-helix, ui-styleguide**: The contrast of controls and the lint rule against own colors (#2047)
+- **implementation**: Dotnet format is the only formatter for C# and finds the solution of the changed files (#2051)
+
+
+### Refactoring
+- Skills hold only what no tool checks (#2058)
+- Instructions hold only what is needed (#2060)
+
+
 ## [7.6.0] — 2026-12-28
 
 ### Features
