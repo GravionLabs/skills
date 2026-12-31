@@ -5,6 +5,75 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.6.0] — 2026-12-28
+
+### Features
+- **skills**: The language skills of C#, Go and TypeScript keep only what an agent cannot know (#2038)
+
+
+### Refactoring
+- **skills**: The language skills of Angular, Python, Rust, Kotlin and Swift keep only what an agent cannot know (#2040)
+
+
+## [7.5.0] — 2026-12-28
+
+### Documentation
+- **implementation**: Say which behavior a unit test covers and which needs the real thing (#2030)
+- **cs-implementation**: C# uses repositories, and mock libraries are equal to hand-written fakes (#2034)
+
+
+### Features
+- **planner**: A plan decides the architecture and how it is tested without a database (#2035)
+
+
+## [7.4.0] — 2026-12-27
+
+### Documentation
+- Audit AGENTS.md for what every task needs (#2026)
+
+
+### Features
+- **implementation**: Shared design rules, and a review that blocks clear violations (#2017)
+- **implementation**: A session leaves the gate and the full suite to CI (#2008)
+- **go-implementation**: Design rules for packages, interfaces and commands (#2021)
+- **cs-implementation**: Design rules for projects, features and services (#2019)
+- **rs-implementation**: Design rules for crates, modules and Tauri commands (#2022)
+- **ts,ng**: Design rules for modules, and for features and components in Angular (#2024)
+- **planner**: A planned issue says where its code belongs (#2011) (#2020)
+- **py,kt,swift**: Design rules for packages, modules and targets (#2023)
+
+
+## [7.3.0] — 2026-12-26
+
+### Bug Fixes
+- **deliver**: Keep a merged branch while a stacked issue still runs (#1999)
+
+
+### Documentation
+- **deliver**: Troubleshooting, reviewer evals and config keys of the old loop (#1998)
+
+
+### Features
+- **github-issue**: Prepare an issue for a kind of work (#1985) (#1996)
+- **github-issue**: Checklists for the review of an application (#2000)
+- **agents-md**: The state of work never stands in an AGENTS.md (#2006)
+- **implementation**: Rules for a gate in CI and a template for pnpm workspaces (#2005)
+
+
+## [7.2.0] — 2026-12-24
+
+### Features
+- **rs**: A skill sets up and checks the shared Rust build cache (kache) (#1993) (#1994)
+
+
+## [7.1.2] — 2026-12-24
+
+### Documentation
+- **adr**: Partition may deliver a repository (#1981) (#1982)
+- **agents-md**: An ablation decides which rules stay (#1595) (#1980)
+- **rs-test**: Rules for tests that also run on Windows (#1987) (#1988)
+
+
 ## [7.1.1] — 2026-12-24
 
 ### Bug Fixes
