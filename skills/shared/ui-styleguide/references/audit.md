@@ -4,16 +4,11 @@ Review existing views from screenshots, without a diff. No browser is driven, no
 
 ## Input
 
-`/ui-styleguide audit [<names>…]`. Take the first source that applies:
-
-1. A screenshot folder the user names: its image files.
-2. The screenshot command of the project, from `AGENTS.md`, else from the scripts of `package.json` (e.g. `pnpm screenshots`): run it and read the images it writes.
-
-Neither exists: say so, ask for a folder or a command, and stop. Do not take screenshots another way.
+`/ui-styleguide audit [<names>…]`, on the image files of the screenshot folder the user names. No folder: ask for it and stop. Take no screenshots yourself.
 
 - `<names>` keeps the views whose file name or path contains one of them (case-insensitive). A name that matches nothing is reported with the list of views found.
 - A view is one screen; images of its states or sizes (e.g. empty, error, dark, mobile) belong to the same view.
-- A failed command or an unreadable image is reported; the view is listed as `not checked: <reason>`, never judged from its name.
+- An unreadable image is reported; the view is listed as `not checked: <reason>`, never judged from its name.
 
 ## Rubric
 

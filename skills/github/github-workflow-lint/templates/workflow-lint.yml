@@ -1,4 +1,4 @@
-# Copy to .github/workflows/workflow-lint.yml. Versions: references/workflow-lint.md.
+# Copy to .github/workflows/workflow-lint.yml.
 name: workflow-lint
 
 on:

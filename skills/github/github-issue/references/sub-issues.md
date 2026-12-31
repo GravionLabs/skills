@@ -2,23 +2,9 @@
 
 Parent/child links use GitHub's **native sub-issues**, not markdown checklists.
 
-A checklist is a second source of truth that drifts: it has to be hand-edited on every close,
-nothing validates it, and a missed edit is invisible. Native sub-issues drive the parent's progress
-bar and completion % automatically, so **closing a child is the only action needed** — there is no
-checklist to tick.
-
 Keep a human-readable parent line as the **first line of the child's body** (`Parent Objective: #3`, `Parent Epic: #12`,
 `Parent Feature: #34`) so the relationship is legible in plain text and in
 search. That line is documentation; the native link is the mechanism. Both must agree.
-
-## Legacy Task issues
-
-PBIs and Bugs have no sub-issues. `[Task]` issues (label `task`, first line `Parent PBI: #N` or `Parent Bug: #N`) of older plans are read, never created: they are part of their PBI, never a separate branch or PR. When the PBI is closed or delivered, close its open Task sub-issues with it:
-
-```powershell
-gh api repos/{owner}/{repo}/issues/<pbi>/sub_issues --jq '.[] | select(.state == "open") | select(any(.labels[]; .name == "task")) | .number' |
-  ForEach-Object { gh issue comment $_ --body "Closed with #<pbi>."; gh issue close $_ }
-```
 
 ## gh 2.94+ short forms
 
@@ -37,7 +23,7 @@ gh api repos/{owner}/{repo}/issues/<parent-nr>/sub_issues --jq '.[] | "\(.number
 ```
 
 Returns children in display order. Use this wherever a workflow needs the list of Features under an
-Epic or PBIs under a Feature (legacy: Tasks under a PBI). An issue with no children returns `[]`.
+Epic or PBIs under a Feature. An issue with no children returns `[]`.
 
 ## Link a child to a parent
 

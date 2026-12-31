@@ -9,7 +9,7 @@ Answer from the code (manifests, scripts, `AGENTS.md`, README, CI workflows, com
 | Surface                    | web UI, HTTP API, CLI, TUI, desktop, library with a sample host                                                                                             |
 | How it runs                | the start command, ports, services it needs, seed data, test accounts, env variables                                                                        |
 | What can drive it          | existing harnesses first: Playwright, Cypress, an API test client, a CLI test helper. Only then what the surface needs (`curl`, a browser tool of the host) |
-| What evidence exists       | screenshots, traces, response bodies, logs, exit codes, database rows                                                                                       |
+| What evidence exists       | traces, response bodies, logs, exit codes, database rows                                                                                                    |
 | Two instances side by side | configurable port, data directory, database name, container project name                                                                                    |
 
 - Ask the user only what the code cannot answer (a credential, which of two apps, an external service without a local stand-in). One message, all questions.

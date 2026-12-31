@@ -4,31 +4,7 @@
 pwsh scripts/Set-MergeQueue.ps1 [-Repository <owner/repo>] [-WhatIf] [-Remove]
 ```
 
-Adds the rule `merge_queue` to every active branch ruleset that targets the default branch or `refs/heads/release/**` and requires status checks; `-Remove` takes it out. It writes outside the repository and needs admin rights: run `-WhatIf` first. A second run writes nothing. It creates no ruleset and changes no workflow.
-
-## Parameters of the rule
-
-| Parameter                           | Value                                                                                         |
-| :---------------------------------- | :-------------------------------------------------------------------------------------------- |
-| `merge_method`                      | the one of the `pull_request` rule: `SQUASH` for `release/**`, `MERGE` for the default branch |
-| `grouping_strategy`                 | `ALLGREEN`                                                                                    |
-| `max_entries_to_build`              | 5                                                                                             |
-| `max_entries_to_merge`              | 5                                                                                             |
-| `min_entries_to_merge`              | 1: one pull request is a group                                                                |
-| `min_entries_to_merge_wait_minutes` | 0: the queue does not wait for more                                                           |
-| `check_response_timeout_minutes`    | 20 (the delivery loop waits 30)                                                               |
-
-With the rule on the default branch the script also sets `merge_commit_title=PR_TITLE` and `merge_commit_message=PR_BODY` of the repository, so a merge commit of the queue keeps the title `<PR title> (#n)`. `-Remove` leaves both.
-
-## Check of the workflows
-
-Every required check must be reported in a merge group, else the queue waits for it until the timeout. Before the first write the script maps each check to a job: by its `name` (else its id), `<caller job> / <job>` for a reusable workflow, and the matrix or expression part of a name as a wildcard. It reads the workflows of the default branch, and of `release/next` (else the default branch) for `release/**`. A check without a job, or a workflow without the `merge_group` trigger: exit 1, nothing is written, the check and the workflow are named. A check of a third-party CI has no job and stops the script too.
-
-```yaml
-on:
-  pull_request:
-  merge_group:
-```
+Adds the rule `merge_queue` to every active branch ruleset that targets the default branch or `refs/heads/release/**` and requires status checks; `-Remove` takes it out. It writes outside the repository and needs admin rights: run `-WhatIf` first. A second run writes nothing. Every required check needs a workflow that runs on `merge_group`; without one the script exits 1, names it and writes nothing.
 
 ## Where there is no merge queue
 

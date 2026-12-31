@@ -217,10 +217,9 @@ describe('Get-PublishState.ps1', () => {
   });
 
   it('finish uses the check before it closes the milestone', () => {
-    const ref = fs.readFileSync(path.join(skillDir, 'references/close-milestone.md'), 'utf8');
-    expect(ref.indexOf('Get-PublishState.ps1')).toBeGreaterThan(0);
-    expect(ref.indexOf('Get-PublishState.ps1')).toBeLessThan(ref.indexOf('-Mode close'));
     const skill = fs.readFileSync(path.join(skillDir, 'references/finish.md'), 'utf8');
-    expect(skill).toContain('Get-PublishState.ps1 -Sha <merge commit> -Wait -Rerun');
+    const check = skill.indexOf('Get-PublishState.ps1 -Sha <merge commit> -Wait -Rerun');
+    expect(check).toBeGreaterThan(0);
+    expect(check).toBeLessThan(skill.indexOf('/github-milestone close'));
   });
 });

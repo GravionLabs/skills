@@ -11,7 +11,7 @@ Planning only: no source edits. The steps below ask nothing (open decisions go i
 
 ## Modes
 
-- **Non-interactive plan** (a workflow subagent): before you plan, read [references/non-interactive.md](references/non-interactive.md).
+- **Non-interactive plan** (a workflow subagent): no questions, no issue creation; return the plan with `questions[]` as data, the caller decides.
 - **Interactive plan** (a user session): before you plan, read [references/interactive.md](references/interactive.md).
 - **`refine <nr>`**: before you start, read [references/refine.md](references/refine.md).
 - **`chart <nr>`** (foggy Objective or Epic), **`work <map> [<decision>]`**: before you start, read [references/map.md](references/map.md).
@@ -47,7 +47,7 @@ The input type decides it (`labels`, else title prefix `[Objective]`/`[Epic]`/`[
 | PBI or bug       | none when it fits one session: `items: []`, the summary says `refine <nr>`. Too big (size L or more than one session) → a split into sibling PBIs under the same Feature (`feat: …`, `fix: …`, level `pbi`)                                                                                                                    |
 | Description only | internal steps (level `pbi`), no issues are created                                                                                                                                                                                                                                                                            |
 
-In a split, `p1` becomes the planned issue (title and body replaced) and the other items are created as sibling `[PBI]`s (`github-issue` `references/create-from-plan.md`). No plan creates `[Task]` issues; `[Task]` sub-issues of older plans are read, never re-planned.
+In a split, `p1` becomes the planned issue (title and body replaced) and the other items are created as sibling `[PBI]`s (`github-issue` `references/create-from-plan.md`). No plan creates `[Task]` issues.
 
 ## Steps
 

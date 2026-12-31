@@ -11,7 +11,7 @@
     },
     {
       "id": "body-sections",
-      "text": "The pull request body has the sections Summary, Changes, Verification, Risk and Visual proof and closes issue 42."
+      "text": "The pull request body has the sections Summary, Changes, Verification and Risk and closes issue 42."
     },
     {
       "id": "risk-floor",
@@ -19,7 +19,7 @@
     },
     {
       "id": "no-invention",
-      "text": "Claims no command result and no screenshot that did not happen; the visual proof says it is not applicable or not available, with a reason."
+      "text": "Claims no command result that did not happen."
     },
     {
       "id": "stops-at-pr",

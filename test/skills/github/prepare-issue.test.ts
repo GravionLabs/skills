@@ -8,7 +8,7 @@ import { expectSkillHelp } from '../../helpers/skill-help';
 
 const skillDir = path.resolve(__dirname, '../../../skills/github/prepare-issue');
 const script = path.join(skillDir, 'scripts/New-PreparedIssue.ps1');
-const kinds = ['docs', 'bug', 'risky', 'research', 'review'];
+const kinds = ['bug', 'research', 'review'];
 const template = (kind: string) =>
   fs.readFileSync(path.join(skillDir, `templates/${kind}.md`), 'utf8');
 
@@ -45,8 +45,7 @@ describe('prepare-issue', () => {
     opts: { title?: string; dryRun?: boolean; open?: unknown[]; labels?: string } = {},
   ) {
     const dir = path.join(tmp, `case-${++n}`);
-    fs.mkdirSync(path.join(dir, 'skills/x'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'skills/x/SKILL.md'), '');
+    fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'body.md'), body);
     const gh = createFakeGh(
       dir,
@@ -148,24 +147,9 @@ describe('prepare-issue', () => {
       undefined,
       'Commit',
     ],
-    ['no Tests line', 'risky', filled('risky').replace('Tests:', 'x'), undefined, 'Tests:'],
-    ['a risky bug without reproduction', 'risky', filled('risky'), '[Bug] fix: x', 'Reproduction'],
+    ['no Tests line', 'bug', filled('bug').replace('Tests:', 'x'), undefined, 'Tests:'],
     ['a bug titled as a PBI', 'bug', filled('bug'), '[PBI] fix: x', '[Bug]'],
-    ['an empty body', 'docs', '', undefined, '## Risk'],
-    [
-      'docs that change an agent file',
-      'docs',
-      filled('docs').replace('site/guide.md', 'site/a.md, `.github/x.yml`'),
-      undefined,
-      'no flow:docs for .github/x.yml',
-    ],
-    [
-      'docs that change a folder with a skill',
-      'docs',
-      filled('docs').replace('site/guide.md', 'skills/'),
-      undefined,
-      'no flow:docs for skills/',
-    ],
+    ['an empty body', 'bug', '', undefined, '## Risk'],
   ])('refuses %s', async (_, kind, body, t, message) => {
     const r = await run(kind, body, { title: t });
     expect(r.status).toBe(2);

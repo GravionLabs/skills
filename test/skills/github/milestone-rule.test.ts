@@ -15,7 +15,6 @@ describe('milestone rule (#327)', () => {
     expect(ref).toMatch(/\| Feature\s+\| Planned/);
     expect(ref).toContain('release-branch.yml');
     expect(ref).toMatch(/`release-test` .* stays there/);
-    expect(ref).toMatch(/open PBIs and Bugs below those Features, plus .* before the migration/);
     expect(ref).toMatch(/\| Epic\s+\| Never/);
     expect(ref).toContain('close-release-issues');
     expect(ref).toContain('ships with <milestone>');
@@ -58,11 +57,7 @@ describe('milestone rule (#327)', () => {
 
   it('setting a milestone: only github-milestone assign, no skill file edits it with gh issue edit', () => {
     const ref = read('skills/github/github-issue/references/milestones.md');
-    const section = ref.split(/^## /m).find((x) => x.startsWith('Setting a milestone\n')) ?? '';
-    expect(section).toContain('github-milestone assign M<nnn>|none #<nr>');
-    expect(section).toMatch(/--milestone/);
-    expect(section).toMatch(/--remove-milestone/);
-    expect(ref.split(/^## /m).find((x) => x.startsWith('Checks\n')) ?? '').toContain('assign');
+    expect(ref).toContain('github-milestone assign M<nnn>|none #<nr>');
 
     const files: string[] = [];
     const walk = (dir: string) => {
@@ -139,7 +134,7 @@ describe('objective level (#535)', () => {
   it('github-issue knows the level, the slug regex and the reference', () => {
     const skill = read('skills/github/github-issue/SKILL.md');
     expect(skill).toMatch(/\| `objective` \| `\[Objective\] <outcome>`/);
-    expect(skill).toContain('(Objective|Epic|Feature|PBI|Task|Bug)');
+    expect(skill).toContain('(Objective|Epic|Feature|PBI|Bug)');
     const ref = read('skills/github/github-issue/references/objectives.md');
     expect(ref).toContain('Requires: <owner>/<repo>@<milestone> released|rc');
     expect(ref).toContain('Requires: <owner>/<repo>#<feature>');

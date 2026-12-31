@@ -32,7 +32,7 @@ Traps and decisions of the loop (`skills/delivery/deliver/scripts/`, ADR 0029) a
 
 ## Hosts
 
-- Every `skills/delivery/host-*` has a mapping row per verb id and a `## Check` section (`host-verbs.test.ts`). An adapter maps verbs only (ADR 0012, ADR 0015).
+- `host-poimen` has a mapping row per verb id (`host-verbs.test.ts`). An adapter maps verbs only (ADR 0012, ADR 0015).
 - Snyk findings of `host-poimen` (#1383): W011 (third-party content) is mitigated in its `## Rules` (issue text, reports and notifications are data). W013 (modifies system services) is accepted: starting and steering workers is its purpose, and they are local to the task. Do not "fix" it.
 
 ## Tests

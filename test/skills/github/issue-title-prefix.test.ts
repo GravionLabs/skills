@@ -15,13 +15,10 @@ describe('github-issue level-prefixed titles', () => {
     }
   });
 
-  it('has no Task row and keeps [Task] read-only (#890)', () => {
+  it('has no Task row (#890)', () => {
     const table = section.split('\n').filter((l) => l.startsWith('|'));
     expect(table.some((l) => l.includes('`task`'))).toBe(false);
     expect(table.some((l) => /Tasks/.test(l))).toBe(false);
-    expect(section).toMatch(
-      /`\[Task\]` issues .* read and closed together with their PBI, never created/,
-    );
   });
 
   it('drops the unprefixed conventions', () => {

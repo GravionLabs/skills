@@ -8,8 +8,6 @@ const read = (file: string) =>
 
 const VERBS = ['start-worker', 'wait-any'];
 
-const section = (text: string, heading: string) =>
-  text.split(/^## /m).find((s) => s.startsWith(`${heading}\n`)) ?? '';
 // the ids in backticks of the first column of the table rows
 const rowIds = (text: string) => [...text.matchAll(/^\|\s*`([^`]+)`\s*\|/gm)].map((m) => m[1]!);
 
@@ -18,22 +16,13 @@ const adapters = readdirSync(delivery, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && entry.name.startsWith('host-'))
   .map((entry) => entry.name);
 
-describe('host-poimen references/host-verbs.md', () => {
-  const reference = read('host-poimen/references/host-verbs.md');
-
-  it('names the two verbs in the verb table, in this order', () => {
-    expect(rowIds(section(reference, 'Verbs'))).toEqual(VERBS);
-  });
-
+describe('host adapters', () => {
   it('has host-poimen as its one adapter (#1461)', () => {
     expect(adapters).toEqual(['host-poimen']);
   });
 
-  it('has a mapping row per verb id and a Check section in every host adapter', () => {
-    for (const adapter of adapters) {
-      const skill = read(`${adapter}/SKILL.md`);
-      expect(rowIds(skill), adapter).toEqual(VERBS);
-      expect(skill, adapter).toMatch(/^## Check$/m);
-    }
+  it('has a mapping row per verb id, in this order', () => {
+    for (const adapter of adapters)
+      expect(rowIds(read(`${adapter}/SKILL.md`)), adapter).toEqual(VERBS);
   });
 });

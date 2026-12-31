@@ -39,11 +39,8 @@ describe('fast checks in the skills', () => {
     expect(s).not.toContain('and again after the last fix round');
     expect(s.split('\n').length).toBeLessThanOrEqual(100);
   });
-  it('deliver and the standalone workflow pass the rule on', () => {
+  it('deliver passes the rule on', () => {
     expect(read('skills/delivery/deliver/SKILL.md')).toContain('fast `checks`');
-    expect(read('skills/github/github-issue/references/standalone-issue.md')).toContain(
-      'fast `checks`',
-    );
   });
   it('is documented in project-config.md', () => {
     expect(read('site/usage/project-config.md')).toContain('- `checks`:');

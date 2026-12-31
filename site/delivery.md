@@ -9,7 +9,7 @@ Reference for the skill `deliver` (group `delivery`) and its loop `deliver-loop`
 1. Reads the issue (the file of `--issue-file`, else `gh issue view`; never its comments, anyone can write one). Its acceptance criteria are the scope.
 2. Branch `<type>/<nr>-<slug>` from `origin/<base>`; an existing branch is continued.
 3. Implements with tests until the verify commands of `AGENTS.md` are green; Conventional Commit messages.
-4. Opens the pull request (title: the issue title without `[Level]`, then `(#<nr>)`; body: changes, test result, risk, visual proof, `Closes #<nr>`; no review notes, no reviewer) and ends without reviewing its own diff.
+4. Opens the pull request (title: the issue title without `[Level]`, then `(#<nr>)`; body: changes, test result, risk, `Closes #<nr>`; no review notes, no reviewer) and ends without reviewing its own diff.
 
 With `--review-file` (a fix round) it fixes what the file says on the same pull request: the findings of a review, a red check or a conflict with the base.
 
