@@ -36,16 +36,10 @@ function landed(dir: string): boolean {
   return false;
 }
 
-/** The screenshots of a worker (`implementation`, runner contract): never committed, kept out of the removal check (#1844). */
-const PROOF = '.agents/proof/';
-
 /** Why a worktree must stay (uncommitted changes, commits on no remote, unreadable), else `undefined`. */
 export function unsafeReason(dir: string): string | undefined {
   try {
-    const changed = git(dir, 'status', '--porcelain', '--untracked-files=all')
-      .split('\n')
-      .filter((line) => line && !(line.startsWith('?? ') && line.slice(3).startsWith(PROOF)));
-    if (changed.length) return 'uncommitted changes';
+    if (git(dir, 'status', '--porcelain', '--untracked-files=all')) return 'uncommitted changes';
     const unpushed = Number(git(dir, 'rev-list', '--count', 'HEAD', '--not', '--remotes'));
     if (unpushed > 0 && !landed(dir))
       return `${unpushed} unpushed commit${unpushed === 1 ? '' : 's'}`;
@@ -76,7 +70,6 @@ export const worktreesDir = (root: string): string => path.join(root, '.worktree
 /** The worktree `<root>/.worktrees/wt-<name>`; the folder is kept out of `git status` before the first one. */
 export function worktreePath(root: string, name: string | number): string {
   ensureWorktreesExcluded(root);
-  ensureProofExcluded(root);
   return path.join(worktreesDir(root), `wt-${name}`);
 }
 
@@ -89,11 +82,6 @@ export function ensureWorktreesExcluded(root: string): void {
     return;
   }
   excludeOnce(root, '/.worktrees/', '.worktrees/wt-x');
-}
-
-/** Adds `/.agents/proof/` to `.git/info/exclude` unless an ignore rule covers it already (written once, #1844). */
-export function ensureProofExcluded(root: string): void {
-  excludeOnce(root, `/${PROOF}`, `${PROOF}wt-x`);
 }
 
 /** Appends `entry` to the exclude file of the common git dir unless `probe` is ignored or the entry is there. */

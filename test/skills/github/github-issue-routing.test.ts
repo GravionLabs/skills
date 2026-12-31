@@ -27,25 +27,6 @@ describe('github-issue without batch routing', () => {
   });
 });
 
-describe('github-pull-request reviewer is opt-in', () => {
-  const skill = read('github/github-pull-request/SKILL.md');
-  const step = skill.split('\n').find((l) => l.startsWith('5. '))!;
-
-  it('requests no reviewer unless the caller asks for one', () => {
-    expect(skill).toContain('`add_reviewer` (default: false)');
-  });
-
-  it('uses only gh pr edit, without the REST fallback that never requested a reviewer', () => {
-    expect(step).toContain('gh pr edit <pr> --add-reviewer @copilot');
-    expect(step).not.toContain('requested_reviewers');
-  });
-
-  it('continues with "reviewer not added" on failure', () => {
-    expect(step).toContain('reviewer not added');
-    expect(step).toMatch(/never fails the PR creation/);
-  });
-});
-
 describe('github-issue creates issues from a plan with blocked-by links', () => {
   const skill = read('github/github-issue/SKILL.md');
   const routing = skill.slice(skill.indexOf('## Routing'), skill.indexOf('## Shared constraints'));
@@ -123,16 +104,6 @@ describe('github-issue creates issues from a plan with blocked-by links', () => 
 
 describe('github-issue without new Task issues (#890)', () => {
   const ref = (f: string) => read(`github/github-issue/references/${f}`);
-
-  it('has no task-issues.md and keeps the legacy close rule in sub-issues.md', () => {
-    expect(existsSync(path.join(skills, 'github/github-issue/references/task-issues.md'))).toBe(
-      false,
-    );
-    const legacy = ref('sub-issues.md').split('## Legacy Task issues')[1].split('\n## ')[0];
-    expect(legacy).toMatch(/never created/);
-    expect(legacy).toContain('gh issue close');
-    expect(legacy).toContain('.name == "task"');
-  });
 
   it('create-from-plan.md has no task level and handles a split', () => {
     const doc = ref('create-from-plan.md');

@@ -31,17 +31,7 @@ describe('github-release finish bump (#101)', () => {
 
   it('keeps the release PR a merge commit and names why', () => {
     expect(finish).toMatch(/--merge` \(merge commit, never squash: .*`feat:`\/`fix:` commits/);
-    expect(branches).toContain('the release PR stays a merge commit (never squash)');
     expect(releases).toContain('merged with a merge commit, never squashed');
-  });
-
-  it('release-branches.md: bump rule, version source and parallel lines follow the commits', () => {
-    expect(bullet(branches, 'Bump rule')).toContain('from the Conventional Commits');
-    expect(bullet(branches, 'Bump rule')).toContain('`finish major`');
-    expect(bullet(branches, 'Version source')).toContain('*-version-bump-message');
-    expect(bullet(branches, 'Version source')).not.toContain('increment: Minor');
-    expect(bullet(branches, 'Parallel lines')).toContain('adds no commit on a `release/<x.y>`');
-    expect(branches).not.toContain('+semver: minor');
   });
 
   it('CONTRIBUTING.md Releases states the commit-derived bump', () => {
@@ -50,8 +40,6 @@ describe('github-release finish bump (#101)', () => {
   });
 
   it('hotfix PRs into main are merge commits, work PRs into release/** stay squash', () => {
-    expect(bullet(branches, 'Hotfix path')).toContain('merge commit');
-    expect(bullet(branches, 'Hotfix path')).not.toContain('squash into `main`');
     const hotfixRow =
       branches.split('\n').find((l) => l.startsWith('| `fix/<nr>-<slug>` hotfix')) ?? '';
     expect(hotfixRow).toContain('merge commit');
@@ -63,8 +51,3 @@ describe('github-release finish bump (#101)', () => {
     expect(pullRequest).toContain('A PR into `main` is merged by the owner with `--merge`');
   });
 });
-
-function bullet(text: string, name: string) {
-  const start = text.indexOf(`- **${name}:**`);
-  return text.slice(start, text.indexOf('\n- **', start + 1));
-}

@@ -10,7 +10,7 @@ Owns the lifecycle of the rolling `release/next` branch (explicit `release/<x.y>
 
 `help` (or `--help`, `-h`): print `references/help.md` unchanged, nothing else.
 
-Prerequisites: `gh` authenticated, repo root, clean `git status`. Mode: `cut [--feature <nr>]` or `finish [major] [--yes] [release/next|release/<x.y>]`; `finish` takes optional `release_review_notes` (lines from the release review of `deliver`).
+Prerequisites: `gh` authenticated, repo root, clean `git status`. Mode: `cut [--feature <nr>]` or `finish [major] [--yes] [release/next|release/<x.y>]`.
 
 ## Check the state first
 

@@ -25,8 +25,7 @@ Needs authenticated `gh`, run from the repo root. Usage: `/github-milestone curr
 2. Run the script for the mode; it prints JSON (`schema/milestones.schema.json`). `current`, `list` and `<name>` are read-only and use only `gh api` GET calls; only `create`, `close`, `rename`, `insert`, `assign`, `renumber`, `migrate` write (`renumber` patches titles).
 
    ```powershell
-   pwsh scripts/Get-Milestones.ps1 -Mode current            # or: -Mode list | -Mode show -Name <M<nnn>|x.y.z> | -Mode create [-Name "M<nnn>[.<m>] [<Topic>]"] | -Mode insert -Name M<nnn> [-DryRun] | -Mode renumber [-Repo o/r | -AllRepos [-Owner o]] [-DryRun] | -Mode migrate [-Repo o/r | -AllRepos [-Owner o]] [-DryRun] | -Mode assign -Name <M<nnn>|none> -Issues a,b [-DryRun] [-Force] | -Mode rename -Name <name> -To "M<nnn> [<Topic>] [(x.y.z)]" | -Mode close -Name M<nnn> [-Version <x.y.z>] [-MoveTo M<nnn>] [-DryRun] [-Force]
-   pwsh scripts/Get-Milestones.ps1 -Mode issues -Name <title> [-State open|closed|all]   # all issues of a milestone in one REST call (deliver)
+   pwsh scripts/Get-Milestones.ps1 -Mode <current|list|show|issues|create|insert|rename|assign|close|renumber|migrate> [-Name <name>] …
    ```
 
    Exit 1 with a message on stderr (not found, invalid name, `gh` failed): report the message and stop.

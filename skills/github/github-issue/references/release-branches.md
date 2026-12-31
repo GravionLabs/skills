@@ -4,41 +4,13 @@
 targets `main` unless a milestone is worked through or a release branch is given as its target: the issues
 of a milestone are collected on `release/next` and reach `main` once, with the release PR.
 
-| Branch                                                            | Cut from | Merged into                                             | Strategy                                                                                                                        | CI                                                                    |
-| ----------------------------------------------------------------- | -------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `release/next` (rolling; `release/<x.y>` only for parallel lines) | `main`   | `main`, once per release, by the `github-release` skill | merge commit (`gh pr merge --merge`), never squash: GitVersion and git-cliff need the individual `feat:`/`fix:` commits         | Linux checks on the PR, platform builds after the merge               |
-| `<type>/<nr>-<slug>`                                              | `<base>` | `<base>`                                                | squash (the `release/**` ruleset allows only squash; commit title = PR title, a Conventional Commit); into `main`: merge commit | none: local build, tests and `code-review` before the PR are the gate |
-| `fix/<nr>-<slug>` hotfix                                          | `main`   | `main`                                                  | merge commit (the `main` ruleset allows only merge)                                                                             | Linux checks on the PR                                                |
+| Branch                                                            | Cut from | Merged into                                             | Strategy                                                                                                                        | CI                                                      |
+| ----------------------------------------------------------------- | -------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `release/next` (rolling; `release/<x.y>` only for parallel lines) | `main`   | `main`, once per release, by the `github-release` skill | merge commit (`gh pr merge --merge`), never squash: GitVersion and git-cliff need the individual `feat:`/`fix:` commits         | Linux checks on the PR, platform builds after the merge |
+| `<type>/<nr>-<slug>`                                              | `<base>` | `<base>`                                                | squash (the `release/**` ruleset allows only squash; commit title = PR title, a Conventional Commit); into `main`: merge commit | the PR checks                                           |
+| `fix/<nr>-<slug>` hotfix                                          | `main`   | `main`                                                  | merge commit (the `main` ruleset allows only merge)                                                                             | Linux checks on the PR                                  |
 
-The release PR to `main` is created and refreshed by the caller of the reusable `release-branch.yml` (GravionLabs/ci, step `versioning/release-pr`) on every push to the release branch; the owner only merges it.
-
-One rolling branch, `release/next`, serves every release. `github-release cut` creates it from `main`, or
-moves it to `main` by a fast-forward when it is released, i.e. its head is an ancestor of `main` and not equal to it (no delete, no force push; open PRs into it keep their base, #528). A head equal to `main` is fresh and usable: `cut` is a no-op. While it holds unreleased work (not an ancestor of `main`), `cut` never resets it. `cut --feature` always only records `Release branch: release/next` when the branch is fresh or unreleased. After its
-merge the branch is reset by the next `cut`, never continued, so it can never be released under a stale name.
-
-- **Bump rule:** from the Conventional Commits on the branch, no commit needed: `fix:` → patch, `feat:` → minor,
-  `<type>!:` or `BREAKING CHANGE:` → major (only the commit title counts, a squash body line does not). A release
-  with only fixes is a patch release. `finish` adds no bump commit; `finish major` is the deliberate escape hatch
-  (batched renames) and adds an empty `+semver: major` commit once (not again on a repeated finish).
-- **Version source:** GitVersion on the default branch after the merge, with the Conventional Commit bump
-  messages (`*-version-bump-message`, the default of GravionLabs/ci `versioning/determine-version`), not the branch
-  name or an empty commit at `cut`. Preconditions: squash commit title = PR title, PR titles are Conventional
-  Commits, and the release PR stays a merge commit (never squash), so the `feat:`/`fix:` commits stay visible to
-  GitVersion and git-cliff.
-- **Hotfix path:** `fix/<nr>-<slug>` from `main`, merged into `main` with a merge commit (the `main` ruleset allows
-  only merge; no squash), then merge `main` into `release/next`.
-- **With a merge queue** (`github-release` `references/merge-queue.md`): a hotfix goes into `main` through the queue
-  (`gh pr merge <nr>`, merge commit). The back-merge goes past it: the owner merges with
-  `gh pr merge <nr> --merge --admin`; the ruleset is not changed for it.
-- **Parallel lines:** the exception; cut an explicit `release/<x.y>` by hand and record it in the issue's
-  `Release branch:` line. The same bump rule applies: `finish` adds no commit on a `release/<x.y>` either.
-- **`finish` guards:** refuses when `release/next` is behind `main`, when its head is an ancestor of
-  `main` (equal to it too: a fresh branch has nothing to release), when the branch was already released
-  (tag `v<x.y>.0` on origin, or a release tag's merge commit is missing from HEAD while its second parent is
-  in it: the branch was continued after its merge; "cut a new release branch"), or when open PRs target it.
-  After the merge `release/next` is never deleted (`delete_branch_on_merge` off; the `deletion` rule alone does not stop the owner's merge) and never continued: `finish` never waits; a later `finish` on the merged branch returns `fast-forward` from `Get-ReleaseState.ps1` and moves `release/next` to the default branch.
-- **Known limitation:** GravionLabs/ci `versioning/release-pr` may title the release PR with the branch name
-  (`release/next`) rather than the computed version; the tag and GitHub Release carry the real version.
+`release-branch.yml` of GravionLabs/ci keeps the release PR; the owner only merges it. A hotfix goes into `main` and then back into `release/next` (`github-release` `references/back-merge.md`).
 
 ## Resolve the base branch `<base>`
 

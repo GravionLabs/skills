@@ -5,7 +5,6 @@ import * as path from 'node:path';
 const skillDir = path.resolve(__dirname, '../../../skills/delivery/skills-manage');
 const read = (p: string) => fs.readFileSync(path.join(skillDir, p), 'utf8');
 const skill = read('SKILL.md');
-const afterInstall = read('references/after-install.md');
 const help = read('references/help.md');
 const groups = read('scripts/groups.json');
 const installer = read('scripts/Install-Skills.ps1');
@@ -23,8 +22,7 @@ describe('skills-manage offers project-setup after an install', () => {
     expect(skill.split('\n').length).toBeLessThanOrEqual(100);
   });
 
-  it('after-install.md and help mention the offer', () => {
-    expect(afterInstall).toContain('## project-setup offer');
+  it('help mentions the offer', () => {
     expect(help).toContain('/project-setup');
   });
 

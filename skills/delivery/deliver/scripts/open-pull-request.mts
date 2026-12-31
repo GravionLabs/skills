@@ -14,7 +14,7 @@ export type PullRequestInput = {
   issue: number;
   base: string;
   branch: string;
-  /** The body the implementer wrote: `## Summary`, `## Changes`, `## Verification`, `## Risk`, `## Visual proof`. */
+  /** The body the implementer wrote: `## Summary`, `## Changes`, `## Verification`, `## Risk`. */
   body: string;
   /** The issue as text (`# <title>` first line); the title comes from it. */
   issueText: string;
@@ -23,7 +23,7 @@ export type PullRequestInput = {
 };
 
 const LEVEL_PREFIX = /^\[(?:epic|feature|pbi|bug)\]\s*/i;
-const REQUIRED = ['Summary', 'Changes', 'Verification', 'Risk', 'Visual proof'];
+const REQUIRED = ['Summary', 'Changes', 'Verification', 'Risk'];
 
 /** The title of the pull request: the issue title without its `[Level]` prefix, then ` (#<nr>)`. */
 export function pullRequestTitle(issueText: string, issue: number): string {

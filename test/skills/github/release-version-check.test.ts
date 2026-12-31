@@ -85,21 +85,10 @@ describe('github-release finish closes the milestone (docs)', () => {
   const read = (p: string) => fs.readFileSync(path.join(skillDir, p), 'utf8');
   const skill = read('SKILL.md');
   const finish = read('references/finish.md');
-  const ref = read('references/close-milestone.md');
 
-  it('SKILL.md stays within 100 lines and points to the reference and the script', () => {
+  it('SKILL.md stays within 100 lines and finish.md names the script', () => {
     expect(skill.split('\n').length).toBeLessThanOrEqual(100);
-    expect(finish).toContain('references/close-milestone.md');
     expect(finish).toContain('Test-ReleaseVersion.ps1');
     expect(finish).toContain('--yes');
-  });
-
-  it('the reference covers version check, leftovers, create before close, report and fallback', () => {
-    expect(ref).toMatch(/match` false[\s\S]*Nothing is renamed/);
-    expect(ref).toContain('Released in v<x.y.z>');
-    expect(ref.indexOf('-Mode create')).toBeLessThan(ref.indexOf('-Mode close'));
-    expect(ref).toMatch(/ready issues/);
-    expect(ref).toContain('/github-release cut');
-    expect(ref).toMatch(/otherwise stop after the fast-forward as before/);
   });
 });

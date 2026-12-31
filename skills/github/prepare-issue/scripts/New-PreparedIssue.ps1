@@ -7,13 +7,12 @@
   -DryRun checks only and calls no gh. Without it: creates missing labels, refuses an open issue with the
   same title, creates the issue. Never adds `ready` or an accept label.
   stdout: JSON {kind, title, labels, url}. Exit 0 ok, 2 the issue is incomplete or refused, 1 gh failed.
-  Paths of `Touches:` (kind docs) are looked up below the current directory.
 .EXAMPLE
   pwsh scripts/New-PreparedIssue.ps1 -Kind research -Title '[PBI] research: queues' -BodyFile body.md -DryRun
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory)][ValidateSet('docs', 'bug', 'risky', 'research', 'review')][string]$Kind,
+  [Parameter(Mandatory)][ValidateSet('bug', 'research', 'review')][string]$Kind,
   [Parameter(Mandatory)][string]$Title,
   [Parameter(Mandatory)][string]$BodyFile,
   [string]$Repo,
@@ -50,7 +49,6 @@ if ($Kind -eq 'bug' -and $level -ne 'bug') { $problems.Add('kind bug needs a "[B
 if ($report -and $level -ne 'pbi') { $problems.Add("kind $Kind needs a `"[PBI] `" title") }
 
 $required = @([regex]::Matches($template, '(?m)^##\s+(.+?)\s*$') | ForEach-Object { $_.Groups[1].Value })
-if ($level -eq 'bug' -and -not $report -and $required -notcontains 'Reproduction') { $required += 'Reproduction' }
 $sections = Get-Section $body
 foreach ($heading in $required) {
   if (-not "$($sections[$heading])".Trim()) { $problems.Add("section `"## $heading`" is missing or empty") }
@@ -70,21 +68,6 @@ $lines = if ($Kind -eq 'review') {
 if ($report) { $lines['Cost limit: <amount> USD'] = '(?m)^Cost limit: (?=[\d.]*[1-9])\d+(\.\d+)? USD\s*$' }
 foreach ($line in $lines.GetEnumerator()) {
   if ($body -cnotmatch $line.Value) { $problems.Add("line `"$($line.Key)`" is missing or malformed") }
-}
-
-# Plain documentation only: files that steer agents or record decisions never take flow:docs.
-if ($Kind -eq 'docs' -and $body -match '(?m)^Touches: (.+)$') {
-  $steering = '(^|/)(AGENTS|CLAUDE|SKILL)\.md$|(^|/)(\.agents|\.claude|\.github|prompts)(/|$)|(^|/)docs/adr(/|$)'
-  foreach ($entry in $Matches[1] -split ',') {
-    $path = $entry.Trim().Trim('`').Replace('\', '/') -replace '^\./', ''
-    if (-not $path) { continue }
-    $files = @($path)
-    if (Test-Path -LiteralPath $path -PathType Container) {
-      $files += Get-ChildItem -LiteralPath $path -Recurse -File -Force |
-        ForEach-Object { (Resolve-Path -LiteralPath $_.FullName -Relative).Replace('\', '/') -replace '^\./', '' }
-    }
-    if ($files -match $steering) { $problems.Add("no flow:docs for $path`: it holds files that steer agents or record decisions") }
-  }
 }
 
 if ($problems.Count) { Stop-With 2 ($problems -join "`n") }

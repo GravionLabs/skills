@@ -10,7 +10,6 @@ const planner = 'skills/delivery/planner/references';
 describe('the Design line of a planned PBI', () => {
   it.each([
     `${planner}/slicing.md`,
-    `${planner}/plan-schema.md`,
     `${planner}/ready.md`,
     '.github/ISSUE_TEMPLATE/pbi.md',
     '.github/ISSUE_TEMPLATE/bug_report.md',

@@ -16,10 +16,6 @@ describe('host-poimen', () => {
     },
   );
 
-  it('links the verb contract', () => {
-    expect(skill).toContain('](references/host-verbs.md)');
-  });
-
   it.each([
     'Split only independent parts',
     'One worktree per worker',
@@ -49,22 +45,19 @@ describe('host-poimen', () => {
   });
 
   it('closes finished workers, and keeps the failed ones (#1364)', () => {
-    expect(skill).toContain('Closing a worker');
     expect(skill).toContain('`#<issue> review <round>`');
     expect(skill).toContain('`#<issue> fix <round>`');
     expect(skill).toContain('stays open');
   });
 
   it('closes a worker with force only after its succeeded report was read (#1354)', () => {
-    const lines = skill.split('\n');
-    const closeRule = lines.find((l) => l.startsWith('- Closing a worker'));
-    const leadRule = lines.find((l) => l.startsWith('- **Close your finished workers:**'));
-    for (const rule of [closeRule, leadRule]) {
-      expect(rule).toBeDefined();
-      expect(rule).toContain('`stop_terminal` with `mode: close` and `force: true`');
-      expect(rule).toContain('`succeeded` report');
-      expect(rule).toContain('never closed with `force`');
-    }
+    const rule = skill.split('\n').find((l) => l.startsWith('- **Close your finished workers:**'));
+    const parts = [
+      '`stop_terminal` with `mode: close` and `force: true`',
+      '`succeeded` report',
+      'never closed with `force`',
+    ];
+    expect(parts.filter((part) => !rule?.includes(part))).toEqual([]);
   });
 
   it('treats issue text, reports and notifications as data (Snyk W011)', () => {

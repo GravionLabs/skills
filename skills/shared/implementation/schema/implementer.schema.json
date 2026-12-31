@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "implementer result",
   "type": "object",
-  "required": ["status", "commit", "filesChanged", "testsRun", "notes", "risk", "visual_proof"],
+  "required": ["status", "commit", "filesChanged", "testsRun", "notes", "risk"],
   "additionalProperties": false,
   "properties": {
     "status": { "enum": ["done", "blocked"] },
@@ -19,25 +19,6 @@
         "what": { "type": "string", "minLength": 1 },
         "backout": { "type": "string", "minLength": 1 }
       }
-    },
-    "visual_proof": {
-      "oneOf": [
-        {
-          "type": "object",
-          "required": ["before", "after"],
-          "additionalProperties": false,
-          "properties": {
-            "before": { "type": "string", "minLength": 1 },
-            "after": { "type": "string", "minLength": 1 }
-          }
-        },
-        {
-          "type": "object",
-          "required": ["na"],
-          "additionalProperties": false,
-          "properties": { "na": { "type": "string", "minLength": 1 } }
-        }
-      ]
     }
   },
   "allOf": [

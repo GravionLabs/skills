@@ -89,7 +89,7 @@ The loop does not stop at protected paths: a repository that wants a person ther
 
 Every run writes events in the [agent-events](https://gravionlabs.github.io/agent-events/SPEC) format: a core every reader understands, plus profiles a reader may ignore.
 
-- **Loop events:** profile `deliver@3`: one task per issue, steps for its worker sessions, reviews and merge, and an `attention` where an issue needs you. The contract is in the [`deliver` loop reference](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/loop.md). Events are a report: the loop reads none.
+- **Loop events:** profile `deliver@3`: one task per issue, steps for its worker sessions, reviews and merge, and an `attention` where an issue needs you. The contract is in the [schema of the profile](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/schema/deliver-profile-3.schema.json). Events are a report: the loop reads none.
 - **CI events:** the publish check writes a run of its own (profile `ci@1`) with `ci.run.completed` per workflow run and `ci.publish.ok` or `ci.publish.failed`.
 - **Directory:** one per user, `$XDG_STATE_HOME/agent-events/`, else `~/.local/state/agent-events/`; `AGENT_EVENTS_DIR` replaces it. One `<run>.jsonl` per run, for all repositories, with the `origin` of the run.
 - **Retention:** per origin repository. A writer removes only old runs of its own repository; readers delete nothing ([jsonl-file binding](https://gravionlabs.github.io/agent-events/bindings/jsonl-file)).

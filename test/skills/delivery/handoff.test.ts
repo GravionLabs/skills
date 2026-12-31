@@ -59,9 +59,6 @@ describe('handoff skill', () => {
   it('links instead of copying and redacts', () => {
     expect(skill).toContain('Link, do not copy');
     expect(skill).toContain('<REDACTED>');
-    expect(fs.readFileSync(path.join(dir, 'references/redaction.md'), 'utf-8')).toContain(
-      '<REDACTED>',
-    );
   });
 
   it('is listed in the marketplace, groups.json and README', () => {

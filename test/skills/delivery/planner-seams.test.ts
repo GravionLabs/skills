@@ -15,7 +15,6 @@ describe('planner test seams (#956)', () => {
 
   it.each([
     'skills/delivery/planner/references/slicing.md',
-    'skills/delivery/planner/references/plan-schema.md',
     '.github/ISSUE_TEMPLATE/pbi.md',
     'site/guides/plan-an-issue.md',
   ])('%s states the Tests line with unit tests first', (file) => {
