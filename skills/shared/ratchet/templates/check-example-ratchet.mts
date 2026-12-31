@@ -1,13 +1,13 @@
 // Template of a ratchet script: copy to `scripts/ratchets/check-<rule>-ratchet.mts`, adapt RULE,
-// BASELINE, HELPER and violations(). `run-ratchets.mts` runs it and passes `--init` / `--prune`.
+// BASELINE and violations(). `run-ratchets.mts` runs it and passes `--init` / `--prune`.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as path from 'node:path';
 
 const RULE = 'no-todo'; // what this ratchet counts
 const BASELINE = path.resolve('scripts/ratchets/baselines/no-todo.txt');
-// Where the ratchet skill's baseline.mts is installed in this repository.
-const HELPER = path.resolve('.agents/skills/ratchet/scripts/baseline.mts');
+// The copy of the ratchet skill's baseline.mts beside this script.
+const HELPER = process.env.RATCHET_BASELINE_HELPER ?? path.join(import.meta.dirname, 'baseline.mts');
 
 // Entry kind: one key per violation, without line numbers (`path:rule`).
 function violations(dir = 'src'): string[] {

@@ -3,7 +3,7 @@ name: grill-me
 description: 'Interview the user until no open decision is left. Use for "grill me", "ask me the open questions" or to answer a plan''s questions[] or an issue''s open decisions.'
 ---
 
-Interview the user until no open question is left. Adapted from the `grilling` skill of [mattpocock/skills](https://github.com/mattpocock/skills) (MIT License, Copyright (c) Matt Pocock). No dependency on that repository.
+Interview the user until no open question is left.
 
 ## Input
 

@@ -4,13 +4,13 @@
 
 ## Deviations from a convention
 
-A language skill states house conventions, for example plain CSS. A project that does it differently says so in its `AGENTS.md` (or a file it refers to), not in `.agents/config.json`, one line per deviation:
+A language skill states house conventions, for example plain CSS. A project that does it differently says so in its `AGENTS.md`, not in `.agents/config.json`, one line per deviation:
 
 ```markdown
 Styles: SCSS
 ```
 
-That line wins over the convention of a `<lang>-implementation` or `<lang>-test` skill, for the implementer and for `code-review`. Security, correctness, the bar for tests, the gate and the runner contract cannot be switched off this way. `code-review` reads the deviation from the base of the diff: a pull request that adds or changes one gets a note naming the rule, and the deviation applies after the merge.
+That line wins over the convention of a `<lang>-implementation` or `<lang>-test` skill, for the implementer and for `code-review`. Security, correctness, the bar for tests and the gate cannot be switched off this way. `code-review` reads the deviation from the base of the diff: a pull request that adds or changes one gets a note naming the rule, and the deviation applies after the merge.
 
 ## Format override
 
@@ -57,7 +57,7 @@ node <deliver-skill-dir>/scripts/resolve-model.mts review --harness copilot --js
 
 `release.test.platforms` (for example `["macOS","Linux","Windows"]`) and `release.test.template` (path of the body template, for example `docs/manual-acceptance.md` or `.github/release-test.md`) make `/github-milestone create M<nnn>` and `insert M<nnn>` also create the `release-test` issue `[PBI] test: release candidate test of M<nnn> on <platforms>` (labels `pbi`, `release-test`, `interactive`; the template with `{milestone}` and `{platforms}` replaced plus a `Tier: interactive` line). `-NoReleaseTest` skips it; a milestone that already has a `release-test` issue gets no second one; without the key nothing is created.
 
-For a desktop app (Tauri) the template says to install the RC next to the stable app: RC and beta builds have their own identifier `<identifier>.rc`, product name `<Name> RC`, own paths and no auto-update (`github-issue` `references/milestones.md`, "Release test").
+For a desktop app (Tauri) the template says to install the RC next to the stable app: RC and beta builds have their own identifier `<identifier>.rc`, product name `<Name> RC`, own paths and no auto-update.
 
 ## Governance
 
@@ -141,7 +141,7 @@ For a desktop app (Tauri) the template says to install the RC next to the stable
 { "checks": [{ "name": "ratchets", "command": "pnpm ratchets", "fast": true }] }
 ```
 
-- `gate`: the command of the gate `check:changed` (a string), or `false` for no gate. It formats, lints, typechecks and tests the changed files (or, in a pnpm workspace, the changed packages) and runs the ratchets. Convention and output rules: `references/gate.md` of the `implementation` skill; the `AGENTS.md` wording: `templates/agents-checks.md`. A session leaves the gate to the checks of the pull request; `implementation` names the exceptions.
+- `gate`: the command of the gate `check:changed` (a string), or `false` for no gate. It formats, lints, typechecks and tests the changed files (or, in a pnpm workspace, the changed packages) and runs the ratchets. Convention and output rules: `references/gate.md` of the `implementation` skill. A session leaves the gate to the checks of the pull request; `implementation` names the exceptions.
 
 ```json
 { "gate": "pnpm check:changed" }

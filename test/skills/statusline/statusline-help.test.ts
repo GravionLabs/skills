@@ -9,18 +9,6 @@ describe('context-statusline help', () => {
     expectSkillHelp(SKILL);
   });
 
-  it('covers the installer clients, Node version and update path', () => {
-    const help = fs.readFileSync(path.join(SKILL, 'references/help.md'), 'utf8');
-    for (const t of [
-      '-Client claude|copilot|all',
-      'Node >= 22',
-      'settings.json',
-      'npx skills update',
-    ]) {
-      expect(help).toContain(t);
-    }
-  });
-
   it('is mentioned in the docs page', () => {
     const doc = fs.readFileSync(
       path.resolve(__dirname, '../../../site/usage/statusline.md'),

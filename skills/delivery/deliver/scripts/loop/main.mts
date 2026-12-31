@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The command line of the loop (#1771, ADR 0029): selects the issues, starts each that may start with `deliverIssue`
-// and reports the run as agent-events (profile `deliver@3`; a report only, no decision reads one). Arguments, limits,
-// exit codes and events are described in `references/loop.md`.
+// and reports the run as agent-events (profile `deliver@3`; a report only, no decision reads one). Arguments, settings
+// and exit codes are described in `references/loop.md`.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, realpathSync } from 'node:fs';

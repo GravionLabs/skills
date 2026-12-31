@@ -18,14 +18,13 @@ A selection that is too narrow skips checks without a sign, so in doubt everythi
 - A missing base (none given, not fetched, no common commit) runs everything.
 - A change of the lockfile, of the workflows or of the selection itself (script and rules) runs everything.
 - CI takes the selection and its rules from the base commit, so a change cannot narrow its own checks. A base without them runs everything.
-- Everything runs after the merge into the release branch and before a release.
 - A required check always reports: no `paths:` filter on the workflow and no `if:` that skips the job; a small selection is a short run of the same job.
 - The output names what is left out and why, also on success.
 
 ## Set up
 
-- TypeScript: copy `templates/check-changed.mts` to the repository's own scripts folder and wire it as `pnpm check:changed`; its header says what it runs and caches.
-- pnpm workspace selected by package: copy `templates/check-workspace.mts` and `templates/changed-paths.json` to `scripts/` and wire `"check:changed": "node scripts/check-workspace.mts --local"`. See "pnpm workspace".
+- TypeScript: copy `templates/check-changed.mts`; its header says where it goes, how it is wired and what it runs and caches.
+- pnpm workspace selected by package: copy `templates/check-workspace.mts` and `templates/changed-paths.json`; the header of the script says the same and names its three forms. See "pnpm workspace".
 - Other stacks get no script from these skills: a repository script, a `just` recipe or a `cargo` alias named `check:changed` that runs format check, lint, build or type check, tests and the `checks` entries.
 
 ## Which template
@@ -40,13 +39,9 @@ A selection that is too narrow skips checks without a sign, so in doubt everythi
 
 ## pnpm workspace
 
-`check-workspace.mts` maps each changed file to its package and adds every package that depends on it; its header names the three forms (`--local`, `--base=<ref>`, `--all`). `pnpm -r` does not run the scripts of the root package: a root `test` or `typecheck` that must run goes into `ALWAYS`.
+`check-workspace.mts` maps each changed file to its package and adds every package that depends on it. `pnpm -r` does not run the scripts of the root package: a root `test` or `typecheck` that must run goes into `ALWAYS`.
 
-`changed-paths.json`, beside the script, holds the paths outside the packages. Every entry has `paths` (a file or a folder ending in `/`; `*` stands for text within one segment) and `why`:
-
-- `everything`: a change runs everything (shared configuration, toolchain versions).
-- `rules`: `changes` names packages (by folder) whose code or shipped files these are, so their dependents run too; `tests` names packages whose tests only read them. Without either, nothing runs for the path: search for readers before you write such a rule.
-- `browserTests`: package folder to the folder of its browser tests.
+`changed-paths.json`, beside the script, holds the paths outside the packages; the script describes its entries (`Rule`, `Rules`). A rule without `changes` and `tests` runs nothing for the path: search for readers before you write such a rule.
 
 One limit: an override that points a dependency of an external package to a workspace package is not followed; write a rule or leave that package in every run.
 

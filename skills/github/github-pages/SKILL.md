@@ -3,11 +3,11 @@ name: github-pages
 description: 'Set up a public GitHub Pages site in site/ (Astro Starlight, built and deployed by a GravionLabs/ci workflow). Use for "/github-pages init", "publish a site", "set up GitHub Pages".'
 ---
 
-Sets up `site/` as the only GitHub Pages source. Prerequisites: `gh` authenticated with admin rights on the repository, repo root, Node.js.
+Sets up `site/` as the only GitHub Pages source. Prerequisites: admin rights on the repository, Node.js.
 
 `help` (or `--help`, `-h`): print `references/help.md` unchanged, nothing else.
 
-Usage: `/github-pages init [--package-manager npm|pnpm]` (default: `pnpm` when a `pnpm-lock.yaml` exists, else `npm`).
+Usage: `/github-pages init [--package-manager npm|pnpm]`.
 
 ## The rule: site/ is published, docs/ is not
 
@@ -24,8 +24,7 @@ pwsh scripts/Initialize-GithubPages.ps1 -DryRun [-PackageManager pnpm]
 ```
 
 2. After approval run it without `-DryRun`.
-3. Existing files are never overwritten (each is reported `skipped`); a present `site/` is reported and skipped as a whole. Re-running is safe.
-4. Tell the user: install the site dependencies (`cd site && npm install` or `pnpm install`), run `npm test` and `npm run build` (or `pnpm …`) in `site/`, replace the placeholders (title, brand color, logo, favicon), then commit with the lockfile. The workflow reads `.nvmrc` at the repository root (Node 22.12 or newer) and, with pnpm, `packageManager` in `site/package.json`.
+3. Tell the user: install the site dependencies (`cd site && npm install` or `pnpm install`), run `npm test` and `npm run build` (or `pnpm …`) in `site/`, replace the placeholders (title, brand color, logo, favicon), then commit with the lockfile. The workflow reads `.nvmrc` at the repository root (Node 22.12 or newer) and, with pnpm, `packageManager` in `site/package.json`.
 
 ## Out of scope
 

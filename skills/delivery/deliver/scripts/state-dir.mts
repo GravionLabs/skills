@@ -1,5 +1,4 @@
-// Where the run data of the loop lives: one state directory per user, `<owner>/<repo>/<run>/` below it. `retro` does
-// not read it: it reads the events of a run.
+// Where the run data of the loop lives: one state directory per user, `<owner>/<repo>/<run>/` below it.
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';

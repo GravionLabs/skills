@@ -32,17 +32,8 @@ describe('config schema: checks', () => {
   });
 });
 
-describe('fast checks in the skills', () => {
-  it('implementation runs fast checks before tests and limits the full rerun', () => {
-    const s = read('skills/shared/implementation/SKILL.md');
-    expect(s).toMatch(/Fast checks: .*`checks`.*before the targeted tests and after every fix/);
-    expect(s).not.toContain('and again after the last fix round');
-    expect(s.split('\n').length).toBeLessThanOrEqual(100);
-  });
-  it('deliver passes the rule on', () => {
-    expect(read('skills/delivery/deliver/SKILL.md')).toContain('fast `checks`');
-  });
-  it('is documented in project-config.md', () => {
+describe('fast checks', () => {
+  it('are documented in project-config.md', () => {
     expect(read('site/usage/project-config.md')).toContain('- `checks`:');
   });
 });

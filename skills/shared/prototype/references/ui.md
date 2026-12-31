@@ -4,7 +4,7 @@ For a question about layout, flow or which of several designs fits.
 
 - Build the variants on one route of the app (or one HTML file when there is no app). The URL parameter `?variant=a|b|c` picks the variant; no parameter shows a list of links to all of them.
 - Each variant is one small component or function with the same fake data; share nothing else, so deleting a variant deletes only it.
-- Fake the data in code. No backend calls, no persistence.
+- Fake the data in code. No backend calls.
 - Vary one thing that matters per question (structure, density, flow), not colors and fonts.
 - Show the state of the variant (selected item, open panel, form values) in a plain block under it after every action.
 - Add a small fixed label with the variant name.

@@ -18,4 +18,4 @@ Severity:
 - Medium: a delay the user notices, or a cost that grows faster than the data.
 - Low: a measurable waste that nobody notices.
 
-Needs a running application: start time, durations, memory, CPU and traces. Loops, loading without limit and blocking calls can be read in the source.
+Needs a running application: start time, durations, memory, CPU and traces.

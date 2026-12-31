@@ -1,6 +1,6 @@
 ---
 name: ts-implementation
-description: 'TypeScript implementation and test rules (Vitest) extending `implementation`. Use when writing or changing TypeScript or Node.js code.'
+description: 'TypeScript implementation rules extending `implementation`. Use when writing or changing TypeScript or Node.js code.'
 metadata:
   requires: implementation
 ---

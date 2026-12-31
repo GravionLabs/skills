@@ -1,7 +1,7 @@
 // One issue from ready to merged, or to its owner, in one function (#1770, ADR 0029). `deliverIssue` reads the state
 // from GitHub at every turn and keeps in memory only what this process did: the worker sessions it started, the verdict
 // before, and an approval bound to the commit its own review saw. Nothing read from GitHub counts as an approval, so a
-// restart reviews again. The states and their transitions are in `references/loop.md`.
+// restart reviews again. The states are in `references/loop.md`.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Tier, TIERS } from '../resolve-model.mts';

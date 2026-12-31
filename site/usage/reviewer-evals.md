@@ -1,6 +1,6 @@
 # Reviewer evals
 
-How many defects does `deliver-review` find on each model tier, and how often does it block a clean diff? The cases of `evals/deliver-review/` are small diffs with one known defect each, plus clean diffs. `scripts/Invoke-ReviewerEvals.ps1` runs the reviewer on them; `scripts/reviewer-eval-score.mjs` (plain Node) scores the verdict files.
+How many defects does the review of `deliver-loop` find on each model tier, and how often does it block a clean diff? The cases of `evals/deliver-review/` are small diffs with one known defect each, plus clean diffs. `scripts/Invoke-ReviewerEvals.ps1` runs the reviewer on them; `scripts/reviewer-eval-score.mjs` (plain Node) scores the verdict files.
 
 ## Run
 
@@ -37,7 +37,7 @@ A clean case with `changes` is a **false block**. A session without a valid verd
 
 ## When to repeat
 
-Run it again when the model of a tier changes (a new model behind `fast`, `standard` or `strong`), and when `deliver-review` or `code-review` changes what it blocks. Reviews of the loop run on `strong` ([`references/loop.md`](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/loop.md)).
+Run it again when the model of a tier changes (a new model behind `fast`, `standard` or `strong`), and when the review brief of the loop (`loop/review-brief.mts`) changes what it blocks. Reviews of the loop run on `strong`.
 
 ## Cost
 

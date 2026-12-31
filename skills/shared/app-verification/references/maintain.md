@@ -1,6 +1,6 @@
 # Mode `maintain`
 
-One pass over one `verify-<app>` skill: every feature read from source, every feature driven live, one outcome. Adopted from `maintain-verification-skill` of ahmedbenaw/pstack (MIT).
+One pass over one `verify-<app>` skill: every feature read from source, every feature driven live, one outcome.
 
 ## 1. Target and index
 

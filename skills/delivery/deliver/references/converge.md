@@ -33,7 +33,7 @@ Converged: no gap is left and the script exits 0. At most three rounds. End as `
 
 ## Pull request lines
 
-These are the `spec_notes` of `github-pull-request`, plain lines under `## Spec` of the body:
+The `spec_notes` of step 5, plain lines under `## Spec` of the body:
 
-- every `no spec change needed: <spec file> — <reason>` line of the implementer notes
+- every `no spec change needed: <spec file> — <reason>` line of your own notes
 - one `converged: <spec file> — <n> scenarios, each with a test` per spec file of the delta (a `removed` scenario is not counted)

@@ -33,7 +33,6 @@ Scaffold a Python project with a production-ready baseline using `uv`. Paths to 
 
 ## Constraints
 
-- Dev dependencies in `[dependency-groups] dev` (uv), not `optional-dependencies`; commit `uv.lock`
-- Workflows reference `GravionLabs/ci` at the major tag `@v<major>` (today `@v1`), never `@main` or a commit SHA
+- Commit `uv.lock`
 
 Report: summary, files created, verify commands.

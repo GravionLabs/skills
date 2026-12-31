@@ -1,4 +1,4 @@
-// The `Design:` line of a planned PBI (#2011): one format for planner, refine and the issue templates.
+// The `Design:` line of a planned PBI (#2011): one format for planner and the issue templates.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,6 @@ const planner = 'skills/delivery/planner/references';
 describe('the Design line of a planned PBI', () => {
   it.each([
     `${planner}/slicing.md`,
-    `${planner}/ready.md`,
     '.github/ISSUE_TEMPLATE/pbi.md',
     '.github/ISSUE_TEMPLATE/bug_report.md',
     'docs/specs/planner.md',

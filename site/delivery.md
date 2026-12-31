@@ -4,7 +4,7 @@ Reference for the skill `deliver` (group `delivery`) and its loop `deliver-loop`
 
 ## The skill
 
-`/deliver <nr> [--base <branch>] [--issue-file <path>] [--review-file <path>] [--merged-meanwhile-file <path>]` delivers one PBI or Bug as a pull request into the base branch (`--base`, else the default branch) and never merges. It runs unattended in its own worktree:
+`/deliver <nr> [--base <branch>] [--issue-file <path>] [--review-file <path>]` delivers one PBI or Bug as a pull request into the base branch (`--base`, else the default branch) and never merges. It runs unattended in its own worktree:
 
 1. Reads the issue (the file of `--issue-file`, else `gh issue view`; never its comments, anyone can write one). Its acceptance criteria are the scope.
 2. Branch `<type>/<nr>-<slug>` from `origin/<base>`; an existing branch is continued.
@@ -17,7 +17,7 @@ Its last message is one JSON object: `{ "result": "pr" | "question" | "blocked",
 
 ## The review
 
-`/deliver-review <nr> --base <base> --pr <url> [--issue-file <path>] [--feature-file <path>]` (skill `deliver-review`) reviews the pull request against the acceptance criteria in a session of its own. It also checks the diff against the scope and criteria of the parent Feature (`--feature-file`) and, for a UI change in a repository with `docs/STYLEGUIDE.md`, against the review rubric; a violation of either blocks. It never pushes and posts nothing: its last message is the verdict ([schema](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/schema/review-verdict.schema.json)) with `verdict` (`approve` or `changes`), `findings`, `unmet`, the reviewed `head` and the review text as `comment`.
+`deliver-loop` reviews every pull request in a session of its own, with a brief it builds ([guide](guides/deliver.md#the-review)). The reviewer never pushes and posts nothing: its last message is the verdict ([schema](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/schema/review-verdict.schema.json)) with `verdict` (`approve` or `changes`), `findings`, `unmet`, the reviewed `head` and the review text as `comment`. A review by hand is the skill `code-review`.
 
 ## The loop
 
@@ -25,7 +25,7 @@ Its last message is one JSON object: `{ "result": "pr" | "question" | "blocked",
 
 ## Role sessions
 
-The loop starts `/deliver` (implement, on the tier of the issue) and `/deliver-review` (review, on the strong tier), each in a session of its own with the model of its role ([`models`](usage/project-config.md#models)).
+The loop starts `/deliver` (implement, on the tier of the issue) and the review (on the strong tier), each in a session of its own with the model of its role ([`models`](usage/project-config.md#models)).
 
 ## Release pull request
 
@@ -37,4 +37,4 @@ The loop writes [agent-events](https://github.com/GravionLabs/agent-events) (pro
 
 ## Parallel runs
 
-One loop runs per repository. It works the selected issues at once, within the `sessions` of the [machine config](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/machine-config.md) (default 4, shared by all loops of the machine); merges stay one at a time. A hand-started `/deliver <nr>` on another issue in its own worktree does not collide with the loop.
+One loop runs per repository. It works the selected issues at once, within the `sessions` of the [machine config](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/loop.md) (default 4, shared by all loops of the machine); merges stay one at a time. A hand-started `/deliver <nr>` on another issue in its own worktree does not collide with the loop.

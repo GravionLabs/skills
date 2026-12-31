@@ -103,8 +103,6 @@ describe('oxc setup (ADR 0006, #770)', () => {
     expect(read('ng/ng-create-project/scripts/New-AngularProject.ps1')).toContain(
       'setup-oxc-husky/scripts/Setup-Oxc.ps1',
     );
-    expect(read('ts/ts-implementation/SKILL.md')).toContain('`setup-oxc-husky`');
-    expect(read('ng/ng-implementation/SKILL.md')).toContain('`setup-oxc-husky`');
   });
 });
 
@@ -169,9 +167,8 @@ describe('oxc setup: Stylelint for CSS and SCSS (ADR 0008, #922)', () => {
     },
   );
 
-  it('SKILL.md has the Biome migration note', () => {
+  it('SKILL.md stays within 100 lines', () => {
     const md = read(`${skill}/SKILL.md`);
-    expect(md).toContain('From Biome: CSS rules move to Stylelint');
     expect(md.split('\n').length).toBeLessThanOrEqual(100);
   });
 });

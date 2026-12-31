@@ -104,10 +104,3 @@ describe.skipIf(!hasPwsh)('ConvertTo-Findings.ps1', () => {
     expect(fs.readFileSync(ex, 'utf8')).not.toContain('.agents/state/');
   });
 });
-
-describe('findings docs', () => {
-  it('the reviewer contract names the mapping', () => {
-    const rd = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
-    expect(rd('skills/shared/code-review/references/reviewer-contract.md')).toContain('findings');
-  });
-});

@@ -66,7 +66,7 @@ Finish the release with an updated changelog.
 
 ### Changelog
 
-On first use `finish` installs git-cliff, creates `cliff.toml` from its template and adds a `changelog` script (`references/cliff-setup.md` of `github-release`). It does not edit `CHANGELOG.md`: the release job on `main` regenerates it with git-cliff, tags the version, publishes it and closes the issues of the release's PRs. Commit titles produced by `github-issue` and `github-pull-request` already follow the conventional-commit format git-cliff expects. `/github-release help` prints the usage.
+`finish` does not edit `CHANGELOG.md`: the release job on `main` regenerates it with git-cliff, tags the version, publishes it and closes the issues of the release's PRs. Commit titles produced by `github-issue` and `github-pull-request` already follow the conventional-commit format git-cliff expects. `/github-release help` prints the usage.
 
 ## 6. A person merges into `main`
 
@@ -110,11 +110,11 @@ A hotfix goes straight into `main` and must come back into `release/next`, other
 
 1. Branch from `release/next`, merge `origin/main`. `CHANGELOG.md` takes the side of `main`, which holds the released entries. Every other conflict is resolved by content, so that the hotfix keeps its effect; when that is not clear, the skill stops and shows you the conflicting files and the commits of `main`.
 2. Open a PR into `release/next` with `Closes #<issue>` in the body. The body lists each conflict and how it was resolved.
-3. Allow the `merge` method in the ruleset for this one PR, merge with `gh pr merge <nr> --merge`, set the ruleset back to `squash` only.
+3. Merge with `gh pr merge <nr> --merge`. The ruleset must allow `merge` beside `squash`, as the one of GravionLabs/ci does (`Set-RepoRulesets.ps1`).
 
 With a [merge queue](#merge-queue) on the branch, merge the back-merge past it with `gh pr merge <nr> --merge --admin` (you need to be in the bypass list of the ruleset); the ruleset stays as it is.
 
-The skill never changes the ruleset; the decision is per back-merge, not a permanent `merge` method. Details: back-merge section of `github-release`.
+The skill never changes the ruleset. Details: `references/back-merge.md` of `github-release`.
 
 ## Ruleset on `release/next`
 
@@ -131,7 +131,7 @@ Settings, in the UI under **Settings > Rules > Rulesets > New ruleset > New bran
 - Name `release/next`, enforcement **Active**.
 - **Bypass list**: the repository admin role only, mode always. `github-release` pushes the fast-forward of `release/next` as the owner; no bypass for apps or other roles.
 - **Target branches**: add target, include exactly `refs/heads/release/next` (a `release/**` pattern would also cover `release/<x.y>` maintenance branches).
-- **Require a pull request before merging**, allowed merge methods **Squash** only (PBI branches squash into the release branch).
+- **Require a pull request before merging**, allowed merge methods **Squash** and **Merge** (PBI branches squash into the release branch; the back-merge after a hotfix is a merge commit).
 - **Require status checks to pass**: add your CI checks by name; leave "Require branches to be up to date" off unless you want a rebase per PBI.
 - **Block force pushes** on. Turn **Restrict deletions** on: `github-release` moves `release/next` by a fast-forward and never deletes it. The rule alone does not keep the branch, see below.
 
@@ -155,7 +155,7 @@ gh api repos/{owner}/{repo}/rulesets --method POST --input - <<'JSON'
         "require_code_owner_review": false,
         "require_last_push_approval": false,
         "required_review_thread_resolution": false,
-        "allowed_merge_methods": ["squash"] } },
+        "allowed_merge_methods": ["merge", "squash"] } },
     { "type": "required_status_checks",
       "parameters": {
         "strict_required_status_checks_policy": false,

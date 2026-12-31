@@ -14,8 +14,8 @@ const walk = (dir: string): string[] =>
 describe('removed names are gone from skills and AGENTS.md', () => {
   const files = [
     ...walk(path.join(root, 'skills')),
-    ...walk(path.join(root, 'docs/agents-md-refs')),
     path.join(root, 'AGENTS.md'),
+    path.join(root, 'test/AGENTS.md'),
   ].filter((f) => !/\.(png|jpg|ico|zip)$/.test(f));
   const content = (f: string) => fs.readFileSync(f, 'utf-8');
   it.each([
@@ -31,21 +31,6 @@ describe('removed names are gone from skills and AGENTS.md', () => {
       .filter((f) => content(f).includes(needle))
       .map((f) => path.relative(root, f));
     expect(hits).toEqual([]);
-  });
-});
-
-describe('skill descriptions', () => {
-  it('ng-implementation says Angular 22.3+', () => {
-    expect(read('skills/ng/ng-implementation/SKILL.md')).toMatch(/^description: 'Angular 22\.3\+/m);
-  });
-
-  it('diagnose names no removed role', () => {
-    expect(read('skills/shared/diagnose/SKILL.md')).not.toContain('As implementer');
-    expect(read('skills/shared/diagnose/SKILL.md')).toContain('As a subagent');
-  });
-
-  it('implementation leaves the full run to CI in every session', () => {
-    expect(read('skills/shared/implementation/SKILL.md')).toContain('CI is the full run');
   });
 });
 
@@ -72,9 +57,5 @@ describe('apm-hub leftovers (#163)', () => {
     expect(JSON.parse(read('site/package.json')).description).toBe(
       'The GravionLabs skills documentation site (Astro Starlight).',
     );
-  });
-
-  it('the skills concept page names no agents package', () => {
-    expect(read('site/concepts/skills.md')).not.toContain('`agents` package');
   });
 });

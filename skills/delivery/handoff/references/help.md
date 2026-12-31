@@ -36,5 +36,5 @@ none
 
 ## See also
 
-- `deliver`, `planner`, `retro`: skills the next session usually loads
+- `deliver`, `planner`: skills the next session usually loads
 - `secret-scan`: scans a repository for committed secrets

@@ -30,10 +30,9 @@ describe.each(['py', 'kt', 'swift'])('%s design rules', (lang) => {
     expect(lines[0].match(/`implementation`/g)).toHaveLength(1);
   });
 
-  it('has blocking and note rules for the design', () => {
+  it('the Review rules name design.md once, so that a review reads it', () => {
     const rules = section(read(`${dir}/SKILL.md`), 'Review rules');
-    expect(rules.match(/^- 🔴 .*(import|domain).*$/gm)).not.toBeNull();
-    expect(rules.match(/^- 🟡 .*(seam|public).*$/gm)).not.toBeNull();
+    expect(rules.match(/`references\/design\.md`/g)).toHaveLength(1);
   });
 });
 

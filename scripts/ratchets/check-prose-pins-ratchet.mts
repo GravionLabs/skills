@@ -1,7 +1,7 @@
 // Ratchet: prose pins per test file. A prose pin is `expect(<x>)[.not].toContain|toMatch(<string or
 // regex literal>)` where <x> holds text read from a file under `skills/` (an identifier assigned from a
 // read call whose path names `skills`, or such a read call itself). Prints `path<TAB>count` per test file with at least one pin to the
-// baseline helper of the ratchet skill. See docs/agents-md-refs/tests.md.
+// baseline helper of the ratchet skill. A test of skill content checks structure (sections, links, a script's output), not wording.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import * as path from 'node:path';

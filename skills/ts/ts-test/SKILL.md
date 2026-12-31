@@ -1,26 +1,19 @@
 ---
 name: ts-test
 description: >
-  TypeScript/Node.js test rules using Vitest (runner config, file naming, mocking,
-  coverage). Use when writing or running tests in a TypeScript or Node.js project.
+  TypeScript/Node.js test rules using Vitest (runner config, file naming, mocking).
+  Use when writing or running tests in a TypeScript or Node.js project.
 ---
 
 ## Test Runner
 
 Defaults below; override: `implementation`.
 
-- **Framework**: Vitest (`globals: true`, `environment: node`)
+- **Framework**: Vitest
 - **Targeted run** (per commit): `npx vitest run <path> <path>`; unknown mapping: the project's fast script (e.g. `<pm> run test:unit`)
 
 ## Conventions
 
 - Unit tests: `*.test.ts`, co-located with the source file; integration and E2E by suffix, `*.int.test.ts` or `*.e2e.test.ts`
-- A boundary comes in as a parameter: pass an object of `vi.fn()` or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
+- A boundary comes in as a parameter: pass an object of `vi.fn()` or a hand-written fake
 - `vi.mock("module-path")` stays the exception, for a module that cannot come in as a parameter
-
-## Review rules
-
-Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
-
-- 🔴 A lone `expect(x).toBeDefined()` or `toBeTruthy()`, an unpinned `toThrow()`, or only `toHaveBeenCalledWith` on a `vi.fn()` the test wired itself
-- 🟡 A Cartesian `it.each`: rows that multiply inputs without a difference in behavior

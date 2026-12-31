@@ -20,13 +20,6 @@ describe.each(['ts/ts-implementation', 'ng/ng-implementation'])('%s design rules
     const design = section(read(`skills/${skill}/SKILL.md`), 'Design');
     expect(design.match(/references\/design\.md/g)).not.toBeNull();
   });
-
-  it('## Review rules has a blocking and a note severity for design', () => {
-    const rules = section(read(`skills/${skill}/SKILL.md`), 'Review rules').split('\n');
-    const severity = (word: RegExp) => rules.find((line) => word.test(line))?.match(/🔴|🟡/)?.[0];
-    expect(severity(/import cycle/)).toBe('🔴');
-    expect(severity(/barrel/)).toBe('🟡');
-  });
 });
 
 describe('design eval cases', () => {

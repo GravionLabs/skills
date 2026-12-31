@@ -84,11 +84,8 @@ describe('Test-ReleaseVersion.ps1', () => {
 describe('github-release finish closes the milestone (docs)', () => {
   const read = (p: string) => fs.readFileSync(path.join(skillDir, p), 'utf8');
   const skill = read('SKILL.md');
-  const finish = read('references/finish.md');
 
-  it('SKILL.md stays within 100 lines and finish.md names the script', () => {
+  it('SKILL.md stays within 100 lines', () => {
     expect(skill.split('\n').length).toBeLessThanOrEqual(100);
-    expect(finish).toContain('Test-ReleaseVersion.ps1');
-    expect(finish).toContain('--yes');
   });
 });

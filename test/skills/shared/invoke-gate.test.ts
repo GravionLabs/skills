@@ -5,7 +5,6 @@ import * as path from 'path';
 
 const root = path.resolve(__dirname, '../../..');
 const SCRIPT = path.join(root, 'skills/shared/implementation/scripts/Invoke-Gate.ps1');
-const read = (p: string): string => fs.readFileSync(path.join(root, p), 'utf8');
 const hasPwsh = spawnSync('pwsh', ['-NoProfile', '-Command', '1']).status === 0;
 // timeout: the tests start pwsh, which needs more than the 5 s default on a loaded machine
 vi.setConfig({ testTimeout: 30000, hookTimeout: 30000 });
@@ -64,20 +63,5 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Invoke-Gate.ps1', () 
     const d = mk('json', {});
     fs.writeFileSync(path.join(d, '.agents/config.json'), '{');
     expect(run(d).status).toBe(1);
-  });
-});
-
-describe('skill texts name the gate key', () => {
-  it('implementation SKILL.md', () => {
-    const t = read('skills/shared/implementation/SKILL.md');
-    expect(t).toContain('`gate`');
-    expect(t).toContain('scripts/Invoke-Gate.ps1');
-    expect(t).toContain('without `gate`');
-  });
-  it('deliver SKILL.md', () => {
-    const t = read('skills/delivery/deliver/SKILL.md');
-    expect(t).toContain('`gate`');
-    expect(t).not.toContain('Invoke-Gate.ps1');
-    expect(t).toContain('deliver.localFullSuite');
   });
 });

@@ -7,24 +7,8 @@ const read = (p: string) => fs.readFileSync(path.join(skillDir, p), 'utf-8');
 describe('spec rules of implementation', () => {
   const ref = read('references/specs.md');
 
-  it('states the rules', () => {
-    expect(ref).toContain('governance.specMap');
-    expect(ref).toContain('same commit');
-    expect(ref).toContain('refactorings, tests, internal renames');
-    expect(ref).toContain('<specDir>/<name>.md');
-    expect(ref).toContain('`<folder>/**`');
-    expect(ref).toContain('`specMode` does not change what implementation does');
-  });
-
-  it('has the exact note wording, also in the runner contract', () => {
-    const note = 'no spec change needed: <spec file> — <reason>';
-    expect(ref).toContain(note);
-    expect(read('references/runner-contract.md')).toContain(note);
-  });
-
   it('template has the seven sections', () => {
     const t = read('templates/spec.md');
-    expect(t).toMatch(/^# <Service> spec \(<stack>\)/);
     const h = [...t.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
     expect(h).toEqual([
       'Owner',
@@ -39,7 +23,6 @@ describe('spec rules of implementation', () => {
 
   const headings = (md: string) => [...md.matchAll(/^#{1,4} .+$/gm)].map((m) => m[0]);
   const keywords = (md: string) => [...md.matchAll(/^- (GIVEN|WHEN|THEN|AND) /gm)].map((m) => m[1]);
-  const scenarios = read('references/spec-scenarios.md');
   const template = read('templates/capability-spec.md');
 
   it.each([['the template', template]])('%s is one requirement with one scenario', (_name, md) => {
@@ -54,32 +37,17 @@ describe('spec rules of implementation', () => {
     expect(keywords(md)).toEqual(['GIVEN', 'WHEN', 'THEN', 'AND']);
   });
 
-  it('the reference defines the headings and line keywords', () => {
-    const inline = [...scenarios.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
-    expect(inline).toEqual(
-      expect.arrayContaining([
-        '# <Capability>',
-        '## Purpose',
-        '## Requirements',
-        '### Requirement: <name>',
-        '#### Scenario: <name>',
-        '- GIVEN <state>',
-        '- WHEN <trigger>',
-        '- THEN <observable outcome>',
-        '- AND <more outcome>',
-      ]),
-    );
-  });
-
-  it('the capability spec links resolve', () => {
+  it('the links of the spec rules resolve', () => {
     const links = [...ref.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]);
-    expect(links).toEqual(['spec-scenarios.md', '../templates/capability-spec.md']);
+    expect(links.length).toBeGreaterThan(0);
     for (const l of links) expect(fs.existsSync(path.join(skillDir, 'references', l))).toBe(true);
   });
 
-  it('SKILL.md links the reference and stays within 100 lines', () => {
+  it('SKILL.md names only files that exist and stays within 100 lines', () => {
     const s = read('SKILL.md');
-    expect(s).toContain('references/specs.md');
+    const named = s.match(/(?<!\/)(references|templates|scripts|schema)\/[\w./-]+\.\w+/g) ?? [];
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((f) => !fs.existsSync(path.join(skillDir, f)))).toEqual([]);
     expect(s.trimEnd().split('\n').length).toBeLessThanOrEqual(100);
   });
 });

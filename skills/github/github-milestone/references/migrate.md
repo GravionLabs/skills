@@ -1,5 +1,0 @@
-# renumber, migrate
-
-Both modes take `[-Repo o/r | -AllRepos [-Owner <owner>]] [-DryRun]`. Always `-DryRun` first, show the result, write only after approval. `renumber` pads the number in every milestone title (`M1 (0.2.0)` to `M001 (0.2.0)`).
-
-`migrate` moves open milestones to ADR 0010: open PBIs and Bugs with an open parent Feature of the same repository are cleared (`cleared[]`) and the Feature gets the latest of their milestones (`features[]` from, to; a later one is kept); a PBI or Bug without a parent issue keeps its milestone (it is planned itself, ADR 0010 decision 11: not cleared, not in `unplanned[]`); the others (a parent that is no open Feature of the repository) are cleared into `unplanned[]`. `release-test`, closed issues and closed milestones stay. In-flight milestones (an `agent:*` label, an open PR into `release/next` closing one of its issues) and PBIs whose Feature would move from or into one are left in `skipped[]` for a later run; archived repositories are skipped. `errors[]` not empty is exit 1: report them and rerun.

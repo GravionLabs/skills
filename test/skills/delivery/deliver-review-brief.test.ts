@@ -31,7 +31,7 @@ describe('reviewBrief (#1804)', () => {
     expect(brief).not.toContain('Level: low.');
     expect(brief).toContain('M\tsrc/a.ts');
     expect(brief).toContain('# Checklist');
-    expect(brief).not.toMatch(/\/SKILL\.md|\/references\/|deliver-review|code-review/);
+    expect(brief).not.toMatch(/\/SKILL\.md|\/references\/|code-review/);
   });
 
   it('keeps the whole criteria, the out of scope and the Feature scope of #1804 and #1806, under 6,000 without the diff', () => {

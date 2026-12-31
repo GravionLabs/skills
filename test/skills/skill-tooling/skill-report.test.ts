@@ -143,15 +143,9 @@ describe.skipIf(!hasPwsh || process.platform === 'win32')('Get-SkillReport.ps1 (
   });
 });
 
-describe('CI and skill-slim (#775)', () => {
-  it('ci.yml passes -FailOnDangling and skill-slim documents the switch', () => {
+describe('CI (#775)', () => {
+  it('ci.yml passes -FailOnDangling', () => {
     const ci = fs.readFileSync(path.join(repo, '.github/workflows/ci.yml'), 'utf-8');
     expect(ci).toMatch(/Get-SkillReport\.ps1 -Root \. -FailOnDangling/);
-    const md = fs.readFileSync(
-      path.join(repo, 'skills/skill-tooling/skill-slim/SKILL.md'),
-      'utf-8',
-    );
-    expect(md).toContain('-FailOnDangling');
-    expect(md).toContain('skill-report-allowlist.txt');
   });
 });

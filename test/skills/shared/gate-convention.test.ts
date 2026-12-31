@@ -22,21 +22,10 @@ describe('config schema: gate', () => {
 });
 
 describe('gate convention', () => {
-  const gate = read(`${impl}/references/gate.md`);
-  it('states the name', () => {
-    for (const t of ['check:changed', '--base=<ref>']) {
-      expect(gate).toContain(t);
-    }
-  });
-  it('has the AGENTS.md checks template', () => {
-    const t = read(`${impl}/templates/agents-checks.md`);
-    expect(t).toMatch(/^## Checks/);
-    expect(t).toContain('--no-verify');
-  });
-  it('is linked from SKILL.md, which stays within 100 lines', () => {
-    const s = read(`${impl}/SKILL.md`);
-    expect(s).toContain('references/gate.md');
-    expect(s.split('\n').length).toBeLessThanOrEqual(100);
+  it('names only templates that exist', () => {
+    const named = read(`${impl}/references/gate.md`).match(/templates\/[\w.-]+/g) ?? [];
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((f) => !fs.existsSync(path.join(root, impl, f)))).toEqual([]);
   });
   it('is documented in project-config.md', () => {
     expect(read('site/usage/project-config.md')).toContain('- `gate`:');

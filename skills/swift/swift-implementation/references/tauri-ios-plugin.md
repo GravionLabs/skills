@@ -46,18 +46,15 @@ func initPlugin() -> Plugin {
 - Arguments are a `Decodable` type, optional where the frontend may omit them; they are untrusted input
 - Do not block in a command: start a `Task` for `async` work and resolve or reject inside it, in a `do`/`catch`
 - Touch UIKit only on the main actor
-- Reject with a message the user may see; log internals, do not return them
 
 ## Permissions
 
 - Each protected API needs its usage description key (e.g. `NSCameraUsageDescription`) in the app's `Info.plist`, else the app is terminated on access
 - Override `checkPermissions` and `requestPermissions` to report and request the state; a command checks the state before the protected call and rejects when denied
-- Request only what a command needs, when it needs it
 
 ## Wiring
 
 - The Rust crate declares `tauri::ios_plugin_binding!(init_plugin_example);`, registers it with `api.register_ios_plugin(init_plugin_example)` and lists the command in its `build.rs`
-- The frontend may call a command only when a capability grants the plugin permission for it
 
 ## Testing
 

@@ -26,9 +26,6 @@ describe('github-pages skill', () => {
     expectSkillHelp(skillDir);
     const text = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
     expect(text.split('\n').length).toBeLessThanOrEqual(101);
-    for (const term of ['site/', 'docs/', 'references/starlight.md', 'never published']) {
-      expect(text).toContain(term);
-    }
   });
 
   it('has a valid workflow template calling the ci workflow', () => {

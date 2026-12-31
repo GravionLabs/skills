@@ -3,7 +3,7 @@ name: prototype
 description: 'Build throwaway code that answers one design question: one HTML file for a state model or logic, or UI variants on one route. Use for "prototype this", "try it before we plan", "compare UI variants".'
 ---
 
-A prototype is throwaway code that answers one design question before a Feature is planned. Adapted from mattpocock/skills `prototype` (MIT). The output is a verdict, not a component.
+A prototype is throwaway code that answers one design question before a Feature is planned. The output is a verdict, not a component.
 
 ## Steps
 

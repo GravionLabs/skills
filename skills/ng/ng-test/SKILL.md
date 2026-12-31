@@ -5,9 +5,8 @@ description: 'Angular test rules with Vitest and TestBed (components, signals, m
 
 ## Prerequisites
 
-- Angular 22.3+
-- The `test` target uses the builder `@angular/build:unit-test` (Vitest is its default runner; `ng new` writes it, with `vitest`, `jsdom` and `"test": "ng test"`)
-- A project below Angular 22.3 or still on Karma: report it and propose `ng update`; no fallback rules
+- The `test` target uses the builder `@angular/build:unit-test`
+- A project still on Karma: report it; no fallback rules
 
 ## Test Runner
 
@@ -23,14 +22,13 @@ Pages, components and rules: `ng-implementation` `references/design.md`. The ser
 
 ## Gotchas
 
-- A service the code injects is replaced through `providers` (`{ provide: OrderApi, useValue: { load: vi.fn() } }`) with `vi.fn` or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
+- A service the code injects is replaced through `providers` (`{ provide: OrderApi, useValue: { load: vi.fn() } }`)
 - TestBed is zoneless by default: `await fixture.whenStable()` after state changes (`fixture.detectChanges()` for a synchronous pass); `TestBed.tick()` runs pending effects; `TestBed.getLastFixture()` returns the fixture the test created last
 - Timers: `vi.useFakeTimers()`; `fakeAsync`/`tick()` only when the project still uses zone.js and loads the polyfill `zone.js/plugins/vitest-patch`
-- `rxResource` resolves synchronously when its source does: no wait needed
 
 ## Review rules
 
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
-- 🔴 The generated "should create" test, `expect(component).toBeTruthy()` as the only assertion, or only spy calls on an injected fake
+- 🔴 The generated "should create" test
 - 🟡 Layout or interaction claimed from static markup or class strings (`classList.contains(…)`)

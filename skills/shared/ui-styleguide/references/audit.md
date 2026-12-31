@@ -24,7 +24,7 @@ Read `docs/STYLEGUIDE.md` and its deep dives when they exist, and with `Extends:
 
 ## Per view
 
-Walk each view with the questions of the rubric. Report it as `## <view>` with the screenshots used, then the five headings of the rubric in its order: `### Top fixes`, `### Friction notes`, `### Suggested changes`, `### Keyboard and speed check`, `### Follow-up states (loading, empty, error, partial)`. Write "None" under a heading with nothing to report.
+Walk each view with the questions of the rubric. Report it as `## <view>` with the screenshots used, then the headings of the rubric's output format, in its order. Write "None" under a heading with nothing to report.
 
 - A finding that breaks a guide rule names the file and the section, e.g. `docs/styleguide/ux-rules.md`, `### Dialog anatomy`. A finding no rule covers names none; never invent a rule.
 - A screenshot shows no keyboard order, focus or speed. Judge keyboard and focus only from the markup of the view, and say under `### Keyboard and speed check` what was read from which file and what was not checked; never guess.
@@ -45,7 +45,7 @@ A problem several views share is one entry that lists them. Each entry names the
 Only on request ("create PBIs for 1 and 3"):
 
 1. Write one PBI draft per requested fix in the `github-issue` format: title `feat|fix(scope): …` with the `[PBI]` prefix of that skill (`fix` for behavior that is wrong, `feat` for something missing), then current behavior, desired behavior and acceptance criteria. Current behavior names the views and the guide rule.
-2. Show every draft in full. Create nothing before the user approves it; silence or a question is no approval.
+2. Show every draft in full.
 3. Create only the approved drafts, as shown, with `github-issue`. A requested change gives a new draft, shown again.
 
 Without a user to ask, return the report and stop.

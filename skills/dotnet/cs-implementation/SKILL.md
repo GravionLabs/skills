@@ -1,6 +1,6 @@
 ---
 name: cs-implementation
-description: 'C#/.NET implementation and test rules extending `implementation`. Use when writing or changing C# code.'
+description: 'C#/.NET implementation rules extending `implementation`. Use when writing or changing C# code.'
 metadata:
   requires: implementation
 ---
@@ -9,33 +9,18 @@ The official `dotnet` plugin skills (dependency `dotnet/skills`) cover general C
 
 ## Conventions
 
-- Code in `src/`; Central Package Management, versions only in `Directory.Packages.props`; no prerelease unless requested
-- Nullable enabled; global usings for `System.*` in one file; primary constructors for injected dependencies
+- Code in `src/`; no prerelease unless requested
+- Primary constructors for injected dependencies
 - Library code: `ConfigureAwait(false)` on every `await`; app code: optional
 - **Aspire**: only when `detect-techstack` reports `frameworks: ["aspire"]`, load `dotnet-aspire`
 
 ## Design
 
-Before a change that adds a project, a type, a dependency or an endpoint, read `references/design.md`; it builds on `implementation` `references/design.md`, which it does not repeat.
-
-## EF Core
-
-- Fluent API in `IEntityTypeConfiguration<T>`, not data annotations
-- Always configure string max length
-- Never edit a generated migration; add a new one
+Before a change that adds a project, a type, a dependency or an endpoint, or that touches EF Core, read `references/design.md`; it builds on `implementation` `references/design.md`, which it does not repeat.
 
 ## Minimal APIs
 
-Follow the endpoint structure of the project. When there is none yet, group routes with `MapGroup` in an extension method:
-
-```csharp
-public static IEndpointRouteBuilder Map<Feature>Endpoints(this IEndpointRouteBuilder app)
-{
-    var group = app.MapGroup("/api/<feature>").WithTags("<Feature>");
-    group.MapGet("/", Handle).WithName("<Name>");
-    return app;
-}
-```
+Follow the endpoint structure of the project. When there is none yet, group routes with `MapGroup` in an extension method.
 
 - Handlers return `TypedResults`, not `Results.Ok(...)`; OpenAPI metadata (`.WithSummary()`, `.ProducesProblem()`)
 
@@ -44,7 +29,4 @@ public static IEndpointRouteBuilder Map<Feature>Endpoints(this IEndpointRouteBui
 - No `.Result`, `.Wait()`, or `async void` (except event handlers)
 - Nullable reference types respected
 - `CancellationToken` propagated through async call chains
-- A reference from the domain to infrastructure (EF Core, ASP.NET Core, a client library): 🔴 where the project states the layers, else 🟡
-- A business rule in an endpoint or controller: 🔴 where the project states the layers, else 🟡
-- 🟡 A generic repository around `DbContext` without a reason
-- 🟡 `DbContext` used directly in a new handler or endpoint (repositories: `references/design.md`)
+- The rules of `references/design.md` (read it): a break the diff adds is 🟡, and 🔴 where it breaks a layer the project states

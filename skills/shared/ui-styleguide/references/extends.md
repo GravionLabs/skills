@@ -13,15 +13,15 @@ A project on a design system keeps only its own rules and deviations. The base g
 ## Steps
 
 1. Read the base core file and the deep dives it links.
-2. `docs/STYLEGUIDE.md` exists: never overwrite it. With an `Extends:` line, use [sync.md](sync.md). Without one, propose a diff that adds the line and removes what repeats the base, and write it only after approval (`## Approval` of `sync.md`).
+2. `docs/STYLEGUIDE.md` exists: never overwrite it. With an `Extends:` line, use the sync mode. Without one, propose a diff that adds the line and removes what repeats the base, and write it only after approval.
 3. Else copy [STYLEGUIDE.extends.md](../templates/STYLEGUIDE.extends.md) to `docs/STYLEGUIDE.md`. Its first line is `Extends: <path>`.
-4. Add a section only for a topic where the project changes the base, under the heading the base uses. Fill it from the code as [fill.md](fill.md) does: nothing invented, an unsettled point is an `Open: <question>` line.
+4. Add a section only for a topic where the project changes the base, under the heading the base uses. Fill it from the code.
 5. A project rule that is stricter than the base goes into its section. A rule that relaxes or contradicts the base goes under `## Deviations` with the base rule and the reason. A reason the code does not show is `Open: why <deviation>?`, never invented.
 6. Copy nothing of the base: no section, rule, deep dive or rubric. Add a file in `docs/styleguide/` only for rules of the project itself.
-7. Add the extends paragraph of [agents-styleguide.md](../templates/agents-styleguide.md) to `AGENTS.md`, with the base path filled in; it replaces a plain style guide paragraph.
+7. In the report to the user, say where the guide and its base are.
 
 ## Check
 
-- Every path of `Extends:` and of `AGENTS.md` exists.
+- The path of `Extends:` exists.
 - Every entry of `## Deviations` has a rule and a reason or an `Open:` line.
-- No line repeats the base, no `<placeholder>` is left, the file has at most 100 lines.
+- No line repeats the base, no `<placeholder>` is left.

@@ -33,7 +33,7 @@ A PBI that another session claimed (assignee) is skipped too, see [delivery](../
 
 ## Milestones
 
-A milestone is a roadmap entry of Features and the record of what a release shipped ([ADR 0010](https://github.com/GravionLabs/skills/blob/main/docs/adr/0010-milestones-hold-features-as-a-roadmap-and-record-what-a-release-shipped.md)). A Feature is planned into the release it is meant to ship in, or none; a PBI or Bug gets its milestone when it is merged into `release/next`; an Epic and an Objective never have one. Closing is independent: after the release PR is merged, Features whose sub-issues are all closed close with them. Details: `references/milestones.md` of `github-issue`.
+A milestone is a roadmap entry of Features and the record of what a release shipped ([ADR 0010](https://github.com/GravionLabs/skills/blob/main/docs/adr/0010-milestones-hold-features-as-a-roadmap-and-record-what-a-release-shipped.md)). A Feature is planned into the release it is meant to ship in, or none; a PBI or Bug gets its milestone when it is merged into `release/next`; an Epic and an Objective never have one. Closing is independent: after the release PR is merged, Features whose sub-issues are all closed close with them. Details: "The milestone rule" of `github-milestone`.
 
 ## Branches and the release branch
 

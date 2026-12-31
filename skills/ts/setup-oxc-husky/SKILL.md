@@ -6,7 +6,7 @@ metadata:
   opencode/autoinvoke: 'false'
 ---
 
-Set up oxlint and oxfmt with Husky for a plain TypeScript, Node.js or Angular project. Paths to `scripts/` and `templates/` are relative to this skill's directory. Decision and pilot results: ADR 0006 of GravionLabs/skills.
+Set up oxlint and oxfmt with Husky for a plain TypeScript, Node.js or Angular project. Paths to `scripts/` and `templates/` are relative to this skill's directory.
 
 The versions of oxlint, oxfmt and oxlint-tsgolint are pinned (`$Versions` in the script): raise them together, only with a green lint probe, and none younger than the release-age delay. An Angular project also gets ESLint for templates, the probe (`lint-probe/`) and Stylelint.
 
@@ -19,8 +19,6 @@ The versions of oxlint, oxfmt and oxlint-tsgolint are pinned (`$Versions` in the
    ```powershell
    pwsh scripts/Setup-Oxc.ps1 [-ProjectType auto|ts|angular] [-SelectorPrefix app] [-Stylelint] [-IDE vscode]
    ```
-
-   It installs the packages with pnpm or npm (detected from the lockfile / `packageManager` field) at exact versions, copies the configs unless they exist, initializes Husky, adds `lint-staged` and the `lint`, `lint:fix`, `format`, `format:check` scripts (existing scripts are kept and reported), and writes the IDE settings (VS Code: `oxc.oxc-vscode`).
 
 4. Migrating a project: see `## Migration`.
 5. Format the project once: `npx oxfmt`; commit that alone and put its hash into `.git-blame-ignore-revs`.

@@ -1,23 +1,45 @@
+import { spawnSync } from 'node:child_process';
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 
-const skillDir = path.resolve(__dirname, '../../../skills/delivery/skills-manage');
-const script = fs.readFileSync(path.join(skillDir, 'scripts/Install-Skills.ps1'), 'utf8');
-const doc = fs.readFileSync(path.join(skillDir, 'references/after-install.md'), 'utf8');
+const SCRIPT = path.resolve(
+  __dirname,
+  '../../../skills/delivery/skills-manage/scripts/Install-Skills.ps1',
+);
+const hasPwsh = spawnSync('pwsh', ['-NoProfile', '-Command', '1']).status === 0;
 
-describe('skills-manage .gitignore note for .agents/', () => {
-  it('the installer note names the !.agents/lessons/ exception', () => {
-    const note = script.split('\n').find((l) => l.includes('.gitignore ignores .agents/'));
-    expect(note).toBeDefined();
-    expect(note).toContain('!.agents/skills/');
-    expect(note).toContain('!.agents/config.json');
-    expect(note).toContain('!.agents/lessons/');
+describe.skipIf(!hasPwsh)('Install-Skills.ps1 notes a .gitignore that hides .agents/', () => {
+  let tmp: string;
+  beforeAll(() => {
+    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sigitignore-')));
+  });
+  afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const notes = (name: string, gitignore: string): string[] => {
+    const project = path.join(tmp, name);
+    const home = path.join(tmp, 'home');
+    fs.mkdirSync(project, { recursive: true });
+    fs.writeFileSync(path.join(project, '.gitignore'), gitignore);
+    const r = spawnSync('pwsh', ['-NoProfile', '-File', SCRIPT, '-DryRun', '-Groups', 'go'], {
+      encoding: 'utf8',
+      cwd: project,
+      env: { ...process.env, HOME: home, USERPROFILE: home },
+    });
+    expect(r.status).toBe(0);
+    return (JSON.parse(r.stdout) as { notes: string[] }).notes;
+  };
+
+  it('names the three exceptions when a line ignores .agents/', () => {
+    const exceptions = ['!.agents/skills/', '!.agents/config.json', '!.agents/lessons/'];
+    const note = notes('hidden', 'node_modules\n.agents/*\n').filter((n) =>
+      exceptions.every((e) => n.includes(e)),
+    );
+    expect(note).toHaveLength(1);
   });
 
-  it('after-install.md names the !.agents/lessons/ exception', () => {
-    const line = doc.split('\n').find((l) => l.includes('`.gitignore`') && l.includes('.agents/*'));
-    expect(line).toBeDefined();
-    expect(line).toContain('`!.agents/lessons/`');
+  it('says nothing when no line ignores .agents/', () => {
+    expect(notes('visible', 'node_modules\n')).toEqual([]);
   });
 });

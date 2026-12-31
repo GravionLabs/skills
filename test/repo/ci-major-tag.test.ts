@@ -38,16 +38,4 @@ describe('GravionLabs/ci is followed on the major tag v1 (#114)', () => {
     const text = fs.readFileSync(path.join(root, rel), 'utf-8');
     expect(text).toContain(`uses: GravionLabs/ci/.github/workflows/${workflow}@v1`);
   });
-
-  it.each([
-    'skills/ts/ts-create-project/SKILL.md',
-    'skills/py/py-create-project/SKILL.md',
-    'skills/dotnet/dotnet-create-solution/SKILL.md',
-    'skills/github/github-release/references/cut.md',
-    'skills/shared/implementation/SKILL.md',
-  ])('%s states the major-tag rule', (rel) => {
-    const text = fs.readFileSync(path.join(root, rel), 'utf-8');
-    expect(text).toContain('`GravionLabs/ci` at the major tag `@v<major>`');
-    expect(text).toContain('never `@main` or a commit SHA');
-  });
 });

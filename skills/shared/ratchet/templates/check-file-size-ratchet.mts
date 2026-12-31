@@ -8,8 +8,8 @@ import * as path from 'node:path';
 
 const MAX_LINES = 500;
 const BASELINE = path.resolve('scripts/ratchets/baselines/file-size.txt');
-// Where the ratchet skill's baseline.mts is installed in this repository.
-const HELPER = process.env.RATCHET_BASELINE_HELPER ?? path.resolve('.agents/skills/ratchet/scripts/baseline.mts');
+// The copy of the ratchet skill's baseline.mts beside this script.
+const HELPER = process.env.RATCHET_BASELINE_HELPER ?? path.join(import.meta.dirname, 'baseline.mts');
 const SOURCE = /\.(?:[cm]?[jt]sx?|py|cs|go|rs|java|kt|swift|rb|php|cpp|cc|c|h|hpp|ps1|psm1|sh|vue|svelte|scss|css)$/;
 // Directories and generated/lock files (matched against the path relative to the root) are skipped.
 const EXCLUDE = [

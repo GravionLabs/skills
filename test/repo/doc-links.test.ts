@@ -94,9 +94,9 @@ const readRepo = (file: string): string | null => {
 };
 
 describe('links to the documentation site (#1083)', () => {
-  const files = ['README.md', ...['site', 'skills', 'docs/agents-md-refs'].flatMap(markdownFiles)];
+  const files = ['README.md', ...['site', 'skills'].flatMap(markdownFiles)];
 
-  it('no page, skill or reference links a removed page or section', () => {
+  it('no page and no skill links a removed page or section', () => {
     expect(files.flatMap((f) => brokenLinks(f, readRepo(f) as string, readRepo))).toEqual([]);
   });
 
@@ -112,14 +112,5 @@ describe('links to the documentation site (#1083)', () => {
     expect(check('site/b/c.md', '[x](gone.md)')).toHaveLength(1);
     expect(check('skills/x/SKILL.md', `[x](${SITE_URL}a#removed)`)).toHaveLength(1);
     expect(check('skills/x/SKILL.md', `<${SITE_URL}gone>`)).toHaveLength(1);
-  });
-
-  it('the overview page is linked from the skills and references that own the delivery', () => {
-    for (const file of [
-      'skills/delivery/deliver/SKILL.md',
-      'skills/github/github-issue/references/milestones.md',
-      'skills/github/github-issue/references/objectives.md',
-    ])
-      expect(readRepo(file), file).toContain(`${SITE_URL}delivery/model`);
   });
 });

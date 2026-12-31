@@ -22,9 +22,6 @@ gh issue edit <child-nr> --add-blocked-by <blocker-nr>
 gh api repos/{owner}/{repo}/issues/<parent-nr>/sub_issues --jq '.[] | "\(.number) \(.state) \(.title)"'
 ```
 
-Returns children in display order. Use this wherever a workflow needs the list of Features under an
-Epic or PBIs under a Feature. An issue with no children returns `[]`.
-
 ## Link a child to a parent
 
 Linking is a REST call with the child's **database id** (`.id` of the REST issue, an integer), not
@@ -35,7 +32,7 @@ $childId = gh api repos/{owner}/{repo}/issues/<child-nr> --jq .id
 gh api -X POST repos/{owner}/{repo}/issues/<parent-nr>/sub_issues -F sub_issue_id=$childId
 ```
 
-`-F` (capital) sends the integer. Re-running on an already-linked pair changes nothing but fails
+Re-running on an already-linked pair changes nothing but fails
 with HTTP 422 "Issue may not contain duplicate sub-issues and Sub issue may only have one parent".
 The same 422 means the child has another parent, so on a 422 check
 `gh api repos/{owner}/{repo}/issues/<child-nr>/parent --jq .number`: the expected parent → done
@@ -73,11 +70,11 @@ Open blockers as one number (`0` = startable):
 gh api repos/{owner}/{repo}/issues/<nr> --jq .issue_dependencies_summary.blocked_by
 ```
 
-`-F` (capital) sends `issue_id` as the integer the API expects. Adding an existing link
+Adding an existing link
 fails with HTTP 422 "Target issue has already been taken": read the links first or treat that error
 as done, so a resumed run stays safe. A blocker from another repository: `$blockerId = gh api repos/<owner>/<repo>/issues/<blocker-nr> --jq .id`
 (the database id of the foreign issue), then the same POST. A read without `repository_url` confuses `#<n>` of
-another repo with a local number; `Get-Milestones.ps1` keeps `owner/repo` in `blockedBy[].repository`. The `Depends on` / `Blocked by #N` body line documents the link.
+another repo with a local number. The `Depends on` / `Blocked by #N` body line documents the link.
 
 ## Verify
 
@@ -100,8 +97,5 @@ the create step linked anything.
   `gh pr view/list/checks` run on GraphQL. REST issue lists include PRs: filter with
   `select(.pull_request == null)` and pass `--paginate`.
 - `-f` sends every value as a String. Integers (ids) need `-F`.
-- `gh issue view` / `gh issue edit` need `--repo <owner>/<repo>` when run outside a git worktree
-  (for example from a scratch directory).
-- `gh issue create` prints the new issue URL; take the number from its last path segment.
 
 The plan returned by `planner` (`references/plan-schema.md`) is the input for creating and linking the sub-issues: `create-from-plan.md`.

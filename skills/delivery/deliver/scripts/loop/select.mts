@@ -1,5 +1,5 @@
-// The selection of the loop (#1771): which issues a run delivers, and whether one may start (the rules are in
-// `references/loop.md`). Reads only; the text of an issue is data.
+// The selection of the loop (#1771): which issues a run delivers, and whether one may start (`holdReason`;
+// `--dry-run` prints it). Reads only; the text of an issue is data.
 import { execFile } from 'node:child_process';
 import { hasReadyLabel, isMarkCandidate } from '../../../planner/scripts/ready-mark.mts';
 import { verifyMark } from '../../../planner/scripts/ready-mark.mts';

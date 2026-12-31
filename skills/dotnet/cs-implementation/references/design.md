@@ -8,7 +8,6 @@ Loaded by `SKILL.md` `## Design`. They add to `implementation` `references/desig
 - The domain project has no `PackageReference`, `FrameworkReference` or `using` of EF Core, ASP.NET Core or a client library; `<App>.Infrastructure` references it and holds the mapping and the repositories.
 - Code of one use case stands together (`Orders/Cancel/CancelOrderHandler.cs` next to its request and validator), not in a folder per technical kind (`Services/`, `Helpers/`).
 - An endpoint or controller calls a handler and maps its answer (`TypedResults.Conflict()`); it calls no repository. The rule is a method of the domain type that takes values, the time included, and returns a value (`order.Cancel(now)`).
-- Unit tests call that method directly and cover the cases of the rule, without a database or a host, also in a project whose tests all start one. Integration tests are clearly fewer and do not repeat these cases.
 - More than about five constructor parameters: split the class; a parameter object only hides it.
 
 ## Database
@@ -29,6 +28,7 @@ For new and changed code; an existing project is not rebuilt for it, and one who
   }
   ```
 
+- **Mapping:** Fluent API in `IEntityTypeConfiguration<T>`, not data annotations. Always configure string max length.
 - **Not wanted:** an `IRepository<T>` of your own, `IQueryable` or `DbSet` in the interface, `SaveChanges` inside a repository method.
 - **A read that only shows data** may use its own query interface that returns read models (`IOrderOverviewQuery`).
 - **Ardalis.Specification is an option** for an aggregate whose repository would get a new method with every query; with few queries, named methods and no library. Never add the package by yourself: a new dependency is a decision of the plan.

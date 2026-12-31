@@ -19,5 +19,4 @@ Order the rows ready, blocked, needs-decision, needs-refinement, claimed; a bloc
 
 ## Gotchas
 
-- Each open issue appears in one group only, in the precedence `needs-decision`, `needs-refinement`, blocked (open blockers), claimed (any assignee), ready. Pull requests are never listed. Below a Feature only PBIs and Bugs of the same repository are added; `closed` and `progress` count the issues of the milestone only.
-- The release PR comes from `github-release` (`scripts/Get-ReleaseState.ps1`); without that skill installed `releasePr` is null.
+- Below a Feature only PBIs and Bugs of the same repository are added; `closed` and `progress` count the issues of the milestone only.

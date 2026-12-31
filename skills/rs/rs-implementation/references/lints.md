@@ -6,7 +6,7 @@
 
 ## Suppressing a lint
 
-`#[expect(lint, reason = "…")]` on the smallest item, never `#[allow]`. Clippy reports an `expect` that is no longer met (`unfulfilled_lint_expectations`): remove it.
+`#[expect(lint, reason = "…")]` on the smallest item.
 
 ## Migrating an existing repository
 

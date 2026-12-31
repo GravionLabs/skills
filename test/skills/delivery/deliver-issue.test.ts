@@ -309,7 +309,7 @@ describe('deliverIssue: the files of the sessions', () => {
     expect(second).toContain('the test is missing');
   });
 
-  it('reads the issue once and gives no --feature-file without a parent', async () => {
+  it('reads the issue once and gives no Feature section without a parent', async () => {
     const { gh, sessions, input } = fresh();
     gh.feature = undefined;
     const names: string[] = [];
@@ -1108,7 +1108,6 @@ describe('deliverIssue: the review (#1804)', () => {
     expect(prompt).not.toMatch(absolute('SKILL\\.md'));
     expect(prompt).not.toMatch(absolute('references/'));
     expect(prompt).not.toContain(SKILL_DIR);
-    expect(prompt).not.toContain('/deliver-review');
     // with the worktree guard and the scratch rule, short without the diff
     expect(prompt.length).toBeLessThan(6000);
   });

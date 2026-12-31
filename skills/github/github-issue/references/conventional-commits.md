@@ -1,16 +1,8 @@
 # Conventional Commits
 
-Always use conventional commit format.
-
-## Format
-
-```
-<type>[(<scope>)]: <description>
-```
-
 ## Branch Naming
 
-`<type>/<issue-nr>-<slug>` — `<type>` is the conventional-commit type of the issue title after stripping the level prefix `^\[(Epic|Feature|PBI|Bug)\] ` (case-insensitive) and the legacy `Epic: ` / `Feature: ` (`feat`, `fix`, `docs`, `refactor`, `chore`, …). Epics and Features have no commit type in their title: use `feat`. A batch over several epics: `feat/epics-<nrs>-<slug>`.
+`<type>/<issue-nr>-<slug>` — `<type>` is the conventional-commit type of the issue title after stripping the level prefix `^\[(Epic|Feature|PBI|Bug)\] ` (case-insensitive): `feat`, `fix`, `docs`, `refactor`, `chore`, …. Epics and Features have no commit type in their title: use `feat`. `<slug>` is the rest of the title without type and scope: lowercase, spaces → `-`, at most about 40 characters.
 
 Examples: `[Bug] fix: x` → `fix/<nr>-x`, `[PBI] feat(github): y` → `feat/<nr>-y`, `feat/42-add-pr-skill`, `fix/43-pr-title`, `chore/44-update-deps`.
 
