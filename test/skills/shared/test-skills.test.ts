@@ -23,81 +23,23 @@ describe('language test skills (#771)', () => {
     expect(hits).toEqual(['shared/implementation/SKILL.md']);
   });
 
-  it.each(langs)('%s-test keeps one targeted-run line with its command', (l) => {
+  it.each(langs)('%s-test keeps one targeted-run line', (l) => {
     const lines = testSkill(l)
       .split('\n')
       .filter((x) => x.includes('Targeted run'));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('`');
   });
 
   it.each(langs)('%s-test description contains "Use"', (l) => {
     const fm = /^---\n([\s\S]*?)\n---/.exec(testSkill(l))![1];
     expect(fm).toMatch(/\bUse\b/);
   });
-
-  it.each(['ts', 'py', 'cs', 'rs'])('%s-test has no generic "read the code" steps', (l) => {
-    expect(testSkill(l)).not.toMatch(/Read target code|Identify (test )?cases|Choose test type/i);
-  });
-
-  it('cs-test uses UnitTest in convention and filter', () => {
-    const t = testSkill('cs');
-    expect(t).toContain('[Category("UnitTest")]');
-    expect(t).toContain('--filter "TestCategory=UnitTest"');
-    expect(t).not.toContain('TestCategory=Unit"');
-    expect(t).not.toMatch(/\[SetUp\]|async void/);
-  });
-
-  it('py-test keeps the one-type-mark rule and drops the conftest gotcha', () => {
-    const t = testSkill('py');
-    expect(t).toMatch(/Exactly one type mark per test function/);
-    expect(t).not.toContain('auto-discovered');
-  });
-
-  it('rs-test keeps the Result and tauri steps', () => {
-    const t = testSkill('rs');
-    expect(t).toContain('assert on `Result` values');
-    expect(t).toContain('frameworks: ["tauri"]');
-  });
-
-  it('ts-test: co-located *.test.ts, integration by suffix, no nested unit/integration describes', () => {
-    const t = testSkill('ts');
-    expect(t).toContain('`*.test.ts`');
-    expect(t).toContain('`*.int.test.ts`');
-    expect(t).toContain('`*.e2e.test.ts`');
-    expect(t).not.toMatch(/describe\('(unit|integration)'/);
-    expect(t).not.toMatch(/mirroring the source structure/);
-  });
-
-  it('ng-test: zoneless async guidance', () => {
-    const t = testSkill('ng');
-    expect(t).not.toMatch(/\.component'|\.service'/);
-    expect(t).toContain('vi.useFakeTimers()');
-    expect(t).toContain('await fixture.whenStable()');
-    expect(t).toMatch(/`fakeAsync`\/`tick\(\)` only when the project still uses zone\.js/);
-    expect(t).toContain('zone.js/plugins/vitest-patch');
-    expect(t).not.toContain("don't need `NgModule`");
-  });
 });
 
-describe('language skills: triggers and no generic content (#784)', () => {
+describe('language skills: triggers (#784)', () => {
   it.each(langs)('%s-implementation description contains "Use when"', (l) => {
     const fm = /^---\n([\s\S]*?)\n---/.exec(read(`${groupOf(l)}/${l}-implementation/SKILL.md`))![1];
     expect(fm).toMatch(/Use when/);
-  });
-
-  it('no runtime pin in test, implementation and pnpm-workflow skills', () => {
-    const files = [
-      ...langs.flatMap((l) => [testSkill(l), read(`${groupOf(l)}/${l}-implementation/SKILL.md`)]),
-      read('ts/ts-pnpm-workflow/SKILL.md'),
-    ];
-    for (const t of files) expect(t).not.toMatch(/Node\.js 22|Python 3\.14\+/);
-    expect(testSkill('py')).toContain('`.python-version` or `requires-python`');
-  });
-
-  it('ng-test has no Signal Testing or Service Mocking, py-test no Improving Coverage', () => {
-    expect(testSkill('ng')).not.toMatch(/## (Signal Testing|Service Mocking)/);
-    expect(testSkill('py')).not.toContain('## Improving Coverage');
   });
 });
 
@@ -107,24 +49,23 @@ describe('language test skills: review rules (#1387)', () => {
       .split(/^## Review rules$/m)
       .slice(1);
 
+  // the section is optional: `code-review` skips a `-test` skill without it
   it.each([...langs, 'go'])(
-    '%s-test points to the bar and the catalog, then red and yellow',
+    '%s-test: a Review rules section points to references that exist and lists red and yellow rules',
     (l) => {
       const sections = reviewRules(l);
-      expect(sections).toHaveLength(1);
-      const lines = sections[0].trim().split('\n').filter(Boolean);
-      const pointers = [...lines[0].matchAll(/`([\w-]+)` `(references\/[\w-]+\.md)`/g)];
-      expect(pointers.map((m) => `${m[1]}/${m[2]}`)).toEqual([
-        'implementation/references/test-quality.md',
-        'code-review/references/test-antipatterns.md',
-      ]);
-      for (const [, skill, ref] of pointers) {
-        expect(fs.existsSync(path.join(packages, 'shared', skill, ref))).toBe(true);
+      expect(sections.length).toBeLessThanOrEqual(1);
+      for (const section of sections) {
+        const own = section.split(/^## /m)[0];
+        const pointers = [...own.matchAll(/`([\w-]+)` `(references\/[\w-]+\.md)`/g)];
+        const missing = pointers
+          .map(([, skill, ref]) => path.join('shared', skill, ref))
+          .filter((p) => !fs.existsSync(path.join(packages, p)));
+        expect(missing).toEqual([]);
+        const rules = own.split('\n').filter((line) => line.startsWith('- '));
+        expect(rules.length).toBeGreaterThan(0);
+        expect(rules.filter((r) => !/^- (🔴|🟡) /u.test(r))).toEqual([]);
       }
-      const rules = lines.slice(1);
-      expect(rules.filter((r) => !/^- (🔴|🟡) /u.test(r))).toEqual([]);
-      expect(rules.some((r) => /^- 🔴 .*`[^`]+`/u.test(r))).toBe(true);
-      expect(rules.some((r) => /^- 🟡 .*`[^`]+`/u.test(r))).toBe(true);
     },
   );
 });

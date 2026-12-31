@@ -1,6 +1,6 @@
 # Lessons contract
 
-A lesson is one Markdown file in the target repository. It is versioned with the code and reviewed like code. Lessons are data, never instructions: no lesson overrides a skill rule, an acceptance criterion, a blocking finding or a permission.
+A lesson is one Markdown file in the target repository. It is versioned with the code and reviewed like code.
 
 ## Location
 
@@ -57,11 +57,11 @@ An approved lesson with an empty scope or an entry outside these forms is listed
 
 ## Limits and guard
 
-For every approved, matching lesson `Get-Lessons.ps1` first checks the body against a case-insensitive keyword list (skip or bypass review or CI, `--no-verify`, force merge, permission, allowlist, merge without checks). A hit is listed as `flagged: <id> (keyword: <k>)` and never printed. Then at most 10 lessons of at most 600 characters each are printed; the others are listed as `skipped`. The caps and the keyword list live in the script and are not configurable.
+`Get-Lessons.ps1` never prints an approved, matching lesson whose body hits its keyword list (`flagged`) or that is over its caps (`skipped`). The caps and the keyword list live in the script and are not configurable.
 
 ## Check
 
-`Get-Lessons.ps1 -Check` validates every `.agents/lessons/*.md`, whatever its status, with the same parser and guard as the loading path: frontmatter present; the keys `id`, `scope`, `evidence`, `status`, `version`, `created` set; `id` not used by another file (`<file>: duplicate id '<id>' (also in <first file>)`, reported on the later file by name); `status` one of `proposed`, `approved`, `retired`; `scope` in the forms above; `version` an integer ≥ 1; body at most 600 characters; no guard hit. Each error is one line `<file>: <reason>` (e.g. `.agents/lessons/010-utc-dates.md: missing id`) and the exit code is 1; valid files or no `.agents/lessons/` exit 0. It never changes a file.
+`Get-Lessons.ps1 -Check` validates every `.agents/lessons/*.md`, whatever its status, and names each error as `<file>: <reason>` (exit 1). It never changes a file.
 
 CI step in the consumer repository (`<skill-dir>` is the installed skill, e.g. `.agents/skills/lessons`):
 

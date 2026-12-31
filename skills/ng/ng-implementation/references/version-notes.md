@@ -1,7 +1,5 @@
 # Angular 22.3 version notes
 
-<!-- Derived from Google's Angular skill. Copyright 2026 Google LLC, MIT License. -->
-
 Valid for Angular 22.3; review this file at each Angular major.
 
 ## Upgrades
@@ -29,10 +27,6 @@ Valid for Angular 22.3; review this file at each Angular major.
 
 - `@Service()` declares a service (`@publicApi 22.0`)
 - `injectAsync` injects lazily loaded dependencies (`@publicApi 22.0`)
-
-## HTTP
-
-- `FetchBackend` is the default backend; use `withXhr()` when you need upload progress
 
 ## Router
 

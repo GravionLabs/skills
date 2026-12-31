@@ -13,7 +13,7 @@ Not a spec change: refactorings, tests, internal renames.
 ## Rules
 
 - When a changed file matches a `specMap` glob and the change is a spec change, update the spec file in the same commit as the code.
-- A glob matches but the spec needs no change: add `no spec change needed: <spec file> — <reason>` to `notes[]` of the implementer result (exact wording; CI looks for it and `deliver` passes it on).
+- A glob matches but the spec needs no change: add `no spec change needed: <spec file> — <reason>` to the pull request body (exact wording; CI looks for it there).
 - `specMode` does not change what implementation does; it only decides warn or fail in CI.
 
 ## New service
@@ -26,8 +26,6 @@ A new top-level folder like `apps/<name>` that no `specMap` glob matches is a ne
 Without the entry CI never checks the new service.
 
 ## Capability specs
-
-A capability spec `<specDir>/<capability>.md` describes current behavior as requirements with WHEN/THEN scenarios: layout, scenario format and rules of a change in [spec-scenarios.md](spec-scenarios.md).
 
 - A `specMap` glob may point to a service spec or a capability spec.
 - A new capability gets, in the same commit, its file from [templates/capability-spec.md](../templates/capability-spec.md) and a `specMap` entry, like `## New service` does for services.

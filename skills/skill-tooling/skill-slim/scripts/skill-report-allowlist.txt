@@ -1,69 +1,40 @@
 # Known false positives of Get-SkillReport.ps1, one `skill: ref` per line as printed in danglingCandidates.
 # Put a comment line above each entry that says why it is not a dangling reference.
 
-# ng-template is the Angular element, not a skill
-ng-implementation: ng-template
-# docs/adr is the default ADR directory of the target repository, not a file of the skill
-adr: docs/adr
 # references/help.md is the file a documented skill ships (help convention), not a file of skill-write
 skill-write: references/help.md
 # skill-tooling is a group name, not a skill
 skills-manage: skill-tooling
 # dotnet-pinvoke is a skill of the external dotnet/skills pack that skills-manage adds
 skills-manage: dotnet-pinvoke
-# ng-ag-grid-developer is the former name of ng-ag-grid, named in the rename section of references/after-install.md, not a skill
-skills-manage: ng-ag-grid-developer
 # project-url is the input of the reusable issues.yml of GravionLabs/ci, not a skill
 github-project: project-url
 # deliver-loop is the launcher command that Install-LoopShim.ps1 writes, not a skill
 skills-manage: deliver-loop
 
-# scripts/ratchets is the default ratchet directory of the target repository, not a folder of the skill
-ratchet: scripts/ratchets
 # ast-grep is the binary (not a skill); the name is a prefix of the skill ast-grep-rules
 ast-grep-rules: ast-grep
-check-prerequisites: ast-grep
 # scripts/ast-grep-rules/ is the folder in the target repository where the script is copied, not a path of the skill
 ast-grep-rules: scripts/ast-grep-rules/
+# scripts/secret-scan/ is the folder in the target repository where the scripts are copied, not a path of the skill
+secret-scan: scripts/secret-scan/
 # docs/STYLEGUIDE.md and docs/styleguide/ are the target repository files the templates create, not files of the skill
 ui-styleguide: docs/STYLEGUIDE.md
 ui-styleguide: docs/styleguide/
 # the rubric and the UX rules of the target repository, read or named by the audit mode, not files of the skill
 ui-styleguide: docs/styleguide/ux-review-rubric.md
 ui-styleguide: docs/styleguide/ux-rules.md
-# docs/STYLEGUIDE.md and docs/styleguide/ux-review-rubric.md are target repository files the UX review reads, not files of the skill
+# docs/STYLEGUIDE.md is a target repository file the UX review reads, not a file of the skill
 code-review: docs/STYLEGUIDE.md
-code-review: docs/styleguide/ux-review-rubric.md
 
-# docs/STYLEGUIDE.md is the style guide of the target repository, named in the messages of the stylelint template, not a file of the skill
-ng-implementation: docs/STYLEGUIDE.md
-# docs/agents-md-refs/ holds the reference files in the target repository, not in the skill
-agents-md: docs/agents-md-refs/
-agents-md: docs/agents-md-refs/<topic>.md
-agents-md: docs/agents-md-refs/migrations.md
-agents-md: docs/agents-md-refs/release.md
 # ng-deep is the Angular pseudo-element the stylelint template allows, not a skill
 setup-oxc-husky: ng-deep
 # docs/STYLEGUIDE.md is the style guide of the target app that the skill points to, not a file of the skill
 ng-helix: docs/STYLEGUIDE.md
-# the style guide and rubric of the repository under review, not files of the skill
-deliver-review: docs/STYLEGUIDE.md
-deliver-review: docs/styleguide/ux-review-rubric.md
-# app-dark is a CSS class of an Angular app, not a skill
-ng-helix: app-dark
-# docs/agents-md-refs/test-antipatterns.md is a file of the source repository stablyai/orca, named as attribution, not a file of the skill
-implementation: docs/agents-md-refs/test-antipatterns.md
-# docs/specs is the default spec folder of the target repository that Get-SpecScenarios.ps1 reads, not a folder of the skill
-implementation: docs/specs
-# scripts/ratchets/baselines/ is where the ratchet templates write in the target repository, not a folder of the skill
-deliver: scripts/ratchets/baselines/
 # site/src/ is the site the script scaffolds in the target repository (templates/site/src/ in the skill), not a path of the skill
 github-pages: site/src/content/docs/spec.mdx
-github-pages: site/src/lib/
 # swift-format is the formatter binary and its `swift-format-ignore` comment, not skills
 swift-implementation: swift-format
 swift-implementation: swift-format-ignore
 # swift-tools-version is the first-line directive of Package.swift, not a skill
 swift-implementation: swift-tools-version
-# swift-format is the formatter tool that the script reports, not a skill
-detect-techstack: swift-format

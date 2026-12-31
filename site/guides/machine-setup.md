@@ -4,7 +4,7 @@ What the machine that runs [`deliver-loop`](deliver.md) needs besides the skills
 
 ## Limits per machine
 
-`sessions` is the number of agent sessions that all loops of the machine run at once (default 4). It depends on the machine, so it belongs in the [machine config](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/machine-config.md) `~/.config/gravionlabs/deliver.json`, not in a repository:
+`sessions` is the number of agent sessions that all loops of the machine run at once (default 4). It depends on the machine, so it belongs in the [machine config](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/loop.md) `~/.config/gravionlabs/deliver.json`, not in a repository:
 
 ```json
 { "sessions": 2 }

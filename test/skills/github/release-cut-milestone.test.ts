@@ -140,18 +140,3 @@ describe('New-ReleaseNext.ps1 (cut flow)', () => {
     expect(posts).toHaveLength(writes);
   });
 });
-
-describe('github-release open milestone (cut and finish)', () => {
-  const text = (file: string) => fs.readFileSync(path.join(skill, file), 'utf8');
-
-  it('ensures the milestone on cut and after the fast-forward of finish', () => {
-    // The body owns the rule, both mode files point at it.
-    const [, rule] = text('SKILL.md').split(/\n## Open milestone\n|\n## Gotchas\n/);
-    expect(rule).toContain('pwsh scripts/New-ReleaseNext.ps1');
-    expect(rule).toContain('created M<nnn> for release/next');
-    expect(rule).toContain('--no-release-test');
-    const [cut, finish] = ['references/cut.md', 'references/finish.md'].map(text);
-    expect(cut).toContain('## Open milestone');
-    expect(finish).toContain('## Open milestone');
-  });
-});

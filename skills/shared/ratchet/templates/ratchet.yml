@@ -1,6 +1,6 @@
 # Runs the ratchets of the repository on every pull request. Copy to .github/workflows/ratchet.yml.
-# Expects the runner at scripts/ratchets/run-ratchets.mts (copy it from the ratchet skill, next to the
-# check-*-ratchet.mts scripts). Node >= 22.18 runs .mts files without a build.
+# Expects run-ratchets.mts and baseline.mts of the ratchet skill in scripts/ratchets/, beside the
+# check-*-ratchet.mts scripts. Node >= 22.18 runs .mts files without a build.
 name: Ratchet
 
 on:
@@ -12,6 +12,7 @@ permissions:
 jobs:
   ratchet:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4

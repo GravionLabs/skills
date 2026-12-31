@@ -1,6 +1,6 @@
 # GLOSSARY.md format
 
-File `GLOSSARY.md` at the repository root. Created with the first resolved term, never empty. Adapted from `GLOSSARY-FORMAT.md` of mattpocock/skills (MIT).
+File `GLOSSARY.md` at the repository root.
 
 ```markdown
 # Glossary

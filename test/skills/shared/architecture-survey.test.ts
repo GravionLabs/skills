@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { parse } from 'yaml';
 
 const root = path.resolve(__dirname, '../../..');
 const dir = path.join(root, 'skills/shared/architecture-survey');
@@ -11,49 +12,38 @@ const report = read('templates/report.html');
 describe('architecture-survey skill', () => {
   it('is within 100 lines and user-invoked', () => {
     expect(skill.trimEnd().split('\n').length).toBeLessThanOrEqual(100);
-    expect(skill).toContain('disable-model-invocation: true');
-    expect(skill).toContain("opencode/autoinvoke: 'false'");
+    const front = parse(skill.split('---')[1]) as {
+      'disable-model-invocation': boolean;
+      metadata: Record<string, string>;
+    };
+    expect(front['disable-model-invocation']).toBe(true);
+    expect(front.metadata['opencode/autoinvoke']).toBe('false');
   });
 
-  it('scopes from git log hot spots unless an area is named, walked by a fresh subagent', () => {
-    expect(skill).toContain('git log');
-    expect(skill).toMatch(/<area>/);
-    expect(skill).toMatch(/subagent with a fresh context/);
-  });
-
-  it('does not re-litigate ADRs', () => {
-    expect(skill).toContain('docs/adr/');
-    expect(skill).toMatch(/never propose to reverse it/);
-  });
-
-  it('reports a self-contained HTML file in the temp dir and prints its path', () => {
-    expect(skill).toContain('GetTempPath');
-    expect(skill).toMatch(/print the path/);
-    expect(skill).toContain('templates/report.html');
-  });
-
-  it('creates the Feature only after approval, in the github-issue format', () => {
-    expect(skill).toContain('[Feature]');
-    expect(skill).toContain('`github-issue`');
-    expect(skill).toMatch(/only after the owner approves/);
-    expect(skill).toMatch(/never create an issue before approval/);
+  it('names only files that exist', () => {
+    const named = skill.match(/(references|templates|scripts)\/[\w./-]+\.\w+/g) ?? [];
+    expect(named.length).toBeGreaterThan(0);
+    // a path of another skill (`github-issue`) is not checked here
+    const own = named.filter((f) => f !== 'references/create-from-plan.md');
+    expect(own.filter((f) => !fs.existsSync(path.join(dir, f)))).toEqual([]);
   });
 });
 
 describe('architecture-survey references and template', () => {
-  it('vocabulary defines the terms and the deletion test', () => {
-    for (const t of ['Module', 'Interface', 'Depth', 'Seam', 'Adapter', 'Leverage', 'Locality']) {
-      expect(vocab).toContain(`**${t}**`);
-    }
-    expect(vocab).toContain('## Deletion test');
+  it('vocabulary has the deletion test and the signs', () => {
+    expect(vocab.match(/^## .+$/gm)).toEqual([
+      '## Deletion test',
+      '## Signs of a deepening opportunity',
+    ]);
   });
 
   it('report template is self-contained and has before/after per candidate', () => {
-    expect(report).not.toMatch(/<script|<link |src=|https?:\/\//);
-    expect(report).toContain('<style>');
-    expect(report).toContain('<h3>Before</h3>');
-    expect(report).toContain('<h3>After</h3>');
-    expect(report).toContain('<section');
+    const external = report.match(/<script|<link |src=|https?:\/\//g);
+    expect(external).toBeNull();
+    expect(report.match(/<h3>(Before|After)<\/h3>/g)).toEqual([
+      '<h3>Before</h3>',
+      '<h3>After</h3>',
+    ]);
   });
 
   it('is registered in marketplace.json, groups.json and the README', () => {

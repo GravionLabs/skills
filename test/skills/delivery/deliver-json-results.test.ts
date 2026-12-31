@@ -80,7 +80,7 @@ describe('deliver: worker result', () => {
   });
 });
 
-describe('deliver-review: review verdict', () => {
+describe('deliver: review verdict', () => {
   const schema = load('review-verdict.schema.json');
   const cases: [string, unknown, boolean][] = [
     ['changes with a finding', review({}), true],

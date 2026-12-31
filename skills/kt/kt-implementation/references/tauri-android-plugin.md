@@ -25,16 +25,13 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
 - Every path of a `@Command` calls `invoke.resolve` or `invoke.reject` exactly once, else the frontend call hangs
 - Arguments are an `@InvokeArg` class with `var` properties and defaults; they are untrusted input
 - Commands start on the main thread: launch long work in a scope of the plugin on an injected dispatcher, resolve inside it
-- Reject with a message the user may see; log internals, do not return them
 
 ## Permissions
 
 - Declare Android permissions in the plugin's `AndroidManifest.xml` and in the annotation: `@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.CAMERA], alias = "camera")])`
 - Before the protected call: `if (getPermissionState("camera") != PermissionState.GRANTED)`, then `requestPermissionForAlias("camera", invoke, "cameraPermissionCallback")`
 - The `@PermissionCallback` method re-checks the state and rejects when the user denied it
-- Request only what a command needs, when it needs it
 
 ## Wiring
 
 - The Rust crate registers the class (`register_android_plugin("<package>", "ExamplePlugin")`) and lists the command in its `build.rs`
-- The frontend may call a command only when a capability grants the plugin permission for it

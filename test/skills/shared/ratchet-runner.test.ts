@@ -94,20 +94,34 @@ process.exit(${code});`;
     expect(r.err).toContain(text);
   });
 
-  it('the template works with the baseline helper through the runner', () => {
+  it('the templates work with the copies of runner and helper in the ratchet directory', () => {
     const proj = fs.mkdtempSync(path.join(tmp, 'proj-'));
-    fs.mkdirSync(path.join(proj, 'scripts/ratchets/baselines'), { recursive: true });
+    const ratchets = path.join(proj, 'scripts/ratchets');
+    fs.mkdirSync(path.join(ratchets, 'baselines'), { recursive: true });
     fs.mkdirSync(path.join(proj, 'src'));
-    fs.mkdirSync(path.join(proj, '.agents/skills'), { recursive: true });
-    fs.symlinkSync(
-      path.join(root, 'skills/shared/ratchet'),
-      path.join(proj, '.agents/skills/ratchet'),
-    );
-    fs.copyFileSync(TEMPLATE, path.join(proj, 'scripts/ratchets/check-no-todo-ratchet.mts'));
+    for (const f of ['run-ratchets.mts', 'baseline.mts'])
+      fs.copyFileSync(path.join(root, 'skills/shared/ratchet/scripts', f), path.join(ratchets, f));
+    const templates = [
+      ...fs
+        .readdirSync(path.dirname(TEMPLATE))
+        .filter((f) => /^check-.+-ratchet\.mts$/.test(f) && f !== path.basename(TEMPLATE))
+        .map((f) => path.join(path.dirname(TEMPLATE), f)),
+      path.join(root, 'skills/shared/agents-md/templates/check-agents-md-size-ratchet.mts'),
+    ];
+    for (const t of templates) fs.copyFileSync(t, path.join(ratchets, path.basename(t)));
+    fs.copyFileSync(TEMPLATE, path.join(ratchets, 'check-no-todo-ratchet.mts'));
     fs.writeFileSync(path.join(proj, 'src/a.ts'), '// TODO\n');
     const go = (...a: string[]) =>
-      spawnSync(process.execPath, [RUNNER, ...a], { cwd: proj, encoding: 'utf8', env });
-    expect(go('--init').status).toBe(0);
+      spawnSync(process.execPath, ['scripts/ratchets/run-ratchets.mts', ...a], {
+        cwd: proj,
+        encoding: 'utf8',
+        env: { ...env, RATCHET_BASELINE_HELPER: undefined },
+      });
+    const init = go('--init');
+    expect(init.status, init.stdout + init.stderr).toBe(0);
+    expect(init.stdout).toContain(
+      `${templates.length + 1}/${templates.length + 1} ratchets passed`,
+    );
     expect(go().status).toBe(0);
     fs.writeFileSync(path.join(proj, 'src/b.ts'), '// TODO\n');
     const r = go();

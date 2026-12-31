@@ -12,9 +12,6 @@ convention of the project wins over both.
 - **No work at import time:** no I/O, connection, environment read or thread at module level; the
   entry point starts things.
 - **A rule is a function of values**, the time included: `def is_overdue(invoice: Invoice, now: datetime) -> bool`.
-  Its unit tests call it directly and cover its cases, also in a project whose tests all open a
-  database. The real database is only for the access, in clearly fewer tests that do not repeat
-  these cases.
 - **The flow around it** reads, calls the rule and writes. It takes the database as a small
   `Protocol` with only the methods it calls, not the connection of the driver; its few
   unit tests pass a `create_autospec` mock or a fake:

@@ -43,7 +43,7 @@ describe('release routine creates the next milestone before close --move-to', ()
 
   const segments = (text: string) => text.split('\n').flatMap((line) => line.split(/(?<=[.;])\s+/));
 
-  it.each(texts)('%s says why: --move-to needs an existing open target', (_name, text) => {
+  it.each(docs)('%s says why: --move-to needs an existing open target', (_name, text) => {
     expect(text).not.toMatch(/tag, `close`, then `create`/);
     expect(text).toMatch(/--move-to.{0,80}(exist|open)|(exist|open).{0,80}--move-to/);
   });

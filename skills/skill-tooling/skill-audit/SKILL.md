@@ -10,14 +10,14 @@ Audit one skill against the repo's skill-writing rules and report findings by se
 ## Prerequisites
 
 - Skill path
-- Read `../skill-write/references/skill-writing-rules.md` (the rules) and `references/audit-checklist.md` (the checks)
+- Read `../skill-write/references/skill-writing-rules.md` (the rules) and `references/audit-checklist.md` (the severities)
 
 Paths to `references/` are relative to this skill's directory.
 
 ## Instructions
 
 1. Read `{skill-dir}/SKILL.md` and list every file under `{skill-dir}/`.
-2. Run the checklist across frontmatter, body, `scripts/`, `references/` and `assets/`.
+2. Check frontmatter, body, `scripts/`, `references/` and `assets/` against the rules.
 3. Record each finding as severity, category, finding, recommendation.
 4. If findings exist → show them grouped 🔴 → 🟡 → 🟢 and stop; on the user's go apply them in severity order per `skill-writing-rules.md`, then re-audit. If a fix means rewriting the body → follow `skill-write`. Otherwise report PASS.
 

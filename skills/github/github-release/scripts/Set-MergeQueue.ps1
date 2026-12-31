@@ -10,7 +10,6 @@
   merge_commit_title=PR_TITLE and merge_commit_message=PR_BODY of the repository. Needs admin rights.
   Output: { repository, whatIf, rulesets: [{ id, name, status, reason?, change? }], settings }; status is added,
   unchanged, removed or skipped; settings is set, unchanged or null (not applicable).
-  Details: references/merge-queue.md.
 .PARAMETER Repository
   owner/repo. Default: the repository of the current directory.
 .PARAMETER Remove

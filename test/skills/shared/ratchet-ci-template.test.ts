@@ -7,7 +7,8 @@ const skill = path.join(root, 'skills/shared/ratchet');
 
 describe('ratchet CI template (#805)', () => {
   const wf = parse(fs.readFileSync(path.join(skill, 'templates/ratchet.yml'), 'utf-8'));
-  const steps: { uses?: string; run?: string }[] = wf.jobs.ratchet.steps;
+  const steps: { uses?: string; run?: string; with?: Record<string, unknown> }[] =
+    wf.jobs.ratchet.steps;
 
   it('is valid YAML that runs on pull_request with read-only permissions', () => {
     expect(wf.on).toHaveProperty('pull_request');
@@ -21,14 +22,11 @@ describe('ratchet CI template (#805)', () => {
   });
 
   it('runs on Node 26', () => {
-    expect(fs.readFileSync(path.join(skill, 'templates/ratchet.yml'), 'utf-8')).toContain(
-      'node-version: 26',
-    );
+    const node = steps.find((s) => s.uses?.startsWith('actions/setup-node@'));
+    expect(node?.with?.['node-version']).toBe(26);
   });
 
-  it('is named in SKILL.md', () => {
-    expect(fs.readFileSync(path.join(skill, 'SKILL.md'), 'utf-8')).toContain(
-      'templates/ratchet.yml',
-    );
+  it('has a job timeout, which the job-timeout ratchet of the skill counts', () => {
+    expect(wf.jobs.ratchet['timeout-minutes']).toBeGreaterThan(0);
   });
 });

@@ -6,9 +6,6 @@ in `references/design.md` of the shared skill `implementation`; a convention of 
 ## Rules
 
 - **The rule is a function of values**, the time included: `func (o Order) Approve(limit int) (Order, error)`.
-  A table test calls it directly and covers its cases, without a database, also in a project whose
-  tests all open one. The real database is only for the package that owns the SQL, in clearly fewer
-  tests that do not repeat these cases.
 - **An interface stands in the package that uses it**, unexported and with only the methods called
   there; the package that owns the SQL returns its concrete type and declares none. The flow gets it
   by a constructor or a parameter, never a `*sql.DB`; its few tests pass a hand-written fake.

@@ -17,8 +17,6 @@ metadata:
 
 - 🔴 `cargo deny check` fails (when `deny.toml` exists)
 - 🔴 `unsafe` block without a `// SAFETY:` comment or with avoidable scope
-- 🔴 Blocking calls inside `async` code
-- 🟡 `anyhow` in a library's public API, or stringly-typed errors instead of `thiserror`
-- 🟡 A rule inside a `#[tauri::command]` instead of in a crate without Tauri; 🔴 where the project states that border
 - 🟡 A dependency on `tauri` in a core crate (one meant to work without Tauri); 🔴 where the project states that border
 - 🟢 Missing `Debug` derive or doc comment on public items
+- The rules of `references/design.md` and `references/conventions.md` (read them): a break the diff adds is 🟡, and 🔴 where it breaks a border the project states

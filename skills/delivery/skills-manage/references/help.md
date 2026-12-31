@@ -36,5 +36,5 @@ none
 
 ## See also
 
-- `references/groups.md`: what each group brings
-- `references/after-install.md`: what to commit, allowlist, updates
+- `/skills-manage dry-run <group>`: what a group brings
+- `references/after-install.md`: what to commit, updates

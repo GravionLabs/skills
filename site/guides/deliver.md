@@ -17,7 +17,7 @@
 /deliver 42 --base main
 ```
 
-The session reads the issue, branches `<type>/<nr>-<slug>` from `origin/<base>`, implements with tests, runs the verify commands of `AGENTS.md`, opens the pull request with `Closes #42` and ends. It never merges and does not review its own diff: run `/deliver-review 42 --pr <url>` for that, the loop does it by itself ([review](#the-review)). Its last message is a JSON object with `result` `pr`, `question` or `blocked` and a `text`. An unclear criterion is never guessed: it ends as `question`, without a pull request.
+The session reads the issue, branches `<type>/<nr>-<slug>` from `origin/<base>`, implements with tests, runs the verify commands of `AGENTS.md`, opens the pull request with `Closes #42` and ends. It never merges and does not review its own diff: the loop does that by itself ([review](#the-review)), by hand the skill `code-review` does. Its last message is a JSON object with `result` `pr`, `question` or `blocked` and a `text`. An unclear criterion is never guessed: it ends as `question`, without a pull request.
 
 An existing branch is continued, and an open pull request is repaired (red check, conflict with the base) instead of recreated.
 
@@ -57,7 +57,7 @@ Install the `deliver-loop` command with `skills-manage` ([launcher](#the-deliver
 
 ## The review
 
-Every pull request is reviewed in a fresh session on the strong tier, with a short brief the loop builds: the issue's acceptance criteria and out of scope, the scope of its parent Feature, the diff and a checklist, so the reviewer reads no skill file (`/deliver-review` is the same review run by hand). Only a diff over the size limit is cut, and the brief says so; the criteria and the scope never are. After a conflict fix that changed no line of the approved diff, the review checks only the merge of the base. The checklist asks the reviewer to read the repository's rules (`AGENTS.md`, and `docs/STYLEGUIDE.md` for a UI change) where the diff touches them; it carries no review rubric of its own. `approve` counts for exactly the reviewed commit: a later push is reviewed again. `changes` starts a worker session with the verdict. No label or comment approves a pull request, so a restarted loop reviews again.
+Every pull request is reviewed in a fresh session on the strong tier, with a short brief the loop builds: the issue's acceptance criteria and out of scope, the scope of its parent Feature, the diff and a checklist, so the reviewer reads no skill file. Only a diff over the size limit is cut, and the brief says so; the criteria and the scope never are. After a conflict fix that changed no line of the approved diff, the review checks only the merge of the base. The checklist asks the reviewer to read the repository's rules (`AGENTS.md`, and `docs/STYLEGUIDE.md` for a UI change) where the diff touches them; it carries no review rubric of its own. `approve` counts for exactly the reviewed commit: a later push is reviewed again. `changes` starts a worker session with the verdict. No label or comment approves a pull request, so a restarted loop reviews again.
 
 ## Converge on the spec scenarios
 
@@ -82,11 +82,11 @@ Exit codes: 0 every selected issue merged, 1 failed (three sessions in a row wit
 
 ## Settings
 
-| Where                                                                                                                  | Key            | Meaning                                                                |
-| :--------------------------------------------------------------------------------------------------------------------- | :------------- | :--------------------------------------------------------------------- |
-| `.agents/config.json` ([project config](../usage/project-config.md#deliver))                                           | `deliver.base` | Base branch when `--base` is not given                                 |
-| `.agents/config.json`, `~/.agents/config.json`                                                                         | `models`       | Models, tiers and effort ([models](../usage/project-config.md#models)) |
-| [Machine config](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/machine-config.md) | `sessions`     | Sessions at once of all loops of the machine, default 4                |
+| Where                                                                                                        | Key            | Meaning                                                                |
+| :----------------------------------------------------------------------------------------------------------- | :------------- | :--------------------------------------------------------------------- |
+| `.agents/config.json` ([project config](../usage/project-config.md#deliver))                                 | `deliver.base` | Base branch when `--base` is not given                                 |
+| `.agents/config.json`, `~/.agents/config.json`                                                               | `models`       | Models, tiers and effort ([models](../usage/project-config.md#models)) |
+| [Machine config](https://github.com/GravionLabs/skills/blob/main/skills/delivery/deliver/references/loop.md) | `sessions`     | Sessions at once of all loops of the machine, default 4                |
 
 Every other key below `deliver` belonged to the old loop and is ignored.
 

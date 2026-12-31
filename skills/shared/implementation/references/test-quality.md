@@ -1,7 +1,5 @@
 # Good tests
 
-Adapted from `skills/engineering/tdd` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT License, Matt Pocock), commit `49dd158d1076134a641b33efb035946536778336`. Fails on revert, one layer and delete-do-not-update are adapted from the test rule in `AGENTS.md` and `docs/agents-md-refs/test-antipatterns.md` of [stablyai/orca](https://github.com/stablyai/orca) (MIT License), commit `0d12fe625ba83e56e99d3cc59598a6e71f9385a9`. Reworded for this hub.
-
 ## Rules
 
 - **Behavior, not internals.** A test calls the public interface (function, endpoint, command, component) and asserts what a caller can observe. It survives a refactor that keeps the behavior. A test that breaks when a private helper is renamed, or that asserts call order or internal state, is coupled to internals.
@@ -27,7 +25,6 @@ Its limits:
 - A mock library and a hand-written fake are equal: take the one that is shorter and clearer in this test. A mock library for a few canned answers or an error; a hand-written fake for a boundary with state, such as saving and reading back, or one that many tests share.
 - Both replace only a boundary that the code owns, never internals. The test asserts a result or a state; a call only where the call is the result (a sent message).
 - Neither proves SQL, a lock or a transaction. A test that needs one of them to be true runs on the real database.
-- No interface that mirrors the whole store, only the methods the flow calls ([design.md](design.md)).
 - No container or framework for dependency injection where the language does without: a constructor or a parameter takes the dependency.
 
 A `<lang>-implementation` or `<lang>-test` skill says where its language differs, and why.
@@ -36,5 +33,3 @@ A `<lang>-implementation` or `<lang>-test` skill says where its language differs
 
 - **The proportion.** Unit tests cover the behavior of the application. Integration tests also check a part of it, clearly fewer. "As many unit tests as possible" is meant against integration tests: it asks for no test without a behavior of its own, and the bar for a new test (`## Rules`) stays. There is no quota.
 - **What integration tests are for,** in any kind of application: they show that the parts work together where a unit test cannot show it. Examples, not a complete list: a route of a web API, a command of a CLI, a job or message handler, a query on the real database, a main path through the UI. They do not repeat the cases that unit tests cover.
-
-The test counts work or guards a performance fix: read [performance-contracts.md](performance-contracts.md) first.

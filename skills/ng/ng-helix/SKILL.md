@@ -24,5 +24,5 @@ license: MIT
 
 ## Review rules
 
-- 🔴 In an app without `@gravionlabs/helix-lint`, where no linter reports it: a raw `<button>`, `<input>`, `<select>`, `<textarea>` or `<progress>` without a Helix directive, a raw color or font size, or app CSS that sets the color of a control
+- 🔴 In an app without `@gravionlabs/helix-lint`, where no linter reports it: a raw `<button>`, `<input>`, `<select>`, `<textarea>` or `<progress>` without a Helix directive, or app CSS that sets the color of a control
 - 🟡 A `helixAllow` entry whose reason does not explain the exception

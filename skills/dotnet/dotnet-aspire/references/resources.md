@@ -73,6 +73,4 @@ builder.Build().Run();
 
 ## References
 
-- `WithReference(x)` injects the connection string or service URL as environment variables (`ConnectionStrings__appdb`, `services__api__http__0`); the consumer reads them from configuration
-- `WaitFor(x)` delays the start until `x` is healthy; use it for every dependency that must be up at start
-- Non-.NET consumers read the injected variables directly; map them in the app's config loader instead of hard-coding hosts
+- Non-.NET consumers read the injected variables (`ConnectionStrings__appdb`, `services__api__http__0`) directly; map them in the app's config loader instead of hard-coding hosts

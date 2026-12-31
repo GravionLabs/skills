@@ -6,7 +6,9 @@ const root = path.resolve(__dirname, '../../..');
 const tplDir = path.join(root, 'skills/github/github-project/templates');
 const read = (p: string) => fs.readFileSync(p, 'utf-8');
 
-type Wf = { jobs: Record<string, { uses?: string; with?: Record<string, unknown> }> };
+type Wf = {
+  jobs: Record<string, { uses?: string; with?: Record<string, unknown>; secrets?: unknown }>;
+};
 
 // The caller templates of the github-project skill; ci's own copies of these workflows are checked in GravionLabs/ci.
 describe.each([
@@ -26,10 +28,7 @@ describe.each([
     for (const p of ['__OWNER__', '__PROJECT_NUMBER__', '__TOKEN__']) expect(text).not.toContain(p);
   });
 
-  it('names the ci README and passes the secrets explicitly', () => {
-    expect(text).toMatch(/GravionLabs\/ci README/);
-    expect(text).not.toContain('secrets: inherit\n');
-    expect(text).toContain('PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}');
-    expect(text).not.toContain('GH_PAT: ${{ secrets.GH_PAT }}');
+  it('passes the secrets explicitly: the project token only, no inherit', () => {
+    expect(tpl.jobs[jobName].secrets).toEqual({ PROJECT_TOKEN: '${{ secrets.PROJECT_TOKEN }}' });
   });
 });

@@ -63,13 +63,13 @@ describe('ratchet baseline.mts', () => {
       expect(fs.readFileSync(f, 'utf8')).toBe('a\nb\n');
     });
 
-    it('a new entry fails and names the fix and the sign-off', () => {
+    it('a new entry fails and names the fix and who merges a growth', () => {
       const f = mk('e-new.txt', 'a\n');
       const r = run('entry', f, 'a\nz\n');
       expect(r.status).toBe(1);
       expect(r.out).toContain('+ z');
       expect(r.out).toContain('Fix the violation');
-      expect(r.out).toContain('reviewer sign-off');
+      expect(r.out).toContain('only the owner merges');
     });
 
     it('a stale entry fails and names --prune', () => {
@@ -108,12 +108,12 @@ describe('ratchet baseline.mts', () => {
       expect(run('count', f, 'x.ts\t2\ny.ts\t1\n').status).toBe(0);
     });
 
-    it('a higher count and a new key fail with the sign-off text', () => {
+    it('a higher count and a new key fail and name who merges a growth', () => {
       const f = mk('c-high.json', '{"x.ts":2}');
       for (const input of ['x.ts\t3\n', 'x.ts\t2\nn.ts\t1\n']) {
         const r = run('count', f, input);
         expect(r.status).toBe(1);
-        expect(r.out).toContain('reviewer sign-off');
+        expect(r.out).toContain('only the owner merges');
       }
     });
 

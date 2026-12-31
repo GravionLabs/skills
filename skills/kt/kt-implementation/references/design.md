@@ -10,8 +10,7 @@ The border of a unit is the Gradle module. These rules add to `implementation`
 - **`api(...)` only** for a dependency whose types appear in the public declarations of the module.
 - **No Android type in the domain** (`android.*`, `androidx.*` UI and framework types): the domain
   returns a value (`fun status(order: Order): Status`) and the UI maps it to a string resource.
-- **A rule is a function of values**, the time included, in a class without Android types. Its unit
-  tests call it directly in `src/test` and cover its cases.
+- **A rule is a function of values**, the time included, in a class without Android types.
 - **A ViewModel holds state and calls, no rules:** `_state.value = priceOrder(order)`. It takes the
   storage as a small interface with only the methods it calls, not the DAO or the database.
 - **A plugin class maps `Invoke` to a call:** parse, call, `resolve` or `reject`

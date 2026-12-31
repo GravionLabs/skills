@@ -68,14 +68,12 @@ describe('skill files of the deliver installation', () => {
     expect(() => skillBrief('deliver', '/deliver 7', ['code-review', 'lessons'], own)).toThrow(
       /lacks the skill code-review, lessons/,
     );
-    expect(() => skillBrief('deliver-review', '/deliver-review 7', [], own)).toThrow(
-      /lacks the skill deliver-review/,
-    );
+    expect(() => skillBrief('planner', '/planner 7', [], own)).toThrow(/lacks the skill planner/);
   });
 
   it('names each group folder of a checkout', () => {
     const root = path.resolve(import.meta.dirname, '../../../skills');
-    const text = skillBrief('deliver', '/deliver 3', ['deliver-review']).join('\n');
+    const text = skillBrief('deliver', '/deliver 3', ['implementation']).join('\n');
     expect(text).toContain(`\`${path.join(root, 'shared')}\``);
     expect(text).toContain(`\`${path.join(root, 'github')}\``);
     expect(text).not.toContain('<group>');

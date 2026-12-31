@@ -243,7 +243,7 @@ $defaults = @{
     @{ Tool = 'ktlint'; Ext = @('.kt', '.kts'); Requires = $null; Format = @('ktlint --format {files}'); Check = @('ktlint {files}') })
   # a toolchain before Swift 6 has no `swift format`: the probe skips it
   swift  = @(
-    @{ Tool = 'swift-format'; Ext = @('.swift'); Requires = 'swift format --version'; Format = @('swift format --in-place {files}'); Check = @('swift format lint {files}') })
+    @{ Tool = 'swift-format'; Ext = @('.swift'); Requires = 'swift format --version'; Format = @('swift format --in-place {files}'); Check = @('swift format lint --strict {files}') })
 }
 $plainDefaults = @{ ts = $defaults['ts']; ng = $defaults['ng'] }
 # a Biome project (biome.json[c] at the toplevel) replaces prettier + eslint with one biome step on the prettier extensions plus Markdown and YAML
@@ -274,7 +274,7 @@ $lintDefaults = @{
   rs     = @(@{ Tool = 'cargo'; Ext = @('.rs'); Requires = 'cargo clippy --version'; Lint = @('cargo clippy --all-targets -- -D warnings') })
   go     = @(@{ Tool = 'golangci-lint'; Ext = @('.go'); Requires = 'golangci-lint --version'; Lint = @('golangci-lint run {files}') })
   kt     = @(@{ Tool = 'ktlint'; Ext = @('.kt', '.kts'); Requires = $null; Lint = @('ktlint {files}') })
-  swift  = @(@{ Tool = 'swift-format'; Ext = @('.swift'); Requires = 'swift format --version'; Lint = @('swift format lint {files}') })
+  swift  = @(@{ Tool = 'swift-format'; Ext = @('.swift'); Requires = 'swift format --version'; Lint = @('swift format lint --strict {files}') })
 }
 if ($hasBiome) {
   foreach ($lang in 'ts', 'ng') {

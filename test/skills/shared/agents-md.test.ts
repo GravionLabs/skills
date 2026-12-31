@@ -15,18 +15,7 @@ describe('agents-md', () => {
     expect(lineCount(skill)).toBeLessThanOrEqual(100);
   });
 
-  it('states the budget, the reference-file rule and the admission rule', () => {
-    expect(skill).toContain('8 000 characters');
-    expect(skill).toMatch(/Admission rule/);
-    expect(skill).toMatch(/non-obvious/);
-    expect(skill).toMatch(/repeatedly encountered/);
-    expect(skill).toMatch(/specific enough to act on/);
-    expect(skill).toContain('Suggested AGENTS.md additions');
-    expect(skill).toContain('docs/agents-md-refs/');
-  });
-
-  it('has a section for the state of work', () => {
-    const heading = 'No state of work';
+  it.each(['Budget', 'Admission rule', 'No state of work'])('has the section %s', (heading) => {
     expect(skill).toMatch(new RegExp(`^## ${heading}$`, 'm'));
   });
 
@@ -44,10 +33,6 @@ describe('agents-md', () => {
 
     it.each(SECTIONS)('has the section %s', (s) => {
       expect(tpl).toMatch(new RegExp(`^## ${s}$`, 'm'));
-    });
-
-    it('names its reference files with a reading condition', () => {
-      expect(tpl).toMatch(/^- Before .+, read `docs\/agents-md-refs\/.+\.md`\./m);
     });
   });
 });

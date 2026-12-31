@@ -72,7 +72,10 @@ describe('renamed language skills', () => {
       .split('\n')
       .find((text) => /^(\$renamed|const RENAMED) =/.test(text));
     const pairs = [...(line ?? '').matchAll(/(\w+)\s*[=:]\s*'(\w+)'/g)].map((m) => [m[1], m[2]]);
-    expect(Object.fromEntries(pairs)).toEqual({ rust: 'rs', dotnet: 'cs', kotlin: 'kt' });
+    expect(
+      Object.fromEntries(pairs),
+      `${file}: copy the table of the other scripts in TABLES of this test`,
+    ).toEqual({ rust: 'rs', dotnet: 'cs', kotlin: 'kt' });
   });
 
   it('CONTRIBUTING.md names an old skill only in a row of the rename table', () => {

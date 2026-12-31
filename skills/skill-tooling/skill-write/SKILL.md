@@ -5,6 +5,8 @@ metadata:
   requires: skill-slim
 ---
 
+Create or edit one skill so that it follows the skill-writing rules.
+
 ## Prerequisites
 
 - Skill path, or the domain and name for a new skill
@@ -17,17 +19,14 @@ Paths to `references/` and `assets/` are relative to this skill's directory.
 
 ### 1. Plan and validate
 
-1. Location: `skills/<group>/<name>/`; the folder is the group. A new group needs a plugin entry in `.claude-plugin/marketplace.json`. Names are unique across groups.
-2. Name and frontmatter as in the rules; the tests of the repository check them.
+1. Location, name and frontmatter as in the rules; the tests of the repository check them.
 
 ### 2. Create and structure
 
-3. Create `SKILL.md` first; add `scripts/`, `references/` or `assets/` only if they reduce repeated context.
-4. Frontmatter: `name` and `description`, plus what the rules allow.
-5. Body: one-sentence overview, numbered instructions, gotchas, one-line report format.
+2. Create `SKILL.md` first; add `scripts/`, `references/` or `assets/` only if they reduce repeated context.
 
 ### 3. Validate
 
-6. Run `node scripts/check-marketplace.mjs --fix` at the repo root so `.claude-plugin/marketplace.json` and `groups.json` list the skill.
+3. Run `node scripts/check-marketplace.mjs --fix` at the repo root so `.claude-plugin/marketplace.json` and `groups.json` list the skill.
 
 Report: summary, files created or changed, and `skill-audit <skill-path>` to verify.

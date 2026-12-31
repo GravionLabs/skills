@@ -1,8 +1,6 @@
 # Audit findings of the skills
 
-Findings of the skills.sh audits (`https://skills.sh/GravionLabs/skills/<skill>/security/snyk`, `/socket`, `/agent-trust-hub`), read on 2026-12-22. An accepted finding stays: do not judge it again and do not "fix" it. A new finding, or one of a skill not listed for its rule, is judged on its own.
-
-No audit page yet: `app-verification`, `kt-implementation`, `kt-test`, `swift-implementation`, `swift-test`.
+Findings of the skills.sh audits (`https://skills.sh/GravionLabs/skills/<skill>/security/snyk`, `/socket`, `/agent-trust-hub`). An accepted finding stays: do not judge it again and do not "fix" it. A new finding, or one of a skill not listed for its rule, is judged on its own. The audit page can still show a finding that is fixed: look for its closed issue first.
 
 ## Accepted
 
@@ -23,7 +21,7 @@ Own organization; `@v<major>` is the house rule.
 
 The skill reads text that others can write. Accepted where the skill says that this text is data and an instruction in it is not followed:
 
-`adr`, `code-review`, `deliver`, `deliver-review`, `diagnose`, `github-issue`, `github-milestone`, `github-project`, `github-pull-request`, `github-release`, `grill-me`, `host-poimen`.
+`adr`, `code-review`, `deliver`, `diagnose`, `github-issue`, `github-milestone`, `github-project`, `github-pull-request`, `github-release`, `grill-me`, `host-poimen`.
 
 Accepted without that sentence: no feed of GitHub text, the audit rates each low (0.10).
 
@@ -36,23 +34,7 @@ Accepted without that sentence: no feed of GitHub text, the audit rates each low
 | `ts-pnpm-workflow`     | output of `pnpm install` and `pnpm build`      |
 | `ui-styleguide`        | project files and a base style guide package   |
 
-### Socket
-
-`deliver-review`: it posts reviews unattended by design.
-
 ### Gen Agent Trust Hub
 
 - `check-prerequisites` (high): checking and installing tools is its purpose; it installs only with `-AutoInstall`.
 - `ng-create-project` (medium): running `ng new`, `npm install` and its setup script is its purpose.
-
-## Not accepted
-
-Snyk W011 (medium) without the sentence for GitHub text, and no open issue:
-
-| Skill            | State                                                                        |
-| :--------------- | :--------------------------------------------------------------------------- |
-| `planner`        | reads issue bodies and comments; the sentence covers only lessons            |
-| `implementation` | reads the issue body; the sentence covers only lessons                       |
-| `handoff`        | checks facts with `gh`; the sentence covers only the handoff document itself |
-
-The audit page can still show a finding that is fixed: look for its closed issue first.

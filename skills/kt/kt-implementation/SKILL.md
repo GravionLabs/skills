@@ -28,13 +28,9 @@ Before a new file, type or module, or a change of more than about 50 lines: read
 
 - 🔴 `GlobalScope`, or a `CoroutineScope` nothing cancels
 - 🔴 `catch` of `Exception` or `Throwable` around a suspending call, or `runCatching` there, without rethrowing `CancellationException`
-- 🔴 Blocking I/O or `runBlocking` on the main thread
-- 🔴 A `@Command` path that neither resolves nor rejects the `Invoke`, or does both
-- 🔴 An Android type the diff adds to a module that the project names as domain
 - 🟡 A declaration left `public` that no other module uses, or `api` for a dependency whose types the public surface does not expose
-- 🟡 An Android type in domain code of a module the project does not name as domain
-- 🟡 A rule in a ViewModel or a plugin class
 - 🟡 `!!`, or `lateinit` where a constructor parameter or `lazy` works
 - 🟡 `Dispatchers.IO`/`Default`/`Main` written into a class instead of injected
-- 🟡 State as nullable fields or boolean flags instead of a `sealed` type; `var` or a mutable collection exposed in a public API
+- 🟡 `var` or a mutable collection exposed in a public API
 - 🟡 `@Suppress` without a justifying comment
+- The rules of `references/design.md` and `references/conventions.md`, for a Tauri plugin also `references/tauri-android-plugin.md` (read them): a break the diff adds is 🟡; 🔴 for an Android type in a module the project names as domain, and for a `@Command` path that does not resolve or reject exactly once

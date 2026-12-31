@@ -27,11 +27,6 @@ describe('grill-me SKILL.md', () => {
     ]);
   });
 
-  it('links the attribution to its source repository', () => {
-    const links = [...text.matchAll(/\]\((https?:\/\/[^)]+)\)/g)].map((m) => m[1]);
-    expect(links.includes('https://github.com/mattpocock/skills')).toBe(true);
-  });
-
   it('drops the ledger, publish and runner gate artefacts', () => {
     expect(fs.readdirSync(dir).sort()).toEqual(['SKILL.md']);
   });

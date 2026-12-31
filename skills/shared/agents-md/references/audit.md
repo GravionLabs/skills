@@ -10,7 +10,7 @@ Read the file statement by statement; a line or bullet can hold several. The aud
 | (d)   | is judgment that no check can make       | Stays                                                                      |
 | (e)   | tells the state of work                  | Removed, not moved to another file                                         |
 
-Class (e) is what is built so far, what is missing and what is planned (`SKILL.md` `## No state of work`). It wins over (a) to (d); a rule in the same line stays.
+Class (e) (`SKILL.md` `## No state of work`) wins over (a) to (d); a rule in the same line stays.
 
 ## Before removing a statement of class (b)
 
@@ -25,9 +25,7 @@ Such a rule (never push to a branch, never commit a secret, who approves a relea
 
 ## Fix at the highest level that works
 
-For a recurring mistake, in this order: architecture, types, a lint whose error names the fix, a test, documentation last. No duplicate prose stays beside the check.
-
-Adopted, not verbatim, from `correct` and `no-prose` of pstack (`cursor/plugins`, MIT).
+For a recurring mistake, in this order: architecture, types, a lint whose error names the fix, a test, documentation last.
 
 ## Result
 

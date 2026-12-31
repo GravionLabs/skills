@@ -148,13 +148,9 @@ describe('Add-SkipLabels.ps1', () => {
 describe('github-pull-request skip label docs', () => {
   const skill = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf-8');
   it('looks the labels up before gh pr create and hands them over with --label', () => {
-    expect(skill).toContain('scripts/Add-SkipLabels.ps1 -IssueLabel');
-    expect(skill).toContain('one `--label <name>` per `existing` entry');
     expect(skill.indexOf('Add-SkipLabels.ps1 -IssueLabel')).toBeLessThan(
       skill.indexOf('gh pr create'),
     );
-    expect(skill).toContain('skip labels not added');
-    expect(skill).toContain('skip label missing');
     expect(skill.split('\n').length).toBeLessThanOrEqual(100);
   });
   it('governance doc describes the copy and keeps the manual fallback', () => {

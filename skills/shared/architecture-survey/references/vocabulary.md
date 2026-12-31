@@ -1,6 +1,6 @@
 # Vocabulary
 
-Adapted from mattpocock/skills `codebase-design` (MIT). Use these words exactly in the report; do not mix in "component", "service" or "layer".
+Use these words exactly in the report; do not mix in "component", "service" or "layer".
 
 - **Module**: anything with an interface and an implementation (a function, a class, a package, a slice).
 - **Interface**: everything a caller must know to use a module: signatures, types, invariants, error modes, ordering, configuration. Not only the type signature.
@@ -22,9 +22,3 @@ Imagine deleting the module. If the complexity vanishes, the module was a pass-t
 - One concept spread over many small modules, so a change touches all of them (poor locality).
 - Hard to test through its interface: tests mock internals or reach into private state.
 - A seam with one adapter and no second in sight (a speculative seam).
-
-## Principles
-
-- Deepen: move behavior behind the interface; shrink the interface.
-- Test through the interface; a deep module needs few tests at the seam.
-- Two adapters make a real seam; one is a hypothetical.

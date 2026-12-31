@@ -191,6 +191,8 @@ $testProject  = "$SolutionName.Tests"
 Write-Host "Creating solution '$SolutionName' ($OutputType / $ProjectType) in '$solutionRoot'" -ForegroundColor Cyan
 
 New-Item -ItemType Directory -Force -Path $solutionRoot | Out-Null
+# absolute: the .NET calls below do not follow the location of PowerShell
+$solutionRoot = (Resolve-Path -LiteralPath $solutionRoot).Path
 Push-Location $solutionRoot
 
 try {
@@ -216,8 +218,8 @@ try {
 
     # Strip properties and packages already provided by Directory.Build.props
     Write-Host "`nCleaning generated .csproj files..." -ForegroundColor Cyan
-    Clear-CsProjRedundancies -CsProjPath "src/$srcProject/$srcProject.csproj"   -IsTestProject $false
-    Clear-CsProjRedundancies -CsProjPath "test/$testProject/$testProject.csproj" -IsTestProject $true
+    Clear-CsProjRedundancies -CsProjPath (Join-Path $solutionRoot "src/$srcProject/$srcProject.csproj") -IsTestProject $false
+    Clear-CsProjRedundancies -CsProjPath (Join-Path $solutionRoot "test/$testProject/$testProject.csproj") -IsTestProject $true
 
     # Copy template files from the skill's templates/ directory
     $templateDir = Join-Path $PSScriptRoot '../templates'
@@ -241,6 +243,13 @@ try {
                 Copy-Item -Path $src -Destination $dest -Force
                 Write-Host "  Copied $file" -ForegroundColor Gray
             }
+        }
+
+        # An application targets one framework: the first of those the template lists for a library
+        if ($OutputType -eq 'app') {
+            $buildProps = Join-Path $solutionRoot 'Directory.Build.props'
+            $single = (Get-Content -LiteralPath $buildProps -Raw) -replace '<TargetFrameworks>([^;<]+)[^<]*</TargetFrameworks>', '<TargetFramework>$1</TargetFramework>'
+            [System.IO.File]::WriteAllText($buildProps, $single, [System.Text.UTF8Encoding]::new($false))
         }
 
         # .editorconfig: the template belongs to project-setup (sibling skill; same layout in the repository and installed)
@@ -296,9 +305,8 @@ Next steps for library:
         Write-Host @"
 
 Next steps for application:
-  1. Edit Directory.Build.props — set TargetFramework (single, not multi-target)
-  2. Edit Directory.Packages.props — add application packages
-  3. Edit .github/workflows/ci.yml — adjust as needed
+  1. Edit Directory.Packages.props — add application packages
+  2. Edit .github/workflows/ci.yml — adjust as needed
   Run with -UpdatePackages to automatically bump versions in Directory.Packages.props.
 "@ -ForegroundColor Yellow
     }

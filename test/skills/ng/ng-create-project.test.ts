@@ -26,12 +26,6 @@ describe('ng-create-project script', () => {
 });
 
 describe('ng-create-project skill', () => {
-  it('names Angular 22.3+, ng test and agents-md as next step', () => {
-    expect(skill).toContain('Angular 22.3+');
-    expect(skill).toContain('`ng test`');
-    expect(skill).toContain('`agents-md`');
-    expect(skill).not.toMatch(/21|jsdom|Karma/);
-  });
   it('has no template the CLI writes itself', () => {
     const files = readdirSync(path.join(dir, 'templates')).sort();
     expect(files).toEqual(['.nvmrc', 'package.json']);

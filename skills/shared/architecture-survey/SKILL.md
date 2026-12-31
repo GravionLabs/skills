@@ -6,7 +6,7 @@ metadata:
   opencode/autoinvoke: 'false'
 ---
 
-Surveys module shape, which `ratchet` and `ast-grep-rules` (mechanical rules) do not. Adapted from mattpocock/skills `improve-codebase-architecture` and `codebase-design` (MIT). Terms and the deletion test: `references/vocabulary.md`. Input: `/architecture-survey [<area>]`.
+Surveys module shape, which `ratchet` and `ast-grep-rules` (mechanical rules) do not. Terms and the deletion test: `references/vocabulary.md`. Input: `/architecture-survey [<area>]`.
 
 ## Steps
 
@@ -22,4 +22,3 @@ Surveys module shape, which `ratchet` and `ast-grep-rules` (mechanical rules) do
 - Read only. Never apply the refactor, never edit source files, never create an issue before approval.
 - A candidate needs evidence from the code (files, call sites, a failing deletion test). No evidence, no candidate.
 - Tests of the module's interface decide: code that can only be tested through its internals is a candidate.
-- Out of scope: applying the refactor; a schedule (add one later with `/schedule`).

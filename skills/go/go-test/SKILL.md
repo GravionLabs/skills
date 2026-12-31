@@ -1,8 +1,8 @@
 ---
 name: go-test
 description: >
-  Go test rules using go test (testify, t.Parallel, race detector, database
-  and integration tests). Use when writing or running tests in a Go project.
+  Go test rules using go test (testify, database and integration tests).
+  Use when writing or running tests in a Go project.
 ---
 
 ## Test Runner
@@ -16,9 +16,7 @@ Defaults below; override: `implementation`.
 
 Which test for what: `go-implementation` `references/design.md`.
 
-- Integration tests (DB, HTTP, containers) do not run by default; follow the way the project has:
-  - a build tag: first line `//go:build integration`, run with `go test -tags=integration ./...`
-  - an environment variable: `t.Skip` with the name of the variable when it is not set. CI sets it, else the tests are skipped there without anyone noticing
+- Integration tests (DB, HTTP, containers) do not run by default; follow the way the project has: a build tag, or an environment variable with a `t.Skip` that names the variable when it is not set. CI sets it, else the tests are skipped there without anyone noticing
 - A boundary is replaced with a hand-written fake by default, as Go interfaces are small; a mock library only if already in `go.mod`
 - A test that a failed change rolls back also writes the row again under a deadline: a transaction left open still holds the lock
 
@@ -26,5 +24,4 @@ Which test for what: `go-implementation` `references/design.md`.
 
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
-- 🔴 A lone `assert.NotNil(t, got)`, or an `err != nil` check without `errors.Is`/`errors.As` as the only assertion
 - 🟡 A test that simulates a missing tool sets `PATH` to a directory that holds only the tools the test needs (`t.Setenv("PATH", dir)` with `dir` from `t.TempDir()`), never system paths such as `/usr/bin:/bin`: the tool may exist on the CI image and the test turns red there

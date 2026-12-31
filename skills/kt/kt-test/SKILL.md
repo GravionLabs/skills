@@ -21,6 +21,4 @@ Defaults below; override: `implementation`.
 
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
-- 🔴 A lone `assertNotNull(result)` or `assertTrue(result.isSuccess)`
 - 🔴 `Thread.sleep` or `runBlocking` with `delay` to wait for a coroutine
-- 🟡 An instrumented test in `src/androidTest` for logic a `src/test` unit test covers

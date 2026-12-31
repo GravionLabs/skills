@@ -18,8 +18,6 @@ Scaffold a new Angular 22.3+ project with a production-ready baseline. Paths to 
    pwsh scripts/New-AngularProject.ps1 -ProjectName <Name> [-SelectorPrefix app] [-ProjectType app|workspace] [-PackageManager npm|pnpm] [-SkipVitest] [-SkipLint] [-OutputDirectory .]
    ```
 
-   It runs `ng new --style css --ssr false --ai-config none` (no `CLAUDE.md`, no `.mcp.json`; `-SkipVitest` adds `--skip-tests`), merges missing strict options into `tsconfig.json`, pins Node and pnpm, then runs the code-quality setup.
-
 3. Verify: `ng build`, `ng test`
 4. Next step: `AGENTS.md` with the skill `agents-md`
 

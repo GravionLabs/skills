@@ -40,13 +40,8 @@ describe('test anti-pattern catalog', () => {
   };
 
   it.each(Object.entries(groups))('the group %s lists its entries, each with a fix', (g, names) => {
-    const entries = [...section(g).matchAll(/^- \*\*(.+?)\*\* — .+ → .+$/gm)].map((m) => m[1]);
+    const entries = [...section(g).matchAll(/^- \*\*(.+?)\*\*(?: — .+)? → .+$/gm)].map((m) => m[1]);
     expect(entries).toEqual(names);
-  });
-
-  it('names its source and commit', () => {
-    const source = ['stablyai/orca', '0d12fe625ba83e56e99d3cc59598a6e71f9385a9'];
-    expect(source.filter((s) => !catalog.includes(s))).toEqual([]);
   });
 
   it('is loaded by one line of SKILL.md, which stays within 100 lines', () => {

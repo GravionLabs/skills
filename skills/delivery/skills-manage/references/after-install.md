@@ -2,13 +2,11 @@
 
 ## What to commit
 
-| Path                                 | Action                                                                                                                                                                                                                                                                                                                          |
-| :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `skills-lock.json`                   | commit (source and ref per skill; `npx skills update` and `npx skills check` read it)                                                                                                                                                                                                                                           |
-| `.agents/skills/`, `.claude/skills/` | commit (instant context on clone). `.agents/skills/` holds the copies for OpenCode and Copilot; `.claude/skills/` links to them (copies on Windows)                                                                                                                                                                             |
-| `.agents/config.json`                | commit (project config, see [project config](https://github.com/GravionLabs/skills/blob/main/site/usage/project-config.md)). A `.gitignore` line `.agents/*` without exceptions hides it and the installed skills: add `!.agents/skills/`, `!.agents/config.json` and `!.agents/lessons/` below it; the installer prints a note |
+- `skills-lock.json`: commit (source and ref per skill; `npx skills update` and `npx skills check` read it).
+- `.agents/skills/`, `.claude/skills/`: commit (instant context on clone). `.agents/skills/` holds the copies for OpenCode and Copilot; `.claude/skills/` links to them (copies on Windows).
+- `.agents/config.json`: commit (project config, see [project config](https://github.com/GravionLabs/skills/blob/main/site/usage/project-config.md)).
 
-Updates: `/skills-manage update [-g]`, or `npx skills check` (exit 1 when an update exists, usable in CI), `npx skills update` (all) or `npx skills update <name>`.
+Updates: `/skills-manage update [-g]`.
 
 ## Global and project copies
 
@@ -37,5 +35,3 @@ A skill installed both globally (`-g`) and in the project may resolve to the glo
    ```
 
 After a no, tell the user that the old function still hides the launcher until they remove the block themselves. When `pathHint` is set, `.local/bin` is not in `PATH`: relay it (the script never changes `PATH`).
-
-Delivery runs through the `deliver` skill (`/deliver <nr>`, or `node scripts/deliver-loop.mts M<nnn>` for a set), harness-neutral. Settings live under `deliver` in `.agents/config.json`; the session needs `git`, `gh` and the verify commands of the repository's `AGENTS.md` (build, test, format, lint), read from its `## Commands` section.

@@ -1,6 +1,6 @@
 # Capability specs and scenarios
 
-A capability spec describes the current behavior of one capability as requirements with WHEN/THEN scenarios. Loaded via `specs.md`; skeleton: `../templates/capability-spec.md`.
+A capability spec describes the current behavior of one capability as requirements with WHEN/THEN scenarios. Skeleton: `../templates/capability-spec.md`.
 
 ## Layout
 
@@ -25,8 +25,6 @@ One scenario per testable behavior. Scenario names are unique within a spec file
 ## Script
 
 From the project root: `pwsh <skill-dir>/scripts/Get-SpecScenarios.ps1 [-Path <file or folder>...] [-Base <ref>] [-Head <ref>]`. It lists and validates the scenarios; do not parse the Markdown by eye.
-
-Without `-Path` it reads `governance.specDir`. Any format error: exit 1, the JSON is still printed. `-Base <ref>` adds `change` to every scenario and lists `removed[]`; a renamed file counts as removed and added.
 
 ## Rules of a change
 

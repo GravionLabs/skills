@@ -11,8 +11,8 @@ const BUDGET = 8000;
 const REF_BUDGET = 8000;
 const REF_RE = /^(.*?)docs\/agents-md-refs\/.*\.md$/;
 const BASELINE = path.resolve('scripts/ratchets/baselines/agents-md-size.json');
-// Where the ratchet skill's baseline.mts is installed in this repository.
-const HELPER = process.env.RATCHET_BASELINE_HELPER ?? path.resolve('.agents/skills/ratchet/scripts/baseline.mts');
+// The copy of the ratchet skill's baseline.mts beside this script.
+const HELPER = process.env.RATCHET_BASELINE_HELPER ?? path.join(import.meta.dirname, 'baseline.mts');
 const EXCLUDE = /(?:^|\/)(?:node_modules|\.git|dist|build|out|coverage|bin|obj|target|vendor|\.next|\.angular)\//;
 
 function violations(root = '.'): string[] {

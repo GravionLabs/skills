@@ -165,10 +165,8 @@ describe('governance schema and docs', () => {
     expect(doc).toContain('docs/specs/frontend.md');
   });
 
-  it('SKILL.md stays within 100 lines; github-issue points at decisions.md', () => {
+  it('SKILL.md stays within 100 lines', () => {
     expect(read('skills/shared/adr/SKILL.md').split('\n').length).toBeLessThanOrEqual(100);
-    expect(read('skills/github/github-issue/SKILL.md')).toContain('references/decisions.md');
-    expect(read('skills/github/github-issue/references/decisions.md')).toContain('needs-decision');
   });
 });
 

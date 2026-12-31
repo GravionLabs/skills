@@ -18,14 +18,11 @@ Scaffold a new .NET solution with the standard project structure. Paths to `scri
    pwsh scripts/New-Solution.ps1 -SolutionName <Name> -ProjectType <template> -OutputType <library|app> [-UpdatePackages]
    ```
 
-   It creates the solution with the matching CI workflow and runs `dotnet build`.
-
-3. Add any additional packages to `Directory.Packages.props` and reference them without `Version` in the `.csproj`
+3. Add any additional packages to `Directory.Packages.props`
 4. Run `dotnet build` to verify
 
 ## Constraints
 
 - The `wiki` job of the library workflow has `contents: write` and overwrites wiki pages with the same name as a file in `docs/`: name it in the report
-- Workflows reference `GravionLabs/ci` at the major tag `@v<major>` (today `@v1`), never `@main` or a commit SHA
 
 Report: summary, files created, verify command (`dotnet build`).
