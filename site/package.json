@@ -13,7 +13,7 @@
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
     "@astrojs/starlight": "~0.43.4",
-    "@gravionlabs/helix-starlight": "23.23.0",
+    "@gravionlabs/helix-starlight": "23.24.0",
     "astro": "^7.5.3",
     "astro-mermaid": "^2.2.2",
     "mermaid": "^12.4.1",
