@@ -15,7 +15,6 @@ Before changing `skills/<group>/` (or adding a skill, to learn whether it alread
 
 - Before adding, changing, renaming or removing a skill or a group, read `docs/agents-md-refs/skill-changes.md`.
 - Before changing `deliver-loop`, its models, events or run data, or a `host-<host>` adapter, read `docs/agents-md-refs/delivery-loop.md`.
-- Before changing `github-quota` (its `gh` wrapper, log or report), read `docs/agents-md-refs/github-quota.md`.
 - Before you act on a finding of a skills.sh audit (Snyk, Socket, Agent Trust Hub), read `docs/agents-md-refs/audit-findings.md`.
 - Before adding or changing a test, read `docs/agents-md-refs/tests.md` (layout, 15 s time budget per file).
 - Before writing documentation, read `site/README.md` (public pages and internal documents).

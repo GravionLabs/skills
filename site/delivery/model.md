@@ -4,22 +4,21 @@ How work gets from an outcome you want to a release on `main`: the issue levels 
 
 Three repositories make up the model:
 
-| Repository                                                                      | Part                                                                         |
-| :------------------------------------------------------------------------------ | :--------------------------------------------------------------------------- |
-| [GravionLabs/skills](https://github.com/GravionLabs/skills)                     | The delivery: issue conventions, planning, the loop, review, release, retro. |
-| [GravionLabs/agent-events](https://gravionlabs.github.io/agent-events/)         | The event format a run writes and a reader follows.                          |
-| [GravionLabs/poimen](https://gravionlabs.github.io/poimen/guide/objective-runs) | The host: panes, event views, waiting, notifications and grants.             |
+| Repository                                                                      | Part                                                                  |
+| :------------------------------------------------------------------------------ | :-------------------------------------------------------------------- |
+| [GravionLabs/skills](https://github.com/GravionLabs/skills)                     | The delivery: issue conventions, planning, the loop, review, release. |
+| [GravionLabs/agent-events](https://gravionlabs.github.io/agent-events/)         | The event format a run writes and a reader follows.                   |
+| [GravionLabs/poimen](https://gravionlabs.github.io/poimen/guide/objective-runs) | The host: panes, event views, waiting, notifications and grants.      |
 
 ## From an Objective to a release
 
 1. **Objective.** You write an `[Objective]`: an outcome that spans repositories, with the affected repositories, its `Requires:` lines and criteria a person checks.
-2. **Plan.** Optional first: when the way to the outcome is not clear yet, `planner chart` writes a decision map and `planner work` answers its decisions one by one ([guide](../guides/plan-an-issue.md#chart-a-decision-map-first)). `planner` then cuts it into Features in the target repositories, a Feature into PBIs. The Features can get a milestone, the roadmap of each repository ([roadmap](../guides/roadmap.md)).
+2. **Plan.** `planner` cuts it into Features in the target repositories, a Feature into PBIs. The Features can get a milestone, the roadmap of each repository.
 3. **Release branch.** `github-release cut` provides the rolling `release/next` and an open milestone for it.
 4. **Deliver.** One [`deliver-loop`](../guides/deliver.md#the-loop) per repository works the ready PBIs and Bugs: implement, review, merge into `release/next`. The merge sets the milestone of the PBI.
-5. **Retro.** You run `retro --milestone <M>` when you want to learn from the runs.
-6. **Release gate.** The release pull request into `main` comes from the `release-branch.yml` workflow or `github-release finish`. A person reviews and merges it.
-7. **Publish.** `github-release finish` checks the publish run, the tag and the GitHub Release, then the milestone is closed and renamed with the version ([release](../guides/release.md)).
-8. **Objective close.** Run the Objective retro once every repository is released, check the criteria and close the Objective. No skill closes it.
+5. **Release gate.** The release pull request into `main` comes from the `release-branch.yml` workflow or `github-release finish`. A person reviews and merges it.
+6. **Publish.** `github-release finish` checks the publish run, the tag and the GitHub Release, then the milestone is closed and renamed with the version ([release](../guides/release.md)).
+7. **Objective close.** Once every repository is released, check the criteria and close the Objective. No skill closes it.
 
 ## Issue levels and milestones
 
@@ -96,11 +95,7 @@ Every run writes events in the [agent-events](https://gravionlabs.github.io/agen
 
 ## Learning
 
-- **Retro of a milestone:** you run [`retro`](../guides/learn-from-runs.md#after-a-milestone); it reads the events of the runs and GitHub.
-- **Retro at the Objective close:** `retro --objective` once every repository is released; it aggregates the milestone retros ([after an Objective](../guides/learn-from-runs.md#after-an-objective)).
-- **Escaped findings:** problems the loop review approved and something later found. More escaped than requested changes points at the review rules.
-- **Lessons:** short statements about a repository, language or role in `.agents/lessons/`. `retro` drafts them, a person approves them in a pull request, `planner`, `implementation` and `code-review` read them ([lessons](../guides/learn-from-runs.md#lessons)).
-- **Filing:** you tick drafts in the comment, `retro file <comment url>` creates them.
+- **Lessons:** short statements about a repository, language or role in `.agents/lessons/`. A person approves them in a pull request, `planner`, `implementation` and `code-review` read them ([lessons](../guides/learn-from-runs.md)).
 
 ## poimen as the host
 
@@ -113,4 +108,4 @@ Every run writes events in the [agent-events](https://gravionlabs.github.io/agen
 
 ## Next
 
-[Delivery reference](../delivery.md), [deliver issues](../guides/deliver.md), [release a milestone](../guides/release.md), [learn from runs](../guides/learn-from-runs.md).
+[Delivery reference](../delivery.md), [deliver issues](../guides/deliver.md), [release a milestone](../guides/release.md), [lessons](../guides/learn-from-runs.md).

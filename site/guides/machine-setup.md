@@ -22,11 +22,11 @@ The first read of a repository without a local copy syncs all its issues and com
 
 ## GitHub quota
 
-All loops, sessions and terminals of all machines share the quota of your `gh` login. To see which of them uses it, install the `gh` wrapper of pinax on each machine with `github-quota`: [Measure the GitHub quota](github-quota.md).
+All loops, sessions and terminals of all machines share the quota of your `gh` login. To see which of them uses it, install the `gh` wrapper of pinax on each machine with `pinax setup-wrapper` ([gh wrapper](https://gravionlabs.github.io/pinax/gh-wrapper)).
 
 ## poimen settings
 
-[poimen](https://gravionlabs.github.io/poimen/guide/runs) 0.84.0 and newer has no runner built in and does not know the labels of these skills. `/poimen-setup` adds both to `~/.config/poimen/config.json`: the runner `deliver-loop`, the levels `objective` and `pbi`, and `interactive` and `release-test` as labels that need you. It shows the changes first, keeps your own entries and comments, and writes only after your confirmation.
+[poimen](https://gravionlabs.github.io/poimen/guide/runs) 0.84.0 and newer has no runner built in and does not know the labels of these skills. Add both to `~/.config/poimen/config.json` ([settings](https://gravionlabs.github.io/poimen/guide/settings)): the runner `deliver-loop`, the levels `objective` and `pbi`, and `interactive` and `release-test` as labels that need you.
 
 `deliver-loop` takes a milestone by its short name (`M016`). poimen passes the whole title, so a milestone titled `M016 (0.34.0)` is refused; start its issues instead, or the loop in a shell.
 

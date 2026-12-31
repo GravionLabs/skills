@@ -31,8 +31,6 @@ The label `interactive` marks work that needs a person while it is done: a porta
 
 Label `release-test` (together with `pbi`, usually `interactive`) marks the RC test of a milestone: one per milestone, always the last item; the loop never takes it as work.
 
-Decision maps and their PBIs (`decision:<type>`): `references/decision-map.md`.
-
 Legacy titles (`Epic: …`, `Feature: …`, `[EPIC] …`) are still read, never written.
 
 An `[Objective]` sits above the Epic; body, and `Requires:` in `references/objectives.md`; a human closes it, no skill does.

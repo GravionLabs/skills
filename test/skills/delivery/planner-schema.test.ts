@@ -180,16 +180,14 @@ describe('plan.json schema', () => {
     expect(check(fits)).toEqual([]);
   });
 
-  it('accepts an objective plan of level pbi only with decision PBIs (#1399)', () => {
+  it('refuses an objective plan of level pbi', () => {
     const p = {
       ...clone(),
       input_type: 'objective',
       parent_repo: 'o/objectives',
-      items: [{ ...item('p1'), repo: 'o/objectives', labels: ['needs-decision', 'decision:task'] }],
+      items: [{ ...item('p1'), repo: 'o/objectives' }],
       questions: [],
     };
-    expect(check(p)).toEqual([]);
-    p.items[0].labels = ['needs-decision'];
     expect(check(p)).not.toEqual([]);
   });
 

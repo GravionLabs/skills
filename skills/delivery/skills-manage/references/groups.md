@@ -6,7 +6,7 @@ A group is a plugin in `.claude-plugin/marketplace.json` of GravionLabs/skills; 
 | :----------- | :------------------------------------------------------------------------------------------------------------- | :-------------- |
 | `shared`     | `implementation`, `detect-techstack`, `diagnose`, `code-review`, `check-prerequisites`, `project-setup`        | project or `-g` |
 | `github`     | `github-issue`, `github-pull-request`, `github-release`, `github-milestone`, `github-project`, `prepare-issue` | project or `-g` |
-| `delivery`   | `deliver`, `planner`, `grill-me`, `retro`, `skills-manage`; uses `github` and `shared`                         | project or `-g` |
+| `delivery`   | `deliver`, `planner`, `grill-me`, `skills-manage`; uses `github` and `shared`                                  | project or `-g` |
 | `statusline` | `context-statusline` (status line and context warning hook)                                                    | `-g`            |
 | `ts`, `py`   | `<lang>-implementation`, `<lang>-test`, project scaffolding                                                    | per project     |
 | `rs`         | `rs-implementation`, `rs-test`, `rs-build-cache`                                                               | per project     |

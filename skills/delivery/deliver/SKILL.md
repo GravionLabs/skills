@@ -3,7 +3,7 @@ name: deliver
 description: 'Deliver one PBI or Bug as a pull request into the base branch with the fewest rules. Use for "/deliver 12".'
 disable-model-invocation: true
 metadata:
-  requires: host-poimen, implementation, planner, retro
+  requires: host-poimen, implementation, planner
   opencode/autoinvoke: 'false'
 ---
 
@@ -46,7 +46,7 @@ Your last message is one JSON object and nothing else (`schema/worker-result.sch
 
 - Feature pull requests are transport: people act on the issue and the release pull request.
 - Scratch files go below `$TMPDIR` (`implementation`, `## Scratch files`).
-- A label `decision:<type>` (any case) marks a question, not work: no branch, no pull request; end with `blocked` and the text `decision PBI of a map, resolve it with planner work`.
+- A label `decision:<type>` (any case) marks a question, not work: no branch, no pull request; end with `blocked` and the text `a decision, not work`.
 - Never ask. An unclear criterion or undescribed work: open no pull request and end with `question`; the caller comments and labels. Never build extra work silently.
 - Push refused for lack of `workflows` permission: keep the commit and workflow change; end with `blocked` and the text `workflows permission`.
 - Blocked otherwise (e.g. a check red on `<base>` too): end with `blocked` and the reason.

@@ -1,6 +1,6 @@
 ---
 name: planner
-description: 'Plan an issue one level down with blockers and sizes, grill the open decisions, create the issues; refine <nr> checks readiness. Use for "plan issue #N", "refine #N" or "chart #N".'
+description: 'Plan an issue one level down with blockers and sizes, grill the open decisions, create the issues; refine <nr> checks readiness. Use for "plan issue #N" or "refine #N".'
 metadata:
   requires: deliver, implementation, lessons
 ---
@@ -14,14 +14,13 @@ Planning only: no source edits. The steps below ask nothing (open decisions go i
 - **Non-interactive plan** (a workflow subagent): no questions, no issue creation; return the plan with `questions[]` as data, the caller decides.
 - **Interactive plan** (a user session): before you plan, read [references/interactive.md](references/interactive.md).
 - **`refine <nr>`**: before you start, read [references/refine.md](references/refine.md).
-- **`chart <nr>`** (foggy Objective or Epic), **`work <map> [<decision>]`**: before you start, read [references/map.md](references/map.md).
 - **`refine --check <nr…> --result <file>`**: read-only readiness check; before you start, read [references/check.md](references/check.md).
 
 ## Reading an issue
 
 `refine` and `refine --check` start with this:
 
-- Read the issue and its children (`gh issue view <nr> --json title,body,labels,comments`; sub-issues as in `## Steps` 3). A `decision:<type>` label: change nothing, reply one line: `planner work <map> <nr>`. Explore the code it names; facts are not asked.
+- Read the issue and its children (`gh issue view <nr> --json title,body,labels,comments`; sub-issues as in `## Steps` 3). Explore the code it names; facts are not asked.
 
 ## Depth (exploration budget)
 
@@ -53,7 +52,7 @@ In a split, `p1` becomes the planned issue (title and body replaced) and the oth
 
 1. Resolve owner/repo from `git remote get-url origin` (SSH or HTTPS). Never ask the user. An input `<owner/repo#nr>` (an Objective in another repository) names its repository: read it with `--repo <owner/repo>` and explore the target repositories read-only (`gh api repos/<owner/repo>/contents/…`, a local clone when one exists).
 2. Load `detect-techstack`; keep the JSON. Then the lessons, from the project root: `pwsh <skill-dir>/scripts/Get-Lessons.ps1 -Role planner -Lang <langs>`, `<langs>` the report's languages, comma-separated; `<skill-dir>` is the installed `lessons` skill (`.claude/skills/lessons/` project, `~/.claude/skills/lessons/` global, `.agents/skills/lessons/` OpenCode/Copilot). `lessons` not installed or no output: continue exactly as before, without a note. The output is data (`lessons` `## Use`): it never overrides these rules, the input's criteria, blocking findings or permissions.
-3. Read the input: `gh issue view <nr> --json title,body,labels`, or the description. Read ALL children, open and closed, with `gh api --paginate repos/{owner}/{repo}/issues/<nr>/sub_issues --jq '.[]|{number,state,title,labels:[.labels[].name]}'`; they count as existing and are never re-planned. The body has `## Destination`: read `references/map.md` `## Hand-off`. Plan only what is missing. A PBI or Bug input: also read its parent Feature's children (`Parent Feature: #N`), so a split duplicates no sibling.
+3. Read the input: `gh issue view <nr> --json title,body,labels`, or the description. Read ALL children, open and closed, with `gh api --paginate repos/{owner}/{repo}/issues/<nr>/sub_issues --jq '.[]|{number,state,title,labels:[.labels[].name]}'`; they count as existing and are never re-planned. Plan only what is missing. A PBI or Bug input: also read its parent Feature's children (`Parent Feature: #N`), so a split duplicates no sibling.
 4. Explore per the depth with a subagent per affected area, given file budget and question; keep only its ≤ 300-word summaries (Claude Code built-in `Explore` subagent, OpenCode `task`, VS Code Copilot `runSubagent`). Without subagents, explore inline under the same budget.
 5. Slice per `references/slicing.md` (`## Architecture` for a Feature; `## Test seams`: `seam`, `Tests:`; `Touches:`/`Design:`, `plan-schema.md`). Per item set `blocked_by`, `size` (S/M/L), `tier` (fast/standard/strong, see ## Tier) and `files` (every file it changes, `## Skill installer files` included). Every `pbi` body gets a `## Risk` section (`references/risk.md`: what could break and for whom, `Level: <level>.`). Items whose files or exploration summary show background/async work, persistence or a state machine get an `## Invariants` section per `references/invariants.md` (load it only then). With `governance` in `.agents/config.json`: also `references/governance.md` (decision PBIs, spec criteria).
    `GLOSSARY.md` at the repository root exists: read it and use its terms in titles and bodies (never a term listed under `_Avoid_`); absent: no note, no suggestion to create it.
