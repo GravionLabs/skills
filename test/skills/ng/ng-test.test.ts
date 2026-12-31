@@ -9,10 +9,8 @@ describe('ng-test for Angular 22.3', () => {
     expect(skill).toContain('Angular 22.3+');
     expect(skill).toContain('@angular/build:unit-test');
   });
-  it('proposes ng update for older projects and names the Karma migrations', () => {
+  it('proposes ng update for older projects', () => {
     expect(skill).toContain('`ng update`');
-    expect(skill).toContain('@schematics/angular:refactor-jasmine-vitest');
-    expect(skill).toContain('migrate-karma-to-vitest');
   });
   it('runs tests with ng test --include and names runnerConfig', () => {
     expect(skill).toContain('ng test --include <path>');

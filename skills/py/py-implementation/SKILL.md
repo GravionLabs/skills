@@ -5,11 +5,9 @@ metadata:
   requires: implementation
 ---
 
-## Framework
+## uv
 
-- **Format/Lint**: ruff
-- **Type checker**: mypy (optional, in `pyproject.toml`)
-- **uv flags**: `--locked` in CI (fails when `uv.lock` would change), `--frozen` locally; `--no-sync` implies `--frozen`, so never combine the two
+- `--locked` in CI (fails when `uv.lock` would change), `--frozen` locally; `--no-sync` implies `--frozen`, so never combine the two
 
 ## Design
 
@@ -28,4 +26,3 @@ Before a new file, type or package, or a change of more than about 50 lines: rea
 - 🟡 A base class that only declares methods where a `Protocol` fits, or a `Protocol` with no second implementation and no seam
 - 🟡 I/O inside the logic that decides
 - 🟡 A `dict` passed through layers where a `dataclass` (Pydantic at the edge) fits
-- Tests follow `py-test`

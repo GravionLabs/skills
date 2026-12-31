@@ -19,7 +19,6 @@ Defaults below; override: `implementation`.
 
 ## Writing Tests
 
-- The rule: unit tests of a plain `fn` that takes values (the current time too), most tests. The access: the real database, in `tests/it/`, clearly fewer tests, none of the cases of the rule
 - Where possible assert on `Result` values, not on panics
 - A trait boundary you own is replaced with `mockall` or a hand-written fake, both equal; which when: `implementation` `references/test-quality.md`
 - Only when `detect-techstack` reports `frameworks: ["tauri"]`: keep command logic in pure functions and test those; `tauri::test` (mock runtime) is optional for the command wiring; delegate the frontend to `ts-test`
@@ -53,10 +52,5 @@ If the project has a Windows CI job:
 
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
-- 🔴 A spawned process that keeps the environment variables of the tool under test
+- 🔴 A lone `assert!(r.is_ok())`, `#[should_panic]` without `expected`, or only `mockall` `times()` expectations
 - 🟡 A new `tests/*.rs` file where a module in `tests/it/` would do
-- 🔴 A lone `assert!(r.is_ok())`
-- 🔴 `#[should_panic]` without `expected`
-- 🔴 Only `mockall` `times()` expectations, unless the call is the result (a sent message)
-- 🔴 A helper behind `#[cfg(unix)]` used by a test without it, when CI tests on Windows
-- 🟡 A test of a private `fn` (reached by `use super::*`) when the `pub` one covers it

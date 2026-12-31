@@ -12,7 +12,6 @@ The official `dotnet` plugin skills (dependency `dotnet/skills`) cover general C
 - Code in `src/`; Central Package Management, versions only in `Directory.Packages.props`; no prerelease unless requested
 - Nullable enabled; global usings for `System.*` in one file; primary constructors for injected dependencies
 - Library code: `ConfigureAwait(false)` on every `await`; app code: optional
-- XML docs on public API; `<summary>` is one sentence starting with a third-person verb
 - **Aspire**: only when `detect-techstack` reports `frameworks: ["aspire"]`, load `dotnet-aspire`
 
 ## Design
@@ -43,10 +42,8 @@ public static IEndpointRouteBuilder Map<Feature>Endpoints(this IEndpointRouteBui
 ## Review rules
 
 - No `.Result`, `.Wait()`, or `async void` (except event handlers)
-- `CancellationToken` propagated through async call chains
 - Nullable reference types respected
-- `record` for DTOs; dependencies injected through the constructor
-- Tests follow `cs-test` conventions
+- `CancellationToken` propagated through async call chains
 - A reference from the domain to infrastructure (EF Core, ASP.NET Core, a client library): 🔴 where the project states the layers, else 🟡
 - A business rule in an endpoint or controller: 🔴 where the project states the layers, else 🟡
 - 🟡 A generic repository around `DbContext` without a reason

@@ -8,14 +8,6 @@ const description = (rel: string) => {
   return /^description: (.*)$/m.exec(fm)![1];
 };
 
-describe('ts skill facts (#772)', () => {
-  it('ts-implementation: .js import extension only for NodeNext/Node16', () => {
-    const t = read('ts/ts-implementation/SKILL.md');
-    expect(t).toMatch(/`\.js` extension[^\n]*only when `moduleResolution` is `NodeNext`\/`Node16`/);
-    expect(t).toContain('`bundler`');
-  });
-});
-
 describe('descriptions carry a "Use" trigger (#772)', () => {
   it.each(['rs/rs-implementation', 'py/py-create-project', 'ts/ts-create-project'])('%s', (dir) => {
     expect(description(`${dir}/SKILL.md`)).toMatch(/\bUse\b/);

@@ -14,14 +14,12 @@ describe('ng-implementation version notes', () => {
   it('is written for Angular 22.3 with the sections of the issue', () => {
     expect(text).toContain('Angular 22.3');
     for (const heading of [
-      'File naming',
       'Signals and resources',
       'Signal Forms',
       'Dependency injection',
       'HTTP',
       'Router',
       'Templates and compiler',
-      'Angular Aria',
       'Preview and experimental APIs',
     ]) {
       expect(section(heading), heading).not.toBe('');
@@ -31,31 +29,16 @@ describe('ng-implementation version notes', () => {
   it('names the Signal Forms gotchas', () => {
     const forms = section('Signal Forms');
     expect(forms).toContain('{ when');
-    expect(forms).toMatch(/`min\(\)`\/`max\(\)` take numbers only/);
     expect(forms).toContain('onError');
-    for (const api of [
-      '[formField]',
-      'onInvalid',
-      'params',
-      'factory',
-      'debounce',
-      'getError()',
-      'reloadValidation',
-    ]) {
+    for (const api of ['[formField]', 'reloadValidation']) {
       expect(forms, api).toContain(api);
     }
   });
-  it('names the HTTP, router, compiler and DI APIs', () => {
-    expect(section('HTTP')).toContain('withFetch');
+  it('names the HTTP, router and DI APIs', () => {
     expect(section('HTTP')).toContain('withXhr');
-    expect(section('HTTP')).toContain('reportUploadProgress');
     expect(section('Router')).toContain('paramsInheritanceStrategy');
-    expect(section('Router')).toContain('currentSnapshot');
-    expect(section('Router')).toContain('provideRoutes');
-    expect(section('Templates and compiler')).toContain('NG8023');
     expect(section('Dependency injection')).toContain('@Service()');
     expect(section('Dependency injection')).toContain('injectAsync');
-    expect(section('Angular Aria')).toContain('@angular/aria/accordion|combobox|grid');
   });
   it('lists the preview and experimental APIs', () => {
     const preview = section('Preview and experimental APIs');

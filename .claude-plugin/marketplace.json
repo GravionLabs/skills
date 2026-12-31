@@ -147,7 +147,7 @@
     },
     {
       "name": "kt",
-      "description": "Kotlin: implementation conventions and review rules for Android Gradle modules and Tauri Android plugins, JUnit 5 / MockK testing.",
+      "description": "Kotlin: implementation conventions and review rules for Android Gradle modules and Tauri Android plugins, JUnit 4 testing.",
       "source": "./",
       "strict": false,
       "skills": [

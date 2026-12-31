@@ -1,5 +1,5 @@
 // Stylelint config that enforces the design tokens of docs/STYLEGUIDE.md.
-// Copy to the repository root as stylelint.config.mjs (setup-oxc-husky does it). Token rules: ng-implementation references/style-lint.md.
+// Copy to the repository root as stylelint.config.mjs (setup-oxc-husky does it).
 // Former Biome CSS rules: no duplicate properties, no unknown pseudo-elements (ng-deep allowed).
 const guide = 'See docs/STYLEGUIDE.md.';
 
