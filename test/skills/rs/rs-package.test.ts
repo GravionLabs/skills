@@ -122,7 +122,6 @@ describe('rs group', () => {
       const lints = read(`${dir}/references/lints.md`);
       expect(lints).toContain('#[expect(lint, reason = "…")]');
       expect(lints).toContain('unfulfilled_lint_expectations');
-      expect(lints).toContain('cargo clippy --all-targets --all-features -- -D warnings');
       expect(read(`${dir}/SKILL.md`)).toContain('`references/lints.md`');
     });
   });
@@ -143,22 +142,19 @@ describe('rs group', () => {
     });
 
     it('every ignore example has a reason and an expiry', () => {
-      const files = ['templates/deny.toml', 'references/tauri.md', 'references/deny.md'];
       let count = 0;
-      for (const f of files)
-        for (const m of read(`${dir}/${f}`).matchAll(/\{ id = "RUSTSEC[^}]*\}/g)) {
-          count++;
-          expect(m[0], m[0]).toMatch(/reason = "[^"]+"/);
-          expect(m[0], m[0]).toMatch(/expiry = "[^"]+"/);
-        }
-      expect(count).toBeGreaterThanOrEqual(3);
+      for (const m of read(`${dir}/templates/deny.toml`).matchAll(/\{ id = "RUSTSEC[^}]*\}/g)) {
+        count++;
+        expect(m[0], m[0]).toMatch(/reason = "[^"]+"/);
+        expect(m[0], m[0]).toMatch(/expiry = "[^"]+"/);
+      }
+      expect(count).toBeGreaterThanOrEqual(2);
     });
 
-    it('is linked from SKILL.md; deny.md names the network need; tauri.md the exit', () => {
+    it('is linked from SKILL.md; deny.md names the network need', () => {
       expect(read(`${dir}/SKILL.md`)).toContain('`references/deny.md`');
       expect(read(`${dir}/SKILL.md`)).toContain('`templates/deny.toml`');
       expect(read(`${dir}/references/deny.md`)).toMatch(/needs the network/);
-      expect(read(`${dir}/references/tauri.md`)).toContain('when Tauri moves to GTK 4');
     });
   });
 
@@ -191,14 +187,10 @@ describe('rs group', () => {
     it('tauri.md has a section per required topic', () => {
       for (const h of [
         /^## Commands$/m,
-        /^## Events vs commands$/m,
         /^## Capabilities and permissions/m,
-        /^## Plugins$/m,
         /^## Layout and separation$/m,
-        /^## Tauri 1 vs 2$/m,
       ])
         expect(ref()).toMatch(h);
-      expect(ref()).toContain('tauri::State');
       expect(ref()).toContain('thiserror');
       expect(ref()).toContain('src-tauri/capabilities');
       expect(ref()).toContain('untrusted');

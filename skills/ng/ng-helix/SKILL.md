@@ -4,44 +4,25 @@ description: 'Build or modify Angular UI with Helix components (@gravionlabs/hel
 license: MIT
 ---
 
-## Basic Rules
+## Before a change
 
-- Verify the package and version first: `npm ls @gravionlabs/helix-ui`
-- Inputs and outputs: read them on the component's Helix page, linked in `references/components.md`; offline, in the type declarations in `node_modules/@gravionlabs/helix-ui`. The installed types win over the page
-- Before writing or reviewing templates and component CSS → read `references/controls.md`: no raw controls, and which element to use for a need (binding)
-- UX: read [Helix UX rules](https://github.com/GravionLabs/helix/blob/main/docs/UX-RULES.md) and, when it exists, the app's `docs/STYLEGUIDE.md`
-- All components are standalone: add each class to the component's `imports`
-- Import from `@gravionlabs/helix-ui`; the chart from `/chart`, validators from `/validators`
-- Load `styles.css` and `tokens.css` of the package once, globally
+- Read the style guide that ships with the installed package, `node_modules/@gravionlabs/helix-ui/styleguide/STYLEGUIDE.md`: it is binding and says which of its other files a form, a dialog, a color or a control needs. A version without that folder: [the guide on GitHub](https://github.com/GravionLabs/helix/blob/main/docs/styleguide/STYLEGUIDE.md). The app's own `docs/STYLEGUIDE.md` extends it.
+- Take inputs and outputs from the [component page](https://github.com/GravionLabs/helix/blob/main/docs/components/README.md). The type declarations of the installed package win over the page.
 
-## References
+| Need                                       | Read                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| App shell, status bar, layout of a web app | [Helix App](https://github.com/GravionLabs/helix/blob/main/docs/HELIX-APP.md)        |
+| Tauri app, updates                         | [Helix Tauri](https://github.com/GravionLabs/helix/blob/main/docs/HELIX-TAURI.md)    |
+| Tokens, dark mode, density                 | [Theming](https://github.com/GravionLabs/helix/blob/main/docs/THEMING.md)            |
+| Lint preset, allowlist, migration          | [Lint](https://github.com/GravionLabs/helix/blob/main/docs/LINT.md)                  |
+| Component harnesses for tests              | [Testing](https://github.com/GravionLabs/helix/blob/main/docs/components/testing.md) |
 
-Load the file for the task at hand. Paths are relative to this skill's directory.
+## Tests
 
-| Topic         | File                       | Load when                                                                     |
-| ------------- | -------------------------- | ----------------------------------------------------------------------------- |
-| Controls      | `references/controls.md`   | Writing or reviewing templates and component CSS                              |
-| Lint preset   | `references/lint.md`       | Installing or configuring `@gravionlabs/helix-lint` and its fast checks       |
-| Components    | `references/components.md` | Which component, class, entry point or Helix page a need takes; its inputs    |
-| Recipes       | `references/recipes.md`    | Building a form field, form, dialog, confirmation, path field or list of rows |
-| Desktop frame | `references/desktop.md`    | Building the app shell or status bar, a Tauri app, or showing updates         |
-| Migration     | `references/migration.md`  | Migrating an app from raw controls, adding the lint preset or its allowlist   |
-| Testing       | `references/testing.md`    | Tests of Helix-based components                                               |
-| Theming       | `references/theming.md`    | Colors, spacing, font sizes, dark mode, density, theme preset                 |
+- jsdom has no layout, so a dialog finds nothing to focus: in specs that check focus, mock `HTMLElement.prototype.getClientRects` to return one rectangle.
+- A button with `[loading]` stays enabled and keeps the focus: assert `aria-busy`, not `disabled`.
 
 ## Review rules
 
-The rules and the element for each need: `references/controls.md`.
-
-- 🔴 A raw `<button>`, `<input>`, `<select>`, `<textarea>` or `<progress>` without a Helix directive
-- 🟡 Component CSS that styles controls, instead of the inputs of the control or the theme tokens
-- 🔴 An app that sets the background, border or text color of a control, or a component color token (`--h-button-*`, `--h-checkbox-*`, `--h-form-field-*`) of one: use a theme role, or `helixAllow` with a reason (`references/controls.md`)
-
-## Gotchas
-
-- **`hxDialogFooter` works only inside `<hx-dialog>`**: a component opened by `HxDialogService` renders its actions in its own template
-- **Confirmations need a host**: without `<hx-confirm-dialog />` (or `<hx-confirm-popup />` for a `target`) in the app, nothing is shown
-- **`hx-field` holds exactly one control** (`hx-input`, `hx-checkbox`, `hx-radio`, `hx-switch`, `hx-select`); an input group is not supported inside it
-- **Error text**: with Signal Forms `hx-field` shows the `message` of the first error, so give every rule one; Reactive and template-driven errors have no text, set `error` on the field
-- **Helix `Validators` are not Angular's**: their errors are keyed by `ValidatorKey`, and the field does not see `required` from them (set `required`)
-- **`hx-select` id and description**: `inputId`, `ariaLabel`, `ariaDescribedby`, not the native attributes
+- 🔴 In an app without `@gravionlabs/helix-lint`, where no linter reports it: a raw `<button>`, `<input>`, `<select>`, `<textarea>` or `<progress>` without a Helix directive, a raw color or font size, or app CSS that sets the color of a control
+- 🟡 A `helixAllow` entry whose reason does not explain the exception

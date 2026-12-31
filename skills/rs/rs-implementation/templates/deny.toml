@@ -11,6 +11,9 @@ version = 2
 # expiry the advisory is reported again.
 ignore = [
   # { id = "RUSTSEC-0000-0000", reason = "not reachable: we do not call the affected API; upstream fix pending", expiry = "2027-06-30" },
+  # Tauri 2 on Linux pulls in the unmaintained GTK 3 bindings: cargo-deny reports RUSTSEC-2024-0411 to RUSTSEC-2024-0420.
+  # Add one entry for each that it prints, only while the dependency is there:
+  # { id = "RUSTSEC-2024-0415", reason = "gtk (GTK 3 bindings) unmaintained; pulled in by tao/wry, no GTK 4 release yet. Exit: when Tauri moves to GTK 4", expiry = "2027-06-30" },
 ]
 
 [licenses]

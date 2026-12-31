@@ -5,7 +5,6 @@
 - Workspaces: shared dependency versions in `[workspace.dependencies]`
 - Workspace root `Cargo.toml` of a new project: `[profile.dev] debug = "line-tables-only"` and `[profile.dev.package."*"] debug = false`
 - A new dependency gets only the features in use (`default-features = false` where the defaults pull more)
-- Integration tests: one binary per crate, `tests/it/main.rs` with a `mod` per topic, no `tests/<topic>.rs` (`rs-test`)
 
 ## Errors
 

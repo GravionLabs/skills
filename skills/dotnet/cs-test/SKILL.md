@@ -23,7 +23,5 @@ Defaults below; override: `implementation`.
 
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
-- 🔴 A lone `result.ShouldNotBeNull()`
-- 🔴 Only `Received()` checks on an NSubstitute substitute, unless the call is the result (a sent message)
-- 🔴 `Should.Throw<Exception>(…)` without the specific exception type
+- 🔴 A lone `result.ShouldNotBeNull()`, only `Received()` checks on a substitute, or `Should.Throw<Exception>(…)` without the specific type
 - 🟡 Reflection or `InternalsVisibleTo` to reach private state

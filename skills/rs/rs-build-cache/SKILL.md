@@ -3,7 +3,7 @@ name: rs-build-cache
 description: 'Set up and check kache, the Rust build cache shared by worktrees (shim, daemon, copy-on-write). Use for "set up kache", "check the build cache", slow builds in new worktrees or a huge target/.'
 ---
 
-Sets up [kache](https://github.com/kunobi-ninja/kache) on a machine and checks that new worktrees get their dependencies as copy-on-write clones. Paths to `scripts/` and `references/` are relative to this skill's directory.
+Sets up [kache](https://github.com/kunobi-ninja/kache) on a machine and checks that new worktrees get their dependencies as copy-on-write clones. Paths to `scripts/` are relative to this skill's directory.
 
 ## Prerequisites
 
@@ -40,9 +40,8 @@ Sets up [kache](https://github.com/kunobi-ninja/kache) on a machine and checks t
 
 ### 3. Copy-on-write
 
-7. With kache: do not clone `target/` by hand. In a new worktree kache clones the dependency units itself and leaves out the workspace crates, which a clone could make wrong.
+7. Never clone or link a `target/` by hand, with or without kache: cargo takes the workspace crates of the clone as fresh and runs the code of the other worktree. In a new worktree kache clones the dependency units itself.
 8. The check says the filesystem has no copy-on-write (ext4, NTFS) → kache still works, but every worktree costs full disk space. Name the option of a btrfs or XFS volume (Windows: a Dev Drive) that holds both the repositories and the cache; never move them unasked.
-9. kache cannot be used on the machine and the user wants a warm `target/` → read `references/clone-target.md` first and follow it exactly: a plain clone can run the code of the other worktree.
 
 ## Gotchas
 

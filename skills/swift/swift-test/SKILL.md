@@ -34,8 +34,7 @@ If the test needs a fake or tests `async` code, read `references/fakes-and-async
 
 Bar for a new test: `implementation` `references/test-quality.md`; catalog: `code-review` `references/test-antipatterns.md`. Forms here:
 
-- 🔴 A lone `#expect(result != nil)` or `XCTAssertNotNil(result)`
-- 🔴 Only call counts of a fake asserted, no assertion on a result or state, unless the call is the result (a sent message)
+- 🔴 A lone `#expect(result != nil)`, or only call counts of a fake asserted
 - 🔴 `Task.sleep` or `sleep` to wait for work to finish; await it or use `confirmation`
 - 🟡 A new `XCTestCase` where no dependency needs XCTest
 - 🟡 `.serialized` to hide shared mutable state
