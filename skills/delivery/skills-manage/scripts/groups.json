@@ -6,9 +6,6 @@
     "handoff",
     "host-poimen",
     "planner",
-    "poimen-setup",
-    "retro",
-    "roadmap",
     "skills-manage"
   ],
   "dotnet": [
@@ -23,9 +20,7 @@
     "github-pages",
     "github-project",
     "github-pull-request",
-    "github-quota",
     "github-release",
-    "github-triage",
     "github-workflow-lint",
     "prepare-issue"
   ],

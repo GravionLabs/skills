@@ -13,7 +13,6 @@ describe('planner help', () => {
   it('covers modes, depths, output levels, split approval and governance', () => {
     for (const s of [
       'refine <nr>',
-      'chart <nr>',
       'quick',
       'standard',
       'deep',

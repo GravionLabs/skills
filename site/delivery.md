@@ -29,7 +29,7 @@ The loop starts `/deliver` (implement, on the tier of the issue) and `/deliver-r
 
 ## Release pull request
 
-The loop opens no release pull request and runs no retro. The `release-branch.yml` workflow and `github-release` hold the release ([release guide](guides/release.md)); `/retro` is started by hand ([learn from runs](guides/learn-from-runs.md)).
+The loop opens no release pull request. The `release-branch.yml` workflow and `github-release` hold the release ([release guide](guides/release.md)).
 
 ## Progress events
 

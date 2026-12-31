@@ -28,7 +28,7 @@ export type TrackedIssue = {
 
 /** Labels that hold an item back: the loop never starts it (`Tracker.waitReason`, `planObjective`). */
 export const HOLD_LABELS = ['needs-decision', 'needs-refinement', 'interactive', 'release-test'];
-/** A decision PBI of a map is a question, not work: any label `decision:<type>` holds it back (#1397). */
+/** A decision is a question, not work: any label `decision:<type>` holds it back (#1397). */
 export const DECISION_PREFIX = 'decision:';
 
 /** The label that holds an item back: a hold label or a `decision:<type>` label (any case), else undefined. */

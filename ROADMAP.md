@@ -1,13 +1,13 @@
 # Roadmap
 
-Order of work and release assignment for the open issues. Written 2026-10-30 after the move from GravionLabs/apm-hub (archived by #21). The generated blocks (between `roadmap:begin` and `roadmap:end` comments) are written by the `roadmap` skill and are not edited by hand; everything around them is hand-written.
+Order of work and release assignment for the open issues. Written 2026-10-30 after the move from GravionLabs/apm-hub (archived by #21). The generated blocks (between `roadmap:begin` and `roadmap:end` comments) were written by the former `roadmap` skill, last on 2026-11-20; everything around them is hand-written.
 
 <!-- roadmap:begin intro -->
 
 Updated 2026-11-15. Last release `v4.3.1`.
 <!-- roadmap:end -->
 
-Work runs on `release/next`, the release PR into `main` is the human review point. A GitHub milestone is a release: it is named `M<n>` while open (also `M<n> <Topic>` for a topic) and renamed `M<n> (x.y.z)` or `M<n> <Topic> (x.y.z)` when released. The milestones of 1.0.2 to 1.6.0 below keep their legacy `x.y.z` titles; the `x.y.z` sections of this file are the releases. `/github-milestone current` shows the one being worked on, `list` all of them, `/roadmap` plans and writes the generated sections.
+Work runs on `release/next`, the release PR into `main` is the human review point. A GitHub milestone is a release: it is named `M<n>` while open (also `M<n> <Topic>` for a topic) and renamed `M<n> (x.y.z)` or `M<n> <Topic> (x.y.z)` when released. The milestones of 1.0.2 to 1.6.0 below keep their legacy `x.y.z` titles; the `x.y.z` sections of this file are the releases. `/github-milestone current` shows the one being worked on, `list` all of them.
 
 History: apm-hub 2.x and 3.x are in the [apm-hub roadmap](https://github.com/GravionLabs/apm-hub/blob/main/ROADMAP.md). A bare `#<n>` here is an issue of GravionLabs/skills.
 

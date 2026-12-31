@@ -36,7 +36,7 @@ By default `Format-Changed.ps1 -Language <lang>` (in `scripts/` of the `implemen
 {
   "models": {
     "tiers": { "claude": { "strong": "claude-opus-5-5" } },
-    "roles": { "retro": "fast" }
+    "roles": { "planner": "standard" }
   }
 }
 ```
