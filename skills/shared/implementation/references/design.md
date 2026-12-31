@@ -6,7 +6,7 @@ Loaded by `SKILL.md` `## Design`, before the first edit. They hold in every lang
 
 When rules collide, the first of these wins:
 
-1. An ADR or `AGENTS.md` of the project (and the files it refers to).
+1. An ADR or an `AGENTS.md` of the project.
 2. The `<lang>-implementation` or `<lang>-test` skill.
 3. This file.
 

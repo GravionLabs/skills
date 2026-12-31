@@ -29,8 +29,11 @@ describe('agents-md check-agents-md-size-ratchet.mts', () => {
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ratchet-agents-md-'));
     write('AGENTS.md', 9000);
-    write('pkg/AGENTS.md', 8000);
+    write('pkg/AGENTS.md', 2000);
     write('node_modules/dep/AGENTS.md', 20000);
+    write('test/fixtures/a/AGENTS.md', 20000);
+    write('skills/s/SKILL.md', 10);
+    write('skills/s/templates/AGENTS.md', 20000);
   });
   afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -45,26 +48,32 @@ describe('agents-md check-agents-md-size-ratchet.mts', () => {
     write('AGENTS.md', 9100);
     expect(run().status).toBe(1);
     write('AGENTS.md', 9000);
-    write('pkg/AGENTS.md', 8001);
+    write('pkg/AGENTS.md', 2001);
     expect(run().status).toBe(1);
   });
 
-  it('keeps an entry per over-budget reference file: growth fails, shrinking is stale', () => {
-    const ref = 'docs/agents-md-refs/a.md';
-    write(ref, 8500);
-    write('pkg/docs/agents-md-refs/b.md', 8000);
-    write('other/docs/agents-md-refs/c.md', 9000); // no AGENTS.md beside it: not a reference file
+  it('keeps an entry per file of a folder over its limit: growth fails, shrinking is stale', () => {
+    write('pkg/AGENTS.md', 2500);
     run('--init');
     expect(JSON.parse(fs.readFileSync(baseline(), 'utf8'))).toEqual({
       'AGENTS.md': 9000,
-      [ref]: 8500,
+      'pkg/AGENTS.md': 2500,
     });
-    write(ref, 8600);
+    write('pkg/AGENTS.md', 2600);
     expect(run().status).toBe(1);
-    write(ref, 8400);
+    write('pkg/AGENTS.md', 2400);
     expect(run().status).toBe(1);
     expect(run('--prune').status).toBe(0);
     expect(run().status).toBe(0);
+  });
+
+  it('fails while docs/agents-md-refs/ exists, also with --init', () => {
+    write('docs/agents-md-refs/a.md', 10);
+    const r = run('--init');
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('then delete docs/agents-md-refs');
+    fs.rmSync(path.join(tmp, 'docs'), { recursive: true });
+    expect(run('--init').status).toBe(0);
   });
 
   it('fails as stale when a file shrank, until pruned, and needs no entry within the budget', () => {

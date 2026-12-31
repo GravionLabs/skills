@@ -1,6 +1,6 @@
 # GravionLabs skills — Project Instructions
 
-GravionLabs/skills is a collection of agent **skills** installed with `npx skills`. Read [AGENTS.md](../AGENTS.md) for the rules and checks and what to read before a change; the group/skill table is in [README.md](../README.md).
+GravionLabs/skills is a collection of agent **skills** installed with `npx skills`. Read [AGENTS.md](../AGENTS.md) for the rules and checks; the group/skill table is in [README.md](../README.md).
 
 ## Code review guidelines
 

@@ -23,7 +23,7 @@
     },
     {
       "name": "agents-md",
-      "command": "node skills/shared/agents-md/scripts/check-agents-md.mts",
+      "command": "node skills/shared/agents-md/scripts/check-agents-md.mts --exclude evals",
       "fast": true
     },
     {

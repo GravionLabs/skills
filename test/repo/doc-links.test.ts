@@ -94,9 +94,9 @@ const readRepo = (file: string): string | null => {
 };
 
 describe('links to the documentation site (#1083)', () => {
-  const files = ['README.md', ...['site', 'skills', 'docs/agents-md-refs'].flatMap(markdownFiles)];
+  const files = ['README.md', ...['site', 'skills'].flatMap(markdownFiles)];
 
-  it('no page, skill or reference links a removed page or section', () => {
+  it('no page and no skill links a removed page or section', () => {
     expect(files.flatMap((f) => brokenLinks(f, readRepo(f) as string, readRepo))).toEqual([]);
   });
 

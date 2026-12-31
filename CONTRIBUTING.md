@@ -1,6 +1,6 @@
 # Contributing to GravionLabs/skills
 
-Thanks for contributing. GravionLabs/skills is a library of reusable **skills**, installed with `npx skills` and usable from Claude Code, OpenCode and GitHub Copilot. [AGENTS.md](AGENTS.md) holds the rules every task needs and names what to read before changing a skill ([skill changes](docs/agents-md-refs/skill-changes.md)); this file covers the contribution workflow.
+Thanks for contributing. GravionLabs/skills is a library of reusable **skills**, installed with `npx skills` and usable from Claude Code, OpenCode and GitHub Copilot. [AGENTS.md](AGENTS.md) holds the rules every task needs, the `AGENTS.md` of `skills/` and of `test/` those of their folder; this file covers the contribution workflow.
 
 ## What belongs here
 
@@ -23,9 +23,9 @@ The repo uses pnpm (`pnpm-lock.yaml`) only.
 
 ## Adding or changing a skill
 
-1. Follow the steps of [skill changes](docs/agents-md-refs/skill-changes.md) and the [skill writing rules](skills/skill-tooling/skill-write/references/skill-writing-rules.md).
+1. Write the skill with the `skill-write` skill and its [skill writing rules](skills/skill-tooling/skill-write/references/skill-writing-rules.md).
 2. List the skill: `node scripts/check-marketplace.mjs --fix` writes `marketplace.json` and `groups.json` from the folders.
-3. Run the checks [AGENTS.md](AGENTS.md#checks) names; where a test lives is in [tests](docs/agents-md-refs/tests.md).
+3. Run the checks [AGENTS.md](AGENTS.md#checks) names.
 4. Open a PR with a conventional-commit title (`feat(py): …`, `fix(github): …`); the changelog is generated from the commit messages with git-cliff. Every PR closes an issue (`Closes #n` in the body), also docs, roadmap and sync PRs; only release PRs from `release/**` are exempt. Open an issue first when there is none.
 
 ## Dogfooding: project skills

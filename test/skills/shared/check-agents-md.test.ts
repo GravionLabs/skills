@@ -26,19 +26,16 @@ describe('check-agents-md.mts', () => {
     }
     return dir;
   };
-  const ref = 'docs/agents-md-refs/release.md';
+  const REFS = 'docs/agents-md-refs';
 
-  it('a file within budget with a conditioned reference passes', () => {
-    const dir = repo('ok', {
-      'AGENTS.md': `# P\n\n## Read before\n\n- Before changing the release, read \`${ref}\`.\n`,
-      [ref]: '# Release\n',
-    });
+  it('a root file and a file in a folder within their limits pass', () => {
+    const dir = repo('ok', { 'AGENTS.md': '# P\n', 'tests/AGENTS.md': 'x'.repeat(2000) });
     const r = run(dir);
     expect(r.status).toBe(0);
-    expect(r.out).toMatch(/^AGENTS\.md: \d+ \/ 8000$/m);
+    expect(r.out).toBe('AGENTS.md: 4 / 8000\ntests/AGENTS.md: 2000 / 2000\n');
   });
 
-  it('a file over the budget exits 1 and names path and size; --budget overrides', () => {
+  it('a root file over the budget exits 1 and names path and size; --budget overrides', () => {
     const dir = repo('over', { 'AGENTS.md': 'x'.repeat(8001) });
     const r = run(dir);
     expect(r.status).toBe(1);
@@ -46,59 +43,60 @@ describe('check-agents-md.mts', () => {
     expect(run(dir, '--budget', '9000').status).toBe(0);
   });
 
-  it('reports an unreferenced file, a reference without condition and a missing target', () => {
-    const dir = repo('bad', {
-      'AGENTS.md': [
-        'See `docs/agents-md-refs/nocond.md` for details.',
-        'Before X, read `docs/agents-md-refs/gone.md`.',
-        '',
-      ].join('\n'),
-      'docs/agents-md-refs/nocond.md': '# a\n',
-      'docs/agents-md-refs/orphan.md': '# b\n',
-      'packages/a/AGENTS.md': 'x'.repeat(8100),
-      'node_modules/p/AGENTS.md': 'x'.repeat(9000),
-      '.wt/AGENTS.md': 'x'.repeat(9000),
+  it('a file in a folder over 2,000 characters fails, also with a higher --budget', () => {
+    const dir = repo('nested', { 'AGENTS.md': '# P\n', 'packages/a/AGENTS.md': 'x'.repeat(2001) });
+    const r = run(dir, '--budget', '9000', '--json');
+    expect(r.status).toBe(1);
+    const report = JSON.parse(r.out);
+    expect(report.problems).toMatchObject([{ kind: 'over-budget', file: 'packages/a/AGENTS.md' }]);
+    expect(report.files).toContainEqual({
+      path: 'packages/a/AGENTS.md',
+      characters: 2001,
+      budget: 2000,
+      overBudget: true,
+    });
+  });
+
+  it('counts no fixture, template, skill, dependency, dot folder or excluded folder', () => {
+    const big = 'x'.repeat(9000);
+    const dir = repo('skipped', {
+      'AGENTS.md': '# P\n',
+      'skills/AGENTS.md': '# Skills\n',
+      'skills/g/s/SKILL.md': '---\nname: s\n---\n',
+      'skills/g/s/AGENTS.md': big,
+      'skills/g/s/assets/AGENTS.md': big,
+      'test/fixtures/a/AGENTS.md': big,
+      'internal/testdata/AGENTS.md': big,
+      'templates/AGENTS.md': big,
+      'node_modules/p/AGENTS.md': big,
+      '.wt/AGENTS.md': big,
+      'evals/case/skeleton/AGENTS.md': big,
+    });
+    expect(run(dir).status).toBe(1);
+    const r = run(dir, '--exclude', 'evals/', '--json');
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.out).files.map((f: { path: string }) => f.path)).toEqual([
+      'AGENTS.md',
+      'skills/AGENTS.md',
+    ]);
+  });
+
+  it('fails while a folder of reference files exists, at the root or in a package', () => {
+    const dir = repo('refs', {
+      'AGENTS.md': '# P\n',
+      [`${REFS}/release.md`]: '# Release\n',
+      [`pkg/${REFS}/build.md`]: '# Build\n',
     });
     const r = run(dir, '--json');
     expect(r.status).toBe(1);
-    const report = JSON.parse(r.out);
-    const kinds = report.problems.map((p: { kind: string; file: string }) => `${p.kind} ${p.file}`);
-    expect(kinds.sort()).toEqual([
-      'missing AGENTS.md',
-      'no-condition AGENTS.md',
-      'over-budget packages/a/AGENTS.md',
-      'unreferenced docs/agents-md-refs/orphan.md',
-    ]);
-    expect(report.files.map((f: { path: string }) => f.path)).toEqual([
-      'AGENTS.md',
-      'packages/a/AGENTS.md',
-      'docs/agents-md-refs/nocond.md',
-      'docs/agents-md-refs/orphan.md',
-    ]);
-    expect(report.ok).toBe(false);
-  });
-
-  it('counts reference files against their own budget; --ref-budget overrides', () => {
-    const nested = 'pkg/docs/agents-md-refs/build.md';
-    const dir = repo('refs', {
-      'AGENTS.md': `Before changing the release, read \`${ref}\`.\n`,
-      [ref]: 'x'.repeat(8001),
-      'pkg/AGENTS.md': `Before building, read \`docs/agents-md-refs/build.md\`.\n`,
-      [nested]: 'x'.repeat(8000),
-    });
-    const r = run(dir);
-    expect(r.status).toBe(1);
-    expect(r.out).toContain(`${ref}: 8001 / 8000`);
-    expect(r.out).toContain(`${nested}: 8000 / 8000`);
-    const report = JSON.parse(run(dir, '--json').out);
-    expect(report.problems).toMatchObject([{ kind: 'ref-over-budget', file: ref }]);
-    expect(report.files).toContainEqual({
-      path: ref,
-      characters: 8001,
-      budget: 8000,
-      overBudget: true,
-    });
-    expect(run(dir, '--ref-budget', '8001').status).toBe(0);
+    const kinds = JSON.parse(r.out).problems.map(
+      (p: { kind: string; file: string }) => `${p.kind} ${p.file}`,
+    );
+    expect(kinds.sort()).toEqual([`reference-files ${REFS}`, `reference-files pkg/${REFS}`]);
+    expect(run(dir).out).toContain(`then delete ${REFS}`);
+    fs.rmSync(path.join(dir, REFS), { recursive: true });
+    fs.rmSync(path.join(dir, 'pkg/docs'), { recursive: true });
+    expect(run(dir).status).toBe(0);
   });
 
   const hinted = (dir: string): string[] =>
@@ -115,13 +113,12 @@ describe('check-agents-md.mts', () => {
     expect(r.out).toMatch(/^hint AGENTS\.md:3: "no code yet" .+delete the statement/m);
   });
 
-  it('hints at sentences in root, nested and reference files', () => {
+  it('hints at sentences in the root file and in a file of a folder', () => {
     const dir = repo('sentence', {
-      'AGENTS.md': `# P\n\nModel and format So Far.\nBefore a release, read \`${ref}\`.\n`,
+      'AGENTS.md': '# P\n\nModel and format So Far.\n',
       'pkg/AGENTS.md': 'Export is not yet built.\n',
-      [ref]: '# Release\n\nSigning is not implemented yet.\n',
     });
-    expect(hinted(dir)).toEqual(['AGENTS.md:3', 'pkg/AGENTS.md:1', `${ref}:3`]);
+    expect(hinted(dir)).toEqual(['AGENTS.md:3', 'pkg/AGENTS.md:1']);
   });
 
   it('gives no hint inside code fences, also nested ones', () => {
@@ -152,8 +149,9 @@ describe('check-agents-md.mts', () => {
     expect(hinted(dir)).toEqual([]);
   });
 
-  it.each(['--budget', '--ref-budget'])('rejects a bad %s', (option) => {
-    expect(run(tmp, option, 'x').status).toBe(2);
+  it('rejects a bad --budget and an unknown option', () => {
+    expect(run(tmp, '--budget', 'x').status).toBe(2);
+    expect(run(tmp, '--ref-budget', '9000').status).toBe(2);
   });
 
   it('without a repository argument it uses the git toplevel', () => {

@@ -52,7 +52,7 @@ A `pbi` or `bug` body that adds code has one line in its Technical notes, one or
 
 The middle part names what decides with values in and values out, and the interface or caller between it and the database, network, clock or UI; code without I/O says `no I/O`. The boundary is what must stay true, for example which module does not import which, or which interface stays the only entry. An older line without the middle part stays valid. The line is needed for size M or L, and for size S that adds a file or a type. Documents or configuration only: no line.
 
-Before you write it, look at the size and the responsibilities of the existing files in `Touches:`. The limit of a repository is one it states (`AGENTS.md` or a file it refers to, an ADR, the config of a check such as a line limit), never a number of your own. When a file is the wrong place for the new code, or is above that limit:
+Before you write it, look at the size and the responsibilities of the existing files in `Touches:`. The limit of a repository is one it states (an `AGENTS.md`, an ADR, the config of a check such as a line limit), never a number of your own. When a file is the wrong place for the new code, or is above that limit:
 
 - name a new file in `Design:` and in `Touches:`, or
 - when the new code only fits after existing code is moved, plan a small `refactor:` item first, which `blocked_by` puts before this one.

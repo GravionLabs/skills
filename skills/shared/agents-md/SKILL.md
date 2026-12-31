@@ -1,65 +1,50 @@
 ---
 name: agents-md
-description: 'Structure, size and maintain an AGENTS.md: character budget, reference files, admission rule for new rules. Use for "write AGENTS.md", "AGENTS.md is too big" or "add a rule to AGENTS.md".'
+description: 'Structure and size the AGENTS.md of a repository: a root file with a budget, short files in folders, no reference files. Use for "write AGENTS.md", "AGENTS.md is too big", "where does this rule go".'
 metadata:
   requires: ratchet
 ---
 
-`AGENTS.md` holds only the rules every task needs. Everything else lives in reference files that `AGENTS.md` names with the condition for reading them.
+A repository has one `AGENTS.md` at its root for what almost every task needs, and a short `AGENTS.md` in a folder for what holds only there. It has no reference files that an `AGENTS.md` tells a session to read.
 
 ## When to use
 
-- A repository has no `AGENTS.md`, or its `AGENTS.md` is over budget or is a map of the code.
-- Someone wants to add a rule: apply the admission rule first.
+- A repository has no `AGENTS.md`, or one is over its budget or is a map of the code.
+- A rule needs its place, or a repository still has `docs/agents-md-refs/`.
 - Not for the content of a style guide (`ui-styleguide`) or decisions (`adr`).
 
-## Target structure of a root file
+## What may stand in an AGENTS.md
 
-Copy `templates/AGENTS.md` and fill it from the repository; each section says what belongs in it.
+A statement stands in an `AGENTS.md`, at the root or in a folder, only if all three hold:
 
-## Budget
+- A session that changes the files it is about damages something or delivers something wrong without it.
+- No compiler, linter, test, hook or check of the pull request reports that.
+- The code, its comments and the documents of that folder do not show it.
 
-A root or nested `AGENTS.md` and a reference file under `docs/agents-md-refs/` have at most **8 000 characters** each; the check counts. Do not raise the limit: remove what the admission rule would not admit today, move the rest out.
-
-## Admission rule
-
-Rules are traps to avoid, not maps to follow. A new rule is admitted only when it is:
-
-- non-obvious: an agent would not find it by reading the code,
-- repeatedly encountered: it has cost time more than once,
-- specific enough to act on: it names the file, command or condition,
-- not enforceable: no formatter, linter, test, ratchet or gate check can enforce it. One that can becomes that check, with a failure message that names the fix; the prose is not added, and prose next to an existing check is removed.
-
-An agent never adds a rule to `AGENTS.md`; the owner adds one, by the admission rule.
+In doubt it is left out. Never in it: how something works, how-tos, lists of files, reasons, history, pointers to documents ("before X, read Y"), and the state of work (built so far, missing, planned).
 
 Auditing an existing file: read `references/audit.md` first.
 
-## No state of work
+## Root file
 
-An `AGENTS.md`, nested ones and its reference files included, never holds the state of work: what is built so far, what is missing, what is planned. Code and issues show it. Such a line is soon wrong, costs every session context and is a merge conflict when sessions update it. Edit `AGENTS.md` only when a statement in it became wrong.
+Copy `templates/AGENTS.md` and fill it from the repository. It has at most **8 000 characters**. Do not raise the limit: delete what the three conditions do not admit, and move what holds for one folder into the file of that folder.
 
-```markdown
-Bad: | `packages/format` | file format: model and validation so far, export not yet |
-Good: | `packages/format` | file format: model, validation, export |
-```
+## File in a folder
 
-## Moving a section out
+What holds only for a folder goes into `<folder>/AGENTS.md`, for example `tests/AGENTS.md` for what holds when writing tests. A title line, then rules, one per line; nothing the root says; at most **2 000 characters**. Prefer few files, on folders a session works in.
 
-When the file is over budget or a section is only needed for some tasks:
+## Moving away from reference files
 
-1. Pick the section that is not needed by every task.
-2. Move it to `docs/agents-md-refs/<topic>.md`, one topic per file, no reference file that requires another.
-3. Replace it in `AGENTS.md` with one line under `## Read before`: `before <changing X>, read <file>`.
-4. Run the check again until the file is within the budget.
+A repository with `docs/agents-md-refs/`: apply the three conditions to each statement in it, put what stays into the `AGENTS.md` of the folder it holds for, then delete the folder and every line that names it.
 
 ## Check
 
 ```powershell
-node scripts/check-agents-md.mts [repo] [--json]
+node scripts/check-agents-md.mts [repo] [--exclude <folder>] [--json]
 ```
 
-Each problem names its fix. A `hint` line marks wording that reads like the state of work: delete the statement unless it is a rule.
+It counts the root file and each file in a folder against its limit and fails while `docs/agents-md-refs/` exists. Each problem names its fix. A `hint` line marks wording that reads like the state of work: delete the statement unless it is a rule.
 
 ## Ratchet
 
-A file over its budget may not grow while it is slimmed: copy `templates/check-agents-md-size-ratchet.mts` into the ratchet directory of the repository (skill `ratchet`, found by its runner).
+A file over its limit may not grow while it is slimmed: copy `templates/check-agents-md-size-ratchet.mts` into the ratchet directory of the repository (skill `ratchet`, found by its runner).

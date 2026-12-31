@@ -18,9 +18,4 @@
 
 ## Footguns
 
-- <A trap that cost time more than once, with the file or command that avoids it.>
-
-## Read before
-
-- Before changing <area>, read `docs/agents-md-refs/<topic>.md`.
-- Before <task>, read `docs/agents-md-refs/<topic>.md`.
+- <A trap that no check reports and the code does not show, with the file or command that avoids it.>

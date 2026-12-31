@@ -7,10 +7,10 @@ Read the file statement by statement; a line or bullet can hold several. The aud
 | (a)   | restates code, configuration or a script | Removed                                                                    |
 | (b)   | is enforced by a check                   | Removed, once the failure message of the check names the limit and the fix |
 | (c)   | is enforceable but unchecked             | Stays, and goes into the pull request description as a suggested check     |
-| (d)   | is judgment that no check can make       | Stays                                                                      |
+| (d)   | is judgment that no check can make       | Stays when the three conditions of `SKILL.md` hold, else removed           |
 | (e)   | tells the state of work                  | Removed, not moved to another file                                         |
 
-Class (e) (`SKILL.md` `## No state of work`) wins over (a) to (d); a rule in the same line stays.
+Class (e) wins over (a) to (d); a rule in the same line stays. A statement that stays and holds for one folder moves into the `AGENTS.md` of that folder.
 
 ## Before removing a statement of class (b)
 

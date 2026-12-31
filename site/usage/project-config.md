@@ -4,7 +4,7 @@
 
 ## Deviations from a convention
 
-A language skill states house conventions, for example plain CSS. A project that does it differently says so in its `AGENTS.md` (or a file it refers to), not in `.agents/config.json`, one line per deviation:
+A language skill states house conventions, for example plain CSS. A project that does it differently says so in its `AGENTS.md`, not in `.agents/config.json`, one line per deviation:
 
 ```markdown
 Styles: SCSS

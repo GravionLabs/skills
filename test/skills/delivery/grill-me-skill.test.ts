@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { groupSkills } from '../../helpers/marketplace';
 
-// Structure only (docs/agents-md-refs/tests.md): sections and links, no wording.
+// Structure only: sections and links, no wording.
 const root = path.resolve(__dirname, '../../../skills');
 const dir = path.join(root, 'delivery/grill-me');
 const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');

@@ -4,7 +4,7 @@ Loaded for every non-test file of the diff (`SKILL.md` `## Blocking`). A 🔴 ru
 
 ## The two cases
 
-1. **Stated limit or boundary broken** — the repository states it: `AGENTS.md` (or a file it refers to), an ADR, or the config of a check (a line limit, a forbidden import). Name the rule and the file that states it. Read it from the base of the diff: a diff that raises or removes the limit itself does not lift it for this review. A taste, a design rule of `implementation` or a number nobody wrote down is not a stated limit.
+1. **Stated limit or boundary broken** — the repository states it: an `AGENTS.md` (at the root or in a folder above the file), an ADR, or the config of a check (a line limit, a forbidden import). Name the rule and the file that states it. Read it from the base of the diff: a diff that raises or removes the limit itself does not lift it for this review. A taste, a design rule of `implementation` or a number nobody wrote down is not a stated limit.
 2. **Second responsibility added** — the diff adds to a file, type or function a reason to change that it did not have. The finding names both responsibilities (what it is for, what the diff adds) and the place where the new one belongs: an existing file, or a new one. It cannot name all three, or the mix is arguable: a note. A step of the same responsibility, or wiring at an entry point, is not a second one.
 
 ## Scope

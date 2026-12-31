@@ -41,7 +41,7 @@ Before adding a mechanism that runs when the app does not (scheduled task, servi
 
 ## Project deviations
 
-A convention stated in the project's `AGENTS.md`, or in a file it refers to, wins over the one of a `<lang>-implementation` or `<lang>-test` skill. Never switched off this way: security, correctness and the bar for tests.
+A convention stated in an `AGENTS.md` of the project, at the root or in a folder above the file, wins over the one of a `<lang>-implementation` or `<lang>-test` skill. Never switched off this way: security, correctness and the bar for tests.
 
 ## Language dispatch
 

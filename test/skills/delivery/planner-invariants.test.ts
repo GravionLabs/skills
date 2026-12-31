@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-// Structure only (docs/agents-md-refs/tests.md): sections, counts and files, no wording.
+// Structure only: sections, counts and files, no wording.
 const pk = path.resolve(__dirname, '../../../skills');
 const read = (p: string) => fs.readFileSync(path.join(pk, p), 'utf-8');
 const skillDir = 'delivery/planner';

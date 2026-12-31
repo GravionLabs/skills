@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-// Structure only (docs/agents-md-refs/tests.md): sections and the trigger evals, no wording.
+// Structure only: sections and the trigger evals, no wording.
 const dir = path.resolve(__dirname, '../../../skills/delivery/planner');
 const skill = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf-8');
 const ready = fs.readFileSync(path.join(dir, 'references/ready.md'), 'utf-8');

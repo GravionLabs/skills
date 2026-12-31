@@ -26,6 +26,8 @@ ui-styleguide: docs/styleguide/ux-review-rubric.md
 ui-styleguide: docs/styleguide/ux-rules.md
 # docs/STYLEGUIDE.md is a target repository file the UX review reads, not a file of the skill
 code-review: docs/STYLEGUIDE.md
+# docs/agents-md-refs/ is the folder of the target repository that the skill has removed, not a file of the skill
+agents-md: docs/agents-md-refs/
 
 # ng-deep is the Angular pseudo-element the stylelint template allows, not a skill
 setup-oxc-husky: ng-deep

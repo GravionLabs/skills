@@ -1,22 +1,21 @@
-// Checks every AGENTS.md of a repository and the reference files under docs/agents-md-refs/ (of the root
-// and of each directory with an AGENTS.md): size against the budget, each file of the root named by an
-// AGENTS.md with a reading condition, each target present. Hints (they never change the exit code): lines
-// of these files outside code fences whose wording reads like the state of work.
-// Usage: node check-agents-md.mts [repo] [--budget <n>] [--ref-budget <n>] [--json]. Exit 1 on any problem, 2 on bad usage.
+// Checks the AGENTS.md files of a repository: the one at the root against the budget, one in a folder against
+// NESTED_BUDGET, and that no docs/agents-md-refs/ is left. Not counted: node_modules, dot folders, fixtures,
+// testdata, templates, a skill (a folder with a SKILL.md) and each --exclude <folder>. Hints (they never change
+// the exit code): lines outside code fences whose wording reads like the state of work.
+// Usage: node check-agents-md.mts [repo] [--budget <n>] [--exclude <folder>]... [--json]. Exit 1 on any problem, 2 on bad usage.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve, sep, dirname } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const DEFAULT_BUDGET = 8000;
-export const DEFAULT_REF_BUDGET = 8000;
+export const NESTED_BUDGET = 2000;
 const REFS_DIR = 'docs/agents-md-refs';
-const REF_RE = /docs\/agents-md-refs\/[^\s`'"()<>[\]]+\.md/g;
-const CONDITION_RE = /\bbefore\b.+\bread\b/i;
+const SKIPPED = new Set(['node_modules', 'fixtures', 'testdata', 'templates']);
 const STATE_RE = /\bso far\b|\b(?:not|no)(?: \w+)? yet\b(?! another\b)/i;
 
 export interface Problem {
-  kind: 'over-budget' | 'ref-over-budget' | 'unreferenced' | 'no-condition' | 'missing';
+  kind: 'over-budget' | 'reference-files';
   file: string;
   message: string;
 }
@@ -34,7 +33,7 @@ export interface FileSize {
 export interface Report {
   root: string;
   budget: number;
-  refBudget: number;
+  nestedBudget: number;
   files: FileSize[];
   problems: Problem[];
   hints: Hint[];
@@ -42,15 +41,6 @@ export interface Report {
 }
 
 const posix = (p: string): string => p.split(sep).join('/');
-
-function walk(dir: string, visit: (file: string) => void): void {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-      if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
-      walk(join(dir, entry.name), visit);
-    } else if (entry.isFile()) visit(join(dir, entry.name));
-  }
-}
 
 // The lines outside code fences; a fence closes only with its own character, at least as long.
 function* proseLines(text: string): Generator<[line: string, number: number]> {
@@ -78,114 +68,88 @@ function stateHints(file: string, text: string): Hint[] {
   return hints;
 }
 
-export function check(
-  root: string,
-  budget = DEFAULT_BUDGET,
-  refBudget = DEFAULT_REF_BUDGET,
-): Report {
+export function check(root: string, budget = DEFAULT_BUDGET, exclude: string[] = []): Report {
   const agents: string[] = [];
-  const markdown: string[] = [];
-  walk(root, (f) => {
-    const rel = posix(relative(root, f));
-    if (f.endsWith(`${sep}AGENTS.md`)) agents.push(rel);
-    else if (rel.endsWith('.md')) markdown.push(rel);
-  });
-  agents.sort();
-  // the reference files of the root and of each directory with an AGENTS.md
-  const prefixes = ['', ...agents.map((a) => a.slice(0, -'AGENTS.md'.length))];
-  const refFiles = markdown
-    .filter((m) => prefixes.some((p) => m.startsWith(`${p}${REFS_DIR}/`)))
-    .sort();
+  const problems: Problem[] = [];
+  const excluded = new Set(exclude.map((e) => e.replace(/\/+$/, '')));
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      const rel = posix(relative(root, full));
+      if (!entry.isDirectory()) {
+        if (entry.name === 'AGENTS.md') agents.push(rel);
+        continue;
+      }
+      if (rel === REFS_DIR || rel.endsWith(`/${REFS_DIR}`))
+        problems.push({
+          kind: 'reference-files',
+          file: rel,
+          message: `${rel}: reference files are no longer used; put what the skill agents-md admits into the AGENTS.md of the folder it holds for, then delete ${rel}`,
+        });
+      const skipped =
+        SKIPPED.has(entry.name) ||
+        entry.name.startsWith('.') ||
+        excluded.has(rel) ||
+        existsSync(join(full, 'SKILL.md'));
+      if (!skipped) walk(full);
+    }
+  };
+  walk(root);
 
   const files: FileSize[] = [];
-  const problems: Problem[] = [];
   const hints: Hint[] = [];
-  const named = new Set<string>(); // reference files named with a condition by some AGENTS.md
-  const mentioned = new Set<string>(); // named at all
-
+  const isRoot = (rel: string): boolean => rel === 'AGENTS.md';
+  // the root file first, then by path
+  agents.sort((a, b) => Number(isRoot(b)) - Number(isRoot(a)) || (a < b ? -1 : 1));
   for (const rel of agents) {
     const text = readFileSync(join(root, rel), 'utf8');
+    const limit = isRoot(rel) ? budget : NESTED_BUDGET;
     const characters = text.length;
-    const overBudget = characters > budget;
-    files.push({ path: rel, characters, budget, overBudget });
+    const overBudget = characters > limit;
+    files.push({ path: rel, characters, budget: limit, overBudget });
     if (overBudget)
       problems.push({
         kind: 'over-budget',
         file: rel,
-        message: `${rel}: ${characters} / ${budget} characters, ${characters - budget} over; move a section to ${REFS_DIR}/<topic>.md`,
+        message: `${rel}: ${characters} / ${limit} characters, ${characters - limit} over; delete what a check reports or the code shows${isRoot(rel) ? ', and move what holds for one folder into its AGENTS.md' : ''}`,
       });
-
     hints.push(...stateHints(rel, text));
-    for (const [line] of proseLines(text)) {
-      for (const target of new Set(line.match(REF_RE) ?? [])) {
-        mentioned.add(target);
-        if (!CONDITION_RE.test(line))
-          problems.push({
-            kind: 'no-condition',
-            file: rel,
-            message: `${rel}: ${target} is named without a reading condition; write "before <task>, read ${target}"`,
-          });
-        else named.add(target);
-        const exists =
-          existsSync(join(root, target)) || existsSync(join(root, dirname(rel), target));
-        if (!exists)
-          problems.push({
-            kind: 'missing',
-            file: rel,
-            message: `${rel}: ${target} is named but does not exist`,
-          });
-      }
-    }
   }
-
-  for (const ref of refFiles) {
-    const text = readFileSync(join(root, ref), 'utf8');
-    hints.push(...stateHints(ref, text));
-    const characters = text.length;
-    const overBudget = characters > refBudget;
-    files.push({ path: ref, characters, budget: refBudget, overBudget });
-    if (overBudget)
-      problems.push({
-        kind: 'ref-over-budget',
-        file: ref,
-        message: `${ref}: ${characters} / ${refBudget} characters, ${characters - refBudget} over; split it by topic or drop what the code or a skill already says`,
-      });
-    if (ref.startsWith(`${REFS_DIR}/`) && !mentioned.has(ref))
-      problems.push({
-        kind: 'unreferenced',
-        file: ref,
-        message: `${ref}: no AGENTS.md names this file; add "before <task>, read ${ref}" or delete it`,
-      });
-  }
-
-  return { root, budget, refBudget, files, problems, hints, ok: problems.length === 0 };
+  return {
+    root,
+    budget,
+    nestedBudget: NESTED_BUDGET,
+    files,
+    problems,
+    hints,
+    ok: !problems.length,
+  };
 }
 
 export function format(report: Report): string {
   const lines = report.files.map((f) => `${f.path}: ${f.characters} / ${f.budget}`);
   for (const p of report.problems) lines.push(`problem [${p.kind}] ${p.message}`);
   for (const h of report.hints) lines.push(`hint ${h.message}`);
-  if (!report.files.some((f) => f.path.endsWith('AGENTS.md'))) lines.push('no AGENTS.md found');
+  if (!report.files.length) lines.push('no AGENTS.md found');
   return lines.join('\n');
 }
 
 function main(argv: string[]): number {
   let budget = DEFAULT_BUDGET;
-  let refBudget = DEFAULT_REF_BUDGET;
   let json = false;
   let repo: string | undefined;
+  const exclude: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--json') json = true;
-    else if (a === '--budget' || a === '--ref-budget') {
-      const n = Number(argv[++i]);
-      if (!Number.isInteger(n) || n <= 0) {
+    else if (a === '--budget') {
+      budget = Number(argv[++i]);
+      if (!Number.isInteger(budget) || budget <= 0) {
         console.error(`${a} needs a positive integer`);
         return 2;
       }
-      if (a === '--budget') budget = n;
-      else refBudget = n;
-    } else if (a.startsWith('-')) {
+    } else if (a === '--exclude' && argv[i + 1]) exclude.push(argv[++i]);
+    else if (a.startsWith('-')) {
       console.error(`unknown option ${a}`);
       return 2;
     } else repo = a;
@@ -200,7 +164,7 @@ function main(argv: string[]): number {
     console.error('repository not found: pass a directory or run inside a git repository');
     return 2;
   }
-  const report = check(root, budget, refBudget);
+  const report = check(root, budget, exclude);
   console.log(json ? JSON.stringify(report, null, 2) : format(report));
   return report.ok ? 0 : 1;
 }

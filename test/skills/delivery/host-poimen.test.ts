@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Structure only (docs/agents-md-refs/tests.md): the scripts the adapter names exist, no wording.
+// Structure only: the scripts the adapter names exist, no wording.
 const delivery = path.resolve(import.meta.dirname, '../../../skills/delivery');
 const skill = readFileSync(path.join(delivery, 'host-poimen/SKILL.md'), 'utf8');
 
