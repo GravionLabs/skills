@@ -5,6 +5,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [7.8.0] — 2027-01-01
+
+### Features
+- **rs-build-cache**: Limit concurrent Cargo builds on a machine (#2068)
+
+
 ## [7.7.0] — 2026-12-31
 
 ### Bug Fixes
