@@ -2,7 +2,7 @@
 .SYNOPSIS
   Checks the kache setup of this machine and of one Rust repository. Changes nothing.
 .DESCRIPTION
-  Checks: kache and its own `kache doctor --probe`, the daemon, the cargo shim in new login shells, the cleanup settings, copy-on-write
+  Checks: kache and its own `kache doctor --probe`, the daemon, the cargo shim in new login shells (kache's, or cargo-slots with kache's next), the cleanup settings, copy-on-write
   between the cache and the repository, and that the workspace has a `target/` of its own. Prints one line per check: ✓ ok, ! warning,
   ✗ problem, with the fix. Exit code 1 when a check is ✗, else 0.
 .PARAMETER Path
@@ -62,15 +62,29 @@ function Test-Doctor {
   }
 }
 
+function Test-SlotShim([string]$Cargo) {
+  $item = Get-Item -LiteralPath $Cargo -Force -ErrorAction Ignore
+  return [bool]($item -and $item.LinkType -and $item.ResolveLinkTarget($true).Name -eq 'cargo-slots.mts')
+}
+
 function Test-Shim {
   if ($IsWindows) { return }
   $login = $env:SHELL ? (Split-Path -Leaf $env:SHELL) : ''
   foreach ($shell in 'zsh', 'bash') {
     if (-not (Get-Command $shell -CommandType Application -ErrorAction Ignore)) { continue }
-    $found = @($null | & $shell -lic 'command -v cargo' 2>$null | Where-Object { $_ -match '/cargo$' })[-1]
-    if ($found -match '/kache/shims/cargo$') { Add-Check "shim: $shell" 'ok' $found; continue }
+    $out = @($null | & $shell -lic 'command -v cargo; echo "PATH=$PATH"' 2>$null)
+    $found = @($out | Where-Object { $_ -match '/cargo$' -and $_ -notmatch '^PATH=' })[-1]
+    $shown = $found
+    # the shim that limits concurrent builds runs the next cargo of the PATH: that one has to be kache's
+    if ($found -and (Test-SlotShim $found)) {
+      $dirs = @("$(@($out -match '^PATH=')[-1])".Substring(5) -split ':' | Where-Object { $_ })
+      $found = $dirs | Select-Object -Skip ($dirs.IndexOf((Split-Path -Parent $found)) + 1) | ForEach-Object { "$_/cargo" } |
+        Where-Object { (Test-Path -LiteralPath $_ -PathType Leaf) -and -not (Test-SlotShim $_) } | Select-Object -First 1
+      $shown = "$shown, then $($found ? $found : 'no other cargo')"
+    }
+    if ($found -match '/kache/shims/cargo$') { Add-Check "shim: $shell" 'ok' $shown; continue }
     # agents often start through another shell than the user, so the other one is a warning, not silence
-    Add-Check "shim: $shell" ($shell -eq $login ? 'fail' : 'warn') "cargo is $($found ? $found : 'not found') in a new $shell" "SHELL=$((Get-Command $shell -CommandType Application)[0].Source) kache init -y"
+    Add-Check "shim: $shell" ($shell -eq $login ? 'fail' : 'warn') "cargo is $($shown ? $shown : 'not found') in a new $shell" "SHELL=$((Get-Command $shell -CommandType Application)[0].Source) kache init -y"
   }
 }
 
