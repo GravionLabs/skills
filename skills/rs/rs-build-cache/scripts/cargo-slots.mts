@@ -7,6 +7,7 @@
 // A slot is an exclusive SQLite transaction, so an fcntl lock: the operating system releases it when this process ends, however
 // it ends, and no child process inherits it.
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   accessSync,
   constants,
@@ -40,6 +41,8 @@ const OPTIONS_WITH_VALUE = new Set(['--color', '--config', '--explain', '-Z', '-
 const DEFAULT_SLOTS = 2;
 const HELD = 'CARGO_SLOTS_HELD';
 const VIA = 'CARGO_SLOTS_VIA';
+// more shims in one chain of processes than any nested build needs: something loops
+const MAX_DEPTH = 32;
 
 const say = (line: string) => writeSync(2, `cargo-slots: ${line}\n`);
 
@@ -65,11 +68,29 @@ function isExecutable(file: string): boolean {
   }
 }
 
+/** What VIA hands down: the call, the cargos already run for it, and the number of shims above this one. */
+type Chain = { call: string; ran: string[]; depth: number };
+
 /**
- * The next `cargo` after this shim on the PATH. A wrapper such as the shim of kache takes the first `cargo` of the PATH, which is
- * this one again: VIA lists what was already run, so the second round goes one further instead of looping.
+ * The chain of this call. A wrapper such as the shim of kache takes the first `cargo` of the PATH, which is this one again: it
+ * passes the same arguments on in the same directory, and only then is `ran` kept. Every other call below a cargo, such as a
+ * build started by `cargo run`, is a new one.
  */
-function nextCargo(shimDirs: Set<string>, self: string): string {
+function chain(args: string[]): Chain {
+  const call = createHash('sha256')
+    .update(JSON.stringify([process.cwd(), ...args]))
+    .digest('hex');
+  const above: Chain = JSON.parse(process.env[VIA] || '{"call":"","ran":[],"depth":0}');
+  if (above.depth >= MAX_DEPTH) {
+    fail(
+      `${MAX_DEPTH} cargo calls below each other: a wrapper behind the shim may change the arguments`,
+    );
+  }
+  return { call, ran: above.call === call ? above.ran : [], depth: above.depth + 1 };
+}
+
+/** The next `cargo` after this shim on the PATH that was not run for this call, so a wrapper's second round goes one further. */
+function nextCargo(shimDirs: Set<string>, self: string, ran: string[]): string {
   const all = (process.env['PATH'] ?? '')
     .split(path.delimiter)
     .map((dir) => path.resolve(dir || '.', 'cargo'));
@@ -82,8 +103,7 @@ function nextCargo(shimDirs: Set<string>, self: string): string {
     return [];
   });
   const behind = others.filter((other) => other.i > after).map((other) => other.file);
-  const via = (process.env[VIA] ?? '').split(path.delimiter).filter(Boolean);
-  const found = behind.find((file) => !via.includes(file)) ?? via.at(-1);
+  const found = behind.find((file) => !ran.includes(file)) ?? ran.at(-1);
   if (!found) fail('no other cargo on the PATH', 127);
   return found;
 }
@@ -201,10 +221,11 @@ function run([file, ...args]: string[], env: NodeJS.ProcessEnv): void {
 const args = process.argv.slice(2);
 const self = realpathSync(import.meta.filename);
 const shimDirs = new Set<string>();
-const cargo = nextCargo(shimDirs, self);
+const { call, ran, depth } = chain(args);
+const cargo = nextCargo(shimDirs, self, ran);
 const env: NodeJS.ProcessEnv = {
   ...process.env,
-  [VIA]: [process.env[VIA], cargo].filter(Boolean).join(path.delimiter),
+  [VIA]: JSON.stringify({ call, ran: [...ran, cargo], depth }),
 };
 
 if (BUILDS.has(subcommand(args) ?? '') && !isNested()) {

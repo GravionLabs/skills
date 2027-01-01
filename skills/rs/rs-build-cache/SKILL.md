@@ -1,6 +1,6 @@
 ---
 name: rs-build-cache
-description: 'Set up and check kache, the Rust build cache shared by worktrees (shim, daemon, copy-on-write). Use for "set up kache", "check the build cache", "limit concurrent cargo builds", slow builds in new worktrees or a huge target/.'
+description: 'Set up and check kache, the Rust build cache shared by worktrees. Use for "set up kache", "check the build cache", "limit concurrent cargo builds", slow builds or a huge target/.'
 ---
 
 Sets up [kache](https://github.com/kunobi-ninja/kache) on a machine and checks that new worktrees get their dependencies as copy-on-write clones. Paths to `scripts/` are relative to this skill's directory.

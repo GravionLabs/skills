@@ -220,14 +220,18 @@ describe.skipIf(process.platform === 'win32')('cargo-slots', () => {
     await until(() => !alive(pid));
   });
 
-  it('runs a wrapper that calls the first other cargo of the PATH, without looping', async () => {
+  /** A `cargo` in `wrapper/` that does as kache: it runs the first cargo of the PATH that is not itself. */
+  const wrapper = () => {
     fs.mkdirSync(at('wrapper'));
-    // as kache: the first cargo of the PATH that is not itself
     write(
       'wrapper/cargo',
-      '#!/bin/sh\necho wrapper >> "$LOG"\nPATH=$(echo "$PATH" | sed "s|${0%/cargo}:||")\nexec cargo "$@"\n',
+      `#!/bin/sh\necho wrapper >> "$LOG"\nPATH=$(echo "$PATH" | sed "s|\${0%/cargo}:||")\ncargo "$@"\n`,
     );
-    const env = { PATH: PATH(at('shim'), at('wrapper'), at('bin'), '/usr/bin', '/bin') };
+    return { PATH: PATH(at('shim'), at('wrapper'), at('bin'), '/usr/bin', '/bin') };
+  };
+
+  it('runs a wrapper that calls the first other cargo of the PATH, without looping', async () => {
+    const env = wrapper();
     for (const command of ['build', 'metadata']) {
       expect(await cargo([command], env)).toMatchObject({ status: 0, stdout: 'out\n' });
     }
@@ -237,6 +241,35 @@ describe.skipIf(process.platform === 'win32')('cargo-slots', () => {
       'wrapper',
       `${at('a')} metadata`,
     ]);
+  });
+
+  it.each([false, true])(
+    'a build below `run` uses the same cargo as `run` (wrapper: %s)',
+    async (wrapped) => {
+      // `run` starts a program that builds; a second cargo stands behind the first, as the one of a distribution
+      fs.mkdirSync(at('distro'));
+      write('distro/cargo', '#!/bin/sh\necho "distro $*" >> "$LOG"\n');
+      write('bin/cargo', '#!/bin/sh\necho "first $*" >> "$LOG"\n[ "$1" != run ] || cargo build\n');
+      const dirs = [at('shim'), at('bin'), at('distro'), '/usr/bin', '/bin'];
+      if (wrapped) dirs.splice(1, 0, wrapper().PATH.split(path.delimiter)[1]);
+      expect(await cargo(['run'], { PATH: PATH(...dirs) })).toMatchObject({
+        status: 0,
+        stderr: '',
+      });
+      expect(read('cargo.log').filter((line) => line !== 'wrapper')).toEqual([
+        'first run',
+        'first build',
+      ]);
+    },
+  );
+
+  it('ends a loop of a wrapper that changes the arguments every time', async () => {
+    const env = wrapper();
+    // keeps the PATH, so every round finds it again
+    write('wrapper/cargo', '#!/bin/sh\n"$BIN/../shim/cargo" -v "$@"\n');
+    const result = await cargo(['metadata'], env);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/cargo-slots: 32 cargo calls below each other/);
   });
 
   // systemd is Linux only
