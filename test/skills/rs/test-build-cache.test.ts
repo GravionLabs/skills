@@ -22,6 +22,8 @@ type Setup = {
   cleanup?: number | null;
   target?: string;
   linked?: boolean;
+  /** both shells find the shim of cargo-slots first; true: kache's shim comes next on their PATH */
+  slots?: boolean;
 };
 
 describe('Test-BuildCache.ps1', () => {
@@ -77,8 +79,20 @@ describe('Test-BuildCache.ps1', () => {
       target_directory: setup.target ?? path.join(repo, 'target'),
     });
     stub('cargo', metadata);
-    stub('zsh', `echo greeting; echo ${setup.zsh ?? SHIM}`);
-    stub('bash', `echo ${setup.bash ?? SHIM}`);
+    let shell = (found: string) => `echo ${found}`;
+    if (setup.slots !== undefined) {
+      const at = (...parts: string[]) => path.join(dir, ...parts);
+      for (const sub of ['slots', 'kache/shims', 'rustup'])
+        fs.mkdirSync(at(sub), { recursive: true });
+      fs.writeFileSync(at('cargo-slots.mts'), '', { mode: 0o755 });
+      fs.symlinkSync(at('cargo-slots.mts'), at('slots', 'cargo'));
+      fs.writeFileSync(at('kache/shims', 'cargo'), '', { mode: 0o755 });
+      fs.writeFileSync(at('rustup', 'cargo'), '', { mode: 0o755 });
+      const dirs = [at('slots'), ...(setup.slots ? [at('kache/shims')] : []), at('rustup')];
+      shell = () => `echo ${at('slots', 'cargo')}; echo 'PATH=${dirs.join(':')}'`;
+    }
+    stub('zsh', `echo greeting; ${shell(setup.zsh ?? SHIM)}`);
+    stub('bash', shell(setup.bash ?? SHIM));
     return worker.run(['-Path', repo, ...args], {
       cwd: repo,
       // no other PATH entry: a kache of the machine must not answer
@@ -148,6 +162,20 @@ describe('Test-BuildCache.ps1', () => {
     ]);
     expect(problems.every((c) => c.fix)).toBe(true);
     expect(r.of('target')?.detail).toContain('/shared/target');
+    expect(r.status).toBe(1);
+  });
+
+  it('accepts the cargo-slots shim when that of kache comes next', async () => {
+    const r = await checks({ slots: true });
+    expect(r.of('shim: zsh')?.status).toBe('ok');
+    expect(r.of('shim: zsh')?.detail).toContain('/kache/shims/cargo');
+    expect(r.status).toBe(0);
+  });
+
+  it('fails when the cargo-slots shim is not followed by that of kache', async () => {
+    const r = await checks({ slots: false });
+    expect(r.of('shim: zsh')?.status).toBe('fail');
+    expect(r.of('shim: zsh')?.detail).toContain('/rustup/cargo');
     expect(r.status).toBe(1);
   });
 

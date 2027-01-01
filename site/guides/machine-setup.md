@@ -37,3 +37,14 @@ All loops, sessions and terminals of all machines share the quota of your `gh` l
 - The setting `rustc-wrapper` belongs in `~/.cargo/config.toml`, never in a repository's `.cargo/config.toml`: cargo fails where kache is missing, CI included (it caches with rust-cache).
 - Restart terminals, loops and the poimen server after the setup: they keep their old `PATH`.
 - Do not share a `CARGO_TARGET_DIR` between worktrees: concurrent builds block each other on its lock, and one worktree can run the code of another.
+
+## Limit concurrent Cargo builds
+
+`jobs` in the Cargo config limits one `cargo` call only, and several agents that build at once multiply it. `/rs-build-cache` sets up a `cargo` shim that lets a fixed number of builds run at the same time for your user on this machine, whatever the repository; it does so only when you ask for it. Further builds wait and say so. The settings are in `~/.config/gravionlabs/cargo-slots.json`:
+
+| Setting     | Default | Meaning                                                                               |
+| :---------- | :------ | :------------------------------------------------------------------------------------ |
+| `slots`     | `2`     | Builds that run at once: `build`, `check`, `clippy`, `test` and the like, not `run`   |
+| `memoryMax` | none    | Linux: memory limit of one build, for example `"16G"`, through `systemd-run`, no swap |
+
+To remove the shim, delete its `PATH` line from the shell profile and the directory `~/.local/lib/cargo-slots/`.
